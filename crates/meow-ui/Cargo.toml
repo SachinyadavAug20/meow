@@ -1,0 +1,19 @@
+[package]
+name = "meow-ui"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+meow-core = { path = "../meow-core" }
+gpui = { workspace = true, optional = true }
+tokio = { workspace = true }
+
+[features]
+default = ["gpui"]
+gpui = ["dep:gpui"]
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true

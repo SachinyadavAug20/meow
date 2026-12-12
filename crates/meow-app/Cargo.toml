@@ -1,0 +1,23 @@
+[package]
+name = "meow-app"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "meow"
+path = "src/main.rs"
+
+[dependencies]
+gpui = { workspace = true }
+meow-core = { path = "../meow-core" }
+meow-engine = { path = "../meow-engine" }
+meow-ui = { path = "../meow-ui" }
+tokio = { workspace = true }
+anyhow = { workspace = true }
+
+[features]
+default = ["gpui"]
+gpui = ["meow-ui/gpui"]
+
+[lints]
+workspace = true

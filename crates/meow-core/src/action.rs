@@ -1,0 +1,9 @@
+use std::path::PathBuf;
+
+#[derive(Debug, Clone)]
+pub enum EditorAction {
+    KeyInput(String),
+    Resize { cols: u32, rows: u32 },
+    OpenFile(PathBuf),
+    Quit,
+}

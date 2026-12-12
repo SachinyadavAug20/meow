@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+
+[workspace.dependencies]
+gpui = { version = "0.2.2", default-features = false }
+tokio = { version = "1", features = ["full"] }
+rmpv = "1"
+thiserror = "2"
+anyhow = "1"
+
+[workspace.lints.clippy]
+correctness = "deny"
+suspicious = "warn"
+style = "warn"
+complexity = "warn"
+perf = "warn"
+
+[profile.release]
+opt-level = 3
+
+[patch.crates-io]
+xattr = { path = "patches/xattr" }
