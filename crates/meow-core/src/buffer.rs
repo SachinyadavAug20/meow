@@ -1,50 +1,10 @@
-use crate::{BufferId, Position};
+use crate::{
+    BufferId, MoveDirection, Position,
+    language::Language,
+    undo::{EditRecord, UndoStack},
+};
 use ropey::Rope;
 use std::path::PathBuf;
-
-/// Detected language of a buffer, used for syntax highlighting and indentation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Language {
-    #[default]
-    PlainText,
-    Rust,
-    Toml,
-    TypeScript,
-    JavaScript,
-    Python,
-    Go,
-    Json,
-    Markdown,
-}
-
-impl Language {
-    /// Detect language from a file path (extension or filename).
-    pub fn from_path(path: &std::path::Path) -> Self {
-        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        match ext {
-            "rs" => Language::Rust,
-            "toml" => Language::Toml,
-            "ts" | "tsx" => Language::TypeScript,
-            "js" | "jsx" | "mjs" | "cjs" => Language::JavaScript,
-            "py" => Language::Python,
-            "go" => Language::Go,
-            "json" => Language::Json,
-            "md" | "markdown" => Language::Markdown,
-            _ => {
-                // Check special filenames
-                if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-                    match name {
-                        "Cargo.toml" | "Cargo.lock" => Language::Toml,
-                        "package.json" | "tsconfig.json" => Language::Json,
-                        _ => Language::PlainText,
-                    }
-                } else {
-                    Language::PlainText
-                }
-            }
-        }
-    }
-}
 
 /// A text buffer backed by `ropey::Rope`, with undo/redo history.
 ///
@@ -58,37 +18,6 @@ pub struct Buffer {
     pub cursor: Position,
     pub undo_stack: UndoStack,
     pub redo_stack: UndoStack,
-}
-
-/// A single undoable edit record.
-#[derive(Debug, Clone)]
-pub struct EditRecord {
-    /// The byte range in the document that was replaced.
-    pub char_start: usize,
-    pub char_end: usize,
-    /// The text that was inserted (if any).
-    pub inserted: String,
-    /// The text that was removed (if any).
-    pub removed: String,
-    /// The cursor position after the edit.
-    pub cursor: Position,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct UndoStack(Vec<EditRecord>);
-
-impl UndoStack {
-    fn push(&mut self, record: EditRecord) {
-        self.0.push(record);
-    }
-
-    fn pop(&mut self) -> Option<EditRecord> {
-        self.0.pop()
-    }
-
-    fn clear(&mut self) {
-        self.0.clear();
-    }
 }
 
 impl Buffer {
@@ -132,25 +61,16 @@ impl Buffer {
     }
 
     pub fn line_count(&self) -> usize {
-        self.rope.len_lines()
+        crate::buffer_cursor::line_count(self)
     }
 
     pub fn line_str(&self, line: usize) -> Option<String> {
-        if line < self.line_count() {
-            Some(self.rope.line(line).to_string())
-        } else {
-            None
-        }
+        crate::buffer_cursor::line_str(self, line)
     }
 
-    /// Returns the character length of `line` (excluding trailing newline).
+    /// Returns the character length of `line` (excluding trailing newline / carriage return).
     pub fn line_len(&self, line: usize) -> Option<usize> {
-        if line < self.line_count() {
-            let line_str = self.rope.line(line);
-            Some(line_str.chars().count())
-        } else {
-            None
-        }
+        crate::buffer_cursor::line_len(self, line)
     }
 
     /// Convert a `Position` to a rope char index.
@@ -186,6 +106,11 @@ impl Buffer {
         };
         pos.col = pos.col.min(max_col);
         pos
+    }
+
+    /// Move `pos` one step in `direction`, clamping to document bounds.
+    pub fn move_cursor(&self, pos: Position, direction: MoveDirection) -> Position {
+        crate::buffer_cursor::move_cursor(self, pos, direction)
     }
 
     /// Insert a character at `pos`, moving the cursor after it.
@@ -313,32 +238,34 @@ impl Buffer {
     pub fn len_chars(&self) -> usize {
         self.rope.len_chars()
     }
+}
 
-    pub fn save(&mut self) -> Result<(), std::io::Error> {
-        match &self.path {
-            Some(path) => {
-                let mut file = std::fs::File::create(path)?;
-                use std::io::Write;
-                file.write_all(self.rope.to_string().as_bytes())?;
-                self.dirty = false;
-                Ok(())
-            }
-            None => Err(std::io::Error::other("buffer has no path; use save_as")),
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_str_never_contains_line_endings() {
+        let manifest_dir = env!("CARGO_MANIFEST_DIR");
+        let path = std::path::Path::new(manifest_dir).join("../../Cargo.toml");
+        let buffer = Buffer::from_file(&path).expect("failed to read Cargo.toml");
+        assert!(
+            buffer.line_count() > 1,
+            "Cargo.toml should be a multi-line file"
+        );
+        for line in 0..buffer.line_count() {
+            let s = buffer.line_str(line).expect("line should exist");
+            assert!(
+                !s.contains('\n'),
+                "line {line} should not contain newline: {:?}",
+                s
+            );
+            assert!(
+                !s.contains('\r'),
+                "line {line} should not contain carriage return: {:?}",
+                s
+            );
         }
-    }
-
-    pub fn save_as(&mut self, path: PathBuf) -> Result<(), std::io::Error> {
-        let mut file = std::fs::File::create(&path)?;
-        use std::io::Write;
-        file.write_all(self.rope.to_string().as_bytes())?;
-        self.path = Some(path);
-        self.dirty = false;
-        Ok(())
-    }
-
-    fn push_edit(&mut self, record: EditRecord) {
-        self.undo_stack.push(record);
-        self.redo_stack.clear();
     }
 }
 

@@ -1,19 +1,25 @@
 pub mod buffer;
+pub mod buffer_cursor;
+pub mod buffer_io;
 pub mod command;
 pub mod error;
 pub mod event;
 pub mod key_input;
+pub mod language;
 pub mod mode;
 pub mod plugin;
 pub mod position;
 pub mod syntax;
+pub mod undo;
 
-pub use buffer::{Buffer, Language};
+pub use buffer::Buffer;
 pub use command::{EditorCommand, MoveDirection};
 pub use error::CoreError;
 pub use event::EditorEvent;
 pub use key_input::KeyInput;
+pub use language::Language;
 pub use mode::{CursorShape, Mode};
 pub use plugin::Plugin;
 pub use position::{BufferId, Position, Selection};
 pub use syntax::{HighlightSpan, NativeHighlighter, SyntaxHighlighter, TokenKind};
+pub use undo::EditRecord;
