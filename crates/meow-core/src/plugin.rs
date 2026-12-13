@@ -1,13 +1,16 @@
-use crate::CoreError;
+use crate::EditorEvent;
 
+/// A plugin can subscribe to editor events and mount its own UI panels.
+///
+/// `meow-luna` (the Step 2 AI agent) will implement this trait to receive live
+/// buffer/save events and render a right-side GPUI panel without touching editor
+/// internals.
 pub trait Plugin: Send + Sync {
     fn name(&self) -> &'static str;
 
-    fn on_action(&mut self, _action: &crate::EditorAction) -> Result<(), CoreError> {
-        Ok(())
-    }
+    /// Called when an editor event occurs.
+    fn on_event(&mut self, _event: &EditorEvent) {}
 
-    fn on_redraw(&mut self, _batch: &crate::RedrawBatch) -> Result<(), CoreError> {
-        Ok(())
-    }
+    /// Optional: called when the plugin should mount its UI into the editor.
+    fn mount(&mut self) {}
 }

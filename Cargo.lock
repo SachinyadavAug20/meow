@@ -3122,7 +3122,7 @@ dependencies = [
 name = "meow-core"
 version = "0.1.0"
 dependencies = [
- "async-channel 1.9.0",
+ "ropey",
  "thiserror 2.0.21",
 ]
 
@@ -3130,9 +3130,7 @@ dependencies = [
 name = "meow-engine"
 version = "0.1.0"
 dependencies = [
- "async-channel 1.9.0",
  "meow-core",
- "rmpv",
 ]
 
 [[package]]
@@ -3141,6 +3139,7 @@ version = "0.1.0"
 dependencies = [
  "gpui",
  "meow-core",
+ "meow-engine",
 ]
 
 [[package]]
@@ -4386,21 +4385,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "rmp"
-version = "0.8.15"
+name = "ropey"
+version = "1.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ba8be72d372b2c9b35542551678538b562e7cf86c3315773cae48dfbfe7790c"
+checksum = "93411e420bcd1a75ddd1dc3caf18c23155eda2c090631a85af21ba19e97093b5"
 dependencies = [
- "num-traits",
-]
-
-[[package]]
-name = "rmpv"
-version = "1.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a4e1d4b9b938a26d2996af33229f0ca0956c652c1375067f0b45291c1df8417"
-dependencies = [
- "rmp",
+ "smallvec",
+ "str_indices",
 ]
 
 [[package]]
@@ -5050,6 +5041,12 @@ name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
+
+[[package]]
+name = "str_indices"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d08889ec5408683408db66ad89e0e1f93dff55c73a4ccc71c427d5b277ee47e6"
 
 [[package]]
 name = "strict-num"

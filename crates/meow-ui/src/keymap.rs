@@ -1,287 +1,283 @@
 use gpui::KeyDownEvent;
 
-pub fn to_neovim_notation(event: &KeyDownEvent) -> Option<String> {
-    keystroke_to_neovim(
-        &event.keystroke.key,
-        event.keystroke.key_char.as_deref(),
-        event.keystroke.modifiers.control,
-        event.keystroke.modifiers.alt,
-        event.keystroke.modifiers.shift,
-    )
+pub struct KeyInputView {
+    pub key: String,
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
 }
 
-/// Core key-to-Neovim-notation logic, extracted for testing.
+/// Convert a GPUI `KeyDownEvent` into a `KeyInputView` suitable for the Vim engine.
 ///
-/// `key` is the raw key string (e.g. `"a"`, `";"`, `"escape"`).
-/// `key_char` is the typed character (e.g. `Some(":")` for Shift+; on Wayland).
-pub fn keystroke_to_neovim(
-    key: &str,
-    key_char: Option<&str>,
-    ctrl: bool,
-    alt: bool,
-    shift: bool,
-) -> Option<String> {
+/// On Wayland/Linux, `keystroke.key_char` reflects the actual typed character
+/// (e.g. Shift+; → ":"), so we prefer it over the raw `key` for printable input.
+pub fn to_key_input(event: &KeyDownEvent) -> Option<KeyInputView> {
+    let keystroke = &event.keystroke;
+    let mods = &keystroke.modifiers;
+
+    let ctrl = mods.control;
+    let alt = mods.alt;
+    let shift = mods.shift;
+
     // Special keys — check these first.
-    let special = match key {
-        "enter" => Some("<CR>"),
-        "backspace" => Some("<BS>"),
-        "tab" => Some("<Tab>"),
-        "escape" => Some("<Esc>"),
-        "delete" => Some("<Del>"),
-        "space" => Some(" "),
-        "left" => Some("<Left>"),
-        "right" => Some("<Right>"),
-        "up" => Some("<Up>"),
-        "down" => Some("<Down>"),
-        "home" => Some("<Home>"),
-        "end" => Some("<End>"),
-        "pageup" => Some("<PageUp>"),
-        "pagedown" => Some("<PageDown>"),
-        "f1" => Some("<F1>"),
-        "f2" => Some("<F2>"),
-        "f3" => Some("<F3>"),
-        "f4" => Some("<F4>"),
-        "f5" => Some("<F5>"),
-        "f6" => Some("<F6>"),
-        "f7" => Some("<F7>"),
-        "f8" => Some("<F8>"),
-        "f9" => Some("<F9>"),
-        "f10" => Some("<F10>"),
-        "f11" => Some("<F11>"),
-        "f12" => Some("<F12>"),
+    let special = match keystroke.key.as_str() {
+        "escape" => Some(KeyInputView {
+            key: "<Esc>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "enter" => Some(KeyInputView {
+            key: "<CR>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "backspace" => Some(KeyInputView {
+            key: "<BS>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "delete" => Some(KeyInputView {
+            key: "<Del>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "tab" => Some(KeyInputView {
+            key: "<Tab>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "space" => Some(KeyInputView {
+            key: " ".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "left" => Some(KeyInputView {
+            key: "<Left>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "right" => Some(KeyInputView {
+            key: "<Right>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "up" => Some(KeyInputView {
+            key: "<Up>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "down" => Some(KeyInputView {
+            key: "<Down>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "home" => Some(KeyInputView {
+            key: "<Home>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "end" => Some(KeyInputView {
+            key: "<End>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "pageup" => Some(KeyInputView {
+            key: "<PageUp>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "pagedown" => Some(KeyInputView {
+            key: "<PageDown>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f1" => Some(KeyInputView {
+            key: "<F1>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f2" => Some(KeyInputView {
+            key: "<F2>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f3" => Some(KeyInputView {
+            key: "<F3>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f4" => Some(KeyInputView {
+            key: "<F4>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f5" => Some(KeyInputView {
+            key: "<F5>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f6" => Some(KeyInputView {
+            key: "<F6>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f7" => Some(KeyInputView {
+            key: "<F7>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f8" => Some(KeyInputView {
+            key: "<F8>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f9" => Some(KeyInputView {
+            key: "<F9>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f10" => Some(KeyInputView {
+            key: "<F10>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f11" => Some(KeyInputView {
+            key: "<F11>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
+        "f12" => Some(KeyInputView {
+            key: "<F12>".to_string(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+        }),
         _ => None,
     };
 
     if let Some(s) = special {
-        let mut prefix = Vec::new();
-        if ctrl {
-            prefix.push("C");
-        }
-        if alt {
-            prefix.push("M");
-        }
-        if shift {
-            prefix.push("S");
-        }
-        if prefix.is_empty() {
-            return Some(s.to_string());
-        }
-        let inner = s.trim_start_matches('<').trim_end_matches('>');
-        return Some(format!("<{}-{}>", prefix.join("-"), inner));
+        return Some(KeyInputView {
+            key: s.key,
+            ctrl,
+            alt,
+            shift,
+        });
     }
 
     // Bare modifier-only press — ignore.
-    if key.is_empty() && key_char.is_none() {
+    if keystroke.key.is_empty() && keystroke.key_char.is_none() {
         return None;
     }
 
-    // When ctrl or alt is held, use the base `key` name for the notation
-    // (e.g. `<C-s>`, not `<C-S>`).
+    // When ctrl or alt is held, use the base key name for notation.
     if ctrl || alt {
-        let base = if key.is_empty() {
-            key_char.unwrap_or("")
+        let base = if keystroke.key.is_empty() {
+            keystroke.key_char.as_deref().unwrap_or("")
         } else {
-            key
+            &keystroke.key
         };
         if base.len() == 1 {
             let c = base.chars().next().unwrap();
-            let mut prefix = Vec::new();
-            if ctrl {
-                prefix.push("C");
-            }
-            if alt {
-                prefix.push("M");
-            }
-            if shift {
-                prefix.push("S");
-            }
-            if c == '<' {
-                return Some(format!("<{}-lt>", prefix.join("-")));
-            }
-            return Some(format!("<{}-{}>", prefix.join("-"), c));
+            let key = if c == '<' {
+                "<lt>".to_string()
+            } else {
+                format!("<C-{c}>")
+            };
+            return Some(KeyInputView {
+                key,
+                ctrl,
+                alt,
+                shift,
+            });
         }
-        // Multi-character key with modifiers — unlikely but handle it.
-        let mut prefix = Vec::new();
-        if ctrl {
-            prefix.push("C");
-        }
-        if alt {
-            prefix.push("M");
-        }
-        if shift {
-            prefix.push("S");
-        }
-        return Some(format!("<{}-{}>", prefix.join("-"), base));
+        return Some(KeyInputView {
+            key: base.to_string(),
+            ctrl,
+            alt,
+            shift,
+        });
     }
 
     // Printable character with no ctrl/alt — prefer key_char on Wayland/Linux
-    // so that Shift+; produces ":", Shift+a produces "A", etc.
-    let ch = key_char.unwrap_or(key);
+    let ch = keystroke.key_char.as_deref().unwrap_or(&keystroke.key);
 
     if ch.len() == 1 {
         let c = ch.chars().next().unwrap();
-        if c == '<' {
-            return Some("<lt>".to_string());
-        }
-        return Some(c.to_string());
+        let key = if c == '<' {
+            "<lt>".to_string()
+        } else {
+            c.to_string()
+        };
+        return Some(KeyInputView {
+            key,
+            ctrl,
+            alt,
+            shift,
+        });
     }
 
     // Fallback: use the raw key string.
-    Some(key.to_string())
+    Some(KeyInputView {
+        key: keystroke.key.clone(),
+        ctrl,
+        alt,
+        shift,
+    })
 }
 
-pub fn format_key(mods: u32, key: &str) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    if mods & 0x1 != 0 {
-        parts.push("C");
-    }
-    if mods & 0x2 != 0 {
-        parts.push("M");
-    }
-    if mods & 0x4 != 0 {
-        parts.push("S");
-    }
-    let escaped = key.replace('<', "\\<");
-    if parts.is_empty() {
-        escaped
-    } else {
-        format!("<{}-{}>", parts.join("-"), escaped)
-    }
-}
-
-pub fn parse_modifiers(mods: u32) -> Vec<&'static str> {
-    let mut out: Vec<&'static str> = Vec::new();
-    if mods & 0x1 != 0 {
-        out.push("C");
-    }
-    if mods & 0x2 != 0 {
-        out.push("M");
-    }
-    if mods & 0x4 != 0 {
-        out.push("S");
-    }
-    out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_format_lt_escaping() {
-        assert_eq!(format_key(0, "<"), "\\<");
-    }
-
-    #[test]
-    fn test_format_shifted_symbol() {
-        assert_eq!(format_key(0x4, "1"), "<S-1>");
-    }
-
-    #[test]
-    fn test_format_ctrl_w() {
-        assert_eq!(format_key(0x1, "w"), "<C-w>");
-    }
-
-    #[test]
-    fn test_format_ctrl_shift_w() {
-        assert_eq!(format_key(0x1 | 0x4, "w"), "<C-S-w>");
-    }
-
-    #[test]
-    fn test_format_alt_x() {
-        assert_eq!(format_key(0x2, "x"), "<M-x>");
-    }
-
-    #[test]
-    fn test_format_shift_tab() {
-        assert_eq!(format_key(0x4, "tab"), "<S-tab>");
-    }
-
-    #[test]
-    fn test_to_neovim_notation_plain_char() {
-        assert_eq!(
-            keystroke_to_neovim("a", Some("a"), false, false, false),
-            Some("a".to_string())
-        );
-    }
-
-    #[test]
-    fn test_to_neovim_notation_shifted_semicolon_wayland() {
-        // On Wayland, Shift+; gives key=";" key_char=":"
-        assert_eq!(
-            keystroke_to_neovim(";", Some(":"), false, false, true),
-            Some(":".to_string())
-        );
-    }
-
-    #[test]
-    fn test_to_neovim_notation_shifted_a() {
-        // Shift+A gives key="A" key_char="A"
-        assert_eq!(
-            keystroke_to_neovim("A", Some("A"), false, false, true),
-            Some("A".to_string())
-        );
-    }
-
-    #[test]
-    fn test_to_neovim_notation_ctrl_f() {
-        assert_eq!(
-            keystroke_to_neovim("f", Some("f"), true, false, false),
-            Some("<C-f>".to_string())
-        );
-    }
-
-    #[test]
-    fn test_to_neovim_notation_ctrl_shift_f() {
-        assert_eq!(
-            keystroke_to_neovim("f", Some("f"), true, false, true),
-            Some("<C-S-f>".to_string())
-        );
-    }
-
-    #[test]
-    fn test_to_neovim_notation_alt_x() {
-        assert_eq!(
-            keystroke_to_neovim("x", Some("x"), false, true, false),
-            Some("<M-x>".to_string())
-        );
-    }
-
-    #[test]
-    fn test_to_neovim_notation_escape() {
-        assert_eq!(
-            keystroke_to_neovim("escape", None, false, false, false),
-            Some("<Esc>".to_string())
-        );
-    }
-
-    #[test]
-    fn test_to_neovim_notation_lt_key() {
-        assert_eq!(
-            keystroke_to_neovim("<", Some("<"), false, false, false),
-            Some("<lt>".to_string())
-        );
-    }
-
-    #[test]
-    fn test_to_neovim_notation_bare_modifier() {
-        assert_eq!(keystroke_to_neovim("", None, true, false, false), None);
-    }
-
-    #[test]
-    fn test_to_neovim_notation_enter() {
-        assert_eq!(
-            keystroke_to_neovim("enter", None, false, false, false),
-            Some("<CR>".to_string())
-        );
-    }
-
-    #[test]
-    fn test_to_neovim_notation_ctrl_less_than() {
-        // Ctrl+< should produce <C-lt>
-        assert_eq!(
-            keystroke_to_neovim("<", Some("<"), true, false, false),
-            Some("<C-lt>".to_string())
-        );
+impl KeyInputView {
+    pub fn to_core_key(&self) -> meow_core::KeyInput {
+        match self.key.as_str() {
+            "<Esc>" => meow_core::KeyInput::Esc,
+            "<CR>" => meow_core::KeyInput::Enter,
+            "<BS>" => meow_core::KeyInput::Backspace,
+            "<Del>" => meow_core::KeyInput::Delete,
+            "<Tab>" => meow_core::KeyInput::Tab,
+            "<Left>" => meow_core::KeyInput::Left,
+            "<Right>" => meow_core::KeyInput::Right,
+            "<Up>" => meow_core::KeyInput::Up,
+            "<Down>" => meow_core::KeyInput::Down,
+            "<Home>" => meow_core::KeyInput::Home,
+            "<End>" => meow_core::KeyInput::End,
+            "<PageUp>" => meow_core::KeyInput::PageUp,
+            "<PageDown>" => meow_core::KeyInput::PageDown,
+            " " => meow_core::KeyInput::Space,
+            s if s.starts_with("<F") && s.ends_with('>') => {
+                let n: u8 = s[2..s.len() - 1].parse().unwrap_or(1);
+                meow_core::KeyInput::F(n)
+            }
+            s if s.starts_with("<C-") && s.ends_with('>') => {
+                let c = &s[3..s.len() - 1];
+                let ch = c.chars().next().unwrap_or(' ');
+                meow_core::KeyInput::Ctrl(ch)
+            }
+            s if s.len() == 1 => meow_core::KeyInput::Char(s.chars().next().unwrap()),
+            _ => meow_core::KeyInput::Char(' '),
+        }
     }
 }

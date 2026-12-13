@@ -1,6 +1,6 @@
-pub mod process;
-pub mod redraw;
-pub mod rpc;
+pub mod syntax;
+pub mod vim;
+pub mod workspace;
 
-pub use process::{Engine, NvimProcess};
-pub use redraw::RedrawParser;
+pub use vim::VimEngine;
+pub use workspace::{FileEntry, Workspace};

@@ -1,38 +1,72 @@
-#[cfg(feature = "gpui")]
-use gpui::rgb;
-
-#[cfg(feature = "gpui")]
+#[derive(Clone)]
 pub struct Theme {
-    pub background: gpui::Rgba,
-    pub foreground: gpui::Rgba,
-    pub cursor: gpui::Rgba,
-    pub selection: gpui::Rgba,
+    pub background: u32,
+    pub foreground: u32,
+    pub cursor: u32,
+    pub selection: u32,
+    pub sidebar_bg: u32,
+    pub sidebar_fg: u32,
+    pub border: u32,
+    pub active_line: u32,
+    pub gutter_bg: u32,
+    pub gutter_fg: u32,
+    pub gutter_active: u32,
+    pub search_match: u32,
+    pub tab_active: u32,
+    pub tab_inactive: u32,
+    pub status_bg: u32,
+    pub status_fg: u32,
+    pub mode_normal: u32,
+    pub mode_insert: u32,
+    pub mode_visual: u32,
+    pub mode_command: u32,
+    pub mode_replace: u32,
 }
 
-#[cfg(feature = "gpui")]
 impl Theme {
+    /// Tokyo Night dark palette.
     pub fn dark() -> Self {
         Self {
-            // Tokyo Night style high-contrast dark palette.
-            background: rgb(0x1a1b26),
-            foreground: rgb(0xc0caf5),
-            cursor: rgb(0x7aa2f7),
-            selection: rgb(0x33467c),
+            background: 0x1a1b26,
+            foreground: 0xc0caf5,
+            cursor: 0x7aa2f7,
+            selection: 0x33467c,
+            sidebar_bg: 0x16161e,
+            sidebar_fg: 0x9aa5b1,
+            border: 0x292e42,
+            active_line: 0x24283b,
+            gutter_bg: 0x16161e,
+            gutter_fg: 0x565f89,
+            gutter_active: 0xc0caf5,
+            search_match: 0x3d59a1,
+            tab_active: 0x24283b,
+            tab_inactive: 0x16161e,
+            status_bg: 0x16161e,
+            status_fg: 0xc0caf5,
+            mode_normal: 0x7aa2f7,
+            mode_insert: 0x9ece6a,
+            mode_visual: 0xbb9af7,
+            mode_command: 0xe0af68,
+            mode_replace: 0xf7768e,
         }
     }
-}
 
-#[cfg(not(feature = "gpui"))]
-pub struct Theme;
+    pub fn mode_color(&self, mode: meow_core::Mode) -> u32 {
+        match mode {
+            meow_core::Mode::Normal => self.mode_normal,
+            meow_core::Mode::Insert => self.mode_insert,
+            meow_core::Mode::Visual | meow_core::Mode::VisualLine => self.mode_visual,
+            meow_core::Mode::Command | meow_core::Mode::Search { .. } => self.mode_command,
+            meow_core::Mode::Replace => self.mode_replace,
+            meow_core::Mode::FilePicker => self.mode_command,
+        }
+    }
 
-#[cfg(not(feature = "gpui"))]
-impl Theme {
-    pub fn dark() -> Self {
-        Self
+    pub fn as_rgba(&self, color: u32) -> gpui::Rgba {
+        gpui::rgb(color)
     }
 }
 
-#[cfg(feature = "gpui")]
 impl Default for Theme {
     fn default() -> Self {
         Self::dark()

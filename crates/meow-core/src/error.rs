@@ -2,18 +2,15 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum CoreError {
-    #[error("grid operation out of bounds: row={row}, col={col}")]
-    OutOfBounds { row: usize, col: usize },
+    #[error("position out of bounds: line={line}, col={col}")]
+    OutOfBounds { line: usize, col: usize },
 
-    #[error("invalid cell attribute")]
-    InvalidAttribute,
-
-    #[error("engine not initialized")]
-    EngineNotInitialized,
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
 
     #[error("plugin error: {0}")]
     Plugin(String),
 
-    #[error("io error: {0}")]
-    Io(#[from] std::io::Error),
+    #[error("buffer not found: {0}")]
+    BufferNotFound(crate::BufferId),
 }

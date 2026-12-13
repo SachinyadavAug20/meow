@@ -1,34 +1,34 @@
 use anyhow::Result;
 use gpui::{App, AppContext, Application, WindowBounds, WindowOptions, point, px, size};
-use meow_engine::{Engine, NvimProcess};
+use meow_engine::workspace::Workspace;
 use meow_ui::view::EditorView;
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let file_args: Vec<String> = args[1..].to_vec();
 
-    let (engine_handle, receiver, ends) = meow_core::engine_channel();
+    let mut workspace = Workspace::new();
 
-    let mut process =
-        NvimProcess::spawn(&file_args).map_err(|e| anyhow::anyhow!("failed to spawn nvim: {e}"))?;
-
-    let stdin = process
-        .take_stdin()
-        .ok_or_else(|| anyhow::anyhow!("failed to get nvim stdin"))?;
-    let stdout = process
-        .take_stdout()
-        .ok_or_else(|| anyhow::anyhow!("failed to get nvim stdout"))?;
-    let child = process
-        .child
-        .take()
-        .ok_or_else(|| anyhow::anyhow!("failed to get nvim child"))?;
-
-    let _engine = Engine::start(stdin, stdout, child, ends.action_rx, ends.batch_tx)?;
+    // Open file from CLI args, or use current directory as workspace root
+    if let Some(first_file) = file_args.first() {
+        let path = std::path::Path::new(first_file);
+        if path.is_dir() {
+            workspace.root_dir = Some(path.to_path_buf());
+            workspace.build_file_tree();
+        } else if let Some(parent) = path.parent() {
+            workspace.root_dir = Some(parent.to_path_buf());
+            workspace.build_file_tree();
+            workspace.open_file(path);
+        } else {
+            workspace.open_file(path);
+        }
+    } else {
+        // No args: open current directory
+        workspace.root_dir = Some(std::env::current_dir().unwrap_or_default());
+        workspace.build_file_tree();
+    }
 
     Application::new().run(move |cx: &mut App| {
-        let engine_handle = engine_handle.clone();
-        let receiver = receiver;
-
         let open_result = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(gpui::Bounds::new(
@@ -42,7 +42,7 @@ fn main() -> Result<()> {
                 }),
                 ..Default::default()
             },
-            move |_window, cx| cx.new(|cx| EditorView::new(engine_handle, receiver, cx)),
+            move |_window, cx| cx.new(|cx| EditorView::new(workspace, cx)),
         );
 
         if open_result.is_err() {

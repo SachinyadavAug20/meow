@@ -1,0 +1,206 @@
+use meow_core::{Buffer, BufferId, Language};
+use std::path::{Path, PathBuf};
+
+/// A file/directory entry in the workspace file tree.
+#[derive(Debug, Clone)]
+pub struct FileEntry {
+    pub path: PathBuf,
+    pub name: String,
+    pub is_dir: bool,
+    pub open: bool,
+    pub children: Vec<FileEntry>,
+}
+
+impl FileEntry {
+    pub fn new(path: PathBuf) -> Self {
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        let is_dir = path.is_dir();
+        Self {
+            path,
+            name,
+            is_dir,
+            open: false,
+            children: Vec::new(),
+        }
+    }
+}
+
+/// Multi-buffer workspace manager.
+///
+/// Holds all open buffers, the active buffer index, the file tree,
+/// and editor-wide state like sidebar visibility and status messages.
+pub struct Workspace {
+    pub root_dir: Option<PathBuf>,
+    pub buffers: Vec<Buffer>,
+    pub active_buffer: usize,
+    pub file_tree: Vec<FileEntry>,
+    pub sidebar_open: bool,
+    pub show_relative_numbers: bool,
+    pub scroll_top: usize,
+    pub scroll_left: usize,
+    pub status_message: Option<String>,
+    pub highlighter: crate::syntax::Highlighter,
+}
+
+impl Workspace {
+    pub fn new() -> Self {
+        Self {
+            root_dir: None,
+            buffers: Vec::new(),
+            active_buffer: 0,
+            file_tree: Vec::new(),
+            sidebar_open: true,
+            show_relative_numbers: true,
+            scroll_top: 0,
+            scroll_left: 0,
+            status_message: Some("Welcome to meow".to_string()),
+            highlighter: crate::syntax::Highlighter::new(),
+        }
+    }
+
+    pub fn active_buffer_id(&self) -> Option<BufferId> {
+        self.buffers.get(self.active_buffer).map(|b| b.id)
+    }
+
+    pub fn active_buffer_mut(&mut self) -> Option<&mut Buffer> {
+        self.buffers.get_mut(self.active_buffer)
+    }
+
+    pub fn active_buffer(&self) -> Option<&Buffer> {
+        self.buffers.get(self.active_buffer)
+    }
+
+    /// Open a file in a new buffer tab (or switch to it if already open).
+    pub fn open_file(&mut self, path: &Path) {
+        // Check if already open
+        if let Some(idx) = self
+            .buffers
+            .iter()
+            .position(|b| b.path.as_deref() == Some(path))
+        {
+            self.active_buffer = idx;
+            return;
+        }
+
+        match Buffer::from_file(path) {
+            Ok(buffer) => {
+                self.active_buffer = self.buffers.len();
+                self.buffers.push(buffer);
+            }
+            Err(e) => {
+                self.status_message = Some(format!("Failed to open {}: {e}", path.display()));
+            }
+        }
+    }
+
+    /// Close the current buffer tab.
+    pub fn close_active_buffer(&mut self) {
+        if self.buffers.is_empty() {
+            return;
+        }
+        self.buffers.remove(self.active_buffer);
+        if self.active_buffer >= self.buffers.len() {
+            self.active_buffer = self.buffers.len().saturating_sub(1);
+        }
+        if self.buffers.is_empty() {
+            self.buffers.push(Buffer::empty());
+        }
+    }
+
+    pub fn next_buffer(&mut self) {
+        if self.buffers.is_empty() {
+            return;
+        }
+        self.active_buffer = (self.active_buffer + 1) % self.buffers.len();
+    }
+
+    pub fn prev_buffer(&mut self) {
+        if self.buffers.is_empty() {
+            return;
+        }
+        self.active_buffer = self.active_buffer.saturating_sub(1);
+        if self.active_buffer >= self.buffers.len() {
+            self.active_buffer = 0;
+        }
+    }
+
+    pub fn toggle_sidebar(&mut self) {
+        self.sidebar_open = !self.sidebar_open;
+    }
+
+    pub fn toggle_relative_numbers(&mut self) {
+        self.show_relative_numbers = !self.show_relative_numbers;
+    }
+
+    pub fn set_status(&mut self, msg: impl Into<String>) {
+        self.status_message = Some(msg.into());
+    }
+
+    /// Build the file tree from the root directory.
+    pub fn build_file_tree(&mut self) {
+        let root = match &self.root_dir {
+            Some(r) => r.clone(),
+            None => return,
+        };
+        self.file_tree = Self::scan_dir(&root);
+    }
+
+    fn scan_dir(dir: &Path) -> Vec<FileEntry> {
+        let mut entries: Vec<FileEntry> = Vec::new();
+        let Ok(read_dir) = std::fs::read_dir(dir) else {
+            return entries;
+        };
+
+        let mut items: Vec<_> = read_dir
+            .filter_map(|e| e.ok())
+            .filter(|e| {
+                let name = e.file_name();
+                let name_str = name.to_string_lossy();
+                // Skip common ignore patterns
+                !matches!(
+                    name_str.as_ref(),
+                    ".git" | "target" | "node_modules" | ".DS_Store"
+                )
+            })
+            .collect();
+
+        items.sort_by(|a, b| {
+            let a_is_dir = a.file_type().is_ok_and(|ft| ft.is_dir());
+            let b_is_dir = b.file_type().is_ok_and(|ft| ft.is_dir());
+            match (a_is_dir, b_is_dir) {
+                (true, false) => std::cmp::Ordering::Less,
+                (false, true) => std::cmp::Ordering::Greater,
+                _ => a.file_name().cmp(&b.file_name()),
+            }
+        });
+
+        for item in items {
+            let path = item.path();
+            let mut entry = FileEntry::new(path.clone());
+            if entry.is_dir {
+                entry.children = Self::scan_dir(&path);
+            }
+            entries.push(entry);
+        }
+        entries
+    }
+
+    /// Get highlight spans for a line in the active buffer.
+    pub fn highlight_line(&self, line: &str) -> Vec<meow_core::HighlightSpan> {
+        let lang = self
+            .active_buffer()
+            .map(|b| b.language)
+            .unwrap_or(Language::PlainText);
+        self.highlighter.highlight_line(lang, line)
+    }
+}
+
+impl Default for Workspace {
+    fn default() -> Self {
+        Self::new()
+    }
+}

@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 thiserror = { workspace = true }
-async-channel = "1"
+ropey = { workspace = true }
 
 [lib]
 path = "src/lib.rs"
