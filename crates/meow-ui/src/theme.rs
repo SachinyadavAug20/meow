@@ -37,17 +37,3 @@ impl Default for Theme {
         Self::dark()
     }
 }
-
-pub struct HighlightMap;
-
-impl HighlightMap {
-    #[cfg(feature = "gpui")]
-    pub fn attr_to_color(_attr: u32) -> gpui::Rgba {
-        rgb(0xd4d4d4)
-    }
-
-    #[cfg(not(feature = "gpui"))]
-    pub fn attr_to_color(_attr: u32) -> u32 {
-        0xd4d4d4
-    }
-}

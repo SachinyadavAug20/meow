@@ -1,3 +1,5 @@
+use crate::grid::Cell;
+
 #[derive(Debug, Clone)]
 pub enum GridEvent {
     GridResize {
@@ -16,8 +18,8 @@ pub enum GridEvent {
         bot: u32,
         left: u32,
         right: u32,
-        rows: u32,
-        cols: u32,
+        rows: i32,
+        cols: i32,
     },
     GridClear {
         grid: u32,
@@ -31,11 +33,24 @@ pub enum GridEvent {
         id: u32,
         fg: Option<u32>,
         bg: Option<u32>,
+        special: Option<u32>,
         bold: bool,
         italic: bool,
         underline: bool,
+        undercurl: bool,
+        reverse: bool,
+    },
+    DefaultColorsSet {
+        fg: u32,
+        bg: u32,
+        sp: u32,
+    },
+    ModeChange {
+        mode: String,
+        mode_idx: u32,
     },
     Flush,
+    Shutdown,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -61,4 +76,15 @@ impl RedrawBatch {
     }
 }
 
-use crate::grid::Cell;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct DefaultColors {
+    pub fg: u32,
+    pub bg: u32,
+    pub sp: u32,
+}
+
+impl DefaultColors {
+    pub fn new(fg: u32, bg: u32, sp: u32) -> Self {
+        Self { fg, bg, sp }
+    }
+}

@@ -1,33 +1,31 @@
-use std::io::BufReader;
-use std::process::{Child, ChildStdin, ChildStdout, Command};
+use meow_core::{EditorAction, GridEvent, RedrawBatch};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 pub struct NvimProcess {
-    child: Option<Child>,
-    stdin: Option<ChildStdin>,
-    stdout_reader: Option<BufReader<ChildStdout>>,
+    pub child: Option<Child>,
+    pub stdin: Option<ChildStdin>,
+    pub stdout: Option<ChildStdout>,
 }
 
 impl NvimProcess {
-    pub fn spawn(embed_args: &[&str]) -> Result<Self, std::io::Error> {
+    pub fn spawn(file_args: &[String]) -> Result<Self, std::io::Error> {
         let mut cmd = Command::new("nvim");
         cmd.arg("--embed");
-        cmd.arg("--headless");
-        for arg in embed_args {
+        for arg in file_args {
             cmd.arg(arg);
         }
-        cmd.stdin(std::process::Stdio::piped());
-        cmd.stdout(std::process::Stdio::piped());
-        cmd.stderr(std::process::Stdio::piped());
+        cmd.stdin(Stdio::piped());
+        cmd.stdout(Stdio::piped());
+        cmd.stderr(Stdio::inherit());
 
         let mut child = cmd.spawn()?;
         let stdin = child.stdin.take();
         let stdout = child.stdout.take();
-        let stdout_reader = stdout.map(BufReader::new);
 
         Ok(Self {
             child: Some(child),
             stdin,
-            stdout_reader,
+            stdout,
         })
     }
 
@@ -35,36 +33,16 @@ impl NvimProcess {
         self.stdin.as_ref()
     }
 
-    pub fn stdin_mut(&mut self) -> Option<&mut ChildStdin> {
-        self.stdin.as_mut()
-    }
-
     pub fn take_stdin(&mut self) -> Option<ChildStdin> {
         self.stdin.take()
     }
 
-    pub fn take_stdout_reader(&mut self) -> Option<BufReader<ChildStdout>> {
-        self.stdout_reader.take()
-    }
-
     pub fn take_stdout(&mut self) -> Option<ChildStdout> {
-        self.stdout_reader.take().map(|r| r.into_inner())
-    }
-
-    pub fn stdout_reader_mut(&mut self) -> Option<&mut BufReader<ChildStdout>> {
-        self.stdout_reader.as_mut()
+        self.stdout.take()
     }
 
     pub fn id(&self) -> Option<u32> {
         self.child.as_ref().map(|c| c.id())
-    }
-
-    pub fn kill(mut self) -> Result<(), std::io::Error> {
-        if let Some(mut child) = self.child.take() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
-        Ok(())
     }
 }
 
@@ -72,10 +50,127 @@ impl Drop for NvimProcess {
     fn drop(&mut self) {
         if let Some(mut child) = self.child.take() {
             let _ = child.kill();
+            let _ = child.wait();
         }
     }
 }
 
-pub fn nvim_args() -> Vec<&'static str> {
-    vec!["--embed", "--headless", "-c", "set ext_linegrid=true"]
+pub struct Engine {
+    child: Option<Child>,
+    _writer: Option<std::thread::JoinHandle<()>>,
+    _reader: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Engine {
+    pub fn start(
+        stdin: ChildStdin,
+        stdout: ChildStdout,
+        child: Child,
+        action_rx: std::sync::mpsc::Receiver<meow_core::EditorAction>,
+        batch_tx: std::sync::mpsc::Sender<RedrawBatch>,
+    ) -> Result<Self, std::io::Error> {
+        let writer = std::thread::spawn(move || {
+            writer_loop(stdin, action_rx);
+        });
+        let reader = std::thread::spawn(move || {
+            reader_loop(stdout, batch_tx);
+        });
+        Ok(Self {
+            child: Some(child),
+            _writer: Some(writer),
+            _reader: Some(reader),
+        })
+    }
+}
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+#[allow(unused_assignments)]
+fn writer_loop(mut stdin: ChildStdin, action_rx: std::sync::mpsc::Receiver<EditorAction>) {
+    let mut msgid: u64 = 0;
+    for action in action_rx {
+        match action {
+            EditorAction::Attach { cols, rows } => {
+                let args = vec![
+                    rmpv::Value::Integer((cols as i64).into()),
+                    rmpv::Value::Integer((rows as i64).into()),
+                    rmpv::Value::Map(vec![(
+                        rmpv::Value::String("ext_linegrid".into()),
+                        rmpv::Value::Boolean(true),
+                    )]),
+                ];
+                let _ = crate::rpc::write_request(&mut stdin, msgid, "nvim_ui_attach", &args);
+                msgid += 1;
+            }
+            EditorAction::KeyInput(key) => {
+                let args = vec![rmpv::Value::String(key.into())];
+                let _ = crate::rpc::write_request(&mut stdin, msgid, "nvim_input", &args);
+                msgid += 1;
+            }
+            EditorAction::Resize { cols, rows } => {
+                let args = vec![
+                    rmpv::Value::Integer((cols as i64).into()),
+                    rmpv::Value::Integer((rows as i64).into()),
+                ];
+                let _ = crate::rpc::write_request(&mut stdin, msgid, "nvim_ui_try_resize", &args);
+                msgid += 1;
+            }
+            EditorAction::OpenFile(path) => {
+                let args = vec![rmpv::Value::String(
+                    format!("edit {}", path.display()).into(),
+                )];
+                let _ = crate::rpc::write_request(&mut stdin, msgid, "nvim_command", &args);
+                msgid += 1;
+            }
+            EditorAction::Quit => {
+                let args = vec![rmpv::Value::String("qa!".into())];
+                let _ = crate::rpc::write_request(&mut stdin, msgid, "nvim_command", &args);
+                msgid += 1;
+                break;
+            }
+        }
+    }
+}
+
+fn reader_loop(stdout: ChildStdout, batch_tx: std::sync::mpsc::Sender<meow_core::RedrawBatch>) {
+    let mut reader = crate::rpc::RedrawReader::new(stdout);
+    let mut parser = crate::redraw::RedrawParser::new();
+    let mut pending: Vec<GridEvent> = Vec::new();
+
+    while let Some(value) = reader.read_message() {
+        match crate::rpc::parse_notification(&value) {
+            Some((method, params)) => {
+                if method == "redraw" {
+                    let events = parser.parse_redraw_batch(params);
+                    for event in events {
+                        if matches!(event, GridEvent::Flush) {
+                            pending.push(event);
+                            let batch = RedrawBatch {
+                                events: std::mem::take(&mut pending),
+                            };
+                            if batch_tx.send(batch).is_err() {
+                                return;
+                            }
+                        } else {
+                            pending.push(event);
+                        }
+                    }
+                } else if let Some(event) = parser.parse_notification(method, params) {
+                    pending.push(event);
+                }
+            }
+            None => continue,
+        }
+    }
+
+    let _ = batch_tx.send(RedrawBatch {
+        events: vec![GridEvent::Shutdown],
+    });
 }

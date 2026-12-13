@@ -1,33 +1,19 @@
-use meow_core::{CoreError, EditorEngine};
-use std::sync::Arc;
-use tokio::sync::Mutex as AsyncMutex;
+use meow_core::{EngineHandle, EngineReceiver};
 
-type EngineArc = Arc<AsyncMutex<Box<dyn EditorEngine<Error = CoreError>>>>;
-
-#[cfg(feature = "gpui")]
 pub struct EditorApp {
-    engine: Option<EngineArc>,
+    pub engine: EngineHandle,
+    pub receiver: EngineReceiver,
 }
 
-#[cfg(feature = "gpui")]
 impl EditorApp {
-    pub fn new(engine: Box<dyn EditorEngine<Error = CoreError>>) -> Self {
-        Self {
-            engine: Some(Arc::new(AsyncMutex::new(engine))),
-        }
-    }
-
-    pub fn engine(&self) -> Option<&EngineArc> {
-        self.engine.as_ref()
+    pub fn new(engine: EngineHandle, receiver: EngineReceiver) -> Self {
+        Self { engine, receiver }
     }
 }
 
-#[cfg(not(feature = "gpui"))]
-pub struct EditorApp;
-
-#[cfg(not(feature = "gpui"))]
-impl EditorApp {
-    pub fn new() -> Self {
-        Self
+impl Default for EditorApp {
+    fn default() -> Self {
+        let (engine, receiver, _ends) = meow_core::engine_channel();
+        Self { engine, receiver }
     }
 }

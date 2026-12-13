@@ -6,7 +6,6 @@ edition = "2024"
 [dependencies]
 meow-core = { path = "../meow-core" }
 gpui = { workspace = true, optional = true }
-tokio = { workspace = true }
 
 [features]
 default = ["gpui"]

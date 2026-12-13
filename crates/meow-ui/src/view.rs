@@ -1,45 +1,55 @@
-use gpui::{ParentElement, Render, Styled, Window};
-use meow_core::{CoreError, EditorEngine, GridEvent, RedrawBatch};
-use std::sync::Arc;
-use tokio::sync::Mutex as AsyncMutex;
+use crate::keymap::to_neovim_notation;
+use crate::renderer::grid_element;
+use gpui::{
+    App, FocusHandle, Focusable, InteractiveElement, KeyDownEvent, ParentElement, ScrollWheelEvent,
+    Window,
+};
+use gpui::{Context, Render, Styled};
+use meow_core::{EngineHandle, EngineReceiver, GridBuffer, GridEvent, RedrawBatch};
 
-type EngineArc = Arc<AsyncMutex<Box<dyn EditorEngine<Error = CoreError>>>>;
-
-#[cfg(feature = "gpui")]
 pub struct EditorView {
-    engine: Option<EngineArc>,
-    grid: meow_core::GridBuffer,
-    theme: crate::theme::Theme,
-    renderer: crate::renderer::Renderer,
-    rows: u32,
-    cols: u32,
+    engine: Option<EngineHandle>,
+    receiver: Option<EngineReceiver>,
+    grid: GridBuffer,
+    focus_handle: FocusHandle,
     attached: bool,
+    cols: u32,
+    rows: u32,
 }
 
-#[cfg(feature = "gpui")]
+impl Focusable for EditorView {
+    fn focus_handle(&self, _cx: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
 impl EditorView {
-    pub fn new(_window: &mut Window, _cx: &mut gpui::Context<Self>, engine: EngineArc) -> Self {
+    pub fn new(engine: EngineHandle, receiver: EngineReceiver, cx: &mut Context<Self>) -> Self {
+        let focus_handle = cx.focus_handle();
+        cx.activate(true);
+
         Self {
             engine: Some(engine),
-            grid: meow_core::GridBuffer::default(),
-            theme: crate::theme::Theme::dark(),
-            renderer: crate::renderer::Renderer::new(),
-            rows: 24,
-            cols: 80,
+            receiver: Some(receiver),
+            grid: GridBuffer::default(),
+            focus_handle,
             attached: false,
+            cols: 80,
+            rows: 24,
         }
     }
 
-    pub fn apply_batch(&mut self, batch: RedrawBatch) {
+    fn apply_batch(&mut self, batch: RedrawBatch, cx: &mut Context<Self>) {
         for event in batch.events {
             match event {
                 GridEvent::GridResize { cols, rows } => {
                     self.cols = cols;
                     self.rows = rows;
                     self.grid.resize(rows as usize, cols as usize);
+                    self.attached = true;
                 }
                 GridEvent::GridClear { .. } => {
-                    self.grid.resize(self.grid.rows(), self.grid.cols());
+                    self.grid.clear();
                 }
                 GridEvent::GridLine {
                     row,
@@ -52,86 +62,101 @@ impl EditorView {
                         let _ = self.grid.set(row, col, cell);
                     }
                 }
+                GridEvent::GridScroll {
+                    top,
+                    bot,
+                    left,
+                    right,
+                    rows,
+                    ..
+                } => {
+                    self.grid.scroll(
+                        top as usize,
+                        bot as usize,
+                        left as usize,
+                        right as usize,
+                        rows,
+                    );
+                }
                 GridEvent::GridCursorGoto { row, col, .. } => {
                     let _ = self.grid.set_cursor(row as usize, col as usize);
                 }
-                GridEvent::Flush => {}
+                GridEvent::DefaultColorsSet { fg, bg, sp } => {
+                    self.grid.set_default_colors(fg, bg, sp);
+                }
+                GridEvent::ModeChange { mode, .. } => {
+                    let shape = match mode.as_str() {
+                        "insert" | "cmdline_normal" => meow_core::CursorShape::Vertical,
+                        "replace" => meow_core::CursorShape::Horizontal,
+                        "normal" | "visual" => meow_core::CursorShape::Block,
+                        _ => meow_core::CursorShape::Block,
+                    };
+                    self.grid.set_cursor_shape(shape);
+                }
+                GridEvent::Flush => {
+                    cx.notify();
+                }
+                GridEvent::Shutdown => {
+                    cx.quit();
+                }
                 _ => {}
             }
         }
     }
-}
 
-#[cfg(feature = "gpui")]
-impl Render for EditorView {
-    fn render(
+    fn handle_key_down(
         &mut self,
+        event: &KeyDownEvent,
         _window: &mut Window,
-        cx: &mut gpui::Context<Self>,
-    ) -> impl gpui::IntoElement {
-        // Attach nvim on first render
-        if !self.attached {
-            self.attached = true;
-            if let Some(engine) = self.engine.as_ref().map(|e| e.clone()) {
-                cx.spawn(async move |_this, _cx| {
-                    let mut engine = engine.lock().await;
-                    let _ = engine.attach(80, 24).await;
-                })
-                .detach();
-            }
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(key_str) = to_neovim_notation(event)
+            && let Some(engine) = &self.engine
+        {
+            let _ = engine.input(&key_str);
         }
+        cx.notify();
+    }
 
-        // Drain all pending redraw batches from engine (non-blocking)
-        let mut updated = false;
-        if let Some(engine_arc) = self.engine.as_ref().map(|e| e.clone()) {
-            let lock_result = engine_arc.try_lock();
-            if let Ok(mut engine) = lock_result {
-                while let Some(batch) = engine.try_next_batch() {
-                    self.apply_batch(batch);
-                    updated = true;
-                }
-            }
-        }
-        if updated {
-            cx.notify();
-        }
-
-        // Build grid text
-        let mut text = String::with_capacity(self.grid.rows() * self.grid.cols());
-        for r in 0..self.grid.rows() {
-            for c in 0..self.grid.cols() {
-                let cell = self
-                    .grid
-                    .get(r, c)
-                    .unwrap_or_else(|_| meow_core::Cell::blank());
-                text.push(cell.char);
-            }
-            text.push('\n');
-        }
-
-        let cursor = self.grid.cursor();
-        let _status = format!(
-            "Cursor: ({}, {}) | {}x{}",
-            cursor.row, cursor.col, self.cols, self.rows
-        );
-
-        let _ = &self.theme;
-        let _ = &self.renderer;
-
-        gpui::div()
-            .bg(self.theme.background)
-            .text_color(self.theme.foreground)
-            .text_size(self.renderer.font_size_px())
-            .child(text)
+    fn handle_scroll_wheel(
+        &mut self,
+        _event: &ScrollWheelEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.notify();
     }
 }
 
-#[cfg(not(feature = "gpui"))]
-pub struct EditorView;
+impl Render for EditorView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        // Send Attach on first render
+        if !self.attached {
+            if let Some(engine) = &self.engine {
+                let _ = engine.attach(self.cols, self.rows);
+            }
+            self.attached = true;
+        }
 
-#[cfg(not(feature = "gpui"))]
-impl EditorView {
-    pub fn new() -> Self {
-        Self
+        // Drain pending redraw batches
+        let batches: Vec<RedrawBatch> = if let Some(receiver) = &mut self.receiver {
+            let mut v = Vec::new();
+            while let Some(batch) = receiver.try_recv() {
+                v.push(batch);
+            }
+            v
+        } else {
+            Vec::new()
+        };
+        for batch in batches {
+            self.apply_batch(batch, cx);
+        }
+
+        gpui::div()
+            .size_full()
+            .track_focus(&self.focus_handle)
+            .on_key_down(cx.listener(Self::handle_key_down))
+            .on_scroll_wheel(cx.listener(Self::handle_scroll_wheel))
+            .child(grid_element(&self.grid))
     }
 }

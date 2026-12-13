@@ -12,7 +12,6 @@ gpui = { workspace = true }
 meow-core = { path = "../meow-core" }
 meow-engine = { path = "../meow-engine" }
 meow-ui = { path = "../meow-ui" }
-tokio = { workspace = true }
 anyhow = { workspace = true }
 
 [features]
