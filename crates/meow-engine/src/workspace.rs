@@ -53,11 +53,11 @@ impl Workspace {
             buffers: Vec::new(),
             active_buffer: 0,
             file_tree: Vec::new(),
-            sidebar_open: true,
+            sidebar_open: false,
             show_relative_numbers: true,
             scroll_top: 0,
             scroll_left: 0,
-            status_message: Some("Welcome to meow".to_string()),
+            status_message: None,
             highlighter: crate::syntax::Highlighter::new(),
         }
     }
@@ -134,6 +134,10 @@ impl Workspace {
 
     pub fn toggle_relative_numbers(&mut self) {
         self.show_relative_numbers = !self.show_relative_numbers;
+    }
+
+    pub fn set_relative_numbers(&mut self, enabled: bool) {
+        self.show_relative_numbers = enabled;
     }
 
     pub fn set_status(&mut self, msg: impl Into<String>) {

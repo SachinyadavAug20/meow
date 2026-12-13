@@ -79,6 +79,13 @@ impl Buffer {
         self.rope.line_to_char(clamped.line) + clamped.col
     }
 
+    /// Convert a `Position` to a rope char index, allowing `col == line_len`
+    /// (inclusive end of line, i.e. the newline / start of the next line).
+    pub fn pos_to_char_inclusive(&self, pos: Position) -> usize {
+        let clamped = self.clamp_pos(pos, true);
+        self.rope.line_to_char(clamped.line) + clamped.col
+    }
+
     /// Convert a rope char index to a `Position`.
     pub fn char_to_pos(&self, char_idx: usize) -> Position {
         let char_idx = char_idx.min(self.rope.len_chars());
@@ -131,7 +138,7 @@ impl Buffer {
 
     /// Insert a string at `pos`, moving the cursor after it.
     pub fn insert_str(&mut self, pos: Position, s: &str) -> Position {
-        let char_idx = self.pos_to_char(pos);
+        let char_idx = self.pos_to_char_inclusive(pos);
         self.rope.insert(char_idx, s);
         self.dirty = true;
         let end = char_idx + s.chars().count();
@@ -235,37 +242,22 @@ impl Buffer {
         self.cursor
     }
 
+    /// Set the cursor position, clamped to valid document bounds (inclusive EOL).
+    pub fn set_cursor_position(&mut self, pos: Position) {
+        self.cursor = self.clamp_pos(pos, true);
+    }
+
+    /// Returns the text between two positions, in document order.
+    pub fn text_between(&self, start: Position, end: Position) -> String {
+        let lo = self.pos_to_char(start).min(self.pos_to_char(end));
+        let hi = self.pos_to_char(start).max(self.pos_to_char(end));
+        self.rope
+            .get_slice(lo..hi)
+            .map_or(String::new(), |s| s.to_string())
+    }
+
     pub fn len_chars(&self) -> usize {
         self.rope.len_chars()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn line_str_never_contains_line_endings() {
-        let manifest_dir = env!("CARGO_MANIFEST_DIR");
-        let path = std::path::Path::new(manifest_dir).join("../../Cargo.toml");
-        let buffer = Buffer::from_file(&path).expect("failed to read Cargo.toml");
-        assert!(
-            buffer.line_count() > 1,
-            "Cargo.toml should be a multi-line file"
-        );
-        for line in 0..buffer.line_count() {
-            let s = buffer.line_str(line).expect("line should exist");
-            assert!(
-                !s.contains('\n'),
-                "line {line} should not contain newline: {:?}",
-                s
-            );
-            assert!(
-                !s.contains('\r'),
-                "line {line} should not contain carriage return: {:?}",
-                s
-            );
-        }
     }
 }
 

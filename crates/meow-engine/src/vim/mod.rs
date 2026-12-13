@@ -1,5 +1,8 @@
 use meow_core::{EditorCommand, KeyInput, Mode};
 
+#[cfg(test)]
+use meow_core::MoveDirection;
+
 pub mod command;
 pub mod file_picker;
 pub mod insert;
@@ -115,5 +118,36 @@ impl VimEngine {
     /// Get the current mode label for the status bar.
     pub fn mode_label(&self) -> &'static str {
         self.mode.label()
+    }
+
+    /// Get a short display of any pending multi-key sequence (e.g. `d`, `g`,
+    /// `<Space>`), for the status bar.
+    pub fn pending_display(&self) -> Option<String> {
+        let count = self.count.map(|c| c.to_string()).unwrap_or_default();
+        let key = match self.pending {
+            PendingKey::None => return None,
+            PendingKey::G => "g",
+            PendingKey::Find {
+                forward: true,
+                till: false,
+            } => "f",
+            PendingKey::Find {
+                forward: false,
+                till: false,
+            } => "F",
+            PendingKey::Find {
+                forward: true,
+                till: true,
+            } => "t",
+            PendingKey::Find {
+                forward: false,
+                till: true,
+            } => "T",
+            PendingKey::ReplaceChar => "r",
+            PendingKey::TextObject { inner: true } => "i",
+            PendingKey::TextObject { inner: false } => "a",
+            PendingKey::Leader => "<Space>",
+        };
+        Some(format!("{count}{key}"))
     }
 }

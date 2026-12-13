@@ -45,7 +45,6 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
             return Some(Vec::new());
         }
         PendingKey::Leader => {
-            engine.pending = PendingKey::None;
             return None; // handled by leader module
         }
         PendingKey::None => {}

@@ -9,6 +9,7 @@ impl VimEngine {
         match key {
             KeyInput::Esc | KeyInput::Ctrl('[') => {
                 cmds.push(EditorCommand::SetMode(Mode::Normal));
+                self.mode = Mode::Normal;
             }
             KeyInput::Char('o') => {
                 // Swap anchor/head - simplified
@@ -16,13 +17,16 @@ impl VimEngine {
             KeyInput::Char('d') | KeyInput::Char('x') => {
                 cmds.push(EditorCommand::DeleteSelection);
                 cmds.push(EditorCommand::SetMode(Mode::Normal));
+                self.mode = Mode::Normal;
             }
             KeyInput::Char('c') => {
                 cmds.push(EditorCommand::DeleteSelection);
                 cmds.push(EditorCommand::SetMode(Mode::Insert));
+                self.mode = Mode::Insert;
             }
             KeyInput::Char('y') => {
                 cmds.push(EditorCommand::SetMode(Mode::Normal));
+                self.mode = Mode::Normal;
             }
             KeyInput::Char('>') => {
                 cmds.push(EditorCommand::SetMode(Mode::Normal));

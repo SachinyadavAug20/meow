@@ -44,35 +44,41 @@ impl VimEngine {
             KeyInput::Char('i') => {
                 self.operator = None;
                 self.count = None;
+                self.mode = Mode::Insert;
                 cmds.push(EditorCommand::SetMode(Mode::Insert));
             }
             KeyInput::Char('a') => {
                 self.operator = None;
                 self.count = None;
+                self.mode = Mode::Insert;
                 cmds.push(EditorCommand::SetMode(Mode::Insert));
                 cmds.push(EditorCommand::MoveCursor(MoveDirection::Right, 1));
             }
             KeyInput::Char('I') => {
                 self.operator = None;
                 self.count = None;
+                self.mode = Mode::Insert;
                 cmds.push(EditorCommand::SetMode(Mode::Insert));
                 cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
             }
             KeyInput::Char('A') => {
                 self.operator = None;
                 self.count = None;
+                self.mode = Mode::Insert;
                 cmds.push(EditorCommand::SetMode(Mode::Insert));
                 cmds.push(EditorCommand::MoveCursor(MoveDirection::LineEnd, 1));
             }
             KeyInput::Char('o') => {
                 self.operator = None;
                 self.count = None;
+                self.mode = Mode::Insert;
                 cmds.push(EditorCommand::InsertNewline);
                 cmds.push(EditorCommand::SetMode(Mode::Insert));
             }
             KeyInput::Char('O') => {
                 self.operator = None;
                 self.count = None;
+                self.mode = Mode::Insert;
                 cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
                 cmds.push(EditorCommand::InsertNewline);
                 cmds.push(EditorCommand::SetMode(Mode::Insert));
@@ -80,26 +86,31 @@ impl VimEngine {
             KeyInput::Char('v') => {
                 self.operator = None;
                 self.count = None;
+                self.mode = Mode::Visual;
                 cmds.push(EditorCommand::SetMode(Mode::Visual));
             }
             KeyInput::Char('V') => {
                 self.operator = None;
                 self.count = None;
+                self.mode = Mode::VisualLine;
                 cmds.push(EditorCommand::SetMode(Mode::VisualLine));
             }
             KeyInput::Char(':') => {
                 self.operator = None;
                 self.count = None;
+                self.mode = Mode::Command;
                 cmds.push(EditorCommand::SetMode(Mode::Command));
             }
             KeyInput::Char('/') => {
                 self.operator = None;
                 self.count = None;
+                self.mode = Mode::Search { forward: true };
                 cmds.push(EditorCommand::SetMode(Mode::Search { forward: true }));
             }
             KeyInput::Char('?') => {
                 self.operator = None;
                 self.count = None;
+                self.mode = Mode::Search { forward: false };
                 cmds.push(EditorCommand::SetMode(Mode::Search { forward: false }));
             }
             KeyInput::Char('n') => {

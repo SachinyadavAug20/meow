@@ -1,10 +1,17 @@
-use gpui::px;
-use gpui::{Bounds, Pixels, Window};
+use gpui::{Bounds, Font, IntoElement, Pixels, Styled, Window, px};
 
-use meow_core::{Mode, Position, Selection};
+use meow_core::{HighlightSpan, Mode, Position, Selection};
 
-use crate::canvas_painting::{FONT_SIZE, LINE_NUMBER_WIDTH, paint_quad, paint_row_owned};
+use crate::canvas_painting::{
+    LINE_NUMBER_WIDTH, measure_cell_metrics, paint_cursor, paint_line_number, paint_quad,
+    paint_row_owned,
+};
 use crate::theme::Theme;
+
+/// Top padding so the first line isn't jammed against the tab bar.
+const TOP_PAD: f32 = 8.0;
+/// Left padding before column 0 so text never touches the gutter edge.
+const LEFT_PAD: f32 = 10.0;
 
 /// `EditorCanvas` paints the text area: gutter, active line, selection,
 /// syntax runs, and cursor.
@@ -36,6 +43,7 @@ impl EditorCanvas {
         cursor_visible: bool,
         line_count: usize,
         scroll_left: usize,
+        show_relative: bool,
     ) {
         let origin_x = bounds.origin.x.to_f64() as f32;
         let origin_y = bounds.origin.y.to_f64() as f32;
@@ -43,47 +51,65 @@ impl EditorCanvas {
         let h = bounds.size.height.to_f64() as f32;
         let theme = &self.theme;
 
+        let gutter_x = origin_x;
+        let gutter_w = LINE_NUMBER_WIDTH;
+        let code_x = origin_x + gutter_w + LEFT_PAD;
+
+        // Background.
         paint_quad(window, bounds, theme.background);
 
+        // Gutter background.
         paint_quad(
             window,
             Bounds::new(
-                gpui::point(px(origin_x), px(origin_y)),
-                gpui::size(px(LINE_NUMBER_WIDTH), px(h)),
+                gpui::point(px(gutter_x), px(origin_y)),
+                gpui::size(px(gutter_w), px(h)),
             ),
             theme.gutter_bg,
         );
 
-        let active_y = origin_y + (cursor_pos.line as f32 - scroll_top as f32) * cell_h;
+        // Gutter / code separator.
+        paint_quad(
+            window,
+            Bounds::new(
+                gpui::point(px(gutter_x + gutter_w), px(origin_y)),
+                gpui::size(px(1.0), px(h)),
+            ),
+            theme.border,
+        );
+
+        // Active line highlight.
+        let active_y = origin_y + TOP_PAD + (cursor_pos.line as f32 - scroll_top as f32) * cell_h;
         if active_y >= origin_y && active_y < origin_y + h {
             paint_quad(
                 window,
                 Bounds::new(
-                    gpui::point(px(origin_x + LINE_NUMBER_WIDTH), px(active_y)),
-                    gpui::size(px(w - LINE_NUMBER_WIDTH), px(cell_h)),
+                    gpui::point(px(code_x), px(active_y)),
+                    gpui::size(px(w - gutter_w - LEFT_PAD), px(cell_h)),
                 ),
                 theme.active_line,
             );
         }
 
+        // Selection highlight.
         if !selection.is_empty() {
             let sel = selection;
             let start = sel.start();
             let end = sel.end();
             for row in start.line..=end.line {
-                let row_y = origin_y + (row as f32 - scroll_top as f32) * cell_h;
+                let row_y = origin_y + TOP_PAD + (row as f32 - scroll_top as f32) * cell_h;
                 if row_y < origin_y || row_y >= origin_y + h {
                     continue;
                 }
                 let x_start = if row == start.line {
-                    origin_x + LINE_NUMBER_WIDTH + start.col as f32 * cell_w
+                    code_x + start.col as f32 * cell_w
                 } else {
-                    origin_x + LINE_NUMBER_WIDTH
+                    code_x
                 };
                 let x_end = if row == end.line {
-                    origin_x + LINE_NUMBER_WIDTH + end.col as f32 * cell_w
+                    code_x + end.col as f32 * cell_w
                 } else {
-                    origin_x + LINE_NUMBER_WIDTH + 2000.0
+                    code_x + 2000.0
                 };
                 paint_quad(
                     window,
@@ -96,19 +122,41 @@ impl EditorCanvas {
             }
         }
 
+        // Gutter line numbers.
         let visible_rows = ((h / cell_h).max(1.0)) as usize;
+        for (i, (row, _, _)) in visible_lines
+            .iter()
+            .enumerate()
+            .take(visible_rows.min(visible_lines.len()))
+        {
+            let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
+            paint_line_number(
+                window,
+                cx,
+                *row,
+                show_relative,
+                cursor_pos.line,
+                *row == cursor_pos.line,
+                gutter_x,
+                row_y,
+                cell_w,
+                theme,
+            );
+        }
+
+        // Syntax-highlighted text rows.
         for i in 0..visible_rows {
             if i >= visible_lines.len() {
                 break;
             }
             let (_row, line_text, spans) = &visible_lines[i];
-            let row_y = origin_y + (i as f32) * cell_h;
+            let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
             paint_row_owned(
                 window,
                 cx,
                 line_text,
                 spans,
-                origin_x,
+                code_x,
                 row_y,
                 cell_w,
                 cell_h,
@@ -118,79 +166,118 @@ impl EditorCanvas {
             );
         }
 
-        let cursor_x = origin_x + LINE_NUMBER_WIDTH + cursor_pos.col as f32 * cell_w;
-        let cursor_y = origin_y + (cursor_pos.line as f32 - scroll_top as f32) * cell_h;
-
-        if cursor_visible {
-            let cursor_color = theme.cursor;
-            match vim_mode {
-                Mode::Normal | Mode::Visual | Mode::VisualLine => {
-                    paint_quad(
-                        window,
-                        Bounds::new(
-                            gpui::point(px(cursor_x), px(cursor_y)),
-                            gpui::size(px(cell_w), px(cell_h)),
-                        ),
-                        cursor_color,
-                    );
-                    if cursor_pos.line < line_count
-                        && let Some((_, line_text, _)) =
-                            visible_lines.iter().find(|(r, _, _)| *r == cursor_pos.line)
-                        && let Some(ch) = line_text.chars().nth(cursor_pos.col)
-                        && ch != ' '
-                    {
-                        let runs = vec![crate::canvas_painting::make_run(
-                            &ch.to_string(),
-                            font,
-                            theme.background,
-                            false,
-                            false,
-                        )];
-                        if let Some((text, runs)) =
-                            crate::canvas_painting::sanitize_for_shape(&ch.to_string(), &runs)
-                        {
-                            let shaped = window.text_system().shape_line(
-                                text,
-                                gpui::px(FONT_SIZE),
-                                &runs,
-                                None,
-                            );
-                            let _ = shaped.paint(
-                                gpui::point(px(cursor_x), px(cursor_y)),
-                                gpui::px(cell_h),
-                                window,
-                                cx,
-                            );
-                        }
-                    }
-                }
-                Mode::Insert | Mode::Replace => {
-                    let width = if matches!(vim_mode, Mode::Replace) {
-                        cell_w
-                    } else {
-                        2.0
-                    };
-                    let height = if matches!(vim_mode, Mode::Replace) {
-                        2.0
-                    } else {
-                        cell_h
-                    };
-                    let y_offset = if matches!(vim_mode, Mode::Replace) {
-                        cursor_y + cell_h - 2.0
-                    } else {
-                        cursor_y
-                    };
-                    paint_quad(
-                        window,
-                        Bounds::new(
-                            gpui::point(px(cursor_x), px(y_offset)),
-                            gpui::size(px(width), px(height)),
-                        ),
-                        cursor_color,
-                    );
-                }
-                _ => {}
-            }
-        }
+        // Cursor.
+        let cursor_x = code_x + cursor_pos.col as f32 * cell_w;
+        let cursor_y = origin_y + TOP_PAD + (cursor_pos.line as f32 - scroll_top as f32) * cell_h;
+        paint_cursor(
+            window,
+            cx,
+            cursor_x,
+            cursor_y,
+            cell_w,
+            cell_h,
+            vim_mode,
+            cursor_visible,
+            line_count,
+            visible_lines,
+            cursor_pos,
+            theme,
+            font,
+        );
     }
+}
+
+/// Properties for rendering the editor canvas.
+///
+/// All data is owned so it can be moved into the `'static` GPU paint closures.
+pub struct CanvasProps {
+    pub visible_lines: Vec<(usize, String, Vec<HighlightSpan>)>,
+    pub cursor_pos: Position,
+    pub selection: Selection,
+    pub scroll_top: usize,
+    pub vim_mode: Mode,
+    pub cursor_visible: bool,
+    pub line_count: usize,
+    pub scroll_left: usize,
+    pub show_relative: bool,
+    pub theme: Theme,
+    pub font: Font,
+}
+
+/// Build the editor canvas element from the given props.
+pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
+    let CanvasProps {
+        visible_lines,
+        cursor_pos,
+        selection,
+        scroll_top,
+        vim_mode,
+        cursor_visible,
+        line_count,
+        scroll_left,
+        show_relative,
+        theme,
+        font,
+    } = props;
+
+    gpui::canvas(
+        move |bounds, window, _cx| {
+            let width = bounds.size.width.to_f64() as f32;
+            let height = bounds.size.height.to_f64() as f32;
+            let (cell_w, cell_h) = measure_cell_metrics(window, width, height);
+            (
+                cell_w,
+                cell_h,
+                font.clone(),
+                visible_lines,
+                cursor_pos,
+                selection,
+                scroll_top,
+                theme.clone(),
+                vim_mode,
+                cursor_visible,
+                line_count,
+                scroll_left,
+                show_relative,
+            )
+        },
+        move |bounds,
+              (
+            cell_w,
+            cell_h,
+            font,
+            visible_lines,
+            cursor_pos,
+            selection,
+            scroll_top,
+            theme,
+            vim_mode,
+            cursor_visible,
+            line_count,
+            scroll_left,
+            show_relative,
+        ),
+              window,
+              cx| {
+            let mut canvas = EditorCanvas::new(theme);
+            canvas.paint(
+                bounds,
+                window,
+                cx,
+                cell_w,
+                cell_h,
+                &font,
+                &visible_lines,
+                cursor_pos,
+                selection,
+                scroll_top,
+                vim_mode,
+                cursor_visible,
+                line_count,
+                scroll_left,
+                show_relative,
+            );
+        },
+    )
+    .size_full()
 }

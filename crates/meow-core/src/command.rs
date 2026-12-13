@@ -46,6 +46,15 @@ pub enum EditorCommand {
     Redo,
     /// Set a status message.
     StatusMessage(String),
+    /// Enable/disable relative line numbers.
+    SetRelativeNumbers(bool),
+    /// Delete text starting at the cursor in `direction` for `count` repetitions.
+    DeleteMotion(MoveDirection, usize),
+    /// Yank text starting at the cursor in `direction` for `count` repetitions.
+    YankMotion(MoveDirection, usize),
+    /// Delete text starting at the cursor in `direction` for `count` repetitions,
+    /// then enter Insert mode.
+    ChangeMotion(MoveDirection, usize),
 }
 
 /// Direction for cursor movement.
@@ -61,6 +70,7 @@ pub enum MoveDirection {
     DocumentEnd,
     WordForward,
     WordBackward,
+    WordEnd,
     PageUp,
     PageDown,
     HalfPageUp,

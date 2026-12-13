@@ -1,12 +1,151 @@
-use gpui::{IntoElement, Styled, div, px};
+use gpui::{
+    Background, Corner, Div, FontWeight, IntoElement, ParentElement, Styled, div, point, px,
+};
+use meow_core::Mode;
+use meow_engine::{
+    vim::VimEngine,
+    workspace::{FileEntry, Workspace},
+};
 
-/// Command/search bar (`:` / `/`) and fuzzy file picker (`<Space>ff`) overlays.
-///
-/// These are rendered on top of the editor when the vim mode is `Command`,
-/// `Search`, or `FilePicker`. The actual input text lives in the vim engine
-/// (`command_buf` / `search_buf`) and is surfaced here.
-pub fn render_overlays() -> impl IntoElement {
-    // Placeholder: overlays are not yet painted as a separate layer.
-    // The command/search input is reflected in the status bar instead.
-    div().px(px(12.0))
+use crate::theme::Theme;
+
+/// Render the command input bar (`:`). A flow element meant to be placed just
+/// above the status bar.
+pub fn render_command_bar(vim: &VimEngine, theme: &Theme) -> Div {
+    div()
+        .h(px(26.0))
+        .bg(Background::from(gpui::rgb(theme.status_bg)))
+        .border_t_1()
+        .border_color(gpui::rgb(theme.border))
+        .flex()
+        .items_center()
+        .pl(px(10.0))
+        .child(
+            div()
+                .text_color(gpui::rgb(0xe0af68))
+                .font_weight(FontWeight::BOLD)
+                .child(":"),
+        )
+        .child(
+            div()
+                .text_color(gpui::rgb(theme.foreground))
+                .child(vim.command_buf.clone()),
+        )
+        .child(render_cursor_block(theme))
+}
+
+/// Render the search input bar (`/` or `?`). A flow element meant to be placed
+/// just above the status bar.
+pub fn render_search_bar(vim: &VimEngine, theme: &Theme) -> Div {
+    let prefix = match vim.mode {
+        Mode::Search { forward: true } => "/",
+        Mode::Search { forward: false } => "?",
+        _ => "",
+    };
+    let indicator = match vim.mode {
+        Mode::Search { forward: true } => " ↓",
+        Mode::Search { forward: false } => " ↑",
+        _ => "",
+    };
+    div()
+        .h(px(26.0))
+        .bg(Background::from(gpui::rgb(theme.status_bg)))
+        .border_t_1()
+        .border_color(gpui::rgb(theme.border))
+        .flex()
+        .items_center()
+        .pl(px(10.0))
+        .child(
+            div()
+                .text_color(gpui::rgb(0x7aa2f7))
+                .font_weight(FontWeight::BOLD)
+                .child(prefix),
+        )
+        .child(
+            div()
+                .text_color(gpui::rgb(theme.foreground))
+                .child(vim.search_buf.clone()),
+        )
+        .child(render_cursor_block(theme))
+        .child(div().text_color(gpui::rgb(0x565f89)).child(indicator))
+}
+
+/// A small blinking block cursor painted after the input text.
+fn render_cursor_block(theme: &Theme) -> impl IntoElement {
+    div()
+        .w(px(8.0))
+        .h(px(16.0))
+        .bg(Background::from(gpui::rgb(theme.foreground)))
+        .ml(px(2.0))
+}
+
+/// Centered fuzzy file picker modal, floated with the anchored element.
+pub fn render_file_picker(
+    window: &gpui::Window,
+    vim: &VimEngine,
+    workspace: &Workspace,
+    theme: &Theme,
+) -> Div {
+    let bounds = window.bounds();
+    let cx = (bounds.size.width.to_f64() as f32 - 520.0) / 2.0;
+    let cy = (bounds.size.height.to_f64() as f32 - 240.0) / 2.0;
+    let matches = fuzzy_match(&vim.command_buf, &workspace.file_tree);
+
+    let picker = gpui::anchored()
+        .position(point(px(cx), px(cy)))
+        .anchor(Corner::TopLeft)
+        .child(
+            div()
+                .w(px(520.0))
+                .h(px(240.0))
+                .bg(Background::from(gpui::rgb(theme.sidebar_bg)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border))
+                .rounded(gpui::px(6.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .h(px(26.0))
+                        .flex()
+                        .items_center()
+                        .pl(px(10.0))
+                        .child(
+                            div()
+                                .text_color(gpui::rgb(0xe0af68))
+                                .font_weight(FontWeight::BOLD)
+                                .child(">"),
+                        )
+                        .child(
+                            div()
+                                .text_color(gpui::rgb(theme.foreground))
+                                .child(vim.command_buf.clone()),
+                        ),
+                )
+                .child(div().flex_1().min_h_0().overflow_hidden().children(
+                    matches.into_iter().take(10).map(|entry| {
+                        div()
+                            .px(px(10.0))
+                            .py(px(2.0))
+                            .text_color(gpui::rgb(if entry.is_dir { 0x7aa2f7 } else { 0xa9b1d6 }))
+                            .child(if entry.is_dir { "📁 " } else { "📄 " })
+                            .child(entry.name.clone())
+                    }),
+                )),
+        );
+
+    div().child(picker)
+}
+
+/// Simple fuzzy filter: case-insensitive substring match over file paths.
+fn fuzzy_match(query: &str, tree: &[FileEntry]) -> Vec<FileEntry> {
+    let mut matches: Vec<FileEntry> = Vec::new();
+    let q = query.to_lowercase();
+    for entry in tree {
+        if q.is_empty() || entry.name.to_lowercase().contains(&q) {
+            matches.push(entry.clone());
+        }
+        matches.extend(fuzzy_match(query, &entry.children));
+    }
+    matches
 }

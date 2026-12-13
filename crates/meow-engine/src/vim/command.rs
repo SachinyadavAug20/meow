@@ -40,7 +40,7 @@ impl VimEngine {
                     cmds.push(EditorCommand::SaveBufferAs(PathBuf::from(parts[1])));
                 }
             }
-            "q" => {
+            "q" | "q!" => {
                 cmds.push(EditorCommand::Quit);
             }
             "wq" | "x" => {
@@ -56,8 +56,16 @@ impl VimEngine {
             "bp" => cmds.push(EditorCommand::PrevBuffer),
             "bd" => cmds.push(EditorCommand::CloseBuffer),
             "set" => {
-                if parts.len() > 1 && parts[1] == "rnu" {
-                    // Toggle relative numbers - handled by workspace
+                if parts.len() > 1 {
+                    match parts[1] {
+                        "rnu" | "nu" => {
+                            cmds.push(EditorCommand::SetRelativeNumbers(true));
+                        }
+                        "nornu" | "nonu" => {
+                            cmds.push(EditorCommand::SetRelativeNumbers(false));
+                        }
+                        _ => {}
+                    }
                 }
             }
             _ => {

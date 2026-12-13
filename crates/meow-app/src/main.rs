@@ -15,6 +15,7 @@ fn main() -> Result<()> {
         if path.is_dir() {
             workspace.root_dir = Some(path.to_path_buf());
             workspace.build_file_tree();
+            workspace.sidebar_open = true;
         } else if let Some(parent) = path.parent() {
             workspace.root_dir = Some(parent.to_path_buf());
             workspace.build_file_tree();
@@ -23,9 +24,10 @@ fn main() -> Result<()> {
             workspace.open_file(path);
         }
     } else {
-        // No args: open current directory
+        // No args: open current directory with the sidebar visible.
         workspace.root_dir = Some(std::env::current_dir().unwrap_or_default());
         workspace.build_file_tree();
+        workspace.sidebar_open = true;
     }
 
     Application::new().run(move |cx: &mut App| {

@@ -2,6 +2,139 @@ use crate::{Buffer, MoveDirection, Position};
 
 /// Cursor movement logic extracted from `Buffer` to keep `buffer.rs` under the
 /// 250 LOC module-size target.
+/// Returns `true` for characters that make up a "word" (vim word motion).
+fn is_word_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+/// Move to the start of the next word from `pos`.
+fn word_forward(buf: &Buffer, pos: Position) -> Position {
+    let line_count = buf.line_count();
+    let mut line = pos.line;
+    let mut col = pos.col;
+    loop {
+        let line_str = buf.line_str(line).unwrap_or_default();
+        let chars: Vec<char> = line_str.chars().collect();
+        if col >= chars.len() {
+            if line < line_count - 1 {
+                line += 1;
+                col = 0;
+                continue;
+            }
+            return pos;
+        }
+        if is_word_char(chars[col]) {
+            while col < chars.len() && is_word_char(chars[col]) {
+                col += 1;
+            }
+            while col < chars.len() && !is_word_char(chars[col]) {
+                col += 1;
+            }
+            if col < chars.len() {
+                return Position { line, col };
+            }
+            if line < line_count - 1 {
+                line += 1;
+                col = 0;
+                continue;
+            }
+            return pos;
+        } else {
+            while col < chars.len() && !is_word_char(chars[col]) {
+                col += 1;
+            }
+            if col < chars.len() {
+                return Position { line, col };
+            }
+            if line < line_count - 1 {
+                line += 1;
+                col = 0;
+                continue;
+            }
+            return pos;
+        }
+    }
+}
+
+/// Move to the start of the previous word from `pos`.
+fn word_backward(buf: &Buffer, pos: Position) -> Position {
+    let mut line = pos.line;
+    let mut col = pos.col.saturating_sub(1);
+    loop {
+        if col == 0 && line == 0 {
+            return Position::origin();
+        }
+        let line_str = buf.line_str(line).unwrap_or_default();
+        let chars: Vec<char> = line_str.chars().collect();
+        if col >= chars.len() {
+            col = chars.len().saturating_sub(1);
+        }
+        // Skip non-word chars going backward.
+        while col > 0 && !is_word_char(chars[col]) {
+            col -= 1;
+        }
+        // Skip word chars going backward to find the start.
+        let mut start = col;
+        while start > 0 && is_word_char(chars[start.saturating_sub(1)]) {
+            start -= 1;
+        }
+        // If start < col we found a word; if start==col and it's a word char, start is the word.
+        if start < col || (start == col && col < chars.len() && is_word_char(chars[col])) {
+            return Position { line, col: start };
+        }
+        // Move to end of previous line.
+        if line > 0 {
+            line -= 1;
+            let prev = buf.line_str(line).unwrap_or_default();
+            col = prev.chars().count();
+            continue;
+        }
+        return Position::origin();
+    }
+}
+
+/// Move to the end of the current word from `pos` (inclusive of last word char).
+fn word_end(buf: &Buffer, pos: Position) -> Position {
+    let line_count = buf.line_count();
+    let mut line = pos.line;
+    let mut col = pos.col;
+    loop {
+        let line_str = buf.line_str(line).unwrap_or_default();
+        let chars: Vec<char> = line_str.chars().collect();
+        if col < chars.len() && is_word_char(chars[col]) {
+            let mut end = col;
+            while end < chars.len() && is_word_char(chars[end]) {
+                end += 1;
+            }
+            return Position {
+                line,
+                col: end.saturating_sub(1),
+            };
+        }
+        // Move past non-word chars on this line.
+        while col < chars.len() && !is_word_char(chars[col]) {
+            col += 1;
+        }
+        if col < chars.len() {
+            // Now on a word char; its end is the word end.
+            let mut end = col;
+            while end < chars.len() && is_word_char(chars[end]) {
+                end += 1;
+            }
+            return Position {
+                line,
+                col: end.saturating_sub(1),
+            };
+        }
+        if line < line_count - 1 {
+            line += 1;
+            col = 0;
+            continue;
+        }
+        return pos;
+    }
+}
+
 pub fn move_cursor(buf: &Buffer, pos: Position, direction: MoveDirection) -> Position {
     let line_count = buf.line_count();
     if line_count == 0 {
@@ -88,20 +221,9 @@ pub fn move_cursor(buf: &Buffer, pos: Position, direction: MoveDirection) -> Pos
                 col: last_len,
             }
         }
-        MoveDirection::WordForward => Position {
-            line: pos.line,
-            col: pos.col + 1,
-        },
-        MoveDirection::WordBackward => {
-            if pos.col > 0 {
-                Position {
-                    line: pos.line,
-                    col: pos.col - 1,
-                }
-            } else {
-                pos
-            }
-        }
+        MoveDirection::WordForward => word_forward(buf, pos),
+        MoveDirection::WordBackward => word_backward(buf, pos),
+        MoveDirection::WordEnd => word_end(buf, pos),
         MoveDirection::PageUp => Position {
             line: pos.line.saturating_sub(10),
             col: pos.col,
