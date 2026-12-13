@@ -1,4 +1,5 @@
 use crate::{EditorAction, RedrawBatch};
+use async_channel::{Receiver, Sender};
 use std::sync::mpsc;
 
 pub struct EngineHandle {
@@ -37,10 +38,35 @@ impl EngineHandle {
     pub fn quit(&self) -> Result<(), mpsc::SendError<EditorAction>> {
         self.send(EditorAction::Quit)
     }
+
+    pub fn mouse(
+        &self,
+        button: &str,
+        action: &str,
+        modifier: &str,
+        grid: u32,
+        row: u32,
+        col: u32,
+    ) -> Result<(), mpsc::SendError<EditorAction>> {
+        self.send(EditorAction::Mouse {
+            button: button.to_string(),
+            action: action.to_string(),
+            modifier: modifier.to_string(),
+            grid,
+            row,
+            col,
+        })
+    }
 }
 
+/// Receiver for redraw batches from the engine.
+///
+/// Uses an `async_channel::Receiver` so it can be awaited asynchronously from a GPUI
+/// background task, enabling an event-driven redraw loop instead of polling
+/// inside `Render::render()`.
+#[derive(Clone)]
 pub struct EngineReceiver {
-    batch_rx: mpsc::Receiver<RedrawBatch>,
+    batch_rx: Receiver<RedrawBatch>,
 }
 
 impl EngineReceiver {
@@ -48,19 +74,20 @@ impl EngineReceiver {
         self.batch_rx.try_recv().ok()
     }
 
-    pub fn recv(&self) -> Result<RedrawBatch, mpsc::RecvError> {
-        self.batch_rx.recv()
+    pub fn recv(&self) -> impl std::future::Future<Output = Option<RedrawBatch>> + Send + 'static {
+        let rx = self.batch_rx.clone();
+        async move { rx.recv().await.ok() }
     }
 }
 
 pub struct EngineChannelEnds {
     pub action_rx: mpsc::Receiver<EditorAction>,
-    pub batch_tx: mpsc::Sender<RedrawBatch>,
+    pub batch_tx: Sender<RedrawBatch>,
 }
 
 pub fn engine_channel() -> (EngineHandle, EngineReceiver, EngineChannelEnds) {
     let (action_tx, action_rx) = mpsc::channel();
-    let (batch_tx, batch_rx) = mpsc::channel();
+    let (batch_tx, batch_rx) = async_channel::unbounded();
     (
         EngineHandle { action_tx },
         EngineReceiver { batch_rx },

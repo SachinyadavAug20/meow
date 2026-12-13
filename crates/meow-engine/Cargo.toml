@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 meow-core = { path = "../meow-core" }
 rmpv = { workspace = true }
+async-channel = "1"
 
 [lib]
 path = "src/lib.rs"

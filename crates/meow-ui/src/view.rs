@@ -2,10 +2,10 @@ use crate::keymap::to_neovim_notation;
 use crate::renderer::grid_element;
 use crate::theme::Theme;
 use gpui::{
-    App, Background, FocusHandle, Focusable, InteractiveElement, KeyDownEvent, ParentElement,
-    ScrollWheelEvent, Styled, Window,
+    App, AppContext, AsyncApp, Background, FocusHandle, Focusable, InteractiveElement,
+    KeyDownEvent, ParentElement, ScrollWheelEvent, Styled, WeakEntity, Window,
 };
-use gpui::{Context, Render};
+use gpui::{Context, Entity, Render, Task};
 use meow_core::{EngineHandle, EngineReceiver, GridBuffer, GridEvent, RedrawBatch};
 
 const FONT_SIZE: f32 = 14.0;
@@ -16,7 +16,7 @@ const MIN_ROWS: u32 = 5;
 
 pub struct EditorView {
     engine: Option<EngineHandle>,
-    receiver: Option<EngineReceiver>,
+    receiver: EngineReceiver,
     grid: GridBuffer,
     theme: Theme,
     focus_handle: FocusHandle,
@@ -24,6 +24,9 @@ pub struct EditorView {
     focused: bool,
     cols: u32,
     rows: u32,
+    entity: Option<Entity<Self>>,
+    background_task: Option<Task<()>>,
+    _resize_subscription: Option<gpui::Subscription>,
 }
 
 impl Focusable for EditorView {
@@ -39,7 +42,7 @@ impl EditorView {
 
         Self {
             engine: Some(engine),
-            receiver: Some(receiver),
+            receiver,
             grid: GridBuffer::default(),
             theme: Theme::dark(),
             focus_handle,
@@ -47,6 +50,9 @@ impl EditorView {
             focused: false,
             cols: 80,
             rows: 24,
+            entity: None,
+            background_task: None,
+            _resize_subscription: None,
         }
     }
 
@@ -102,8 +108,6 @@ impl EditorView {
             match event {
                 GridEvent::GridResize { cols, rows } => {
                     // Only resize the grid when the dimensions actually changed.
-                    // Resizing (reallocating) on every grid_resize with the same
-                    // dimensions was wiping freshly rendered cell content.
                     if (cols, rows) != (self.cols, self.rows) {
                         if debug {
                             eprintln!(
@@ -213,26 +217,104 @@ impl EditorView {
         }
     }
 
+    /// Start the background redraw task. This runs once on first render. It awaits
+    /// `RedrawBatch`es from the engine asynchronously (no polling inside `render()`)
+    /// and applies them via `entity.update()`, calling `cx.notify()` only on `Flush`.
+    fn spawn_background_task(&mut self, cx: &mut Context<Self>) {
+        if self.background_task.is_some() {
+            return;
+        }
+        let entity = cx.entity();
+        let app = cx.to_async();
+        let receiver = self.receiver.clone();
+
+        self.background_task = Some(cx.spawn(
+            move |_this: WeakEntity<Self>, _app: &mut AsyncApp| async move {
+                let mut app = app;
+                while let Some(batch) = receiver.recv().await {
+                    let _ = app.update_entity(&entity, |view, cx| {
+                        view.apply_batch(batch, cx);
+                    });
+                }
+            },
+        ));
+    }
+
+    /// Observe window bounds changes so that Hyprland tiling/resize triggers
+    /// `nvim_ui_try_resize` whenever the grid dimensions change. This keeps the
+    /// statusline and command line visible at all times.
+    fn observe_resize(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self._resize_subscription.is_some() {
+            return;
+        }
+        self._resize_subscription =
+            Some(cx.observe_window_bounds(window, move |view, window, cx| {
+                let bounds = window.bounds();
+                let size = bounds.size;
+                let width = size.width.to_f64() as f32;
+                let height = size.height.to_f64() as f32;
+                if width <= 0.0 || height <= 0.0 || !view.attached {
+                    return;
+                }
+
+                let (cell_w, cell_h) = Self::measure_cell_metrics(window, width, height);
+                let new_cols = (width / cell_w).floor() as u32;
+                let new_rows = (height / cell_h).floor() as u32;
+                let new_cols = new_cols.max(MIN_COLS);
+                let new_rows = new_rows.max(MIN_ROWS);
+
+                if (new_cols, new_rows) != (view.cols, view.rows) {
+                    if debug() {
+                        eprintln!(
+                            "MEOW_DEBUG: window resize {}x{} -> {}x{} cells",
+                            view.cols, view.rows, new_cols, new_rows
+                        );
+                    }
+                    view.cols = new_cols;
+                    view.rows = new_rows;
+                    if let Some(engine) = &view.engine {
+                        let _ = engine.resize(new_cols, new_rows);
+                    }
+                    // Resize the local grid immediately so rendering doesn't lag
+                    view.grid.resize(new_rows as usize, new_cols as usize);
+                    cx.notify();
+                }
+            }));
+    }
+
     fn handle_key_down(
         &mut self,
         event: &KeyDownEvent,
         _window: &mut Window,
-        _cx: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) {
         if let Some(key_str) = to_neovim_notation(event)
             && let Some(engine) = &self.engine
         {
             let _ = engine.input(&key_str);
         }
-        _cx.notify();
+        cx.notify();
     }
 
     fn handle_scroll_wheel(
         &mut self,
-        _event: &ScrollWheelEvent,
+        event: &ScrollWheelEvent,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Convert scroll delta to Neovim mouse wheel input.
+        let vertical = event.delta.pixel_delta(gpui::px(FONT_SIZE)).y.to_f64();
+        if vertical.abs() < 1.0 {
+            return;
+        }
+        let (button, action) = if vertical > 0.0 {
+            ("wheel", "down")
+        } else {
+            ("wheel", "up")
+        };
+        if let Some(engine) = &self.engine {
+            let _ = engine.mouse(button, action, "", 1, 0, 0);
+        }
         cx.notify();
     }
 }
@@ -243,27 +325,24 @@ fn debug() -> bool {
 
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        // Store entity handle on first render.
+        if self.entity.is_none() {
+            self.entity = Some(cx.entity());
+        }
+
         // Attach exactly once on the first render with valid (non-zero) bounds.
         self.maybe_attach(window);
+
+        // Start the event-driven background redraw task (runs once).
+        self.spawn_background_task(cx);
+
+        // Observe window bounds for dynamic resize (Hyprland tiling).
+        self.observe_resize(window, cx);
 
         // Focus the view so typing works immediately without clicking first.
         if !self.focused {
             window.focus(&self.focus_handle);
             self.focused = true;
-        }
-
-        // Drain pending redraw batches (non-blocking, called on every render)
-        let batches: Vec<RedrawBatch> = if let Some(receiver) = &mut self.receiver {
-            let mut v = Vec::new();
-            while let Some(batch) = receiver.try_recv() {
-                v.push(batch);
-            }
-            v
-        } else {
-            Vec::new()
-        };
-        for batch in batches {
-            self.apply_batch(batch, cx);
         }
 
         let bg_color = self.theme.background;

@@ -74,12 +74,16 @@ impl RedrawParser {
             match method {
                 "cursor_goto" => {
                     // cursor_goto params inside redraw: [[row, col]]
-                    if let Some(coords) = group_params.first().and_then(|v| v.as_array())
-                        && let (Some(row), Some(col)) = (
+                    for tuple_val in group_params {
+                        let Some(coords) = tuple_val.as_array() else {
+                            continue;
+                        };
+                        let (Some(row), Some(col)) = (
                             coords.first().and_then(|v| v.as_u64()),
                             coords.get(1).and_then(|v| v.as_u64()),
-                        )
-                    {
+                        ) else {
+                            continue;
+                        };
                         // Flush pending row if cursor moved to a different row
                         if let Some(pending_row) = self.pending_row.take()
                             && !self.pending_cells.is_empty()
@@ -98,73 +102,77 @@ impl RedrawParser {
                 }
                 "put" => {
                     // put params inside redraw: [[text1, text2, ...]]
-                    let Some(highlight_attr) = self.hl_table.get(&self.current_hl_id).copied()
-                    else {
-                        continue;
-                    };
-                    let row = self.pending_row.unwrap_or(self.current_row);
-                    if self.pending_row.is_none() {
-                        self.pending_row = Some(row);
-                    }
-                    if let Some(texts) = group_params.first().and_then(|v| v.as_array()) {
-                        for text_val in texts {
-                            let Some(text) = text_val.as_str() else {
-                                continue;
-                            };
-                            let ch = text.chars().next().unwrap_or(' ');
-                            self.pending_cells.push(Cell {
-                                char: ch,
-                                attr: highlight_attr,
-                            });
-                            self.current_col += 1;
+                    for tuple_val in group_params {
+                        let Some(highlight_attr) = self.hl_table.get(&self.current_hl_id).copied()
+                        else {
+                            continue;
+                        };
+                        let row = self.pending_row.unwrap_or(self.current_row);
+                        if self.pending_row.is_none() {
+                            self.pending_row = Some(row);
+                        }
+                        if let Some(texts) = tuple_val.as_array() {
+                            for text_val in texts {
+                                let Some(text) = text_val.as_str() else {
+                                    continue;
+                                };
+                                let ch = text.chars().next().unwrap_or(' ');
+                                self.pending_cells.push(Cell {
+                                    char: ch,
+                                    attr: highlight_attr,
+                                });
+                                self.current_col += 1;
+                            }
                         }
                     }
                 }
                 "highlight_set" => {
                     // highlight_set params inside redraw: [[rgb_attr_map]]
-                    let Some(inner) = group_params.first().and_then(|v| v.as_array()) else {
-                        continue;
-                    };
-                    let Some(rgb_attr) = inner
-                        .first()
-                        .and_then(|v| v.as_array())
-                        .and_then(|arr| arr.first())
-                        .and_then(|v| v.as_map())
-                    else {
-                        continue;
-                    };
-                    let mut fg = None;
-                    let mut bg = None;
-                    let mut bold = false;
-                    let mut italic = false;
-                    let mut underline = false;
-                    let mut reverse = false;
-                    for (key, val) in rgb_attr {
-                        let Some(key_str) = key.as_str() else {
+                    for tuple_val in group_params {
+                        let Some(inner) = tuple_val.as_array() else {
                             continue;
                         };
-                        match key_str {
-                            "foreground" => fg = val.as_u64().map(|v| v as u32),
-                            "background" => bg = val.as_u64().map(|v| v as u32),
-                            "bold" => bold = val.as_bool().unwrap_or(false),
-                            "italic" => italic = val.as_bool().unwrap_or(false),
-                            "underline" => underline = val.as_bool().unwrap_or(false),
-                            "reverse" => reverse = val.as_bool().unwrap_or(false),
-                            _ => {}
+                        let Some(rgb_attr) = inner
+                            .first()
+                            .and_then(|v| v.as_array())
+                            .and_then(|arr| arr.first())
+                            .and_then(|v| v.as_map())
+                        else {
+                            continue;
+                        };
+                        let mut fg = None;
+                        let mut bg = None;
+                        let mut bold = false;
+                        let mut italic = false;
+                        let mut underline = false;
+                        let mut reverse = false;
+                        for (key, val) in rgb_attr {
+                            let Some(key_str) = key.as_str() else {
+                                continue;
+                            };
+                            match key_str {
+                                "foreground" => fg = val.as_u64().map(|v| v as u32),
+                                "background" => bg = val.as_u64().map(|v| v as u32),
+                                "bold" => bold = val.as_bool().unwrap_or(false),
+                                "italic" => italic = val.as_bool().unwrap_or(false),
+                                "underline" => underline = val.as_bool().unwrap_or(false),
+                                "reverse" => reverse = val.as_bool().unwrap_or(false),
+                                _ => {}
+                            }
                         }
+                        let attr = HighlightAttr {
+                            fg,
+                            bg,
+                            special: None,
+                            bold,
+                            italic,
+                            underline,
+                            undercurl: false,
+                            reverse,
+                        };
+                        self.hl_table.insert(0, attr);
+                        self.current_hl_id = 0;
                     }
-                    let attr = HighlightAttr {
-                        fg,
-                        bg,
-                        special: None,
-                        bold,
-                        italic,
-                        underline,
-                        undercurl: false,
-                        reverse,
-                    };
-                    self.hl_table.insert(0, attr);
-                    self.current_hl_id = 0;
                 }
                 "flush" => {
                     // Flush pending row
@@ -183,131 +191,145 @@ impl RedrawParser {
                 }
                 "hl_attr_define" => {
                     // hl_attr_define params inside redraw: [[id, rgb_attr_map]]
-                    let Some(inner) = group_params.first().and_then(|v| v.as_array()) else {
-                        continue;
-                    };
-                    let Some(id) = inner.first().and_then(|v| v.as_u64()) else {
-                        continue;
-                    };
-                    let Some(rgb_attr) = inner.get(1).and_then(|v| v.as_map()) else {
-                        continue;
-                    };
-                    let mut fg = None;
-                    let mut bg = None;
-                    let mut special = None;
-                    let mut bold = false;
-                    let mut italic = false;
-                    let mut underline = false;
-                    let mut undercurl = false;
-                    let mut reverse = false;
-                    for (key, val) in rgb_attr {
-                        let Some(key_str) = key.as_str() else {
+                    for tuple_val in group_params {
+                        let Some(inner) = tuple_val.as_array() else {
                             continue;
                         };
-                        match key_str {
-                            "foreground" => fg = val.as_u64().map(|v| v as u32),
-                            "background" => bg = val.as_u64().map(|v| v as u32),
-                            "special" => special = val.as_u64().map(|v| v as u32),
-                            "bold" => bold = val.as_bool().unwrap_or(false),
-                            "italic" => italic = val.as_bool().unwrap_or(false),
-                            "underline" => underline = val.as_bool().unwrap_or(false),
-                            "undercurl" => undercurl = val.as_bool().unwrap_or(false),
-                            "reverse" => reverse = val.as_bool().unwrap_or(false),
-                            _ => {}
+                        let Some(id) = inner.first().and_then(|v| v.as_u64()) else {
+                            continue;
+                        };
+                        let Some(rgb_attr) = inner.get(1).and_then(|v| v.as_map()) else {
+                            continue;
+                        };
+                        let mut fg = None;
+                        let mut bg = None;
+                        let mut special = None;
+                        let mut bold = false;
+                        let mut italic = false;
+                        let mut underline = false;
+                        let mut undercurl = false;
+                        let mut reverse = false;
+                        for (key, val) in rgb_attr {
+                            let Some(key_str) = key.as_str() else {
+                                continue;
+                            };
+                            match key_str {
+                                "foreground" => fg = val.as_u64().map(|v| v as u32),
+                                "background" => bg = val.as_u64().map(|v| v as u32),
+                                "special" => special = val.as_u64().map(|v| v as u32),
+                                "bold" => bold = val.as_bool().unwrap_or(false),
+                                "italic" => italic = val.as_bool().unwrap_or(false),
+                                "underline" => underline = val.as_bool().unwrap_or(false),
+                                "undercurl" => undercurl = val.as_bool().unwrap_or(false),
+                                "reverse" => reverse = val.as_bool().unwrap_or(false),
+                                _ => {}
+                            }
                         }
+                        let attr = HighlightAttr {
+                            fg,
+                            bg,
+                            special,
+                            bold,
+                            italic,
+                            underline,
+                            undercurl,
+                            reverse,
+                        };
+                        self.hl_table.insert(id as u32, attr);
+                        events.push(GridEvent::HlAttrDefine {
+                            id: id as u32,
+                            fg,
+                            bg,
+                            special,
+                            bold,
+                            italic,
+                            underline,
+                            undercurl,
+                            reverse,
+                        });
                     }
-                    let attr = HighlightAttr {
-                        fg,
-                        bg,
-                        special,
-                        bold,
-                        italic,
-                        underline,
-                        undercurl,
-                        reverse,
-                    };
-                    self.hl_table.insert(id as u32, attr);
-                    events.push(GridEvent::HlAttrDefine {
-                        id: id as u32,
-                        fg,
-                        bg,
-                        special,
-                        bold,
-                        italic,
-                        underline,
-                        undercurl,
-                        reverse,
-                    });
                 }
                 "grid_resize" => {
                     // grid_resize params inside redraw: [[grid_id, cols, rows]]
-                    let Some(inner) = group_params.first().and_then(|v| v.as_array()) else {
-                        continue;
-                    };
-                    let Some(_grid_id) = inner.first().and_then(|v| v.as_u64()) else {
-                        continue;
-                    };
-                    let Some(cols) = inner.get(1).and_then(|v| v.as_u64()) else {
-                        continue;
-                    };
-                    let Some(rows) = inner.get(2).and_then(|v| v.as_u64()) else {
-                        continue;
-                    };
-                    events.push(GridEvent::GridResize {
-                        cols: cols as u32,
-                        rows: rows as u32,
-                    });
+                    for tuple_val in group_params {
+                        let Some(inner) = tuple_val.as_array() else {
+                            continue;
+                        };
+                        let Some(grid_id) = inner.first().and_then(|v| v.as_u64()) else {
+                            continue;
+                        };
+                        // Only apply resize for the primary grid (id 0 or 1 in ext_linegrid)
+                        if grid_id > 1 {
+                            continue;
+                        }
+                        let Some(cols) = inner.get(1).and_then(|v| v.as_u64()) else {
+                            continue;
+                        };
+                        let Some(rows) = inner.get(2).and_then(|v| v.as_u64()) else {
+                            continue;
+                        };
+                        events.push(GridEvent::GridResize {
+                            cols: cols as u32,
+                            rows: rows as u32,
+                        });
+                    }
                 }
                 "grid_line" => {
                     // grid_line params inside redraw: [[grid_id, row, col_start, [cells...]]]
-                    let Some(inner) = group_params.first().and_then(|v| v.as_array()) else {
-                        continue;
-                    };
-                    let Some(_grid_id) = inner.first().and_then(|v| v.as_u64()) else {
-                        continue;
-                    };
-                    let Some(row) = inner.get(1).and_then(|v| v.as_u64()) else {
-                        continue;
-                    };
-                    let Some(col_start) = inner.get(2).and_then(|v| v.as_u64()) else {
-                        continue;
-                    };
-                    let Some(cells_val) = inner.get(3).and_then(|v| v.as_array()) else {
-                        continue;
-                    };
-                    let mut cells = Vec::new();
-                    let mut last_hl_id: u32 = 0;
-                    for cell_val in cells_val {
-                        let cell_arr = match cell_val.as_array() {
-                            Some(a) => a,
-                            None => continue,
+                    for tuple_val in group_params {
+                        let Some(inner) = tuple_val.as_array() else {
+                            continue;
                         };
-                        let text = match cell_arr.first().and_then(|v| v.as_str()) {
-                            Some(t) => t,
-                            None => continue,
+                        let Some(grid_id) = inner.first().and_then(|v| v.as_u64()) else {
+                            continue;
                         };
-                        let hl_id = cell_arr.get(1).and_then(|v| v.as_u64()).map(|v| v as u32);
-                        let repeat = cell_arr
-                            .get(2)
-                            .and_then(|v| v.as_u64())
-                            .map(|v| v as usize)
-                            .unwrap_or(1);
+                        // Only process lines for the primary grid (id 0 or 1)
+                        if grid_id > 1 {
+                            continue;
+                        }
+                        let Some(row) = inner.get(1).and_then(|v| v.as_u64()) else {
+                            continue;
+                        };
+                        let Some(col_start) = inner.get(2).and_then(|v| v.as_u64()) else {
+                            continue;
+                        };
+                        let Some(cells_val) = inner.get(3).and_then(|v| v.as_array()) else {
+                            continue;
+                        };
+                        let mut cells = Vec::new();
+                        let mut last_hl_id: u32 = 0;
+                        for cell_val in cells_val {
+                            let cell_arr = match cell_val.as_array() {
+                                Some(a) => a,
+                                None => continue,
+                            };
+                            let text = match cell_arr.first().and_then(|v| v.as_str()) {
+                                Some(t) => t,
+                                None => continue,
+                            };
+                            let hl_id = cell_arr.get(1).and_then(|v| v.as_u64()).map(|v| v as u32);
+                            let repeat = cell_arr
+                                .get(2)
+                                .and_then(|v| v.as_u64())
+                                .map(|v| v as usize)
+                                .unwrap_or(1);
 
-                        if let Some(id) = hl_id {
-                            last_hl_id = id;
+                            if let Some(id) = hl_id {
+                                last_hl_id = id;
+                            }
+                            let attr = self.hl_table.get(&last_hl_id).copied().unwrap_or_default();
+                            let ch = text.chars().next().unwrap_or(' ');
+                            for _ in 0..repeat {
+                                cells.push(Cell { char: ch, attr });
+                            }
                         }
-                        let attr = self.hl_table.get(&last_hl_id).copied().unwrap_or_default();
-                        let ch = text.chars().next().unwrap_or(' ');
-                        for _ in 0..repeat {
-                            cells.push(Cell { char: ch, attr });
-                        }
+                        events.push(GridEvent::GridLine {
+                            grid: 0,
+                            row: row as u32,
+                            col_start: col_start as u32,
+                            cells,
+                        });
                     }
-                    events.push(GridEvent::GridLine {
-                        grid: 0,
-                        row: row as u32,
-                        col_start: col_start as u32,
-                        cells,
-                    });
                 }
                 _ => {}
             }

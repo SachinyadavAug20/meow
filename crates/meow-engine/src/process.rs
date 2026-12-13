@@ -1,3 +1,4 @@
+use async_channel::Sender as AsyncSender;
 use meow_core::{EditorAction, GridEvent, RedrawBatch};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
@@ -67,7 +68,7 @@ impl Engine {
         stdout: ChildStdout,
         child: Child,
         action_rx: std::sync::mpsc::Receiver<meow_core::EditorAction>,
-        batch_tx: std::sync::mpsc::Sender<RedrawBatch>,
+        batch_tx: AsyncSender<RedrawBatch>,
     ) -> Result<Self, std::io::Error> {
         let writer = std::thread::spawn(move || {
             writer_loop(stdin, action_rx);
@@ -101,12 +102,37 @@ fn writer_loop(mut stdin: ChildStdin, action_rx: std::sync::mpsc::Receiver<Edito
                 let args = vec![
                     rmpv::Value::Integer((cols as i64).into()),
                     rmpv::Value::Integer((rows as i64).into()),
-                    rmpv::Value::Map(vec![(
-                        rmpv::Value::String("ext_linegrid".into()),
-                        rmpv::Value::Boolean(true),
-                    )]),
+                    rmpv::Value::Map(vec![
+                        (
+                            rmpv::Value::String("ext_linegrid".into()),
+                            rmpv::Value::Boolean(true),
+                        ),
+                        (
+                            rmpv::Value::String("rgb".into()),
+                            rmpv::Value::Boolean(true),
+                        ),
+                    ]),
                 ];
                 let _ = crate::rpc::write_request(&mut stdin, msgid, "nvim_ui_attach", &args);
+                msgid += 1;
+            }
+            EditorAction::Mouse {
+                button,
+                action,
+                modifier,
+                grid,
+                row,
+                col,
+            } => {
+                let args = vec![
+                    rmpv::Value::String(button.into()),
+                    rmpv::Value::String(action.into()),
+                    rmpv::Value::String(modifier.into()),
+                    rmpv::Value::Integer((grid as i64).into()),
+                    rmpv::Value::Integer((row as i64).into()),
+                    rmpv::Value::Integer((col as i64).into()),
+                ];
+                let _ = crate::rpc::write_request(&mut stdin, msgid, "nvim_input_mouse", &args);
                 msgid += 1;
             }
             EditorAction::KeyInput(key) => {
@@ -139,7 +165,7 @@ fn writer_loop(mut stdin: ChildStdin, action_rx: std::sync::mpsc::Receiver<Edito
     }
 }
 
-fn reader_loop(stdout: ChildStdout, batch_tx: std::sync::mpsc::Sender<meow_core::RedrawBatch>) {
+fn reader_loop(stdout: ChildStdout, batch_tx: AsyncSender<meow_core::RedrawBatch>) {
     let mut reader = crate::rpc::RedrawReader::new(stdout);
     let mut parser = crate::redraw::RedrawParser::new();
     let mut pending: Vec<GridEvent> = Vec::new();
@@ -155,7 +181,7 @@ fn reader_loop(stdout: ChildStdout, batch_tx: std::sync::mpsc::Sender<meow_core:
                             let batch = RedrawBatch {
                                 events: std::mem::take(&mut pending),
                             };
-                            if batch_tx.send(batch).is_err() {
+                            if batch_tx.try_send(batch).is_err() {
                                 return;
                             }
                         } else {
@@ -170,7 +196,7 @@ fn reader_loop(stdout: ChildStdout, batch_tx: std::sync::mpsc::Sender<meow_core:
         }
     }
 
-    let _ = batch_tx.send(RedrawBatch {
+    let _ = batch_tx.try_send(RedrawBatch {
         events: vec![GridEvent::Shutdown],
     });
 }

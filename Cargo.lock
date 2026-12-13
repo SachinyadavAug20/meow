@@ -3122,6 +3122,7 @@ dependencies = [
 name = "meow-core"
 version = "0.1.0"
 dependencies = [
+ "async-channel 1.9.0",
  "thiserror 2.0.21",
 ]
 
@@ -3129,6 +3130,7 @@ dependencies = [
 name = "meow-engine"
 version = "0.1.0"
 dependencies = [
+ "async-channel 1.9.0",
  "meow-core",
  "rmpv",
 ]
