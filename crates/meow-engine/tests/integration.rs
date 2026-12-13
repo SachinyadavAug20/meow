@@ -38,7 +38,15 @@ fn reader_thread(stdout: std::process::ChildStdout, tx: mpsc::Sender<rmpv::Value
 
 #[test]
 fn test_live_nvim_attach() {
-    let mut process = NvimProcess::spawn(&[]).expect("failed to spawn nvim");
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR set");
+    let cargo_toml = std::path::Path::new(&manifest_dir)
+        .join("../../Cargo.toml")
+        .canonicalize()
+        .expect("Cargo.toml exists")
+        .to_string_lossy()
+        .to_string();
+
+    let mut process = NvimProcess::spawn(&[cargo_toml.clone()]).expect("failed to spawn nvim");
     let mut stdin = process.take_stdin().expect("failed to get nvim stdin");
     let stdout = process.take_stdout().expect("failed to get nvim stdout");
     let _child_handle = process.id();
@@ -48,7 +56,7 @@ fn test_live_nvim_attach() {
         reader_thread(stdout, tx);
     });
 
-    // Send nvim_ui_attach request: [0, 1, "nvim_ui_attach", [80, 24, {}]]
+    // Send nvim_ui_attach request with ext_linegrid: true (and rgb: true).
     let request = rmpv::Value::Array(vec![
         rmpv::Value::Integer(0i64.into()),
         rmpv::Value::Integer(1i64.into()),
@@ -56,7 +64,16 @@ fn test_live_nvim_attach() {
         rmpv::Value::Array(vec![
             rmpv::Value::Integer(80i64.into()),
             rmpv::Value::Integer(24i64.into()),
-            rmpv::Value::Map(vec![]),
+            rmpv::Value::Map(vec![
+                (
+                    rmpv::Value::String("ext_linegrid".into()),
+                    rmpv::Value::Boolean(true),
+                ),
+                (
+                    rmpv::Value::String("rgb".into()),
+                    rmpv::Value::Boolean(true),
+                ),
+            ]),
         ]),
     ]);
     let mut buf = Vec::new();
@@ -64,69 +81,34 @@ fn test_live_nvim_attach() {
     stdin.write_all(&buf).unwrap();
     stdin.flush().unwrap();
 
-    // Read initial messages (response + redraw with option_set, etc.)
     let mut parser = RedrawParser::new();
-    for i in 0..20 {
-        match rx.recv_timeout(Duration::from_secs(2)) {
-            Ok(value) => {
-                eprintln!(
-                    "INIT #{}: {:?}",
-                    i,
-                    value
-                        .as_array()
-                        .and_then(|a| a.get(1).and_then(|v| v.as_str()))
-                );
-            }
-            Err(RecvTimeoutError::Timeout) => break,
-            Err(RecvTimeoutError::Disconnected) => break,
-        }
-    }
+    let mut found_workspace = false;
 
-    // Send input to trigger mode_change + grid_line + flush
-    let input_request = rmpv::Value::Array(vec![
-        rmpv::Value::Integer(0i64.into()),
-        rmpv::Value::Integer(2i64.into()),
-        rmpv::Value::String("nvim_input".into()),
-        rmpv::Value::Array(vec![rmpv::Value::String("i".into())]),
-    ]);
-    let mut input_buf = Vec::new();
-    rmpv::encode::write_value(&mut input_buf, &input_request).unwrap();
-    stdin.write_all(&input_buf).unwrap();
-    stdin.flush().unwrap();
-
-    // Read messages until we get any grid-related event from nvim
-    let mut found_grid_event = false;
-
-    for _ in 0..200 {
+    // Read messages until we observe a grid line whose text contains "[workspace]",
+    // proving Neovim opened Cargo.toml and streamed real buffer content over ext_linegrid.
+    for _ in 0..400 {
         match rx.recv_timeout(Duration::from_secs(2)) {
             Ok(value) => {
                 if let Some((method, params)) = meow_engine::rpc::parse_notification(&value) {
                     if method == "redraw" {
                         let events = parser.parse_redraw_batch(params);
                         for event in events {
-                            match event {
-                                meow_core::GridEvent::GridLine { .. }
-                                | meow_core::GridEvent::GridResize { .. }
-                                | meow_core::GridEvent::Flush => {
-                                    found_grid_event = true;
+                            if let meow_core::GridEvent::GridLine { cells, .. } = &event {
+                                let line: String = cells.iter().map(|c| c.char).collect();
+                                if line.contains("[workspace]") {
+                                    found_workspace = true;
                                 }
-                                _ => {}
                             }
                         }
-                    } else {
-                        if let Some(event) = parser.parse_notification(method, params) {
-                            match event {
-                                meow_core::GridEvent::GridLine { .. }
-                                | meow_core::GridEvent::GridResize { .. }
-                                | meow_core::GridEvent::Flush
-                                | meow_core::GridEvent::ModeChange { .. } => {
-                                    found_grid_event = true;
-                                }
-                                _ => {}
+                    } else if let Some(event) = parser.parse_notification(method, params) {
+                        if let meow_core::GridEvent::GridLine { cells, .. } = &event {
+                            let line: String = cells.iter().map(|c| c.char).collect();
+                            if line.contains("[workspace]") {
+                                found_workspace = true;
                             }
                         }
                     }
-                    if found_grid_event {
+                    if found_workspace {
                         break;
                     }
                 }
@@ -136,7 +118,10 @@ fn test_live_nvim_attach() {
         }
     }
 
-    assert!(found_grid_event, "expected grid event from nvim UI attach");
+    assert!(
+        found_workspace,
+        "expected nvim to stream Cargo.toml content ([workspace]) over ext_linegrid"
+    );
 
     // Clean up: send quit command
     let quit_request = rmpv::Value::Array(vec![

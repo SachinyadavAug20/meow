@@ -13,10 +13,11 @@ pub struct Theme {
 impl Theme {
     pub fn dark() -> Self {
         Self {
-            background: rgb(0x1e1e1e),
-            foreground: rgb(0xd4d4d4),
-            cursor: rgb(0xffffff),
-            selection: rgb(0x3e3e3e),
+            // Tokyo Night style high-contrast dark palette.
+            background: rgb(0x1a1b26),
+            foreground: rgb(0xc0caf5),
+            cursor: rgb(0x7aa2f7),
+            selection: rgb(0x33467c),
         }
     }
 }

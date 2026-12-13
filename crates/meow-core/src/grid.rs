@@ -94,7 +94,7 @@ impl GridBuffer {
             cols,
             cells: vec![blank; rows * cols],
             cursor: CursorState::default(),
-            default_colors: DefaultColors::new(0xffffff, 0x1e1e1e, 0x1e1e1e),
+            default_colors: DefaultColors::new(0xc0caf5, 0x1a1b26, 0x1a1b26),
             dirty_rows,
         }
     }

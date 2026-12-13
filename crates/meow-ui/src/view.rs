@@ -8,6 +8,12 @@ use gpui::{
 use gpui::{Context, Render};
 use meow_core::{EngineHandle, EngineReceiver, GridBuffer, GridEvent, RedrawBatch};
 
+const FONT_SIZE: f32 = 14.0;
+const MIN_CELL_W: f32 = 6.0;
+const MIN_CELL_H: f32 = 12.0;
+const MIN_COLS: u32 = 20;
+const MIN_ROWS: u32 = 5;
+
 pub struct EditorView {
     engine: Option<EngineHandle>,
     receiver: Option<EngineReceiver>,
@@ -15,6 +21,7 @@ pub struct EditorView {
     theme: Theme,
     focus_handle: FocusHandle,
     attached: bool,
+    focused: bool,
     cols: u32,
     rows: u32,
 }
@@ -37,9 +44,36 @@ impl EditorView {
             theme: Theme::dark(),
             focus_handle,
             attached: false,
+            focused: false,
             cols: 80,
             rows: 24,
         }
+    }
+
+    /// Measure real cell dimensions from a resolved monospace font so the initial
+    /// `cols`/`rows` (and therefore the initial `attach`) are derived from the actual
+    /// window bounds rather than a hardcoded guess.
+    fn measure_cell_metrics(window: &Window, width: f32, height: f32) -> (f32, f32) {
+        if width <= 0.0 || height <= 0.0 {
+            return (MIN_CELL_W, MIN_CELL_H);
+        }
+
+        let text_system = window.text_system();
+        let font = gpui::font("FiraCode Nerd Font");
+        let font_id = text_system.resolve_font(&font);
+        let font_size = gpui::px(FONT_SIZE);
+
+        let cell_w = text_system
+            .advance(font_id, font_size, 'M')
+            .map(|s| s.width.to_f64() as f32)
+            .unwrap_or(MIN_CELL_W)
+            .max(MIN_CELL_W);
+
+        let cell_h = text_system.ascent(font_id, font_size).to_f64() as f32
+            + text_system.descent(font_id, font_size).to_f64().abs() as f32;
+        let cell_h = cell_h.max(MIN_CELL_H);
+
+        (cell_w, cell_h)
     }
 
     fn apply_batch(&mut self, batch: RedrawBatch, cx: &mut Context<Self>) {
@@ -67,13 +101,25 @@ impl EditorView {
         for event in batch.events {
             match event {
                 GridEvent::GridResize { cols, rows } => {
-                    if debug {
-                        eprintln!("MEOW_DEBUG: attach({cols}, {rows})");
+                    // Only resize the grid when the dimensions actually changed.
+                    // Resizing (reallocating) on every grid_resize with the same
+                    // dimensions was wiping freshly rendered cell content.
+                    if (cols, rows) != (self.cols, self.rows) {
+                        if debug {
+                            eprintln!(
+                                "MEOW_DEBUG: resize({cols}, {rows}) (was {}x{})",
+                                self.cols, self.rows
+                            );
+                        }
+                        self.cols = cols;
+                        self.rows = rows;
+                        self.grid.resize(rows as usize, cols as usize);
                     }
-                    self.cols = cols;
-                    self.rows = rows;
-                    self.grid.resize(rows as usize, cols as usize);
-                    self.attached = true;
+                    // Attach happens exactly once, driven by the first valid paint bounds,
+                    // not by grid_resize events.
+                    if !self.attached {
+                        self.attached = true;
+                    }
                 }
                 GridEvent::GridClear { .. } => {
                     self.grid.clear();
@@ -131,18 +177,54 @@ impl EditorView {
         }
     }
 
+    /// Send `nvim_ui_attach` exactly once, using the real window bounds and measured
+    /// cell metrics. Subsequent size changes use `nvim_ui_try_resize` (`Resize`), never
+    /// `Attach` again.
+    fn maybe_attach(&mut self, window: &Window) {
+        if self.attached {
+            return;
+        }
+        let bounds = window.bounds();
+        let size = bounds.size;
+        let width = size.width.to_f64() as f32;
+        let height = size.height.to_f64() as f32;
+        if width <= 0.0 || height <= 0.0 {
+            return; // Wait for the layout engine to give us a real size.
+        }
+
+        let (cell_w, cell_h) = Self::measure_cell_metrics(window, width, height);
+        let cols = (width / cell_w).floor() as u32;
+        let rows = (height / cell_h).floor() as u32;
+        let cols = cols.max(MIN_COLS);
+        let rows = rows.max(MIN_ROWS);
+
+        if let Some(engine) = &self.engine {
+            let _ = engine.attach(cols, rows);
+        }
+        self.cols = cols;
+        self.rows = rows;
+        self.grid.resize(rows as usize, cols as usize);
+        self.attached = true;
+
+        if debug() {
+            eprintln!(
+                "MEOW_DEBUG: attach({cols}, {rows}) cell_w={cell_w:.1} cell_h={cell_h:.1} bounds={width:.1}x{height:.1}"
+            );
+        }
+    }
+
     fn handle_key_down(
         &mut self,
         event: &KeyDownEvent,
         _window: &mut Window,
-        cx: &mut Context<Self>,
+        _cx: &mut Context<Self>,
     ) {
         if let Some(key_str) = to_neovim_notation(event)
             && let Some(engine) = &self.engine
         {
             let _ = engine.input(&key_str);
         }
-        cx.notify();
+        _cx.notify();
     }
 
     fn handle_scroll_wheel(
@@ -155,29 +237,19 @@ impl EditorView {
     }
 }
 
+fn debug() -> bool {
+    std::env::var("MEOW_DEBUG").is_ok()
+}
+
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        // Send Attach on first render, using actual window bounds
-        if !self.attached {
-            let bounds = window.bounds();
-            let size = bounds.size;
-            let width = size.width.to_f64() as f32;
-            let height = size.height.to_f64() as f32;
-            // Approximate monospace cell dimensions (10px wide, 20px tall)
-            let cell_width = 10.0;
-            let cell_height = 20.0;
-            let cols = (width / cell_width) as u32;
-            let rows = (height / cell_height) as u32;
-            let cols = cols.max(10);
-            let rows = rows.max(5);
+        // Attach exactly once on the first render with valid (non-zero) bounds.
+        self.maybe_attach(window);
 
-            if let Some(engine) = &self.engine {
-                let _ = engine.attach(cols, rows);
-            }
-            self.cols = cols;
-            self.rows = rows;
-            self.grid.resize(rows as usize, cols as usize);
-            self.attached = true;
+        // Focus the view so typing works immediately without clicking first.
+        if !self.focused {
+            window.focus(&self.focus_handle);
+            self.focused = true;
         }
 
         // Drain pending redraw batches (non-blocking, called on every render)
@@ -197,6 +269,8 @@ impl Render for EditorView {
         let bg_color = self.theme.background;
 
         gpui::div()
+            .flex()
+            .flex_col()
             .size_full()
             .bg(Background::from(bg_color))
             .track_focus(&self.focus_handle)

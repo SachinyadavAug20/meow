@@ -18,7 +18,7 @@ impl RedrawParser {
         Self {
             hl_table: HashMap::new(),
             current_hl_id: 0,
-            default_colors: DefaultColors::new(0xd4d4d4, 0x1e1e1e, 0x1e1e1e),
+            default_colors: DefaultColors::new(0xc0caf5, 0x1a1b26, 0x1a1b26),
             cursor_shape: CursorShape::Block,
             current_row: 0,
             current_col: 0,
@@ -757,15 +757,15 @@ mod tests {
         match event {
             GridEvent::DefaultColorsSet { fg, bg, sp } => {
                 // fg and sp should keep defaults, bg should be updated
-                assert_eq!(fg, 0xd4d4d4);
+                assert_eq!(fg, 0xc0caf5);
                 assert_eq!(bg, 0x1e1e1e);
-                assert_eq!(sp, 0x1e1e1e);
+                assert_eq!(sp, 0x1a1b26);
             }
             _ => panic!("expected DefaultColorsSet"),
         }
-        assert_eq!(parser.default_colors().fg, 0xd4d4d4);
+        assert_eq!(parser.default_colors().fg, 0xc0caf5);
         assert_eq!(parser.default_colors().bg, 0x1e1e1e);
-        assert_eq!(parser.default_colors().sp, 0x1e1e1e);
+        assert_eq!(parser.default_colors().sp, 0x1a1b26);
     }
 
     #[test]
