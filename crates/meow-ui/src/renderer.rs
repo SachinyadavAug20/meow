@@ -12,20 +12,25 @@ pub fn grid_element(grid: &GridBuffer) -> impl gpui::IntoElement {
     let rows = grid.rows();
     let cols = grid.cols();
 
+    let debug = std::env::var("MEOW_DEBUG").is_ok();
+
     gpui::div().size_full().child(gpui::canvas(
         move |bounds, _window, _cx| {
             let width = bounds.size.width.to_f64() as f32;
             let height = bounds.size.height.to_f64() as f32;
-            let cell_width = if width > 0.0 {
-                width / cols as f32
+            // Only compute cell dimensions when bounds are valid
+            let (cell_width, line_height) = if width > 0.0 && height > 0.0 {
+                (width / cols as f32, height / rows as f32)
             } else {
-                0.0
+                (0.0, 0.0)
             };
-            let line_height = if height > 0.0 {
-                height / rows as f32
-            } else {
-                0.0
-            };
+
+            if debug {
+                eprintln!(
+                    "MEOW_DEBUG: prepaint bounds={:?}x{:?} cell_w={} cell_h={} cols={} rows={}",
+                    width, height, cell_width, line_height, cols, rows
+                );
+            }
 
             GridPrepaintData {
                 cell_width,
@@ -39,6 +44,23 @@ pub fn grid_element(grid: &GridBuffer) -> impl gpui::IntoElement {
             }
         },
         move |bounds, data, window, cx| {
+            if debug {
+                eprintln!(
+                    "MEOW_DEBUG: paint bounds=({},{}) size={}x{} cols={} rows={}",
+                    bounds.origin.x,
+                    bounds.origin.y,
+                    bounds.size.width,
+                    bounds.size.height,
+                    data.cols,
+                    data.rows
+                );
+            }
+
+            // Only paint when we have valid dimensions
+            if data.cell_width <= 0.0 || data.line_height <= 0.0 {
+                return;
+            }
+
             let bg = gpui::rgb(data.default_colors.bg);
             let fill = Background::from(bg);
             let quad = PaintQuad {
@@ -54,9 +76,13 @@ pub fn grid_element(grid: &GridBuffer) -> impl gpui::IntoElement {
             let cell_w = data.cell_width;
             let cell_h = data.line_height;
             let cols = data.cols as usize;
+            let origin_x = bounds.origin.x.to_f64() as f32;
+            let origin_y = bounds.origin.y.to_f64() as f32;
+
+            let mut non_space_count = 0;
 
             for row in 0..data.rows as usize {
-                let y = row as f32 * cell_h;
+                let y = origin_y + row as f32 * cell_h;
                 let start = row * cols;
                 let end = start + cols;
                 let cells = &data.grid_data[start..end];
@@ -69,6 +95,9 @@ pub fn grid_element(grid: &GridBuffer) -> impl gpui::IntoElement {
                 for cell in cells {
                     let ch = cell.char;
                     let char_len = ch.len_utf8();
+                    if ch != ' ' {
+                        non_space_count += 1;
+                    }
                     row_text.push(ch);
 
                     // Paint background quad for non-default cells
@@ -78,7 +107,7 @@ pub fn grid_element(grid: &GridBuffer) -> impl gpui::IntoElement {
                         let bg_color = gpui::rgb(bg_val);
                         let fill = Background::from(bg_color);
                         let cell_rect = Bounds::new(
-                            point(px(byte_offset as f32 * cell_w), px(y)),
+                            point(px(origin_x + byte_offset as f32 * cell_w), px(y)),
                             size(px(char_len as f32 * cell_w), px(cell_h)),
                         );
                         let quad = PaintQuad {
@@ -113,14 +142,14 @@ pub fn grid_element(grid: &GridBuffer) -> impl gpui::IntoElement {
                     let shaped = window
                         .text_system()
                         .shape_line(text, gpui::px(14.0), &runs, None);
-                    let _ = shaped.paint(point(px(0.0), px(y)), gpui::px(cell_h), window, cx);
+                    let _ = shaped.paint(point(px(origin_x), px(y)), gpui::px(cell_h), window, cx);
                 }
             }
 
             // Paint cursor
             if data.cursor.visible {
-                let cx_ = data.cursor.col as f32 * cell_w;
-                let cy = data.cursor.row as f32 * cell_h;
+                let cx_ = origin_x + data.cursor.col as f32 * cell_w;
+                let cy = origin_y + data.cursor.row as f32 * cell_h;
                 let cursor_color = gpui::rgb(0xffffff);
 
                 let cursor_rect = match data.cursor_shape {
@@ -145,6 +174,10 @@ pub fn grid_element(grid: &GridBuffer) -> impl gpui::IntoElement {
                     border_style: gpui::BorderStyle::default(),
                 };
                 window.paint_quad(quad);
+            }
+
+            if debug {
+                eprintln!("MEOW_DEBUG: paint done non_space_cells={}", non_space_count);
             }
         },
     ))

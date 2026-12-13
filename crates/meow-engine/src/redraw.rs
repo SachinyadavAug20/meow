@@ -4,16 +4,26 @@ use std::collections::HashMap;
 
 pub struct RedrawParser {
     hl_table: HashMap<u32, HighlightAttr>,
+    current_hl_id: u32,
     default_colors: DefaultColors,
     cursor_shape: CursorShape,
+    current_row: u32,
+    current_col: u32,
+    pending_row: Option<u32>,
+    pending_cells: Vec<Cell>,
 }
 
 impl RedrawParser {
     pub fn new() -> Self {
         Self {
             hl_table: HashMap::new(),
-            default_colors: DefaultColors::new(0xffffff, 0x1e1e1e, 0x1e1e1e),
+            current_hl_id: 0,
+            default_colors: DefaultColors::new(0xd4d4d4, 0x1e1e1e, 0x1e1e1e),
             cursor_shape: CursorShape::Block,
+            current_row: 0,
+            current_col: 0,
+            pending_row: None,
+            pending_cells: Vec::new(),
         }
     }
 
@@ -37,6 +47,8 @@ impl RedrawParser {
             "grid_scroll" => self.parse_grid_scroll(params),
             "grid_cursor_goto" => self.parse_grid_cursor_goto(params),
             "hl_attr_define" => self.parse_hl_attr_define(params),
+            "highlight_set" => self.parse_highlight_set(params),
+            "win_viewport" => self.parse_win_viewport(params),
             "mode_change" => self.parse_mode_change(params),
             "default_colors_set" => self.parse_default_colors_set(params),
             "mode_info_set" => self.parse_mode_info_set(params),
@@ -58,8 +70,246 @@ impl RedrawParser {
                 continue;
             };
             let group_params = &group_arr[1..];
-            if let Some(event) = self.parse_notification(method, group_params) {
-                events.push(event);
+
+            match method {
+                "cursor_goto" => {
+                    // cursor_goto params inside redraw: [[row, col]]
+                    if let Some(coords) = group_params.first().and_then(|v| v.as_array())
+                        && let (Some(row), Some(col)) = (
+                            coords.first().and_then(|v| v.as_u64()),
+                            coords.get(1).and_then(|v| v.as_u64()),
+                        )
+                    {
+                        // Flush pending row if cursor moved to a different row
+                        if let Some(pending_row) = self.pending_row.take()
+                            && !self.pending_cells.is_empty()
+                        {
+                            events.push(GridEvent::GridLine {
+                                grid: 0,
+                                row: pending_row,
+                                col_start: 0,
+                                cells: std::mem::take(&mut self.pending_cells),
+                            });
+                        }
+                        self.current_row = row as u32;
+                        self.current_col = col as u32;
+                        self.pending_row = Some(row as u32);
+                    }
+                }
+                "put" => {
+                    // put params inside redraw: [[text1, text2, ...]]
+                    let Some(highlight_attr) = self.hl_table.get(&self.current_hl_id).copied()
+                    else {
+                        continue;
+                    };
+                    let row = self.pending_row.unwrap_or(self.current_row);
+                    if self.pending_row.is_none() {
+                        self.pending_row = Some(row);
+                    }
+                    if let Some(texts) = group_params.first().and_then(|v| v.as_array()) {
+                        for text_val in texts {
+                            let Some(text) = text_val.as_str() else {
+                                continue;
+                            };
+                            let ch = text.chars().next().unwrap_or(' ');
+                            self.pending_cells.push(Cell {
+                                char: ch,
+                                attr: highlight_attr,
+                            });
+                            self.current_col += 1;
+                        }
+                    }
+                }
+                "highlight_set" => {
+                    // highlight_set params inside redraw: [[rgb_attr_map]]
+                    let Some(inner) = group_params.first().and_then(|v| v.as_array()) else {
+                        continue;
+                    };
+                    let Some(rgb_attr) = inner
+                        .first()
+                        .and_then(|v| v.as_array())
+                        .and_then(|arr| arr.first())
+                        .and_then(|v| v.as_map())
+                    else {
+                        continue;
+                    };
+                    let mut fg = None;
+                    let mut bg = None;
+                    let mut bold = false;
+                    let mut italic = false;
+                    let mut underline = false;
+                    let mut reverse = false;
+                    for (key, val) in rgb_attr {
+                        let Some(key_str) = key.as_str() else {
+                            continue;
+                        };
+                        match key_str {
+                            "foreground" => fg = val.as_u64().map(|v| v as u32),
+                            "background" => bg = val.as_u64().map(|v| v as u32),
+                            "bold" => bold = val.as_bool().unwrap_or(false),
+                            "italic" => italic = val.as_bool().unwrap_or(false),
+                            "underline" => underline = val.as_bool().unwrap_or(false),
+                            "reverse" => reverse = val.as_bool().unwrap_or(false),
+                            _ => {}
+                        }
+                    }
+                    let attr = HighlightAttr {
+                        fg,
+                        bg,
+                        special: None,
+                        bold,
+                        italic,
+                        underline,
+                        undercurl: false,
+                        reverse,
+                    };
+                    self.hl_table.insert(0, attr);
+                    self.current_hl_id = 0;
+                }
+                "flush" => {
+                    // Flush pending row
+                    if let Some(pending_row) = self.pending_row.take()
+                        && !self.pending_cells.is_empty()
+                    {
+                        events.push(GridEvent::GridLine {
+                            grid: 0,
+                            row: pending_row,
+                            col_start: 0,
+                            cells: std::mem::take(&mut self.pending_cells),
+                        });
+                    }
+                    events.push(GridEvent::Flush);
+                    continue;
+                }
+                "hl_attr_define" => {
+                    // hl_attr_define params inside redraw: [[id, rgb_attr_map]]
+                    let Some(inner) = group_params.first().and_then(|v| v.as_array()) else {
+                        continue;
+                    };
+                    let Some(id) = inner.first().and_then(|v| v.as_u64()) else {
+                        continue;
+                    };
+                    let Some(rgb_attr) = inner.get(1).and_then(|v| v.as_map()) else {
+                        continue;
+                    };
+                    let mut fg = None;
+                    let mut bg = None;
+                    let mut special = None;
+                    let mut bold = false;
+                    let mut italic = false;
+                    let mut underline = false;
+                    let mut undercurl = false;
+                    let mut reverse = false;
+                    for (key, val) in rgb_attr {
+                        let Some(key_str) = key.as_str() else {
+                            continue;
+                        };
+                        match key_str {
+                            "foreground" => fg = val.as_u64().map(|v| v as u32),
+                            "background" => bg = val.as_u64().map(|v| v as u32),
+                            "special" => special = val.as_u64().map(|v| v as u32),
+                            "bold" => bold = val.as_bool().unwrap_or(false),
+                            "italic" => italic = val.as_bool().unwrap_or(false),
+                            "underline" => underline = val.as_bool().unwrap_or(false),
+                            "undercurl" => undercurl = val.as_bool().unwrap_or(false),
+                            "reverse" => reverse = val.as_bool().unwrap_or(false),
+                            _ => {}
+                        }
+                    }
+                    let attr = HighlightAttr {
+                        fg,
+                        bg,
+                        special,
+                        bold,
+                        italic,
+                        underline,
+                        undercurl,
+                        reverse,
+                    };
+                    self.hl_table.insert(id as u32, attr);
+                    events.push(GridEvent::HlAttrDefine {
+                        id: id as u32,
+                        fg,
+                        bg,
+                        special,
+                        bold,
+                        italic,
+                        underline,
+                        undercurl,
+                        reverse,
+                    });
+                }
+                "grid_resize" => {
+                    // grid_resize params inside redraw: [[grid_id, cols, rows]]
+                    let Some(inner) = group_params.first().and_then(|v| v.as_array()) else {
+                        continue;
+                    };
+                    let Some(_grid_id) = inner.first().and_then(|v| v.as_u64()) else {
+                        continue;
+                    };
+                    let Some(cols) = inner.get(1).and_then(|v| v.as_u64()) else {
+                        continue;
+                    };
+                    let Some(rows) = inner.get(2).and_then(|v| v.as_u64()) else {
+                        continue;
+                    };
+                    events.push(GridEvent::GridResize {
+                        cols: cols as u32,
+                        rows: rows as u32,
+                    });
+                }
+                "grid_line" => {
+                    // grid_line params inside redraw: [[grid_id, row, col_start, [cells...]]]
+                    let Some(inner) = group_params.first().and_then(|v| v.as_array()) else {
+                        continue;
+                    };
+                    let Some(_grid_id) = inner.first().and_then(|v| v.as_u64()) else {
+                        continue;
+                    };
+                    let Some(row) = inner.get(1).and_then(|v| v.as_u64()) else {
+                        continue;
+                    };
+                    let Some(col_start) = inner.get(2).and_then(|v| v.as_u64()) else {
+                        continue;
+                    };
+                    let Some(cells_val) = inner.get(3).and_then(|v| v.as_array()) else {
+                        continue;
+                    };
+                    let mut cells = Vec::new();
+                    let mut last_hl_id: u32 = 0;
+                    for cell_val in cells_val {
+                        let cell_arr = match cell_val.as_array() {
+                            Some(a) => a,
+                            None => continue,
+                        };
+                        let text = match cell_arr.first().and_then(|v| v.as_str()) {
+                            Some(t) => t,
+                            None => continue,
+                        };
+                        let hl_id = cell_arr.get(1).and_then(|v| v.as_u64()).map(|v| v as u32);
+                        let repeat = cell_arr
+                            .get(2)
+                            .and_then(|v| v.as_u64())
+                            .map(|v| v as usize)
+                            .unwrap_or(1);
+
+                        if let Some(id) = hl_id {
+                            last_hl_id = id;
+                        }
+                        let attr = self.hl_table.get(&last_hl_id).copied().unwrap_or_default();
+                        let ch = text.chars().next().unwrap_or(' ');
+                        for _ in 0..repeat {
+                            cells.push(Cell { char: ch, attr });
+                        }
+                    }
+                    events.push(GridEvent::GridLine {
+                        grid: 0,
+                        row: row as u32,
+                        col_start: col_start as u32,
+                        cells,
+                    });
+                }
+                _ => {}
             }
         }
         events
@@ -137,7 +387,23 @@ impl RedrawParser {
         Some(GridEvent::GridCursorGoto { grid: 0, row, col })
     }
 
+    fn parse_win_viewport(&mut self, params: &[Value]) -> Option<GridEvent> {
+        // win_viewport: [grid, tabpage, win, row, col, width, height, scroll_top]
+        let _grid = params.first()?.as_u64()? as u32;
+        let _tabpage = params.get(1)?.as_u64()? as u32;
+        let _win = params.get(2)?.as_u64()? as u32;
+        let _row = params.get(3)?.as_u64()? as u32;
+        let _col = params.get(4)?.as_u64()? as u32;
+        let width = params.get(5)?.as_u64()? as u32;
+        let height = params.get(6)?.as_u64()? as u32;
+        Some(GridEvent::GridResize {
+            cols: width,
+            rows: height,
+        })
+    }
+
     fn parse_hl_attr_define(&mut self, params: &[Value]) -> Option<GridEvent> {
+        // params (top-level): [id, rgb_attr_map]
         let id = params.first()?.as_u64()? as u32;
         let rgb_attr = params.get(1)?.as_map()?;
         let mut fg = None;
@@ -149,7 +415,10 @@ impl RedrawParser {
         let mut undercurl = false;
         let mut reverse = false;
         for (key, val) in rgb_attr {
-            match key.as_str()? {
+            let Some(key_str) = key.as_str() else {
+                continue;
+            };
+            match key_str {
                 "foreground" => fg = val.as_u64().map(|v| v as u32),
                 "background" => bg = val.as_u64().map(|v| v as u32),
                 "special" => special = val.as_u64().map(|v| v as u32),
@@ -185,6 +454,45 @@ impl RedrawParser {
         })
     }
 
+    fn parse_highlight_set(&mut self, params: &[Value]) -> Option<GridEvent> {
+        // params inside redraw: [[rgb_attr_map]]
+        let inner = params.first().and_then(|v| v.as_array())?;
+        let rgb_attr = inner.first().and_then(|v| v.as_map())?;
+        let mut fg = None;
+        let mut bg = None;
+        let mut bold = false;
+        let mut italic = false;
+        let mut underline = false;
+        let mut reverse = false;
+        for (key, val) in rgb_attr {
+            let Some(key_str) = key.as_str() else {
+                continue;
+            };
+            match key_str {
+                "foreground" => fg = val.as_u64().map(|v| v as u32),
+                "background" => bg = val.as_u64().map(|v| v as u32),
+                "bold" => bold = val.as_bool().unwrap_or(false),
+                "italic" => italic = val.as_bool().unwrap_or(false),
+                "underline" => underline = val.as_bool().unwrap_or(false),
+                "reverse" => reverse = val.as_bool().unwrap_or(false),
+                _ => {}
+            }
+        }
+        let attr = HighlightAttr {
+            fg,
+            bg,
+            special: None,
+            bold,
+            italic,
+            underline,
+            undercurl: false,
+            reverse,
+        };
+        self.hl_table.insert(0, attr);
+        self.current_hl_id = 0;
+        None // highlight_set itself doesn't produce a grid event
+    }
+
     fn parse_mode_change(&mut self, params: &[Value]) -> Option<GridEvent> {
         let mode = params.first()?.as_str()?.to_string();
         let mode_idx = params.get(1)?.as_u64()? as u32;
@@ -199,9 +507,25 @@ impl RedrawParser {
     }
 
     fn parse_default_colors_set(&mut self, params: &[Value]) -> Option<GridEvent> {
-        let fg = params.first()?.as_u64()? as u32;
-        let bg = params.get(1)?.as_u64()? as u32;
-        let sp = params.get(2)?.as_u64()? as u32;
+        // Neovim sends -1 for unset colors; only update when >= 0
+        let fg_val = params.first()?.as_i64()?;
+        let bg_val = params.get(1)?.as_i64()?;
+        let sp_val = params.get(2)?.as_i64()?;
+
+        let mut fg = self.default_colors.fg;
+        let mut bg = self.default_colors.bg;
+        let mut sp = self.default_colors.sp;
+
+        if fg_val >= 0 {
+            fg = fg_val as u32;
+        }
+        if bg_val >= 0 {
+            bg = bg_val as u32;
+        }
+        if sp_val >= 0 {
+            sp = sp_val as u32;
+        }
+
         self.default_colors = DefaultColors::new(fg, bg, sp);
         Some(GridEvent::DefaultColorsSet { fg, bg, sp })
     }
@@ -291,6 +615,22 @@ mod tests {
         }
         let attr = parser.hl_table().get(&1).unwrap();
         assert_eq!(attr.fg, Some(0xffffff));
+        assert!(attr.bold);
+    }
+
+    #[test]
+    fn test_parse_highlight_set() {
+        let mut parser = RedrawParser::new();
+        let params = vec![Value::Array(vec![map_value(vec![
+            ("foreground", Value::Integer(0xffffff.into())),
+            ("background", Value::Integer(0x1e1e1e.into())),
+            ("bold", Value::Boolean(true)),
+        ])])];
+        let event = parser.parse_notification("highlight_set", &params);
+        assert!(event.is_none()); // highlight_set produces no grid event
+        let attr = parser.hl_table().get(&0).unwrap();
+        assert_eq!(attr.fg, Some(0xffffff));
+        assert_eq!(attr.bg, Some(0x1e1e1e));
         assert!(attr.bold);
     }
 
@@ -403,7 +743,33 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_default_colors_set() {
+    fn test_parse_default_colors_set_negative_values() {
+        let mut parser = RedrawParser::new();
+        // Neovim sends -1 for unset colors
+        let params = vec![
+            Value::Integer((-1i64).into()),
+            Value::Integer(0x1e1e1e.into()),
+            Value::Integer((-1i64).into()),
+        ];
+        let event = parser
+            .parse_notification("default_colors_set", &params)
+            .unwrap();
+        match event {
+            GridEvent::DefaultColorsSet { fg, bg, sp } => {
+                // fg and sp should keep defaults, bg should be updated
+                assert_eq!(fg, 0xd4d4d4);
+                assert_eq!(bg, 0x1e1e1e);
+                assert_eq!(sp, 0x1e1e1e);
+            }
+            _ => panic!("expected DefaultColorsSet"),
+        }
+        assert_eq!(parser.default_colors().fg, 0xd4d4d4);
+        assert_eq!(parser.default_colors().bg, 0x1e1e1e);
+        assert_eq!(parser.default_colors().sp, 0x1e1e1e);
+    }
+
+    #[test]
+    fn test_parse_default_colors_set_positive_values() {
         let mut parser = RedrawParser::new();
         let params = vec![
             Value::Integer(0xffffff.into()),
@@ -423,6 +789,7 @@ mod tests {
         }
         assert_eq!(parser.default_colors().fg, 0xffffff);
         assert_eq!(parser.default_colors().bg, 0x1e1e1e);
+        assert_eq!(parser.default_colors().sp, 0x00ff00);
     }
 
     #[test]
@@ -467,27 +834,37 @@ mod tests {
     fn test_parse_redraw_batch_full() {
         let mut parser = RedrawParser::new();
         let groups = vec![
+            // grid_resize: ["grid_resize", [[0, 80, 24]]]
             Value::Array(vec![
                 Value::String("grid_resize".into()),
-                Value::Integer(0i64.into()),
-                Value::Integer(80i64.into()),
-                Value::Integer(24i64.into()),
+                Value::Array(vec![
+                    Value::Integer(0i64.into()),
+                    Value::Integer(80i64.into()),
+                    Value::Integer(24i64.into()),
+                ]),
             ]),
+            // hl_attr_define: ["hl_attr_define", [[1, {bold: true}]]]
             Value::Array(vec![
                 Value::String("hl_attr_define".into()),
-                Value::Integer(1i64.into()),
-                map_value(vec![("bold", Value::Boolean(true))]),
+                Value::Array(vec![
+                    Value::Integer(1i64.into()),
+                    map_value(vec![("bold", Value::Boolean(true))]),
+                ]),
             ]),
+            // grid_line: ["grid_line", [[0, 0, 0, [[text, hl_id?]]]]]
             Value::Array(vec![
                 Value::String("grid_line".into()),
-                Value::Integer(0i64.into()),
-                Value::Integer(0i64.into()),
-                Value::Integer(0i64.into()),
-                Value::Array(vec![Value::Array(vec![
-                    Value::String("hello".into()),
-                    Value::Integer(1i64.into()),
-                ])]),
+                Value::Array(vec![
+                    Value::Integer(0i64.into()),
+                    Value::Integer(0i64.into()),
+                    Value::Integer(0i64.into()),
+                    Value::Array(vec![Value::Array(vec![
+                        Value::String("hello".into()),
+                        Value::Integer(1i64.into()),
+                    ])]),
+                ]),
             ]),
+            // flush: ["flush"]
             Value::Array(vec![Value::String("flush".into())]),
         ];
         let events = parser.parse_redraw_batch(&groups);
