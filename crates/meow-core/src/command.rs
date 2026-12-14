@@ -83,6 +83,8 @@ pub enum EditorCommand {
     OpenFile(PathBuf),
     /// Close the current buffer tab.
     CloseBuffer,
+    /// Switch to buffer tab at `idx` (0-based).
+    SwitchBuffer(usize),
     /// Switch to the next buffer tab.
     NextBuffer,
     /// Switch to the previous buffer tab.

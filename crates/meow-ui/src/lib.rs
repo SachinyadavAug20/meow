@@ -1,4 +1,7 @@
+pub mod home_screen;
+pub mod icons;
 pub mod keymap;
+pub mod view_actions;
 
 #[cfg(feature = "gpui")]
 pub mod breadcrumb;

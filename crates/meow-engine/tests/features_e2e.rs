@@ -55,6 +55,10 @@ fn type_keys(session: &mut EditorSession, keys: &str) {
                     let c = s[3..s.len() - 1].chars().next().unwrap_or(' ');
                     session.handle_key(KeyInput::Ctrl(c));
                 }
+                s if s.starts_with("<A-") && s.ends_with('>') => {
+                    let c = s[3..s.len() - 1].chars().next().unwrap_or(' ');
+                    session.handle_key(KeyInput::Alt(c));
+                }
                 _ => {}
             }
         } else {
@@ -626,4 +630,132 @@ fn e2e_search_backspace_updates_preview() {
     assert_eq!(session.vim.search_buf, "f");
     let cur = cursor(&session.workspace);
     assert_eq!(cur, Position { line: 0, col: 0 });
+}
+
+// ---------------------------------------------------------------------------
+// Phase 1: Tab switching tests
+// ---------------------------------------------------------------------------
+
+/// Helper: open multiple files in the workspace.
+fn open_files(session: &mut EditorSession, paths: &[&std::path::Path]) {
+    for p in paths {
+        session.workspace.open_file_replacing_scratch(p);
+    }
+}
+
+#[test]
+fn e2e_alt_1_to_4_switch_tabs() {
+    let (mut session, root) = nested_workspace();
+    // Create three real files and open them.
+    let f1 = root.join("a.rs");
+    let f2 = root.join("b.rs");
+    let f3 = root.join("c.rs");
+    std::fs::write(&f1, "file a").unwrap();
+    std::fs::write(&f2, "file b").unwrap();
+    std::fs::write(&f3, "file c").unwrap();
+
+    open_files(&mut session, &[&f1, &f2, &f3]);
+    assert_eq!(session.workspace.buffers.len(), 3);
+
+    // Alt+2 → switch to buffer index 1 (b.rs).
+    type_keys(&mut session, "<A-2>");
+    assert_eq!(session.workspace.active_buffer, 1);
+    assert_eq!(session.workspace.active_buffer().unwrap().title(), "b.rs");
+
+    // Alt+3 → switch to buffer index 2 (c.rs).
+    type_keys(&mut session, "<A-3>");
+    assert_eq!(session.workspace.active_buffer, 2);
+    assert_eq!(session.workspace.active_buffer().unwrap().title(), "c.rs");
+
+    // Alt+1 → switch back to buffer index 0 (a.rs).
+    type_keys(&mut session, "<A-1>");
+    assert_eq!(session.workspace.active_buffer, 0);
+    assert_eq!(session.workspace.active_buffer().unwrap().title(), "a.rs");
+
+    let _ = root;
+}
+
+#[test]
+fn e2e_gt_gT_switch_tabs() {
+    let (mut session, root) = nested_workspace();
+    let f1 = root.join("a.rs");
+    let f2 = root.join("b.rs");
+    std::fs::write(&f1, "file a").unwrap();
+    std::fs::write(&f2, "file b").unwrap();
+
+    open_files(&mut session, &[&f1, &f2]);
+    // Last opened file is active.
+    assert_eq!(session.workspace.active_buffer, 1);
+    assert_eq!(session.workspace.active_buffer().unwrap().title(), "b.rs");
+
+    // `gt` → next tab (wraps to index 0).
+    type_keys(&mut session, "gt");
+    assert_eq!(session.workspace.active_buffer, 0);
+    assert_eq!(session.workspace.active_buffer().unwrap().title(), "a.rs");
+
+    // `gt` again → wraps to index 1.
+    type_keys(&mut session, "gt");
+    assert_eq!(session.workspace.active_buffer, 1);
+
+    // `gT` → previous tab (wraps to index 0).
+    type_keys(&mut session, "gT");
+    assert_eq!(session.workspace.active_buffer, 0);
+
+    let _ = root;
+}
+
+#[test]
+fn e2e_close_tab_rejects_dirty() {
+    let (mut session, _root) = nested_workspace();
+    let buf = session.workspace.active_buffer_mut().unwrap();
+    buf.insert_str(Position::origin(), "unsaved changes");
+    // buf is now dirty.
+
+    // Attempting to close should be blocked by the dirty guard.
+    let before = session.workspace.buffers.len();
+    session.handle_key(KeyInput::Ctrl('w'));
+    // The buffer should still be there (dirty guard blocks close).
+    assert_eq!(session.workspace.buffers.len(), before);
+}
+
+#[test]
+fn e2e_close_tab_switches_home_screen() {
+    let (mut session, _root) = nested_workspace();
+    // Close the only buffer.
+    session.handle_key(KeyInput::Ctrl('w'));
+    // After closing, home_screen should be true.
+    assert!(session.workspace.home_screen);
+    // But there's still a scratch buffer so no panic.
+    assert!(!session.workspace.buffers.is_empty());
+}
+
+#[test]
+fn e2e_auto_replace_empty_scratch() {
+    let (mut session, root) = nested_workspace();
+    // Start with the empty scratch buffer.
+    assert_eq!(session.workspace.buffers.len(), 1);
+    assert!(session.workspace.buffers[0].path.is_none());
+    assert!(!session.workspace.buffers[0].dirty);
+
+    // Open a real file → should replace scratch.
+    let f1 = root.join("real.rs");
+    std::fs::write(&f1, "real content").unwrap();
+    let idx = session.workspace.open_file_replacing_scratch(&f1);
+    assert_eq!(idx, 0);
+    assert_eq!(session.workspace.buffers.len(), 1); // scratch replaced, not added
+    assert_eq!(
+        session.workspace.buffers[0].path.as_deref(),
+        Some(f1.as_path())
+    );
+    assert!(!session.workspace.buffers[0].dirty);
+
+    let _ = root;
+}
+
+#[test]
+fn e2e_switch_buffer_clamped() {
+    let (mut session, _root) = nested_workspace();
+    // Only one buffer, switch to index 5 → clamped to 0.
+    session.workspace.switch_buffer(5);
+    assert_eq!(session.workspace.active_buffer, 0);
 }

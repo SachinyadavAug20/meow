@@ -1,5 +1,5 @@
 use super::VimEngine;
-use crate::vim::motions::normal_count;
+use crate::vim::count::normal_count;
 use meow_core::{EditorCommand, KeyInput, Mode, MoveDirection};
 
 impl VimEngine {

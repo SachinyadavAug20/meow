@@ -43,6 +43,8 @@ pub struct Workspace {
     pub scroll_top: usize,
     pub scroll_left: usize,
     pub status_message: Option<String>,
+    /// When true, the Home Screen is shown instead of an editor buffer.
+    pub home_screen: bool,
     pub highlighter: crate::syntax::Highlighter,
 }
 
@@ -58,6 +60,7 @@ impl Workspace {
             scroll_top: 0,
             scroll_left: 0,
             status_message: None,
+            home_screen: false,
             highlighter: crate::syntax::Highlighter::new(),
         }
     }
@@ -137,11 +140,15 @@ impl Workspace {
             return;
         }
         self.buffers.remove(self.active_buffer);
-        if self.active_buffer >= self.buffers.len() {
-            self.active_buffer = self.buffers.len().saturating_sub(1);
-        }
         if self.buffers.is_empty() {
+            // No buffers left: push a fresh scratch and show the Home Screen.
             self.buffers.push(Buffer::empty());
+            self.active_buffer = 0;
+            self.home_screen = true;
+            return;
+        }
+        if self.active_buffer >= self.buffers.len() {
+            self.active_buffer = self.buffers.len() - 1;
         }
     }
 
@@ -149,6 +156,7 @@ impl Workspace {
         if self.buffers.is_empty() {
             return;
         }
+        self.home_screen = false;
         self.active_buffer = (self.active_buffer + 1) % self.buffers.len();
     }
 
@@ -156,6 +164,7 @@ impl Workspace {
         if self.buffers.is_empty() {
             return;
         }
+        self.home_screen = false;
         self.active_buffer = self.active_buffer.saturating_sub(1);
         if self.active_buffer >= self.buffers.len() {
             self.active_buffer = 0;

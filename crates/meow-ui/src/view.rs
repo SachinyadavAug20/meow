@@ -3,7 +3,6 @@ use canvas_painting::LINE_NUMBER_WIDTH;
 use gpui::{App, Context, FocusHandle, Focusable, MouseButton, Window};
 use meow_core::{Buffer, BufferId, Mode, Position, Selection};
 use meow_engine::{EditorSession, workspace::Workspace};
-use std::path::PathBuf;
 
 /// Cache of syntax-highlighted lines for the active buffer.
 ///
@@ -70,12 +69,12 @@ impl Focusable for EditorView {
 }
 
 impl EditorView {
-    pub fn new(workspace: Workspace, cx: &mut Context<Self>) -> Self {
+    pub fn new(workspace: Workspace, theme: Theme, cx: &mut Context<Self>) -> Self {
         let focus_handle = cx.focus_handle();
         cx.activate(true);
         Self {
             session: EditorSession::new(workspace),
-            theme: Theme::dark(),
+            theme,
             focus_handle,
             focused: false,
             cell_w: 8.0,
@@ -86,18 +85,12 @@ impl EditorView {
         }
     }
 
-    pub(crate) fn get_buffer(&self) -> &Buffer {
-        self.session
-            .workspace
-            .active_buffer()
-            .expect("no active buffer")
+    pub(crate) fn get_buffer(&self) -> Option<&Buffer> {
+        self.session.workspace.active_buffer()
     }
 
     fn sync_scroll(&mut self, cursor_line: usize) {
-        let line_count = {
-            let buf = self.get_buffer();
-            buf.line_count()
-        };
+        let line_count = self.get_buffer().map(|buf| buf.line_count()).unwrap_or(0);
         let screen_rows = self.screen_rows;
         let top = &mut self.session.workspace.scroll_top;
         *top = meow_core::compute_scroll_top(cursor_line, *top, screen_rows, line_count);
@@ -106,8 +99,10 @@ impl EditorView {
     /// Auto-pan horizontally so the cursor stays visible with a 4-col margin.
     /// Called after every cursor move.
     fn sync_horizontal_scroll(&mut self, cursor_line: usize, cursor_col: usize, canvas_width: f32) {
-        let buf = self.get_buffer();
-        let line_len = buf.line_len(cursor_line).unwrap_or(0);
+        let line_len = self
+            .get_buffer()
+            .map(|buf| buf.line_len(cursor_line).unwrap_or(0))
+            .unwrap_or(0);
         let visible_cols = (canvas_width / self.cell_w).max(1.0) as usize;
         let margin = 4usize;
         let scroll_left = &mut self.session.workspace.scroll_left;
@@ -136,6 +131,28 @@ impl EditorView {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let keystroke = &event.keystroke;
+        let mods = &keystroke.modifiers;
+
+        // --- Tab switching: Ctrl+Tab / Ctrl+Shift+Tab ---
+        // GPUI reports Tab as the `key` for Ctrl+Tab/Ctrl+Shift+Tab and
+        // keymap.rs cannot distinguish shift, so inspect modifiers directly.
+        if keystroke.key == "tab" && mods.control {
+            if mods.shift {
+                self.session.workspace.prev_buffer();
+            } else {
+                self.session.workspace.next_buffer();
+            }
+            if let Some(buf) = self.session.workspace.active_buffer() {
+                let pos = buf.cursor_position();
+                self.sync_scroll(pos.line);
+                let canvas_w = _window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
+                self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
+            }
+            cx.notify();
+            return;
+        }
+
         if let Some(key_input) = to_key_input(event) {
             let outcome = self.session.handle_key(key_input.to_core_key());
             if outcome.quit {
@@ -216,53 +233,15 @@ impl EditorView {
         } else {
             ((canvas_x - LINE_NUMBER_WIDTH) / self.cell_w) as usize
         };
-        let pos = self.get_buffer().clamp_pos(Position { line, col }, true);
+        let Some(buf) = self.get_buffer() else {
+            return;
+        };
+        let pos = buf.clamp_pos(Position { line, col }, true);
         if let Some(b) = self.session.workspace.active_buffer_mut() {
             b.set_cursor_position(pos);
         }
         self.session.selection = Selection::caret(pos);
         self.session.vim.mode = Mode::Normal;
         cx.notify();
-    }
-
-    pub(crate) fn switch_buffer(&mut self, idx: usize, cx: &mut Context<Self>) {
-        if idx < self.session.workspace.buffers.len() {
-            self.session.workspace.active_buffer = idx;
-            cx.notify();
-        }
-    }
-
-    pub(crate) fn open_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        self.session.workspace.open_file(&path);
-        cx.notify();
-    }
-
-    /// Open `path` and place the cursor at `(line, col)`.
-    pub(crate) fn open_file_at(
-        &mut self,
-        path: PathBuf,
-        line: usize,
-        col: usize,
-        cx: &mut Context<Self>,
-    ) {
-        self.session.workspace.open_file(&path);
-        if let Some(b) = self.session.workspace.active_buffer_mut() {
-            b.set_cursor_position(Position { line, col });
-        }
-        cx.notify();
-    }
-
-    /// Select explorer item `idx` (clamped).
-    pub(crate) fn explorer_select(&mut self, idx: usize) {
-        if let Some(e) = &mut self.session.explorer {
-            e.selected = idx.min(e.items.len().saturating_sub(1));
-        }
-    }
-
-    /// Toggle the selected explorer directory.
-    pub(crate) fn explorer_toggle_dir(&mut self) {
-        if let Some(e) = &mut self.session.explorer {
-            e.toggle_dir();
-        }
     }
 }

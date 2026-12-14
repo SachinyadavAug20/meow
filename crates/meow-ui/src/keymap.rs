@@ -205,6 +205,8 @@ pub fn to_key_input(event: &KeyDownEvent) -> Option<KeyInputView> {
             let c = base.chars().next().unwrap();
             let key = if c == '<' {
                 "<lt>".to_string()
+            } else if alt {
+                format!("<A-{c}>")
             } else {
                 format!("<C-{c}>")
             };
@@ -275,6 +277,11 @@ impl KeyInputView {
                 let c = &s[3..s.len().saturating_sub(1)];
                 let ch = c.chars().next().unwrap_or(' ');
                 meow_core::KeyInput::Ctrl(ch)
+            }
+            s if s.starts_with("<A-") && s.ends_with('>') => {
+                let c = &s[3..s.len().saturating_sub(1)];
+                let ch = c.chars().next().unwrap_or(' ');
+                meow_core::KeyInput::Alt(ch)
             }
             s if s.len() == 1 => meow_core::KeyInput::Char(s.chars().next().unwrap()),
             _ => meow_core::KeyInput::Char(' '),

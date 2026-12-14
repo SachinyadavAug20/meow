@@ -23,7 +23,27 @@ impl VimEngine {
                 cmds.push(EditorCommand::Quit { force: false });
             }
             KeyInput::Char('b') => {
-                self.pending = PendingKey::Leader; // wait for n/p/d
+                self.pending = PendingKey::LeaderB; // wait for n/p/d
+            }
+            _ => {}
+        }
+        cmds
+    }
+
+    /// Second character of a `<Space>b` sequence: `n` = next buffer, `p` =
+    /// previous buffer, `d` = close buffer. Any other key cancels the sequence.
+    pub(crate) fn leader_b_key(&mut self, key: &KeyInput) -> Vec<EditorCommand> {
+        let mut cmds: Vec<EditorCommand> = Vec::new();
+        self.pending = PendingKey::None;
+        match key {
+            KeyInput::Char('n') => {
+                cmds.push(EditorCommand::NextBuffer);
+            }
+            KeyInput::Char('p') => {
+                cmds.push(EditorCommand::PrevBuffer);
+            }
+            KeyInput::Char('d') => {
+                cmds.push(EditorCommand::CloseBuffer);
             }
             _ => {}
         }

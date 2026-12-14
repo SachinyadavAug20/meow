@@ -17,5 +17,6 @@ pub enum KeyInput {
     PageDown,
     F(u8),
     Ctrl(char),
+    Alt(char),
     Space,
 }

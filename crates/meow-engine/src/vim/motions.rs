@@ -29,6 +29,16 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                     engine.count = None;
                     vec![EditorCommand::MoveCursor(MoveDirection::LastNonBlank, 1)]
                 }
+                KeyInput::Char('t') => {
+                    // `gt` - next tab.
+                    engine.count = None;
+                    vec![EditorCommand::NextBuffer]
+                }
+                KeyInput::Char('T') => {
+                    // `gT` - previous tab.
+                    engine.count = None;
+                    vec![EditorCommand::PrevBuffer]
+                }
                 KeyInput::Char(c) if c.is_ascii_digit() => {
                     let n = c.to_digit(10).unwrap() as usize;
                     engine.count = Some(engine.count.unwrap_or(0) * 10 + n);
@@ -175,29 +185,12 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
         PendingKey::LeaderF => {
             return None; // handled by leader module (leader_f_key)
         }
+        PendingKey::LeaderB => {
+            return None; // handled by leader module (leader_b_key)
+        }
         PendingKey::None => {}
     }
     None
-}
-
-pub fn normal_count(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<EditorCommand>> {
-    match key {
-        KeyInput::Char(c) if c.is_ascii_digit() && *c != '0' => {
-            let n = c.to_digit(10).unwrap() as usize;
-            engine.count = Some(engine.count.unwrap_or(0) * 10 + n);
-            Some(Vec::new())
-        }
-        KeyInput::Char('0') => {
-            if engine.count.is_some() {
-                let n = 0;
-                engine.count = Some(engine.count.unwrap_or(0) * 10 + n);
-                Some(Vec::new())
-            } else {
-                None
-            }
-        }
-        _ => None,
-    }
 }
 
 pub fn normal_motions(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<EditorCommand>> {

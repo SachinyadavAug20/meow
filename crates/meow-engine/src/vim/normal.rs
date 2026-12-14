@@ -1,7 +1,8 @@
 use meow_core::{EditorCommand, KeyInput};
 
 use super::{PendingKey, VimEngine};
-use crate::vim::motions::{normal_count, normal_motions, normal_pending};
+use crate::vim::count::normal_count;
+use crate::vim::motions::{normal_motions, normal_pending};
 use crate::vim::normal_keys::normal_misc_keys;
 use crate::vim::operators::normal_operators;
 
@@ -31,6 +32,9 @@ impl VimEngine {
         }
         if self.pending == PendingKey::LeaderF {
             return self.leader_f_key(key);
+        }
+        if self.pending == PendingKey::LeaderB {
+            return self.leader_b_key(key);
         }
         // Count accumulation.
         if let Some(count_cmds) = normal_count(self, key) {

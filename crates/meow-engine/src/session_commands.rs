@@ -54,7 +54,18 @@ impl EditorSession {
                     self.workspace.open_file(&path);
                 }
                 EditorCommand::CloseBuffer => {
+                    // Respect the dirty-buffer guard.
+                    if let Some(buf) = self.workspace.active_buffer()
+                        && buf.dirty
+                    {
+                        self.workspace
+                            .set_status("No write since last change (use :q! to override)");
+                        break;
+                    }
                     self.workspace.close_active_buffer();
+                }
+                EditorCommand::SwitchBuffer(idx) => {
+                    self.workspace.switch_buffer(idx);
                 }
                 EditorCommand::NextBuffer => {
                     self.workspace.next_buffer();

@@ -40,6 +40,9 @@ pub struct Theme {
     pub tab_active_text: u32,
     pub tab_inactive_text: u32,
     pub tab_dirty: u32,
+    // Typography tokens.
+    pub code_font: String,
+    pub ui_font: String,
 }
 
 impl Theme {
@@ -84,7 +87,37 @@ impl Theme {
             tab_active_text: 0xc0caf5,
             tab_inactive_text: 0x565f89,
             tab_dirty: 0xe0af68,
+            code_font: "FiraCode Nerd Font".to_string(),
+            ui_font: "system-ui".to_string(),
         }
+    }
+
+    /// Auto-detect the best installed coding font from the system font list.
+    ///
+    /// Queries GPUI's text system once at startup and picks the first match
+    /// from a priority-ordered list of coding fonts, falling back to
+    /// `"monospace"` if none are installed.
+    pub fn detect_code_font(available_fonts: &[String]) -> String {
+        let priorities = [
+            "JetBrainsMono Nerd Font",
+            "JetBrains Mono",
+            "CaskaydiaCove Nerd Font",
+            "Cascadia Code",
+            "Cascadia Mono",
+            "FiraCode Nerd Font",
+            "Fira Code",
+            "Hack Nerd Font",
+            "Hack",
+            "Iosevka Nerd Font",
+            "Iosevka",
+            "monospace",
+        ];
+        for wanted in &priorities {
+            if available_fonts.iter().any(|f| f == *wanted) {
+                return wanted.to_string();
+            }
+        }
+        "monospace".to_string()
     }
 
     pub fn mode_color(&self, mode: meow_core::Mode) -> u32 {

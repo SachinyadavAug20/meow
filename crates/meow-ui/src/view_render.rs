@@ -6,10 +6,10 @@ use meow_core::Mode;
 use meow_engine::syntax::Highlighter;
 use meow_engine::workspace_search::{find_from, smart_case};
 
-use crate::view::EditorView;
 use crate::{
     breadcrumb, canvas, canvas_painting, overlays, overlays_grep, sidebar, status_bar, tab_bar,
 };
+use crate::{home_screen, view::EditorView};
 
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -17,6 +17,12 @@ impl Render for EditorView {
             window.focus(&self.focus_handle);
             self.focused = true;
         }
+
+        // Home Screen: shown when no file buffer is active.
+        if self.session.workspace.home_screen {
+            return home_screen::render_home_screen(&self.session.workspace, &self.theme, cx);
+        }
+
         let b = window.bounds();
         (self.cell_w, self.cell_h) = canvas_painting::measure_cell_metrics(
             window,
@@ -46,7 +52,7 @@ impl Render for EditorView {
             line_count,
             line_texts,
         ) = {
-            let b = self.get_buffer();
+            let b = self.get_buffer().expect("home screen handled above");
             (
                 b.title().to_string(),
                 match b.language {

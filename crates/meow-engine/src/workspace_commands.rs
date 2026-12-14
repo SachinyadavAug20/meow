@@ -1,7 +1,8 @@
 use crate::vim::VimEngine;
 use crate::workspace_edits::apply_edit;
 use crate::workspace_search::{find_next_match, word_under_cursor};
-use meow_core::{EditorCommand, Mode, Position, Selection};
+use meow_core::{Buffer, EditorCommand, Mode, Position, Selection};
+use std::path::Path;
 
 use super::Workspace;
 
@@ -83,6 +84,10 @@ impl Workspace {
             }
             EditorCommand::CloseBuffer => {
                 self.close_active_buffer();
+                None
+            }
+            EditorCommand::SwitchBuffer(idx) => {
+                self.switch_buffer(idx);
                 None
             }
             EditorCommand::NextBuffer => {
@@ -196,6 +201,74 @@ impl Workspace {
                 Some(pos)
             }
             _ => apply_edit(self, vim, selection, cmd),
+        }
+    }
+
+    /// Switch to buffer tab at `idx` (0-based, clamped).
+    pub fn switch_buffer(&mut self, idx: usize) {
+        if self.buffers.is_empty() {
+            return;
+        }
+        self.home_screen = false;
+        self.active_buffer = idx.min(self.buffers.len() - 1);
+    }
+
+    /// Close buffer at `idx`, reindexing the active buffer if needed.
+    /// Returns `true` if a buffer was closed, `false` if none existed.
+    pub fn close_buffer_at(&mut self, idx: usize) -> bool {
+        if self.buffers.is_empty() || idx >= self.buffers.len() {
+            return false;
+        }
+        self.buffers.remove(idx);
+        if self.buffers.is_empty() {
+            self.buffers.push(Buffer::empty());
+            self.active_buffer = 0;
+            self.home_screen = true;
+            return true;
+        }
+        if self.active_buffer >= self.buffers.len() {
+            self.active_buffer = self.buffers.len() - 1;
+        }
+        true
+    }
+
+    /// If the only open buffer is an unmodified empty scratch buffer, replace
+    /// it with the given file buffer so `scratch` never pollutes the tab bar.
+    /// Returns the index of the new buffer.
+    pub fn open_file_replacing_scratch(&mut self, path: &Path) -> usize {
+        // If already open, switch to it.
+        if let Some(idx) = self
+            .buffers
+            .iter()
+            .position(|b| b.path.as_deref() == Some(path))
+        {
+            self.active_buffer = idx;
+            self.home_screen = false;
+            return idx;
+        }
+        // Smart scratch replacement: only one buffer, empty, unmodified, no path.
+        if self.buffers.len() == 1 {
+            let b = &self.buffers[0];
+            if b.path.is_none() && b.line_count() <= 1 && !b.dirty {
+                let mut new_buf = match Buffer::from_file(path) {
+                    Ok(buf) => buf,
+                    Err(_) => return self.active_buffer,
+                };
+                new_buf.dirty = false;
+                self.buffers[0] = new_buf;
+                self.active_buffer = 0;
+                self.home_screen = false;
+                return 0;
+            }
+        }
+        match Buffer::from_file(path) {
+            Ok(buffer) => {
+                self.active_buffer = self.buffers.len();
+                self.buffers.push(buffer);
+                self.home_screen = false;
+                self.active_buffer
+            }
+            Err(_) => self.active_buffer,
         }
     }
 }

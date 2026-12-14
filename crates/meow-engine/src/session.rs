@@ -49,6 +49,40 @@ impl EditorSession {
         let mut outcome = SessionOutcome::default();
         let is_recording = self.vim.recording_macro.is_some();
 
+        // --- Global tab-switching keys (work in every mode) ---
+        if let KeyInput::Alt(d) = key
+            && d.is_ascii_digit()
+            && d != '0'
+        {
+            let idx = d.to_digit(10).unwrap() as usize - 1; // 1-based → 0-based
+            self.execute_commands(vec![EditorCommand::SwitchBuffer(idx)], &mut outcome);
+            return outcome;
+        }
+        match key {
+            KeyInput::Ctrl('w') => {
+                self.execute_commands(vec![EditorCommand::CloseBuffer], &mut outcome);
+                return outcome;
+            }
+            KeyInput::Char(_)
+            | KeyInput::Ctrl(_)
+            | KeyInput::Esc
+            | KeyInput::Enter
+            | KeyInput::Backspace
+            | KeyInput::Delete
+            | KeyInput::Tab
+            | KeyInput::Up
+            | KeyInput::Down
+            | KeyInput::Left
+            | KeyInput::Right
+            | KeyInput::Home
+            | KeyInput::End
+            | KeyInput::PageUp
+            | KeyInput::PageDown
+            | KeyInput::F(_)
+            | KeyInput::Alt(_)
+            | KeyInput::Space => {}
+        }
+
         let cmds = if self.vim.mode == Mode::FileExplorer {
             handle_explorer_key(
                 &mut self.workspace,

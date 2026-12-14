@@ -2,6 +2,7 @@ use meow_core::{EditorCommand, KeyInput, Mode, Position};
 use std::collections::HashMap;
 
 pub mod command;
+pub mod count;
 pub mod file_picker;
 pub mod insert;
 pub mod jumplist;
@@ -61,6 +62,8 @@ pub enum PendingKey {
     MarkSet,
     /// `` `<char> `` / `'<char>` waiting for the mark name.
     MarkJump,
+    /// `<Space>b` waiting for `n` (next buffer), `p` (previous buffer), or `d` (close buffer).
+    LeaderB,
     /// `q<char>` recording a macro into register `char`.
     MacroRecord(char),
     /// `@` waiting for the macro register to replay.
@@ -229,6 +232,7 @@ impl VimEngine {
             PendingKey::MacroPlay => "@".into(),
             PendingKey::Leader => "<Space>".into(),
             PendingKey::LeaderF => "<Space>f".into(),
+            PendingKey::LeaderB => "<Space>b".into(),
         };
         Some(format!("{count}{key}"))
     }

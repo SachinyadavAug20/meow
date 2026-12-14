@@ -1,16 +1,20 @@
-use gpui::{Background, Context, Div, InteractiveElement, ParentElement, Styled, div, px};
+use gpui::{
+    Background, Context, Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px,
+};
 
+use crate::icons::file_icon;
 use crate::theme::Theme;
 use crate::view::EditorView;
 
-use meow_core::Buffer;
+use meow_core::{Buffer, KeyInput, Mode};
 
 pub const TAB_BAR_HEIGHT: f32 = 34.0;
+pub const TAB_CLOSE_SIZE: f32 = 18.0;
 
 /// Style a single buffer tab (no click handling).
 pub fn render_tab(
     label: &str,
-    lang_dot_color: Option<u32>,
+    path: Option<&std::path::Path>,
     active: bool,
     dirty: bool,
     theme: &Theme,
@@ -20,6 +24,7 @@ pub fn render_tab(
         .h(px(TAB_BAR_HEIGHT))
         .flex()
         .items_center()
+        .gap(px(4.0))
         .text_sm();
 
     if active {
@@ -32,16 +37,9 @@ pub fn render_tab(
         tab = tab.text_color(gpui::rgb(theme.tab_inactive_text));
     }
 
-    // Language color dot.
-    if let Some(color) = lang_dot_color {
-        tab = tab.child(
-            div()
-                .w(px(6.0))
-                .h(px(6.0))
-                .rounded_full()
-                .bg(Background::from(gpui::rgb(color)))
-                .mr(px(6.0)),
-        );
+    // Custom SVG file icon.
+    if let Some(p) = path {
+        tab = tab.child(file_icon(p, 13.0));
     }
 
     tab = tab.child(label.to_string());
@@ -53,7 +51,7 @@ pub fn render_tab(
                 .h(px(6.0))
                 .rounded_full()
                 .bg(Background::from(gpui::rgb(theme.tab_dirty)))
-                .ml(px(6.0)),
+                .ml(px(4.0)),
         );
     }
 
@@ -73,6 +71,11 @@ pub fn render_tab_bar_container(theme: &Theme) -> Div {
 }
 
 /// Build the full tab bar with clickable buffer tabs.
+///
+/// Each tab:
+/// - left-click switches to that buffer (and leaves Explorer mode)
+/// - middle-click closes the tab
+/// - has a clickable close button (with stop_propagation)
 pub fn render_tab_bar(
     buffers: &[Buffer],
     active_idx: usize,
@@ -83,16 +86,49 @@ pub fn render_tab_bar(
     for (i, b) in buffers.iter().enumerate() {
         let active = i == active_idx;
         let label = b.title().to_string();
-        let lang_color = b.path.as_deref().map(Theme::file_dot_color);
-        let mut tab = render_tab(&label, lang_color, active, b.dirty, theme);
+        let path = b.path.as_deref();
+        let dirty = b.dirty;
+        let mut tab = render_tab(&label, path, active, dirty, theme);
 
-        // Click tab to switch buffer.
+        // Left-click: switch to this buffer.
         tab.interactivity()
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.switch_buffer(i, cx);
+                // Leave Explorer mode when clicking a tab.
+                if matches!(this.session.vim.mode, Mode::FileExplorer) {
+                    let _ = this.session.handle_key(KeyInput::Esc);
+                }
             }));
 
-        container = container.child(tab);
+        // Middle-click on the tab: close it (respecting dirty-buffer guard).
+        tab.interactivity().on_mouse_down(
+            MouseButton::Middle,
+            cx.listener(move |this, _, _, cx| {
+                this.close_buffer(cx);
+                cx.stop_propagation();
+            }),
+        );
+
+        // Close button on each tab.
+        let mut close_btn = div()
+            .w(px(TAB_CLOSE_SIZE))
+            .h(px(TAB_CLOSE_SIZE))
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .hover(|s| s.bg(Background::from(gpui::rgb(0x24283b))))
+            .child("×")
+            .text_size(px(12.0))
+            .text_color(gpui::rgb(0x565f89));
+        close_btn
+            .interactivity()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.close_buffer(cx);
+                cx.stop_propagation();
+            }));
+
+        container = container.child(tab).child(close_btn);
     }
     container
 }
