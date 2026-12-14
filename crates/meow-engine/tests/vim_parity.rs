@@ -309,11 +309,12 @@ fn macro_record_and_replay() {
     assert_eq!(vim.recording_macro, None);
     assert_eq!(vim.last_macro, Some('a'));
 
-    // Replay on a fresh buffer: `dw` deletes "hello " again.
+    // Replay on a fresh buffer: `@@` repeats the last macro (`dw`).
     let mut ws2 = Workspace::new();
     ws2.buffers.push(meow_core::Buffer::empty());
     insert(&mut ws2, "hello world");
     set_cursor(&mut ws2, Position { line: 0, col: 0 });
+    let cmds = vim.process_key(KeyInput::Char('@'));
     let cmds = vim.process_key(KeyInput::Char('@'));
     run_cmds(&mut ws2, &mut vim, cmds);
     assert_eq!(line(&ws2), "world");
@@ -360,15 +361,15 @@ fn named_register_yank_and_put() {
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(vim.registers.named.get(&'a').unwrap().text, "hello world");
 
-    // "ap pastes at the cursor (end of line).
+    // "ap pastes linewise on a new line below.
     let cmds = vim.process_key(KeyInput::Char('"'));
     let cmds = vim.process_key(KeyInput::Char('a'));
     let cmds = vim.process_key(KeyInput::Char('p'));
     run_cmds(&mut ws, &mut vim, cmds);
-    assert_eq!(
-        ws.active_buffer().unwrap().line_str(0).unwrap(),
-        "hello worldhello world"
-    );
+    let buf = ws.active_buffer().unwrap();
+    assert_eq!(buf.line_count(), 2);
+    assert_eq!(buf.line_str(0).unwrap(), "hello world");
+    assert_eq!(buf.line_str(1).unwrap(), "hello world");
 }
 
 #[test]

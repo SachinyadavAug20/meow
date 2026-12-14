@@ -37,13 +37,19 @@ impl VimEngine {
         }
     }
 
-    /// Replay a previously recorded macro by re-running its keys.
+    /// Replay a previously recorded macro by re-running its keys through
+    /// `process_key` (with a recursion depth guard).
     pub(crate) fn macro_replay(&mut self, reg: char) -> Vec<EditorCommand> {
+        if self.macro_depth >= 50 {
+            return Vec::new();
+        }
+        self.macro_depth += 1;
         let keys = self.macros.get(&reg).cloned().unwrap_or_default();
         let mut cmds: Vec<EditorCommand> = Vec::new();
         for key in keys {
             cmds.extend(self.process_key(key.clone()));
         }
+        self.macro_depth = self.macro_depth.saturating_sub(1);
         cmds
     }
 

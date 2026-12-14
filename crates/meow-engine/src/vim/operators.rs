@@ -69,15 +69,12 @@ pub fn normal_operators(
         }
         KeyInput::Char('d') => {
             if engine.operator == Some(Operator::Delete) {
-                // dd - delete the current line.
+                // dd - delete the current line (linewise).
                 engine.operator = None;
                 engine.count = None;
                 vec![
                     EditorCommand::MoveCursor(MoveDirection::LineStart, 1),
                     EditorCommand::DeleteMotion(MoveDirection::LineEnd, 1),
-                    // Include the newline: move down one char then delete it.
-                    EditorCommand::MoveCursor(MoveDirection::Right, 1),
-                    EditorCommand::DeleteForward,
                     EditorCommand::MoveCursor(MoveDirection::Down, count),
                 ]
             } else {
@@ -101,14 +98,12 @@ pub fn normal_operators(
         }
         KeyInput::Char('c') => {
             if engine.operator == Some(Operator::Change) {
-                // cc - change the current line.
+                // cc - change the current line (linewise).
                 engine.operator = None;
                 engine.count = None;
                 vec![
                     EditorCommand::MoveCursor(MoveDirection::LineStart, 1),
                     EditorCommand::DeleteMotion(MoveDirection::LineEnd, 1),
-                    EditorCommand::MoveCursor(MoveDirection::Right, 1),
-                    EditorCommand::DeleteForward,
                     EditorCommand::SetMode(Mode::Insert),
                 ]
             } else {
@@ -130,9 +125,9 @@ pub fn normal_operators(
             let (text, linewise) = engine.paste_register();
             let mut cmds: Vec<EditorCommand> = Vec::new();
             if linewise {
-                // Paste on a new line below the current one.
-                cmds.push(EditorCommand::MoveCursor(MoveDirection::Down, 1));
-                cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
+                // Paste below current line: go to end of line, insert newline.
+                cmds.push(EditorCommand::MoveCursor(MoveDirection::LineEnd, 1));
+                cmds.push(EditorCommand::InsertText("\n".to_string()));
             }
             for _ in 0..count {
                 cmds.push(EditorCommand::InsertText(text.clone()));
@@ -145,8 +140,9 @@ pub fn normal_operators(
             let (text, linewise) = engine.paste_register();
             let mut cmds: Vec<EditorCommand> = Vec::new();
             if linewise {
-                // Paste on the current line (linewise paste before).
+                // Paste before current line: go to line start, insert newline.
                 cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
+                cmds.push(EditorCommand::InsertText("\n".to_string()));
             }
             for _ in 0..count {
                 cmds.push(EditorCommand::InsertText(text.clone()));

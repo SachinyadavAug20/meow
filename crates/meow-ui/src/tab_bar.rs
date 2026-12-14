@@ -71,8 +71,7 @@ pub fn render_tab_bar(
     let mut container = render_tab_bar_container(theme);
     for (i, b) in buffers.iter().enumerate() {
         let active = i == active_idx;
-        let dirty_mark = if b.dirty { " ●" } else { "" };
-        let label = format!("{}{}", b.title(), dirty_mark);
+        let label = b.title().to_string();
         let mut tab = render_tab(&label, active, b.dirty);
         tab.interactivity()
             .on_click(cx.listener(move |this, _, _, cx| {

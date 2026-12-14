@@ -1,5 +1,6 @@
 use anyhow::Result;
 use gpui::{App, AppContext, Application, WindowBounds, WindowOptions, point, px, size};
+use meow_core::Buffer;
 use meow_engine::workspace::Workspace;
 use meow_ui::view::EditorView;
 
@@ -28,6 +29,12 @@ fn main() -> Result<()> {
         workspace.root_dir = Some(std::env::current_dir().unwrap_or_default());
         workspace.build_file_tree();
         workspace.sidebar_open = true;
+    }
+
+    // Always start with at least one (scratch) buffer so the view never
+    // panics on "no active buffer".
+    if workspace.buffers.is_empty() {
+        workspace.buffers.push(Buffer::empty());
     }
 
     Application::new().run(move |cx: &mut App| {

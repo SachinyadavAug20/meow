@@ -110,6 +110,8 @@ pub struct VimEngine {
     pub last_macro: Option<char>,
     /// Keys buffered while recording a macro.
     pub macro_buffer: Vec<KeyInput>,
+    /// Replay depth guard to prevent infinite macro recursion.
+    pub macro_depth: u32,
     pub jumplist: JumpList,
     pub command_buf: String,
     pub search_buf: String,
@@ -141,6 +143,7 @@ impl VimEngine {
             macros: HashMap::new(),
             last_macro: None,
             macro_buffer: Vec::new(),
+            macro_depth: 0,
             jumplist: JumpList::default(),
             command_buf: String::new(),
             search_buf: String::new(),

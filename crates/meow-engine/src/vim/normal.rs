@@ -270,9 +270,6 @@ impl VimEngine {
             KeyInput::Char('@') => {
                 self.operator = None;
                 self.count = None;
-                if let Some(reg) = self.last_macro {
-                    return self.macro_replay(reg);
-                }
                 self.pending = PendingKey::MacroPlay;
                 return Vec::new();
             }

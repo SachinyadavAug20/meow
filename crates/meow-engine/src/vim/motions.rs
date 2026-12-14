@@ -103,7 +103,10 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
         PendingKey::ReplaceChar => {
             engine.pending = PendingKey::None;
             if let KeyInput::Char(ch) = key {
-                return Some(vec![EditorCommand::InsertText(ch.to_string())]);
+                return Some(vec![
+                    EditorCommand::DeleteForward,
+                    EditorCommand::InsertText(ch.to_string()),
+                ]);
             }
             return Some(Vec::new());
         }
@@ -190,6 +193,12 @@ pub fn normal_motions(
             )]
         }
         KeyInput::Char('$') => vec![EditorCommand::MoveCursor(MoveDirection::LineEnd, count)],
+        KeyInput::Char('0') => {
+            vec![EditorCommand::MoveCursor(MoveDirection::LineStart, count)]
+        }
+        KeyInput::Char('^') => {
+            vec![EditorCommand::MoveCursor(MoveDirection::LineStart, count)]
+        }
         KeyInput::Char('g') => {
             if engine.count.is_none() {
                 engine.pending = PendingKey::G;
