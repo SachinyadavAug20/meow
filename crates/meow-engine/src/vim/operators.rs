@@ -4,7 +4,7 @@ use super::{Operator, PendingKey, VimEngine};
 
 /// Returns the `MoveDirection` for a pure motion key, or `None` if the key is
 /// not a motion (e.g. it starts a pending sequence like `g`).
-fn motion_for_key(key: &KeyInput) -> Option<MoveDirection> {
+pub(crate) fn motion_for_key(key: &KeyInput) -> Option<MoveDirection> {
     match key {
         KeyInput::Char('h') => Some(MoveDirection::Left),
         KeyInput::Char('j') => Some(MoveDirection::Down),
@@ -39,12 +39,20 @@ pub fn normal_operators(
     {
         engine.operator = None;
         engine.count = None;
+        // Neovim treats `cw` like `ce` (change to end of current word).
+        let dir = if matches!(op, Operator::Change) && matches!(key, KeyInput::Char('w')) {
+            MoveDirection::WordEnd
+        } else {
+            dir
+        };
         let cmd = match op {
             Operator::Delete => EditorCommand::DeleteMotion(dir, count),
             Operator::Yank => EditorCommand::YankMotion(dir, count),
             Operator::Change => EditorCommand::ChangeMotion(dir, count),
             _ => return None,
         };
+        // Remember the last mutating command for `.` repeat.
+        engine.last_edit = Some(cmd.clone());
         return Some(vec![cmd]);
     }
 
@@ -82,7 +90,10 @@ pub fn normal_operators(
                 // yy - yank the current line into the register.
                 engine.operator = None;
                 engine.count = None;
-                vec![EditorCommand::YankMotion(MoveDirection::LineEnd, 1)]
+                vec![
+                    EditorCommand::MoveCursor(MoveDirection::LineStart, 1),
+                    EditorCommand::YankMotion(MoveDirection::LineEnd, 1),
+                ]
             } else {
                 engine.operator = Some(Operator::Yank);
                 Vec::new()
@@ -116,27 +127,29 @@ pub fn normal_operators(
         KeyInput::Char('p') => {
             engine.operator = None;
             engine.count = None;
+            let (text, linewise) = engine.paste_register();
             let mut cmds: Vec<EditorCommand> = Vec::new();
-            if engine.register.linewise {
+            if linewise {
                 // Paste on a new line below the current one.
                 cmds.push(EditorCommand::MoveCursor(MoveDirection::Down, 1));
                 cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
             }
             for _ in 0..count {
-                cmds.push(EditorCommand::InsertText(engine.register.text.clone()));
+                cmds.push(EditorCommand::InsertText(text.clone()));
             }
             cmds
         }
         KeyInput::Char('P') => {
             engine.operator = None;
             engine.count = None;
+            let (text, linewise) = engine.paste_register();
             let mut cmds: Vec<EditorCommand> = Vec::new();
-            if engine.register.linewise {
+            if linewise {
                 // Paste on the current line (linewise paste before).
                 cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
             }
             for _ in 0..count {
-                cmds.push(EditorCommand::InsertText(engine.register.text.clone()));
+                cmds.push(EditorCommand::InsertText(text.clone()));
             }
             cmds
         }
@@ -154,14 +167,9 @@ pub fn normal_operators(
             engine.operator = None;
             engine.count = None;
             if let Some(edit) = &engine.last_edit {
-                let cmds = Vec::new();
-                for key_str in edit {
-                    let _ = key_str;
-                }
-                cmds
-            } else {
-                Vec::new()
+                return Some(vec![edit.clone()]);
             }
+            Vec::new()
         }
         KeyInput::Char('r') => {
             engine.operator = None;

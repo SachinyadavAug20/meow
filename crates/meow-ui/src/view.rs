@@ -133,7 +133,13 @@ impl EditorView {
     }
     fn apply_command(&mut self, cmd: EditorCommand, cx: &mut Context<Self>) {
         match cmd {
-            EditorCommand::SetMode(mode) => self.vim.mode = mode,
+            EditorCommand::SetMode(mode) => {
+                let was_input = matches!(self.vim.mode, Mode::Insert | Mode::Replace);
+                self.vim.mode = mode;
+                if was_input && mode == Mode::Normal {
+                    self.workspace.clamp_cursor_to_normal();
+                }
+            }
             EditorCommand::SetSelection(sel) => self.selection = sel,
             EditorCommand::OpenFilePicker => self.vim.mode = Mode::FilePicker,
             EditorCommand::Quit => cx.quit(),
@@ -217,8 +223,7 @@ impl Render for EditorView {
         );
         let dirty_mark = if self.get_buffer().dirty { " [+]" } else { "" };
         let status_text = format!(
-            "{}{dirty_mark} | {} | Ln {}, Col {} | {}",
-            mode_label,
+            "{dirty_mark} {} | Ln {}, Col {} | {}",
             buf_title,
             buf.cursor_position().line + 1,
             buf.cursor_position().col + 1,

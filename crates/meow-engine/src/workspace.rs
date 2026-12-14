@@ -1,4 +1,4 @@
-use meow_core::{Buffer, BufferId, Language};
+use meow_core::{Buffer, BufferId, Language, Position};
 use std::path::{Path, PathBuf};
 
 /// A file/directory entry in the workspace file tree.
@@ -142,6 +142,20 @@ impl Workspace {
 
     pub fn set_status(&mut self, msg: impl Into<String>) {
         self.status_message = Some(msg.into());
+    }
+
+    /// Clamp the active buffer's cursor to normal-mode column bounds
+    /// (`col <= line_len - 1`), called when leaving Insert/Replace mode.
+    pub fn clamp_cursor_to_normal(&mut self) {
+        if let Some(buf) = self.active_buffer_mut() {
+            let pos = buf.cursor_position();
+            let line_len = buf.line_len(pos.line).unwrap_or(0);
+            let new_col = pos.col.saturating_sub(1).min(line_len.saturating_sub(1));
+            buf.set_cursor_position(Position {
+                line: pos.line,
+                col: new_col,
+            });
+        }
     }
 
     /// Build the file tree from the root directory.

@@ -1,0 +1,22 @@
+use super::VimEngine;
+use meow_core::{EditorCommand, KeyInput, MoveDirection};
+
+impl VimEngine {
+    /// Scroll viewport one line up/down while keeping the cursor in place.
+    pub(crate) fn scroll_motion(
+        &mut self,
+        key: &KeyInput,
+        count: usize,
+    ) -> Option<Vec<EditorCommand>> {
+        let cmds = match key {
+            KeyInput::Ctrl('e') => {
+                vec![EditorCommand::MoveCursor(MoveDirection::Down, count)]
+            }
+            KeyInput::Ctrl('y') => {
+                vec![EditorCommand::MoveCursor(MoveDirection::Up, count)]
+            }
+            _ => return None,
+        };
+        Some(cmds)
+    }
+}

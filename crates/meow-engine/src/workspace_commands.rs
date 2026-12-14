@@ -1,4 +1,5 @@
 use crate::vim::VimEngine;
+use crate::workspace_edits::apply_edit;
 use meow_core::{EditorCommand, Mode, Position, Selection};
 
 use super::Workspace;
@@ -32,7 +33,9 @@ impl Workspace {
                 let buf = self.active_buffer_mut()?;
                 let pos = buf.cursor_position();
                 if pos.col > 0 {
-                    let char_idx = buf.pos_to_char(pos);
+                    // Use inclusive positioning so a cursor sitting at col ==
+                    // line_len (insert-mode end of line) deletes the last char.
+                    let char_idx = buf.pos_to_char_inclusive(pos);
                     buf.delete_range(char_idx - 1, char_idx);
                     Some(buf.char_to_pos(char_idx - 1))
                 } else {
@@ -53,40 +56,6 @@ impl Workspace {
                 let line_len = buf.line_len(pos.line).unwrap_or(0);
                 if char_idx < line_len {
                     buf.delete_range(char_idx, line_len);
-                }
-                Some(buf.cursor_position())
-            }
-            EditorCommand::DeleteMotion(dir, count) => {
-                let buf = self.active_buffer_mut()?;
-                let start_pos = buf.cursor_position();
-                let mut pos = start_pos;
-                for _ in 0..count {
-                    pos = buf.move_cursor(pos, dir);
-                }
-                let start_char = buf.pos_to_char(start_pos);
-                let end_char = buf.pos_to_char_inclusive(pos);
-                buf.delete_range(start_char.min(end_char), start_char.max(end_char));
-                let new_pos = if start_pos.after_or_equal(pos) {
-                    start_pos
-                } else {
-                    pos
-                };
-                buf.set_cursor_position(new_pos);
-                Some(buf.cursor_position())
-            }
-            EditorCommand::DeleteSelection => {
-                let buf = self.active_buffer_mut()?;
-                let start = buf.pos_to_char(selection.start());
-                let end = buf.pos_to_char(selection.end());
-                if start < end {
-                    buf.delete_range(start, end);
-                    buf.set_cursor_position(selection.start());
-                    vim.mode = Mode::Normal;
-                } else {
-                    let char_idx = buf.pos_to_char(buf.cursor_position());
-                    if char_idx < buf.len_chars() {
-                        buf.delete_range(char_idx, char_idx + 1);
-                    }
                 }
                 Some(buf.cursor_position())
             }
@@ -143,8 +112,24 @@ impl Workspace {
                 self.set_relative_numbers(enabled);
                 None
             }
-            EditorCommand::SetMode(_)
-            | EditorCommand::SetSelection(_)
+            EditorCommand::SetMode(mode) => {
+                let was_input = matches!(vim.mode, Mode::Insert | Mode::Replace);
+                vim.mode = mode;
+                if was_input
+                    && matches!(mode, Mode::Normal)
+                    && let Some(buf) = self.active_buffer_mut()
+                {
+                    let pos = buf.cursor_position();
+                    let line_len = buf.line_len(pos.line).unwrap_or(0);
+                    let new_col = pos.col.saturating_sub(1).min(line_len.saturating_sub(1));
+                    buf.set_cursor_position(Position {
+                        line: pos.line,
+                        col: new_col,
+                    });
+                }
+                None
+            }
+            EditorCommand::SetSelection(_)
             | EditorCommand::OpenFilePicker
             | EditorCommand::Quit => None,
             EditorCommand::MoveCursor(dir, count) => {
@@ -163,34 +148,18 @@ impl Workspace {
                 *selection = sel;
                 Some(pos)
             }
-            EditorCommand::YankMotion(dir, count) => {
+            EditorCommand::MoveCursorTo(pos) => {
                 let buf = self.active_buffer_mut()?;
-                let start_pos = buf.cursor_position();
-                let mut pos = start_pos;
-                for _ in 0..count {
-                    pos = buf.move_cursor(pos, dir);
-                }
-                let text = buf.text_between(start_pos, pos);
-                vim.register.text = text;
-                vim.register.linewise = false;
-                vim.mode = Mode::Normal;
                 buf.set_cursor_position(pos);
+                let sel = if matches!(vim.mode, Mode::Visual | Mode::VisualLine) {
+                    Selection::new(selection.head, pos)
+                } else {
+                    Selection::caret(pos)
+                };
+                *selection = sel;
                 Some(pos)
             }
-            EditorCommand::ChangeMotion(dir, count) => {
-                let buf = self.active_buffer_mut()?;
-                let start_pos = buf.cursor_position();
-                let mut pos = start_pos;
-                for _ in 0..count {
-                    pos = buf.move_cursor(pos, dir);
-                }
-                let start_char = buf.pos_to_char(start_pos);
-                let end_char = buf.pos_to_char_inclusive(pos);
-                buf.delete_range(start_char.min(end_char), start_char.max(end_char));
-                vim.mode = Mode::Insert;
-                buf.set_cursor_position(start_pos.min(pos));
-                Some(buf.cursor_position())
-            }
+            _ => apply_edit(self, vim, selection, cmd),
         }
     }
 }

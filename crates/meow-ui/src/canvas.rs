@@ -133,9 +133,9 @@ impl EditorCanvas {
             paint_line_number(
                 window,
                 cx,
-                *row,
+                row + 1,
                 show_relative,
-                cursor_pos.line,
+                cursor_pos.line + 1,
                 *row == cursor_pos.line,
                 gutter_x,
                 row_y,

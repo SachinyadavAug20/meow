@@ -68,6 +68,11 @@ impl VimEngine {
                     }
                 }
             }
+            c if c.starts_with('s') || c.starts_with("%s") => {
+                if let Some(sub) = parse_substitute(c) {
+                    cmds.push(sub);
+                }
+            }
             _ => {
                 if let Ok(line_num) = cmd.parse::<usize>() {
                     cmds.push(EditorCommand::MoveCursor(MoveDirection::DocumentStart, 1));
@@ -80,4 +85,23 @@ impl VimEngine {
         }
         cmds
     }
+}
+
+/// Parse a substitute command `:s/pat/rep/[flags]` or `:%s/pat/rep/[flags]`.
+fn parse_substitute(cmd: &str) -> Option<EditorCommand> {
+    let s = cmd.strip_prefix('%').unwrap_or(cmd);
+    let s = s.strip_prefix('s').unwrap_or(s);
+    let mut chars = s.chars();
+    let delim = chars.next()?;
+    let rest: String = chars.collect();
+    let mut parts = rest.split(delim);
+    let pattern = parts.next()?.to_string();
+    let replacement = parts.next()?.to_string();
+    let flags = parts.next().unwrap_or("");
+    Some(EditorCommand::Substitute {
+        pattern,
+        replacement,
+        global: flags.contains('g'),
+        whole_buffer: cmd.starts_with('%'),
+    })
 }

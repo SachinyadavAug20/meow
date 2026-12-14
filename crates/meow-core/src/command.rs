@@ -1,3 +1,4 @@
+use crate::Position;
 use std::path::PathBuf;
 
 /// Commands that can be dispatched to the editor engine, either from the UI
@@ -18,6 +19,41 @@ pub enum EditorCommand {
     DeleteSelection,
     /// Move the cursor.
     MoveCursor(MoveDirection, usize),
+    /// Move the cursor to an absolute position (used by the jump list).
+    MoveCursorTo(Position),
+    /// Operator applied to a text object (e.g. `di"`, `ci{`, `yiw`).
+    /// `operator` is one of `d`, `c`, `y`, `>`, `<`.
+    TextObject {
+        operator: char,
+        inner: bool,
+        target: char,
+    },
+    /// Move the cursor to the next/previous occurrence of `ch` on the current line.
+    /// `forward` = `f`/`t`, `till` = stop *before* the char (`t`/`T`).
+    FindChar {
+        forward: bool,
+        till: bool,
+        ch: char,
+        count: usize,
+    },
+    /// Toggle the line comment on the current line (`gcc`).
+    ToggleComment,
+    /// Increment the number under/after the cursor (`Ctrl-a`).
+    IncNumber { count: usize },
+    /// Decrement the number under/after the cursor (`Ctrl-x`).
+    DecNumber { count: usize },
+    /// Set a mark (`m<a-z>`).
+    SetMark(char),
+    /// Jump to a mark (`` `<a-z> ``).
+    JumpToMark(char),
+    /// Substitute `:s/old/new/` / `:%s/old/new/g`. `whole_buffer` = `%` range,
+    /// `global` = replace all occurrences on the line(s).
+    Substitute {
+        pattern: String,
+        replacement: String,
+        global: bool,
+        whole_buffer: bool,
+    },
     /// Set the selection directly.
     SetSelection(crate::Selection),
     /// Change editor mode.
@@ -61,7 +97,10 @@ pub enum EditorCommand {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoveDirection {
     Left,
+    /// Move right, but stop at `line_len - 1` (last char on line).
     Right,
+    /// Move right, allowing `col` to reach `line_len` (inclusive end of line).
+    RightInclusive,
     Up,
     Down,
     LineStart,

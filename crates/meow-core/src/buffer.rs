@@ -249,8 +249,12 @@ impl Buffer {
 
     /// Returns the text between two positions, in document order.
     pub fn text_between(&self, start: Position, end: Position) -> String {
-        let lo = self.pos_to_char(start).min(self.pos_to_char(end));
-        let hi = self.pos_to_char(start).max(self.pos_to_char(end));
+        let lo = self
+            .pos_to_char_inclusive(start)
+            .min(self.pos_to_char_inclusive(end));
+        let hi = self
+            .pos_to_char_inclusive(end)
+            .max(self.pos_to_char_inclusive(start));
         self.rope
             .get_slice(lo..hi)
             .map_or(String::new(), |s| s.to_string())

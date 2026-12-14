@@ -7,12 +7,10 @@ impl VimEngine {
         let mut cmds: Vec<EditorCommand> = Vec::new();
 
         match key {
-            KeyInput::Esc | KeyInput::Ctrl('[') => {
-                self.mode = Mode::Normal;
+            KeyInput::Esc | KeyInput::Ctrl('[') | KeyInput::Ctrl('c') => {
                 self.operator = None;
                 self.count = None;
-                // Clamp cursor back 1 col like Vim
-                cmds.push(EditorCommand::MoveCursor(MoveDirection::Left, 1));
+                // Clamp cursor back 1 col on exit (handled in apply_command).
                 cmds.push(EditorCommand::SetMode(Mode::Normal));
             }
             KeyInput::Enter => {
@@ -41,6 +39,13 @@ impl VimEngine {
                 // Delete to line start
                 cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
                 cmds.push(EditorCommand::DeleteSelection);
+            }
+            KeyInput::Home => {
+                cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
+            }
+            KeyInput::End => {
+                // In insert mode the beam may sit one-past-the-last-char (col == line_len).
+                cmds.push(EditorCommand::MoveCursor(MoveDirection::LineEnd, 1));
             }
             KeyInput::Up | KeyInput::Down | KeyInput::Left | KeyInput::Right => {
                 let dir = match key {

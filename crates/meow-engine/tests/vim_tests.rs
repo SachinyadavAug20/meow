@@ -80,8 +80,13 @@ fn yy_yanks_line() {
     assert_eq!(engine.operator, Some(Operator::Yank));
 
     let cmds = engine.process_key(KeyInput::Char('y'));
+    // `yy` moves to line start, then yanks to line end.
     assert!(matches!(
         &cmds[0],
+        EditorCommand::MoveCursor(MoveDirection::LineStart, 1)
+    ));
+    assert!(matches!(
+        &cmds[1],
         EditorCommand::YankMotion(MoveDirection::LineEnd, 1)
     ));
 }
@@ -125,7 +130,12 @@ fn esc_returns_to_normal() {
     assert_eq!(engine.mode, Mode::Insert);
 
     let cmds = engine.process_key(KeyInput::Esc);
-    assert_eq!(engine.mode, Mode::Normal);
+    // `Esc` emits a `SetMode(Normal)` command; the cursor clamp is applied
+    // when the command is executed (see `exit_insert_clamps_cursor_back_one`).
+    assert!(
+        cmds.iter()
+            .any(|c| matches!(c, EditorCommand::SetMode(Mode::Normal)))
+    );
 }
 
 #[test]

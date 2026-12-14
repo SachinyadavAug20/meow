@@ -1,4 +1,5 @@
-use meow_core::{EditorCommand, KeyInput, Mode};
+use meow_core::{EditorCommand, KeyInput, Mode, Position};
+use std::collections::HashMap;
 
 #[cfg(test)]
 use meow_core::MoveDirection;
@@ -6,12 +7,16 @@ use meow_core::MoveDirection;
 pub mod command;
 pub mod file_picker;
 pub mod insert;
+pub mod jumplist;
 pub mod leader;
 pub mod motions;
 pub mod normal;
 pub mod operators;
+pub mod registers;
 pub mod replace;
+pub mod scroll;
 pub mod search;
+pub mod text_objects;
 pub mod visual;
 
 // ---------------------------------------------------------------------------
@@ -47,6 +52,18 @@ pub enum PendingKey {
     TextObject {
         inner: bool,
     },
+    /// '"' waiting for a register name (a-z, 0, _, +, *).
+    Register,
+    /// `gc` waiting for a motion (or `c` for `gcc`).
+    Comment,
+    /// `m<char>` waiting for the mark name.
+    MarkSet,
+    /// `` `<char> `` / `'<char>` waiting for the mark name.
+    MarkJump,
+    /// `q<char>` recording a macro into register `char`.
+    MacroRecord(char),
+    /// `@` waiting for the macro register to replay.
+    MacroPlay,
     /// <Space> leader waiting for the leader key
     Leader,
 }
@@ -61,6 +78,21 @@ pub struct Register {
     pub linewise: bool,
 }
 
+/// Named registers (`"a`–`"z`), the yank register (`"0`), and the black-hole
+/// register (`"_`). The unnamed register (`""`) lives on `VimEngine.register`.
+#[derive(Debug, Clone, Default)]
+pub struct Registers {
+    pub yank: Register,
+    pub named: HashMap<char, Register>,
+}
+
+/// Jump list for `Ctrl-o` (back) / `Ctrl-i` (forward) navigation.
+#[derive(Debug, Clone, Default)]
+pub struct JumpList {
+    pub jumps: Vec<Position>,
+    pub idx: usize,
+}
+
 // ---------------------------------------------------------------------------
 // Vim modal state machine
 // ---------------------------------------------------------------------------
@@ -71,10 +103,22 @@ pub struct VimEngine {
     pub operator: Option<Operator>,
     pub pending: PendingKey,
     pub register: Register,
+    pub registers: Registers,
+    pub marks: HashMap<char, Position>,
+    pub recording_macro: Option<char>,
+    pub macros: HashMap<char, Vec<KeyInput>>,
+    pub last_macro: Option<char>,
+    /// Keys buffered while recording a macro.
+    pub macro_buffer: Vec<KeyInput>,
+    pub jumplist: JumpList,
     pub command_buf: String,
     pub search_buf: String,
     pub last_search: Option<(String, bool)>, // (pattern, forward)
-    pub last_edit: Option<Vec<String>>,      // for . repeat
+    pub last_find: Option<(bool, bool, char)>, // (forward, till, char)
+    /// Register name pending after `"`, e.g. `"a`, `"0`, `"_`.
+    pub pending_register: Option<char>,
+    /// Last mutating editor command, for `.` repeat.
+    pub last_edit: Option<EditorCommand>,
 }
 
 impl Default for VimEngine {
@@ -91,9 +135,18 @@ impl VimEngine {
             operator: None,
             pending: PendingKey::None,
             register: Register::default(),
+            registers: Registers::default(),
+            marks: HashMap::new(),
+            recording_macro: None,
+            macros: HashMap::new(),
+            last_macro: None,
+            macro_buffer: Vec::new(),
+            jumplist: JumpList::default(),
             command_buf: String::new(),
             search_buf: String::new(),
             last_search: None,
+            last_find: None,
+            pending_register: None,
             last_edit: None,
         }
     }
@@ -124,29 +177,35 @@ impl VimEngine {
     /// `<Space>`), for the status bar.
     pub fn pending_display(&self) -> Option<String> {
         let count = self.count.map(|c| c.to_string()).unwrap_or_default();
-        let key = match self.pending {
+        let key: String = match self.pending {
             PendingKey::None => return None,
-            PendingKey::G => "g",
+            PendingKey::G => "g".into(),
             PendingKey::Find {
                 forward: true,
                 till: false,
-            } => "f",
+            } => "f".into(),
             PendingKey::Find {
                 forward: false,
                 till: false,
-            } => "F",
+            } => "F".into(),
             PendingKey::Find {
                 forward: true,
                 till: true,
-            } => "t",
+            } => "t".into(),
             PendingKey::Find {
                 forward: false,
                 till: true,
-            } => "T",
-            PendingKey::ReplaceChar => "r",
-            PendingKey::TextObject { inner: true } => "i",
-            PendingKey::TextObject { inner: false } => "a",
-            PendingKey::Leader => "<Space>",
+            } => "T".into(),
+            PendingKey::ReplaceChar => "r".into(),
+            PendingKey::TextObject { inner: true } => "i".into(),
+            PendingKey::TextObject { inner: false } => "a".into(),
+            PendingKey::Register => "\"".into(),
+            PendingKey::Comment => "gc".into(),
+            PendingKey::MarkSet => "m".into(),
+            PendingKey::MarkJump => "`".into(),
+            PendingKey::MacroRecord(reg) => format!("q{reg}"),
+            PendingKey::MacroPlay => "@".into(),
+            PendingKey::Leader => "<Space>".into(),
         };
         Some(format!("{count}{key}"))
     }

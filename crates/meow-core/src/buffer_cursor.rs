@@ -1,7 +1,4 @@
 use crate::{Buffer, MoveDirection, Position};
-
-/// Cursor movement logic extracted from `Buffer` to keep `buffer.rs` under the
-/// 250 LOC module-size target.
 /// Returns `true` for characters that make up a "word" (vim word motion).
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
@@ -38,7 +35,10 @@ fn word_forward(buf: &Buffer, pos: Position) -> Position {
                 col = 0;
                 continue;
             }
-            return pos;
+            return Position {
+                line,
+                col: chars.len(),
+            };
         } else {
             while col < chars.len() && !is_word_char(chars[col]) {
                 col += 1;
@@ -51,12 +51,14 @@ fn word_forward(buf: &Buffer, pos: Position) -> Position {
                 col = 0;
                 continue;
             }
-            return pos;
+            return Position {
+                line,
+                col: chars.len(),
+            };
         }
     }
 }
 
-/// Move to the start of the previous word from `pos`.
 fn word_backward(buf: &Buffer, pos: Position) -> Position {
     let mut line = pos.line;
     let mut col = pos.col.saturating_sub(1);
@@ -93,7 +95,6 @@ fn word_backward(buf: &Buffer, pos: Position) -> Position {
     }
 }
 
-/// Move to the end of the current word from `pos` (inclusive of last word char).
 fn word_end(buf: &Buffer, pos: Position) -> Position {
     let line_count = buf.line_count();
     let mut line = pos.line;
@@ -140,7 +141,6 @@ pub fn move_cursor(buf: &Buffer, pos: Position, direction: MoveDirection) -> Pos
     if line_count == 0 {
         return pos;
     }
-
     match direction {
         MoveDirection::Left => {
             if pos.col > 0 {
@@ -160,6 +160,22 @@ pub fn move_cursor(buf: &Buffer, pos: Position, direction: MoveDirection) -> Pos
             }
         }
         MoveDirection::Right => {
+            let line_len = buf.line_len(pos.line).unwrap_or(0);
+            if pos.col < line_len {
+                Position {
+                    line: pos.line,
+                    col: pos.col + 1,
+                }
+            } else if pos.line < line_count - 1 {
+                Position {
+                    line: pos.line + 1,
+                    col: 0,
+                }
+            } else {
+                pos
+            }
+        }
+        MoveDirection::RightInclusive => {
             let line_len = buf.line_len(pos.line).unwrap_or(0);
             if pos.col < line_len {
                 Position {
@@ -273,7 +289,6 @@ pub fn line_str(buf: &Buffer, line: usize) -> Option<String> {
     }
 }
 
-/// Returns the character length of `line` (excluding trailing newline / carriage return).
 pub fn line_len(buf: &Buffer, line: usize) -> Option<usize> {
     if line < buf.line_count() {
         let line_str = buf.rope.line(line).to_string();
