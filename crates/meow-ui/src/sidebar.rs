@@ -11,6 +11,8 @@ use meow_engine::explorer::{ExplorerItem, FileExplorer};
 use meow_engine::workspace::{FileEntry, Workspace};
 
 pub const SIDEBAR_WIDTH: f32 = 220.0;
+/// Width of the vertical indent guide line.
+const INDENT_GUIDE_WIDTH: f32 = 1.0;
 
 /// Sidebar container (shown only when `sidebar_open`).
 pub fn render_sidebar_container(theme: &Theme) -> Div {
@@ -44,18 +46,22 @@ pub fn render_sidebar_header(root_dir: &std::path::Path, theme: &Theme) -> impl 
 }
 
 /// Style a single flattened explorer row (no click handling).
+///
+/// Uses crisp chevrons (▾/▸) for folders and 6px colored dots for files — no
+/// Nerd Font glyphs that render as tofu boxes.
 fn row_base(
     item: &ExplorerItem,
     is_sel: bool,
     is_active: bool,
-    depth_pad: f32,
+    depth: usize,
     theme: &Theme,
 ) -> Div {
     let is_dir = item.is_dir;
+    // Crisp chevron markers (universal, non-tofu glyphs).
     let marker = if is_dir {
-        if item.expanded { "▾ " } else { "▸ " }
+        if item.expanded { "▾" } else { "▸" }
     } else {
-        "  "
+        ""
     };
     let color = if is_active {
         theme.row_active
@@ -64,6 +70,9 @@ fn row_base(
     } else {
         theme.row_file
     };
+    // Depth-based horizontal padding: 10px base + 14px per nesting level.
+    let depth_pad = 10.0 + (depth as f32) * 14.0;
+
     let mut el = div()
         .px(px(10.0))
         .py(px(3.0))
@@ -73,10 +82,41 @@ fn row_base(
         .items_center()
         .cursor_pointer()
         .text_sm()
-        .text_color(gpui::rgb(color))
-        .child(marker)
-        .child(if is_dir { "📁 " } else { "📄 " })
-        .child(item.name.clone());
+        .text_color(gpui::rgb(color));
+
+    // Indent guide lines: vertical 1px lines for each ancestor depth.
+    for _ in 0..depth {
+        el = el.child(
+            div()
+                .w(px(INDENT_GUIDE_WIDTH))
+                .h(px(12.0))
+                .bg(Background::from(gpui::rgb(theme.border)))
+                .mr(px(2.0)),
+        );
+    }
+
+    // Folder chevron or file color dot.
+    if is_dir {
+        el = el.child(marker).child(" ").child(
+            div()
+                .font_weight(FontWeight::MEDIUM)
+                .child(item.name.clone()),
+        );
+    } else {
+        el = el
+            .child(
+                div()
+                    .w(px(6.0))
+                    .h(px(6.0))
+                    .rounded_full()
+                    .bg(Background::from(gpui::rgb(Theme::file_dot_color(
+                        &item.path,
+                    ))))
+                    .mr(px(6.0)),
+            )
+            .child(item.name.clone());
+    }
+
     if is_sel {
         el = el
             .bg(Background::from(gpui::rgb(theme.row_selected_bg)))
@@ -120,8 +160,7 @@ pub fn render_explorer_items(
         .map(|(i, item)| {
             let is_sel = is_explorer && i == selected;
             let is_active = active_path.map(|p| item.path == p).unwrap_or(false);
-            let depth_pad = 10.0 + (item.depth as f32) * 14.0;
-            let mut el = row_base(item, is_sel, is_active, depth_pad, theme);
+            let mut el = row_base(item, is_sel, is_active, item.depth, theme);
             let path = item.path.clone();
             let is_dir = item.is_dir;
             el.interactivity()

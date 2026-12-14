@@ -158,16 +158,19 @@ fn e2e_explorer_crud() {
     );
 
     // Create a new file with `a`.
+    // Explorer state persists: src is still expanded, selection at main.rs.
     type_keys(&mut session, "<Esc>"); // ensure normal
-    type_keys(&mut session, "<C-f>"); // re-open explorer
-    type_keys(&mut session, "j"); // src
-    type_keys(&mut session, "<CR>"); // expand src
-    type_keys(&mut session, "a"); // create prompt
+    type_keys(&mut session, "<C-f>"); // re-open explorer (state persists)
+    type_keys(&mut session, "h"); // go_parent: main.rs → src
+    type_keys(&mut session, "a"); // create prompt in src
     type_keys(&mut session, "newfile.rs");
     type_keys(&mut session, "<CR>");
     assert!(root.join("src/newfile.rs").exists());
 
-    // Rename with `r` (clear the prefilled name first).
+    // newfile.rs was opened by prompt_confirm; go back to explorer.
+    type_keys(&mut session, "<Esc>"); // ensure normal
+    type_keys(&mut session, "<C-f>"); // re-open explorer (state persists)
+    // Selection is at src; navigate to newfile.rs (last child of src).
     type_keys(&mut session, "j"); // lib.rs
     type_keys(&mut session, "j"); // main.rs
     type_keys(&mut session, "j"); // newfile.rs
@@ -482,7 +485,7 @@ fn e2e_visual_switches_to_linewise_with_v() {
     type_keys(&mut session, "V"); // switch to visual-line
     assert_eq!(session.vim.mode, meow_core::Mode::VisualLine);
     // Whole current line selected.
-    let (anchor, head) = visual_selection(&session).unwrap();
+    let (anchor, ..) = visual_selection(&session).unwrap();
     assert_eq!(anchor, Position { line: 0, col: 0 });
 }
 

@@ -90,7 +90,11 @@ impl EditorSession {
                     match mode {
                         Mode::FileExplorer => {
                             if let Some(root) = self.workspace.root_dir.as_deref() {
-                                self.explorer = Some(FileExplorer::new(root));
+                                // Reuse the existing explorer so expanded folders,
+                                // selection, and scroll position persist across toggles.
+                                if self.explorer.is_none() {
+                                    self.explorer = Some(FileExplorer::new(root));
+                                }
                                 self.workspace.sidebar_open = true;
                             } else {
                                 // No workspace root, so there is nothing to explore;
@@ -107,7 +111,8 @@ impl EditorSession {
                             ));
                         }
                         Mode::Normal if was_explorer => {
-                            self.explorer = None;
+                            // Keep the explorer state so expanded folders and
+                            // selection persist when returning to the sidebar.
                         }
                         Mode::Normal if self.grep.is_some() => {
                             self.grep = None;

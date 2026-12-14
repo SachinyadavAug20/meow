@@ -1,9 +1,6 @@
 use meow_core::{EditorCommand, KeyInput, Mode, Position};
 use std::collections::HashMap;
 
-#[cfg(test)]
-use meow_core::MoveDirection;
-
 pub mod command;
 pub mod file_picker;
 pub mod insert;

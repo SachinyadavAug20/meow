@@ -95,6 +95,21 @@ impl Theme {
     pub fn as_rgba(&self, color: u32) -> gpui::Rgba {
         gpui::rgb(color)
     }
+
+    /// Returns the subtle color dot for a file based on its extension/language.
+    pub fn file_dot_color(path: &std::path::Path) -> u32 {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+        match ext {
+            "rs" => 0xf7768e,                                        // Rust
+            "toml" | "json" | "yaml" | "yml" => 0xe0af68,            // TOML/JSON/YAML
+            "ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs" => 0x7aa2f7, // TS/JS
+            "py" => 0x9ece6a,                                        // Python
+            "go" => 0x7dcfff,                                        // Go
+            "md" | "markdown" => 0xbb9af7,                           // Markdown
+            "sh" | "bash" | "zsh" | "fish" => 0x73daca,              // Shell
+            _ => 0x565f89,                                           // Default
+        }
+    }
 }
 
 impl Default for Theme {
