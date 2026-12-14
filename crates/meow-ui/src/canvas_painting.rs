@@ -180,7 +180,7 @@ pub fn paint_search_highlights(
             let is_current =
                 *row == cursor_pos.line && cursor_pos.col >= col && cursor_pos.col < end;
             let color = if is_current {
-                0xe0af68
+                theme.search_current
             } else {
                 theme.search_match
             };

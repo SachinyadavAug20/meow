@@ -5,12 +5,18 @@ use crate::view::EditorView;
 
 use meow_core::Buffer;
 
-pub const TAB_BAR_HEIGHT: f32 = 32.0;
+pub const TAB_BAR_HEIGHT: f32 = 34.0;
 
 /// Style a single buffer tab (no click handling).
-pub fn render_tab(label: &str, active: bool, dirty: bool, theme: &Theme) -> Div {
+pub fn render_tab(
+    label: &str,
+    lang_dot_color: Option<u32>,
+    active: bool,
+    dirty: bool,
+    theme: &Theme,
+) -> Div {
     let mut tab = div()
-        .px(px(14.0))
+        .px(px(8.0))
         .h(px(TAB_BAR_HEIGHT))
         .flex()
         .items_center()
@@ -18,12 +24,24 @@ pub fn render_tab(label: &str, active: bool, dirty: bool, theme: &Theme) -> Div 
 
     if active {
         tab = tab
-            .bg(Background::from(gpui::rgb(theme.background)))
+            .bg(Background::from(gpui::rgb(theme.tab_active)))
             .text_color(gpui::rgb(theme.tab_active_text))
             .border_b_2()
             .border_color(gpui::rgb(theme.cursor));
     } else {
         tab = tab.text_color(gpui::rgb(theme.tab_inactive_text));
+    }
+
+    // Language color dot.
+    if let Some(color) = lang_dot_color {
+        tab = tab.child(
+            div()
+                .w(px(6.0))
+                .h(px(6.0))
+                .rounded_full()
+                .bg(Background::from(gpui::rgb(color)))
+                .mr(px(6.0)),
+        );
     }
 
     tab = tab.child(label.to_string());
@@ -33,7 +51,7 @@ pub fn render_tab(label: &str, active: bool, dirty: bool, theme: &Theme) -> Div 
             div()
                 .w(px(6.0))
                 .h(px(6.0))
-                .rounded(gpui::px(3.0))
+                .rounded_full()
                 .bg(Background::from(gpui::rgb(theme.tab_dirty)))
                 .ml(px(6.0)),
         );
@@ -65,11 +83,15 @@ pub fn render_tab_bar(
     for (i, b) in buffers.iter().enumerate() {
         let active = i == active_idx;
         let label = b.title().to_string();
-        let mut tab = render_tab(&label, active, b.dirty, theme);
+        let lang_color = b.path.as_deref().map(Theme::file_dot_color);
+        let mut tab = render_tab(&label, lang_color, active, b.dirty, theme);
+
+        // Click tab to switch buffer.
         tab.interactivity()
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.switch_buffer(i, cx);
             }));
+
         container = container.child(tab);
     }
     container
