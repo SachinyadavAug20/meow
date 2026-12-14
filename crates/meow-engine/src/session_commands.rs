@@ -17,7 +17,16 @@ impl EditorSession {
     ) {
         for cmd in cmds {
             match cmd {
-                EditorCommand::Quit => {
+                EditorCommand::Quit { force } => {
+                    // Refuse to quit if the active buffer is dirty (unless forced).
+                    if !force
+                        && let Some(buf) = self.workspace.active_buffer()
+                        && buf.dirty
+                    {
+                        self.workspace
+                            .set_status("No write since last change (use :q! to override)");
+                        break;
+                    }
                     outcome.quit = true;
                 }
                 EditorCommand::SaveBuffer => {

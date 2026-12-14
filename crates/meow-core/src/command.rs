@@ -91,8 +91,8 @@ pub enum EditorCommand {
     ToggleSidebar,
     /// Open the fuzzy file picker.
     OpenFilePicker,
-    /// Quit the application.
-    Quit,
+    /// Quit the application. If `force`, ignore dirty buffers.
+    Quit { force: bool },
     /// Undo the last edit.
     Undo,
     /// Redo the last undone edit.

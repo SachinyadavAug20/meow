@@ -20,7 +20,7 @@ impl VimEngine {
                 cmds.push(EditorCommand::SaveBuffer);
             }
             KeyInput::Char('q') => {
-                cmds.push(EditorCommand::Quit);
+                cmds.push(EditorCommand::Quit { force: false });
             }
             KeyInput::Char('b') => {
                 self.pending = PendingKey::Leader; // wait for n/p/d

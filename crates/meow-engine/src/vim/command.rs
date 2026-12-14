@@ -40,12 +40,15 @@ impl VimEngine {
                     cmds.push(EditorCommand::SaveBufferAs(PathBuf::from(parts[1])));
                 }
             }
-            "q" | "q!" => {
-                cmds.push(EditorCommand::Quit);
+            "q" => {
+                cmds.push(EditorCommand::Quit { force: false });
+            }
+            "q!" => {
+                cmds.push(EditorCommand::Quit { force: true });
             }
             "wq" | "x" => {
                 cmds.push(EditorCommand::SaveBuffer);
-                cmds.push(EditorCommand::Quit);
+                cmds.push(EditorCommand::Quit { force: false });
             }
             "e" => {
                 if parts.len() > 1 {

@@ -182,7 +182,7 @@ fn command_mode_q_quits() {
     engine.mode = Mode::Command;
     engine.command_buf = "q".to_string();
     let cmds = engine.process_key(KeyInput::Enter);
-    assert!(matches!(&cmds[0], EditorCommand::Quit));
+    assert!(matches!(&cmds[0], EditorCommand::Quit { .. }));
 }
 
 #[test]

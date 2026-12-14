@@ -166,7 +166,7 @@ impl Workspace {
             EditorCommand::SetSelection(_)
             | EditorCommand::SwapSelection
             | EditorCommand::OpenFilePicker
-            | EditorCommand::Quit => None,
+            | EditorCommand::Quit { .. } => None,
             EditorCommand::MoveCursor(dir, count) => {
                 let buf = self.active_buffer_mut()?;
                 let mut pos = buf.cursor_position();
