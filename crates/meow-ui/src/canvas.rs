@@ -5,7 +5,6 @@ use crate::canvas_painting::{
 use crate::theme::Theme;
 use gpui::{Bounds, Font, IntoElement, Pixels, Styled, Window, px};
 use meow_core::{HighlightSpan, Mode, Position, Selection};
-
 /// Top padding so the first line isn't jammed against the tab bar.
 const TOP_PAD: f32 = 8.0;
 /// Left padding before column 0 so text never touches the gutter edge.
@@ -48,8 +47,9 @@ impl EditorCanvas {
         let theme = &self.theme;
         let gutter_x = origin_x;
         let gutter_w = LINE_NUMBER_WIDTH;
-        let code_x = origin_x + gutter_w + LEFT_PAD;
-
+        // Horizontal scroll offset (in columns), subtracted from x positions.
+        let scroll_left_px = scroll_left as f32 * cell_w;
+        let code_x = origin_x + gutter_w + LEFT_PAD - scroll_left_px;
         // Background.
         paint_quad(window, bounds, theme.background);
 
@@ -85,7 +85,6 @@ impl EditorCanvas {
                 theme.active_line,
             );
         }
-
         // Selection highlight.
         if !selection.is_empty() {
             let sel = selection;

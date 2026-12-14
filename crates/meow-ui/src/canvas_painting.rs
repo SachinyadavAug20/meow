@@ -283,3 +283,5 @@ pub fn paint_cursor(
         _ => {}
     }
 }
+
+// (CanvasProps and render_canvas live in canvas.rs)

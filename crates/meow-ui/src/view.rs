@@ -103,6 +103,33 @@ impl EditorView {
         *top = meow_core::compute_scroll_top(cursor_line, *top, screen_rows, line_count);
     }
 
+    /// Auto-pan horizontally so the cursor stays visible with a 4-col margin.
+    /// Called after every cursor move.
+    fn sync_horizontal_scroll(&mut self, cursor_line: usize, cursor_col: usize, canvas_width: f32) {
+        let buf = self.get_buffer();
+        let line_len = buf.line_len(cursor_line).unwrap_or(0);
+        let visible_cols = (canvas_width / self.cell_w).max(1.0) as usize;
+        let margin = 4usize;
+        let scroll_left = &mut self.session.workspace.scroll_left;
+
+        // If cursor is past the right edge, scroll right.
+        if cursor_col
+            >= scroll_left
+                .saturating_add(visible_cols)
+                .saturating_sub(margin)
+        {
+            *scroll_left = cursor_col
+                .saturating_sub(visible_cols)
+                .saturating_add(margin);
+        }
+        // If cursor is left of the visible area, scroll left.
+        else if cursor_col < *scroll_left {
+            *scroll_left = cursor_col;
+        }
+        // Don't scroll past the end of the line.
+        *scroll_left = (*scroll_left).min(line_len);
+    }
+
     pub(crate) fn handle_key_down(
         &mut self,
         event: &gpui::KeyDownEvent,
@@ -115,7 +142,10 @@ impl EditorView {
                 cx.quit();
             }
             if let Some(buf) = self.session.workspace.active_buffer() {
-                self.sync_scroll(buf.cursor_position().line);
+                let pos = buf.cursor_position();
+                self.sync_scroll(pos.line);
+                let canvas_w = _window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
+                self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
             }
             if let Some(text) = outcome.clipboard_write {
                 // TODO: write to GPUI system clipboard when available.
@@ -131,17 +161,38 @@ impl EditorView {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if event.delta.pixel_delta(gpui::px(14.0)).y.to_f64().abs() < 1.0 {
+        let delta = event.delta.pixel_delta(gpui::px(14.0));
+        let shift = event.modifiers.shift;
+
+        // Horizontal scroll (Shift + wheel, or x delta).
+        let dx = delta.x.to_f64();
+        if dx.abs() >= 1.0 || shift {
+            let cols = if dx.abs() >= 1.0 {
+                if dx > 0.0 { 3 } else { -3 }
+            } else if shift && delta.y.to_f64().abs() >= 1.0 {
+                // Shift + vertical wheel → horizontal scroll
+                if delta.y.to_f64() > 0.0 { 3 } else { -3 }
+            } else {
+                0
+            };
+            self.session.workspace.scroll_left = self
+                .session
+                .workspace
+                .scroll_left
+                .saturating_add_signed(cols);
+            cx.notify();
             return;
         }
-        self.session.workspace.scroll_top =
-            self.session.workspace.scroll_top.saturating_add_signed(
-                if event.delta.pixel_delta(gpui::px(14.0)).y.to_f64() > 0.0 {
-                    3
-                } else {
-                    -3
-                },
-            );
+
+        // Vertical scroll.
+        if delta.y.to_f64().abs() < 1.0 {
+            return;
+        }
+        self.session.workspace.scroll_top = self
+            .session
+            .workspace
+            .scroll_top
+            .saturating_add_signed(if delta.y.to_f64() > 0.0 { 3 } else { -3 });
         cx.notify();
     }
 
