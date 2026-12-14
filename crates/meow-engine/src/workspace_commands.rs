@@ -115,11 +115,16 @@ impl Workspace {
             }
             EditorCommand::FindNext { forward } => {
                 let buf = self.active_buffer_mut()?;
-                let pattern = vim
-                    .last_search
-                    .as_ref()
-                    .map(|(p, _)| p.as_str())
-                    .unwrap_or("");
+                // During live incremental search, use the as-typed `search_buf`
+                // instead of the committed `last_search`.
+                let pattern = if matches!(vim.mode, Mode::Search { .. }) {
+                    vim.search_buf.as_str()
+                } else {
+                    vim.last_search
+                        .as_ref()
+                        .map(|(p, _)| p.as_str())
+                        .unwrap_or("")
+                };
                 if pattern.is_empty() {
                     return None;
                 }
@@ -159,6 +164,7 @@ impl Workspace {
                 None
             }
             EditorCommand::SetSelection(_)
+            | EditorCommand::SwapSelection
             | EditorCommand::OpenFilePicker
             | EditorCommand::Quit => None,
             EditorCommand::MoveCursor(dir, count) => {
@@ -169,8 +175,9 @@ impl Workspace {
                 }
                 buf.set_cursor_position(pos);
                 // Extend the selection head in visual modes; caret otherwise.
+                // The anchor stays fixed at the position where visual mode started.
                 let sel = if matches!(vim.mode, Mode::Visual | Mode::VisualLine) {
-                    Selection::new(selection.head, pos)
+                    Selection::new(selection.anchor, pos)
                 } else {
                     Selection::caret(pos)
                 };
@@ -181,7 +188,7 @@ impl Workspace {
                 let buf = self.active_buffer_mut()?;
                 buf.set_cursor_position(pos);
                 let sel = if matches!(vim.mode, Mode::Visual | Mode::VisualLine) {
-                    Selection::new(selection.head, pos)
+                    Selection::new(selection.anchor, pos)
                 } else {
                     Selection::caret(pos)
                 };

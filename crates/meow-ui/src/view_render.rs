@@ -83,30 +83,49 @@ impl Render for EditorView {
             buf.cursor_position().col + 1,
             language_str
         );
-        // Search match count `[current/total]`.
-        let search_info = self.session.vim.last_search.as_ref().map(|(pattern, _)| {
+        // Search match count `[current/total]` (1-based; `[0/0]` when no matches).
+        // Use the live `search_buf` while in Search mode, `last_search` otherwise.
+        let search_pattern = match self.session.vim.mode {
+            meow_core::Mode::Search { .. } => {
+                if self.session.vim.search_buf.is_empty() {
+                    None
+                } else {
+                    Some(self.session.vim.search_buf.as_str())
+                }
+            }
+            _ => self
+                .session
+                .vim
+                .last_search
+                .as_ref()
+                .map(|(p, _)| p.as_str()),
+        };
+        let search_info = search_pattern.map(|pattern| {
             let case_sensitive = smart_case(pattern);
             let pat_len = pattern.chars().count();
             let cursor = buf.cursor_position();
             let mut total = 0usize;
             let mut current_idx = 0usize;
-            let mut found_current = false;
             for line in 0..buf.line_count() {
                 let line_str = buf.line_str(line).unwrap_or_default();
                 let mut start = 0;
                 while let Some(col) = find_from(&line_str, pattern, start, case_sensitive) {
                     total += 1;
                     let end = col + pat_len;
-                    if !found_current
+                    if current_idx == 0
                         && line == cursor.line
                         && cursor.col >= col
                         && cursor.col < end
                     {
                         current_idx = total;
-                        found_current = true;
                     }
                     start = end;
                 }
+            }
+            // If there are matches but the cursor isn't on one (shouldn't happen
+            // with live preview), default to the first match.
+            if total > 0 && current_idx == 0 {
+                current_idx = 1;
             }
             format!(" [{current_idx}/{total}]")
         });
@@ -149,12 +168,21 @@ impl Render for EditorView {
                         scroll_left: self.session.workspace.scroll_left,
                         show_relative: self.session.workspace.show_relative_numbers,
                         theme: theme.clone(),
-                        search_pattern: self
-                            .session
-                            .vim
-                            .last_search
-                            .as_ref()
-                            .map(|(p, _)| p.clone()),
+                        search_pattern: match self.session.vim.mode {
+                            meow_core::Mode::Search { .. } => {
+                                if self.session.vim.search_buf.is_empty() {
+                                    None
+                                } else {
+                                    Some(self.session.vim.search_buf.clone())
+                                }
+                            }
+                            _ => self
+                                .session
+                                .vim
+                                .last_search
+                                .as_ref()
+                                .map(|(p, _)| p.clone()),
+                        },
                         font: gpui::font("FiraCode Nerd Font"),
                     }));
                 editor_area

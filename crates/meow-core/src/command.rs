@@ -71,6 +71,8 @@ pub enum EditorCommand {
     },
     /// Set the selection directly.
     SetSelection(crate::Selection),
+    /// Swap the selection anchor and head (visual-mode `o`).
+    SwapSelection,
     /// Change editor mode.
     SetMode(crate::Mode),
     /// Save the active buffer.

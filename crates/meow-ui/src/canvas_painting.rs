@@ -3,7 +3,7 @@ use gpui::{
     App, Background, BorderStyle, Bounds, Corners, Edges, Hsla, Pixels, Window, point, size,
 };
 
-use meow_core::{HighlightSpan, Mode, Position};
+use meow_core::{HighlightSpan, Mode, Position, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
 use meow_engine::workspace_search::{find_from, smart_case};
 
@@ -106,22 +106,28 @@ pub fn paint_row_owned(
     theme: &Theme,
 ) {
     // `origin_x` already accounts for gutter + left padding.
+    // All span byte offsets are char boundaries (guaranteed by the syntax
+    // highlighters), but we clamp defensively so slicing can never panic.
     let mut runs: Vec<gpui::TextRun> = Vec::new();
     let mut last_end = 0;
     for span in spans {
-        if span.start_byte > last_end {
-            let segment = &line_text[last_end..span.start_byte];
+        let start = clamp_char_boundary(line_text, span.start_byte);
+        let end = clamp_char_boundary(line_text, span.end_byte);
+        if start > last_end {
+            let segment = &line_text[last_end..start];
             runs.push(make_run(segment, font, theme.foreground, false, false));
         }
-        let segment = &line_text[span.start_byte..span.end_byte];
-        runs.push(make_run(
-            segment,
-            font,
-            Highlighter::color_for(span.kind),
-            span.kind == meow_core::TokenKind::Comment,
-            false,
-        ));
-        last_end = span.end_byte;
+        if end > start {
+            let segment = &line_text[start..end];
+            runs.push(make_run(
+                segment,
+                font,
+                Highlighter::color_for(span.kind),
+                span.kind == meow_core::TokenKind::Comment,
+                false,
+            ));
+        }
+        last_end = end;
     }
     if last_end < line_text.len() {
         let segment = &line_text[last_end..];

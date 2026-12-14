@@ -344,3 +344,283 @@ fn e2e_workspace_root_relative_cli_path() {
         "grep must match Cargo.toml"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Phase 2: Real-time Visual (v / V) selection E2E tests
+// ---------------------------------------------------------------------------
+
+fn visual_selection(session: &EditorSession) -> Option<(Position, Position)> {
+    let sel = &session.selection;
+    Some((sel.anchor, sel.head))
+}
+
+#[test]
+fn e2e_visual_char_selects_current_char_immediately() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "hello world");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+    type_keys(&mut session, "v");
+    assert_eq!(session.vim.mode, meow_core::Mode::Visual);
+    let (anchor, head) = visual_selection(&session).unwrap();
+    // After `v`, anchor == head == cursor (zero-length at current char).
+    assert_eq!(anchor, Position { line: 0, col: 0 });
+    assert_eq!(head, Position { line: 0, col: 0 });
+}
+
+#[test]
+fn e2e_visual_j_extends_selection() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+    type_keys(&mut session, "v"); // enter visual at (0,0)
+    type_keys(&mut session, "j"); // extend to (1,0)
+    assert_eq!(session.vim.mode, meow_core::Mode::Visual);
+    let (anchor, head) = visual_selection(&session).unwrap();
+    assert_eq!(anchor, Position { line: 0, col: 0 });
+    assert_eq!(head, Position { line: 1, col: 0 });
+}
+
+#[test]
+fn e2e_visual_vj_extends_two_lines() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+    type_keys(&mut session, "v"); // enter visual
+    type_keys(&mut session, "2"); // count 2
+    type_keys(&mut session, "j"); // move down 2 lines
+    assert_eq!(session.vim.mode, meow_core::Mode::Visual);
+    let (anchor, head) = visual_selection(&session).unwrap();
+    assert_eq!(anchor, Position { line: 0, col: 0 });
+    assert_eq!(head, Position { line: 2, col: 0 });
+}
+
+#[test]
+fn e2e_visual_o_swaps_anchor_head() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+    type_keys(&mut session, "v"); // visual at (0,0), anchor=head=(0,0)
+    type_keys(&mut session, "j"); // extend head to (1,0)
+    type_keys(&mut session, "o"); // swap anchor and head
+    let (anchor, head) = visual_selection(&session).unwrap();
+    assert_eq!(anchor, Position { line: 1, col: 0 });
+    assert_eq!(head, Position { line: 0, col: 0 });
+}
+
+#[test]
+fn e2e_visual_line_selects_whole_line_immediately() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3");
+        buf.set_cursor_position(Position { line: 1, col: 3 }); // middle of line2
+    }
+    type_keys(&mut session, "V"); // enter visual-line
+    assert_eq!(session.vim.mode, meow_core::Mode::VisualLine);
+    let (anchor, head) = visual_selection(&session).unwrap();
+    // Whole current line (line 1) selected.
+    assert_eq!(anchor, Position { line: 1, col: 0 });
+    // Head at end of line 1 (line_len=5, last line? no, line 2 exists, so end_col=0).
+    assert_eq!(head, Position { line: 2, col: 0 });
+}
+
+#[test]
+fn e2e_visual_line_j_extends_to_next_line() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3");
+        buf.set_cursor_position(Position { line: 1, col: 0 });
+    }
+    type_keys(&mut session, "V"); // visual-line on line 1 (whole line)
+    type_keys(&mut session, "j"); // extend to line 2
+    assert_eq!(session.vim.mode, meow_core::Mode::VisualLine);
+    let (anchor, head) = visual_selection(&session).unwrap();
+    assert_eq!(anchor, Position { line: 1, col: 0 });
+    assert_eq!(head, Position { line: 2, col: 0 });
+}
+
+#[test]
+fn e2e_visual_line_g_selects_to_document_end() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+    type_keys(&mut session, "V"); // visual-line on line 0
+    type_keys(&mut session, "G"); // extend to document end
+    assert_eq!(session.vim.mode, meow_core::Mode::VisualLine);
+    let (anchor, head) = visual_selection(&session).unwrap();
+    assert_eq!(anchor, Position { line: 0, col: 0 });
+    // Document end: line 2, col = line_len("line3") = 5
+    assert_eq!(head, Position { line: 2, col: 5 });
+}
+
+#[test]
+fn e2e_visual_switches_to_linewise_with_v() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+    type_keys(&mut session, "v"); // visual mode
+    assert_eq!(session.vim.mode, meow_core::Mode::Visual);
+    type_keys(&mut session, "V"); // switch to visual-line
+    assert_eq!(session.vim.mode, meow_core::Mode::VisualLine);
+    // Whole current line selected.
+    let (anchor, head) = visual_selection(&session).unwrap();
+    assert_eq!(anchor, Position { line: 0, col: 0 });
+}
+
+#[test]
+fn e2e_visual_switches_to_charwise_with_v() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+    type_keys(&mut session, "V"); // visual-line mode
+    assert_eq!(session.vim.mode, meow_core::Mode::VisualLine);
+    type_keys(&mut session, "v"); // switch to visual
+    assert_eq!(session.vim.mode, meow_core::Mode::Visual);
+    // Selection re-anchored at cursor.
+    let (anchor, head) = visual_selection(&session).unwrap();
+    assert_eq!(anchor, Position { line: 0, col: 0 });
+    assert_eq!(head, Position { line: 0, col: 0 });
+}
+
+#[test]
+fn e2e_visual_esc_clears_selection() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+    type_keys(&mut session, "v");
+    type_keys(&mut session, "j");
+    assert!(session.selection.anchor != session.selection.head);
+    type_keys(&mut session, "<Esc>");
+    assert_eq!(session.vim.mode, meow_core::Mode::Normal);
+    assert!(session.selection.is_empty());
+}
+
+#[test]
+fn e2e_visual_d_deletes_selection() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+    type_keys(&mut session, "v"); // visual at (0,0)
+    type_keys(&mut session, "j"); // extend to line 1
+    type_keys(&mut session, "d"); // delete selection
+    assert_eq!(session.vim.mode, meow_core::Mode::Normal);
+    assert!(session.selection.is_empty());
+    let lines = buf_lines(&session.workspace);
+    // "line1\nline2\nline3" with charwise selection from (0,0) to (1,0) deletes
+    // "line1\n", leaving "line2\nline3".
+    assert_eq!(lines, ["line2", "line3"]);
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: Real-time incremental search E2E tests
+// ---------------------------------------------------------------------------
+
+#[test]
+fn e2e_search_live_preview_moves_cursor_before_enter() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "alpha\nbeta\ngamma\nfoo\ndelta");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+    // Type `/f` — cursor should immediately jump to line 3 ("foo").
+    type_keys(&mut session, "/");
+    type_keys(&mut session, "f");
+    assert_eq!(session.vim.mode, meow_core::Mode::Search { forward: true });
+    assert_eq!(session.vim.search_buf, "f");
+    let cur = cursor(&session.workspace);
+    assert_eq!(cur.line, 3); // "foo" is on line 3
+    assert_eq!(cur.col, 0);
+    // Type `/foo` — still at line 3.
+    type_keys(&mut session, "o");
+    type_keys(&mut session, "o");
+    assert_eq!(session.vim.search_buf, "foo");
+    let cur = cursor(&session.workspace);
+    assert_eq!(cur.line, 3);
+    assert_eq!(cur.col, 0);
+    // Commit with <Enter>.
+    type_keys(&mut session, "<CR>");
+    assert_eq!(session.vim.mode, meow_core::Mode::Normal);
+    assert_eq!(
+        session.vim.last_search.as_ref().map(|(p, _)| p.as_str()),
+        Some("foo")
+    );
+    // Cursor stays at the match.
+    let cur = cursor(&session.workspace);
+    assert_eq!(cur, Position { line: 3, col: 0 });
+}
+
+#[test]
+fn e2e_search_esc_restores_cursor() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "alpha\nbeta\nfoo\ndelta");
+        buf.set_cursor_position(Position { line: 1, col: 0 }); // start on "beta"
+    }
+    let original = cursor(&session.workspace);
+    assert_eq!(original, Position { line: 1, col: 0 });
+    // Type "/foo" — cursor jumps to line 2 ("foo").
+    type_keys(&mut session, "/foo");
+    let cur = cursor(&session.workspace);
+    assert_eq!(cur, Position { line: 2, col: 0 });
+    // Press <Esc> — cursor restores to original position.
+    type_keys(&mut session, "<Esc>");
+    assert_eq!(session.vim.mode, meow_core::Mode::Normal);
+    assert_eq!(session.vim.search_buf, "");
+    let cur = cursor(&session.workspace);
+    assert_eq!(cur, original);
+}
+
+#[test]
+fn e2e_search_backspace_updates_preview() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "foobar\nfoobaz\nfooxxx");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+    type_keys(&mut session, "/foobar");
+    let cur = cursor(&session.workspace);
+    assert_eq!(cur, Position { line: 0, col: 0 });
+    // Backspace to "fooba" — should still match line 0.
+    type_keys(&mut session, "<BS>");
+    assert_eq!(session.vim.search_buf, "fooba");
+    let cur = cursor(&session.workspace);
+    assert_eq!(cur, Position { line: 0, col: 0 });
+    // Backspace more to "f" — matches line 0 (first "f").
+    for _ in 0..4 {
+        type_keys(&mut session, "<BS>");
+    }
+    assert_eq!(session.vim.search_buf, "f");
+    let cur = cursor(&session.workspace);
+    assert_eq!(cur, Position { line: 0, col: 0 });
+}

@@ -122,6 +122,8 @@ pub struct VimEngine {
     pub command_buf: String,
     pub search_buf: String,
     pub last_search: Option<(String, bool)>, // (pattern, forward)
+    /// Cursor position when search mode was entered, for `<Esc>` restore.
+    pub search_origin: Position,
     pub last_find: Option<(bool, bool, char)>, // (forward, till, char)
     /// Register name pending after `"`, e.g. `"a`, `"0`, `"_`.
     pub pending_register: Option<char>,
@@ -158,6 +160,7 @@ impl VimEngine {
             command_buf: String::new(),
             search_buf: String::new(),
             last_search: None,
+            search_origin: Position::origin(),
             last_find: None,
             pending_register: None,
             visual_was_linewise: false,

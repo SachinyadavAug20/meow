@@ -2,120 +2,131 @@ use super::{HighlightSpan, TokenKind, is_ident_cont, is_ident_start, push};
 
 pub fn highlight(line: &str) -> Vec<HighlightSpan> {
     let mut spans: Vec<HighlightSpan> = Vec::new();
-    let bytes = line.as_bytes();
-    let mut i = 0;
-    let mut in_string = false;
-    let mut in_char = false;
-    let mut in_line_comment = false;
-    let mut in_block_comment = false;
-    let mut string_start = 0;
+    // Collect (byte_index, char) pairs. Every byte_index is a valid char
+    // boundary, so any span built from them is safe to slice.
+    let chars: Vec<(usize, char)> = line.char_indices().collect();
+    let n = chars.len();
+    let bytes_len = line.len();
 
-    while i < bytes.len() {
-        let ch = bytes[i] as char;
+    // byte_end_of(j) returns the exclusive byte end of the consumed range
+    // [start_idx..j), which is the byte start of char j (or bytes_len if j is
+    // past the last char).
+    fn byte_end_of(chars: &[(usize, char)], j: usize, bytes_len: usize) -> usize {
+        if j >= chars.len() {
+            bytes_len
+        } else {
+            chars[j].0
+        }
+    }
 
-        if in_line_comment {
-            if ch == '\n' {
-                in_line_comment = false;
-            } else {
-                i += ch.len_utf8();
-                continue;
-            }
-        }
-        if in_block_comment {
-            if i + 1 < bytes.len() && ch == '*' && bytes[i + 1] as char == '/' {
-                in_block_comment = false;
-                i += 2;
-                continue;
-            }
-            i += ch.len_utf8();
-            continue;
-        }
+    let mut idx = 0;
+    while idx < n {
+        let (i, ch) = chars[idx];
 
-        if in_string {
-            if ch == '\\' {
-                i += 2;
-                continue;
+        if ch == '/' && idx + 1 < n {
+            let next_ch = chars[idx + 1].1;
+            if next_ch == '/' {
+                push(&mut spans, i, bytes_len, TokenKind::Comment);
+                break;
             }
-            if ch == '"' {
-                push(&mut spans, string_start, i + 1, TokenKind::String);
-                in_string = false;
+            if next_ch == '*' {
+                // Block comment: scan to closing `*/`.
+                let mut j = idx + 2;
+                while j + 1 < n {
+                    if chars[j].1 == '*' && chars[j + 1].1 == '/' {
+                        break;
+                    }
+                    j += 1;
+                }
+                let end = byte_end_of(&chars, j, bytes_len);
+                push(&mut spans, i, end, TokenKind::Comment);
+                break;
             }
-            i += ch.len_utf8();
-            continue;
-        }
-        if in_char {
-            if ch == '\\' {
-                i += 2;
-                continue;
-            }
-            if ch == '\'' {
-                push(&mut spans, string_start, i + 1, TokenKind::String);
-                in_char = false;
-            }
-            i += ch.len_utf8();
-            continue;
         }
 
-        if i + 1 < bytes.len() && ch == '/' && bytes[i + 1] as char == '/' {
-            push(&mut spans, i, bytes.len(), TokenKind::Comment);
-            break;
-        }
-        if i + 1 < bytes.len() && ch == '/' && bytes[i + 1] as char == '*' {
-            in_block_comment = true;
-            i += 2;
-            continue;
-        }
         if ch == '"' {
-            in_string = true;
-            string_start = i;
-            i += 1;
+            let mut j = idx + 1;
+            while j < n {
+                if chars[j].1 == '\\' {
+                    j += 2;
+                    continue;
+                }
+                if chars[j].1 == '"' {
+                    break;
+                }
+                j += 1;
+            }
+            let end = byte_end_of(&chars, j, bytes_len);
+            push(&mut spans, i, end, TokenKind::String);
+            idx = j;
             continue;
         }
+
         if ch == '\'' {
-            in_char = true;
-            string_start = i;
-            i += 1;
+            let mut j = idx + 1;
+            while j < n {
+                if chars[j].1 == '\\' {
+                    j += 2;
+                    continue;
+                }
+                if chars[j].1 == '\'' {
+                    break;
+                }
+                j += 1;
+            }
+            let end = byte_end_of(&chars, j, bytes_len);
+            push(&mut spans, i, end, TokenKind::String);
+            idx = j;
             continue;
         }
+
         if ch.is_ascii_digit() {
             let start = i;
-            while i < bytes.len() && (bytes[i] as char).is_ascii_digit() {
-                i += 1;
+            let mut j = idx + 1;
+            while j < n && chars[j].1.is_ascii_digit() {
+                j += 1;
             }
-            push(&mut spans, start, i, TokenKind::Number);
+            let end = byte_end_of(&chars, j, bytes_len);
+            push(&mut spans, start, end, TokenKind::Number);
+            idx = j;
             continue;
         }
+
         if is_ident_start(ch) {
             let start = i;
-            while i < bytes.len() && is_ident_cont(bytes[i] as char) {
-                i += 1;
+            let mut j = idx + 1;
+            while j < n && is_ident_cont(chars[j].1) {
+                j += 1;
             }
-            let word = &line[start..i];
-            if RUST_KEYWORDS.contains(&word) {
-                push(&mut spans, start, i, TokenKind::Keyword);
+            let end = byte_end_of(&chars, j, bytes_len);
+            let word = &line[start..end];
+            let kind = if RUST_KEYWORDS.contains(&word) {
+                TokenKind::Keyword
             } else if RUST_TYPES.contains(&word) {
-                push(&mut spans, start, i, TokenKind::Type);
+                TokenKind::Type
             } else if RUST_MACROS.contains(&word) {
-                push(&mut spans, start, i, TokenKind::Macro);
+                TokenKind::Macro
             } else if word
                 .chars()
                 .next()
                 .map(|c| c.is_uppercase())
                 .unwrap_or(false)
             {
-                push(&mut spans, start, i, TokenKind::Constant);
+                TokenKind::Constant
             } else {
-                push(&mut spans, start, i, TokenKind::Plain);
-            }
+                TokenKind::Plain
+            };
+            push(&mut spans, start, end, kind);
+            idx = j;
             continue;
         }
+
         if ch == '!' {
             push(&mut spans, i, i + 1, TokenKind::Macro);
-            i += 1;
-            continue;
+        } else {
+            push(&mut spans, i, i + ch.len_utf8(), TokenKind::Punctuation);
         }
-        push(&mut spans, i, i + ch.len_utf8(), TokenKind::Punctuation);
-        i += ch.len_utf8();
+        idx += 1;
     }
 
     spans
