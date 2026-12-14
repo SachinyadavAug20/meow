@@ -36,9 +36,9 @@ impl VimEngine {
         if let Some(count_cmds) = normal_count(self, key) {
             return count_cmds;
         }
-        let count = self.count.take().unwrap_or(1);
-        // Operator / mutation keys.
-        if let Some(op_cmds) = normal_operators(self, key, count) {
+        // Operator / mutation keys. `self.count` holds the accumulated prefix
+        // (set by `normal_count`) and is consumed by the completed operation.
+        if let Some(op_cmds) = normal_operators(self, key) {
             return op_cmds;
         }
 
@@ -60,37 +60,39 @@ impl VimEngine {
         }
 
         // Find pending: `f`/`F`/`t`/`T` wait for a target char (repeatable with `;`/` ,`).
+        // If an operator is pending (e.g. `d` in `df)`), it is captured so the
+        // find resolves into an operator+motion operation.
         match key {
             KeyInput::Char('f') => {
                 self.pending = PendingKey::Find {
                     forward: true,
                     till: false,
+                    operator: self.operator.take(),
                 };
-                self.count = Some(count);
                 return Vec::new();
             }
             KeyInput::Char('F') => {
                 self.pending = PendingKey::Find {
                     forward: false,
                     till: false,
+                    operator: self.operator.take(),
                 };
-                self.count = Some(count);
                 return Vec::new();
             }
             KeyInput::Char('t') => {
                 self.pending = PendingKey::Find {
                     forward: true,
                     till: true,
+                    operator: self.operator.take(),
                 };
-                self.count = Some(count);
                 return Vec::new();
             }
             KeyInput::Char('T') => {
                 self.pending = PendingKey::Find {
                     forward: false,
                     till: true,
+                    operator: self.operator.take(),
                 };
-                self.count = Some(count);
                 return Vec::new();
             }
             _ => {}
@@ -115,12 +117,12 @@ impl VimEngine {
         }
 
         // Motion keys.
-        if let Some(motion_cmds) = normal_motions(self, key, count) {
+        if let Some(motion_cmds) = normal_motions(self, key) {
             return motion_cmds;
         }
 
         // Scroll / jump-list motions.
-        if let Some(scroll_cmds) = self.scroll_motion(key, count) {
+        if let Some(scroll_cmds) = self.scroll_motion(key) {
             return scroll_cmds;
         }
         if let Some(jump_cmds) = self.jumplist_motion(key) {
@@ -136,7 +138,7 @@ impl VimEngine {
         }
 
         // Mode-switching and miscellaneous keys.
-        if let Some(misc_cmds) = normal_misc_keys(self, key, count) {
+        if let Some(misc_cmds) = normal_misc_keys(self, key) {
             return misc_cmds;
         }
 

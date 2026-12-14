@@ -42,10 +42,13 @@ pub enum PendingKey {
     None,
     /// Waiting for second 'g' (gg) or count+g
     G,
-    /// f/F/t/T waiting for the target character
+    /// f/F/t/T waiting for the target character. `operator` is set when the
+    /// find was preceded by an operator (e.g. `df)`), in which case resolving
+    /// the find performs the operation up to the found character.
     Find {
         forward: bool,
         till: bool,
+        operator: Option<Operator>,
     },
     /// 'r' waiting for the replacement character
     ReplaceChar,
@@ -198,18 +201,22 @@ impl VimEngine {
             PendingKey::Find {
                 forward: true,
                 till: false,
+                ..
             } => "f".into(),
             PendingKey::Find {
                 forward: false,
                 till: false,
+                ..
             } => "F".into(),
             PendingKey::Find {
                 forward: true,
                 till: true,
+                ..
             } => "t".into(),
             PendingKey::Find {
                 forward: false,
                 till: true,
+                ..
             } => "T".into(),
             PendingKey::ReplaceChar => "r".into(),
             PendingKey::TextObject { inner: true } => "i".into(),

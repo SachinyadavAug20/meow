@@ -1,6 +1,8 @@
 pub mod buffer;
 pub mod buffer_cursor;
 pub mod buffer_io;
+pub mod buffer_session;
+pub mod buffer_word;
 pub mod command;
 pub mod error;
 pub mod event;

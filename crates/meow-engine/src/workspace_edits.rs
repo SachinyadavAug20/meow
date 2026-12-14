@@ -1,10 +1,18 @@
-use crate::vim::VimEngine;
+use crate::vim::{Operator, VimEngine};
 use crate::workspace::Workspace;
 use crate::workspace_edits_cmd::{
-    apply_find_char, apply_motion_cmd, apply_substitute, apply_text_object, apply_toggle_comment,
+    apply_motion_cmd, apply_substitute, apply_text_object, apply_toggle_comment,
+};
+use crate::workspace_find_cmd::{apply_find_char, apply_find_operator};
+use crate::workspace_line_ops::{
+    apply_change_line, apply_join_lines, apply_open_line_above, apply_open_line_below,
+    apply_replace_char,
+};
+use crate::workspace_line_put::{
+    apply_delete_char, apply_match_bracket, apply_put, apply_toggle_case,
 };
 use crate::workspace_number::edit_number;
-use meow_core::{EditorCommand, Mode, Position, Selection};
+use meow_core::{EditorCommand, Mode, MoveDirection, Position, Selection};
 
 pub(crate) fn apply_edit(
     workspace: &mut Workspace,
@@ -56,6 +64,9 @@ pub(crate) fn apply_edit(
         }
         EditorCommand::YankMotion(dir, count) => apply_motion_cmd(workspace, vim, 1, dir, count),
         EditorCommand::ChangeMotion(dir, count) => apply_motion_cmd(workspace, vim, 2, dir, count),
+        EditorCommand::DeleteToEndOfLine => {
+            apply_motion_cmd(workspace, vim, 0, MoveDirection::LineEnd, 1)
+        }
         EditorCommand::TextObject {
             operator,
             inner,
@@ -67,6 +78,21 @@ pub(crate) fn apply_edit(
             ch,
             count,
         } => apply_find_char(workspace, forward, till, ch, count),
+        EditorCommand::FindOp {
+            operator,
+            forward,
+            till,
+            ch,
+            count,
+        } => {
+            let op = match operator {
+                'd' => Operator::Delete,
+                'c' => Operator::Change,
+                'y' => Operator::Yank,
+                _ => Operator::Delete,
+            };
+            apply_find_operator(workspace, vim, forward, till, ch, count, op)
+        }
         EditorCommand::ToggleComment => apply_toggle_comment(workspace),
         EditorCommand::IncNumber { count } => {
             let buf = workspace.active_buffer_mut()?;
@@ -104,6 +130,15 @@ pub(crate) fn apply_edit(
             global,
             whole_buffer,
         } => apply_substitute(workspace, pattern, replacement, global, whole_buffer),
+        EditorCommand::OpenLineBelow => apply_open_line_below(workspace),
+        EditorCommand::OpenLineAbove => apply_open_line_above(workspace),
+        EditorCommand::JoinLines { add_space } => apply_join_lines(workspace, add_space),
+        EditorCommand::ReplaceChar(ch) => apply_replace_char(workspace, ch),
+        EditorCommand::ChangeLine => apply_change_line(workspace, vim),
+        EditorCommand::Put { after } => apply_put(workspace, vim, after),
+        EditorCommand::DeleteChar { after } => apply_delete_char(workspace, vim, after),
+        EditorCommand::ToggleCase => apply_toggle_case(workspace),
+        EditorCommand::MatchBracket => apply_match_bracket(workspace),
         _ => None,
     }
 }

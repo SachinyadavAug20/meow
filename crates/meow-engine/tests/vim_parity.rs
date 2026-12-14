@@ -104,7 +104,8 @@ fn find_t_semicolon_comma_move_accurately() {
         vim.pending,
         PendingKey::Find {
             forward: true,
-            till: false
+            till: false,
+            operator: None,
         }
     );
     let cmds = vim.process_key(KeyInput::Char(')'));
@@ -127,7 +128,8 @@ fn find_t_semicolon_comma_move_accurately() {
         vim.pending,
         PendingKey::Find {
             forward: true,
-            till: true
+            till: true,
+            operator: None,
         }
     );
     let cmds = vim.process_key(KeyInput::Char('('));

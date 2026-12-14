@@ -47,14 +47,14 @@ fn find_before(
 ) -> Option<usize> {
     let end_byte = char_to_byte(line_str, from_col);
     let haystack = &line_str[..end_byte];
-    let n_len = pattern.chars().count();
     let mut last = None;
     let mut start = 0;
     if case_sensitive {
         while let Some(byte) = haystack[start..].find(pattern) {
             let abs = start + byte;
             last = Some(byte_to_char(line_str, abs));
-            start = abs + n_len;
+            // Advance past the matched bytes (pattern.len() is the byte length).
+            start = abs + pattern.len();
         }
     } else {
         let lowered = haystack.to_lowercase();
@@ -62,7 +62,7 @@ fn find_before(
         while let Some(byte) = lowered[start..].find(&needle) {
             let abs = start + byte;
             last = Some(byte_to_char(line_str, abs));
-            start = abs + n_len;
+            start = abs + pattern.len();
         }
     }
     last

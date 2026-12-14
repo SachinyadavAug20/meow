@@ -1,9 +1,8 @@
 use meow_core::{EditorCommand, KeyInput, MoveDirection};
 
-use super::{PendingKey, VimEngine};
+use super::{Operator, PendingKey, VimEngine};
 use crate::vim::operators::motion_for_key;
 
-/// Handle a pending multi-key sequence in normal mode.
 pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<EditorCommand>> {
     match engine.pending {
         PendingKey::G => {
@@ -21,6 +20,14 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                     // `gc` - comment operator, awaits a motion (or `c` for `gcc`).
                     engine.pending = PendingKey::Comment;
                     Vec::new()
+                }
+                KeyInput::Char('J') => {
+                    engine.count = None;
+                    vec![EditorCommand::JoinLines { add_space: false }]
+                }
+                KeyInput::Char('_') => {
+                    engine.count = None;
+                    vec![EditorCommand::MoveCursor(MoveDirection::LastNonBlank, 1)]
                 }
                 KeyInput::Char(c) if c.is_ascii_digit() => {
                     let n = c.to_digit(10).unwrap() as usize;
@@ -85,7 +92,11 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
             }
             return Some(Vec::new());
         }
-        PendingKey::Find { forward, till } => {
+        PendingKey::Find {
+            forward,
+            till,
+            operator,
+        } => {
             engine.pending = PendingKey::None;
             let ch = match key {
                 KeyInput::Char(c) => *c,
@@ -93,20 +104,36 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
             };
             let count = engine.count.take().unwrap_or(1);
             engine.last_find = Some((forward, till, ch));
-            return Some(vec![EditorCommand::FindChar {
-                forward,
-                till,
-                ch,
-                count,
-            }]);
+            match operator {
+                Some(op) => {
+                    let op_char = match op {
+                        Operator::Delete => 'd',
+                        Operator::Change => 'c',
+                        Operator::Yank => 'y',
+                        _ => 'd',
+                    };
+                    return Some(vec![EditorCommand::FindOp {
+                        operator: op_char,
+                        forward,
+                        till,
+                        ch,
+                        count,
+                    }]);
+                }
+                None => {
+                    return Some(vec![EditorCommand::FindChar {
+                        forward,
+                        till,
+                        ch,
+                        count,
+                    }]);
+                }
+            }
         }
         PendingKey::ReplaceChar => {
             engine.pending = PendingKey::None;
             if let KeyInput::Char(ch) = key {
-                return Some(vec![
-                    EditorCommand::DeleteForward,
-                    EditorCommand::InsertText(ch.to_string()),
-                ]);
+                return Some(vec![EditorCommand::ReplaceChar(*ch)]);
             }
             return Some(Vec::new());
         }
@@ -153,8 +180,6 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
     None
 }
 
-/// Accumulate a numeric count prefix. Returns `Some(cmds)` if the key was
-/// consumed as part of a count (no further processing), `None` otherwise.
 pub fn normal_count(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<EditorCommand>> {
     match key {
         KeyInput::Char(c) if c.is_ascii_digit() && *c != '0' => {
@@ -175,12 +200,8 @@ pub fn normal_count(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Editor
     }
 }
 
-/// Motion keys in normal mode. `count` is the already-accumulated prefix.
-pub fn normal_motions(
-    engine: &mut VimEngine,
-    key: &KeyInput,
-    count: usize,
-) -> Option<Vec<EditorCommand>> {
+pub fn normal_motions(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<EditorCommand>> {
+    let count = engine.count.unwrap_or(1);
     let cmds = match key {
         KeyInput::Char('h') => vec![EditorCommand::MoveCursor(MoveDirection::Left, count)],
         KeyInput::Char('j') => vec![EditorCommand::MoveCursor(MoveDirection::Down, count)],
@@ -200,7 +221,28 @@ pub fn normal_motions(
             vec![EditorCommand::MoveCursor(MoveDirection::LineStart, count)]
         }
         KeyInput::Char('^') => {
-            vec![EditorCommand::MoveCursor(MoveDirection::LineStart, count)]
+            vec![EditorCommand::MoveCursor(
+                MoveDirection::FirstNonBlank,
+                count,
+            )]
+        }
+        KeyInput::Char('e') => {
+            vec![EditorCommand::MoveCursor(MoveDirection::WordEnd, count)]
+        }
+        KeyInput::Char('E') => {
+            vec![EditorCommand::MoveCursor(MoveDirection::WordEndBig, count)]
+        }
+        KeyInput::Char('W') => {
+            vec![EditorCommand::MoveCursor(
+                MoveDirection::WordForwardBig,
+                count,
+            )]
+        }
+        KeyInput::Char('B') => {
+            vec![EditorCommand::MoveCursor(
+                MoveDirection::WordBackwardBig,
+                count,
+            )]
         }
         KeyInput::Char('g') => {
             if engine.count.is_none() {
@@ -232,6 +274,9 @@ pub fn normal_motions(
         KeyInput::Ctrl('b') => {
             vec![EditorCommand::MoveCursor(MoveDirection::PageUp, count)]
         }
+        KeyInput::Char('%') => {
+            vec![EditorCommand::MatchBracket]
+        }
         KeyInput::Enter => {
             vec![
                 EditorCommand::MoveCursor(MoveDirection::Down, 1),
@@ -250,5 +295,6 @@ pub fn normal_motions(
         }
         _ => return None,
     };
+    engine.count = None;
     Some(cmds)
 }

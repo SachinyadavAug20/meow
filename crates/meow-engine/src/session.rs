@@ -47,9 +47,6 @@ impl EditorSession {
     /// tiny UI-level side effects.
     pub fn handle_key(&mut self, key: KeyInput) -> SessionOutcome {
         let mut outcome = SessionOutcome::default();
-
-        // If a macro is being recorded, buffer every raw key (except the
-        // closing `q` which stops recording) before dispatching.
         let is_recording = self.vim.recording_macro.is_some();
 
         let cmds = if self.vim.mode == Mode::FileExplorer {
@@ -74,7 +71,6 @@ impl EditorSession {
         }
 
         outcome.needs_redraw = true;
-        // Reset replay depth for the next top-level key press.
         self.vim.macro_depth = 0;
         outcome
     }
@@ -211,6 +207,19 @@ impl EditorSession {
                     let was_input = matches!(self.vim.mode, Mode::Insert | Mode::Replace);
                     let was_explorer = self.vim.mode == Mode::FileExplorer;
                     self.vim.mode = mode;
+                    // Group an entire insert-mode session into a single undo step.
+                    if !was_input
+                        && matches!(mode, Mode::Insert)
+                        && let Some(buf) = self.workspace.active_buffer_mut()
+                    {
+                        buf.begin_insert_session();
+                    }
+                    if was_input
+                        && matches!(mode, Mode::Normal)
+                        && let Some(buf) = self.workspace.active_buffer_mut()
+                    {
+                        buf.end_insert_session();
+                    }
                     match mode {
                         Mode::FileExplorer => {
                             if let Some(root) = self.workspace.root_dir.as_deref() {

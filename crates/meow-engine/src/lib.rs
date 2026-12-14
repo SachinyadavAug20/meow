@@ -8,6 +8,9 @@ pub mod workspace;
 pub mod workspace_commands;
 pub mod workspace_edits;
 pub mod workspace_edits_cmd;
+pub mod workspace_find_cmd;
+pub mod workspace_line_ops;
+pub mod workspace_line_put;
 pub mod workspace_number;
 pub mod workspace_search;
 

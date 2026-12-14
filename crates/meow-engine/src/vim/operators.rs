@@ -11,8 +11,11 @@ pub(crate) fn motion_for_key(key: &KeyInput) -> Option<MoveDirection> {
         KeyInput::Char('k') => Some(MoveDirection::Up),
         KeyInput::Char('l') => Some(MoveDirection::Right),
         KeyInput::Char('w') => Some(MoveDirection::WordForward),
+        KeyInput::Char('W') => Some(MoveDirection::WordForwardBig),
         KeyInput::Char('b') => Some(MoveDirection::WordBackward),
+        KeyInput::Char('B') => Some(MoveDirection::WordBackwardBig),
         KeyInput::Char('e') => Some(MoveDirection::WordEnd),
+        KeyInput::Char('E') => Some(MoveDirection::WordEndBig),
         KeyInput::Char('$') => Some(MoveDirection::LineEnd),
         KeyInput::Char('0') => Some(MoveDirection::LineStart),
         KeyInput::Char('^') => Some(MoveDirection::LineStart),
@@ -27,11 +30,8 @@ pub(crate) fn motion_for_key(key: &KeyInput) -> Option<MoveDirection> {
 
 /// Operator and mutation keys in normal mode. `count` is the accumulated
 /// prefix. Returns `Some(cmds)` if the key was handled.
-pub fn normal_operators(
-    engine: &mut VimEngine,
-    key: &KeyInput,
-    count: usize,
-) -> Option<Vec<EditorCommand>> {
+pub fn normal_operators(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<EditorCommand>> {
+    let count = engine.count.unwrap_or(1);
     // If we have a pending operator and this key is a motion, combine them
     // into a single operator+motion command (e.g. `dw`, `cw`, `y2l`, `dG`).
     if let Some(op) = engine.operator
@@ -60,12 +60,16 @@ pub fn normal_operators(
         KeyInput::Char('x') => {
             engine.operator = None;
             engine.count = None;
-            (0..count).map(|_| EditorCommand::DeleteForward).collect()
+            (0..count)
+                .map(|_| EditorCommand::DeleteChar { after: true })
+                .collect()
         }
         KeyInput::Char('X') => {
             engine.operator = None;
             engine.count = None;
-            (0..count).map(|_| EditorCommand::DeleteBackward).collect()
+            (0..count)
+                .map(|_| EditorCommand::DeleteChar { after: false })
+                .collect()
         }
         KeyInput::Char('d') => {
             if engine.operator == Some(Operator::Delete) {
@@ -94,18 +98,36 @@ pub fn normal_operators(
         }
         KeyInput::Char('c') => {
             if engine.operator == Some(Operator::Change) {
-                // cc - change the current line (linewise).
+                // cc - change the current line (linewise), preserving nothing;
+                // enter Insert at the start of the (now empty) line.
                 engine.operator = None;
                 engine.count = None;
                 vec![
                     EditorCommand::MoveCursor(MoveDirection::LineStart, 1),
-                    EditorCommand::DeleteMotion(MoveDirection::LineEnd, 1),
+                    EditorCommand::ChangeLine,
                     EditorCommand::SetMode(Mode::Insert),
                 ]
             } else {
                 engine.operator = Some(Operator::Change);
                 Vec::new()
             }
+        }
+        KeyInput::Char('s') => {
+            engine.operator = None;
+            engine.count = None;
+            // Substitute char: delete char under cursor, yank it, enter Insert.
+            vec![
+                EditorCommand::DeleteChar { after: true },
+                EditorCommand::SetMode(Mode::Insert),
+            ]
+        }
+        KeyInput::Char('S') => {
+            engine.operator = None;
+            engine.count = None;
+            vec![
+                EditorCommand::ChangeLine,
+                EditorCommand::SetMode(Mode::Insert),
+            ]
         }
         KeyInput::Char('>') => {
             engine.operator = Some(Operator::Indent);
@@ -118,32 +140,27 @@ pub fn normal_operators(
         KeyInput::Char('p') => {
             engine.operator = None;
             engine.count = None;
-            let (text, linewise) = engine.paste_register();
-            let mut cmds: Vec<EditorCommand> = Vec::new();
-            if linewise {
-                // Paste below current line: go to end of line, insert newline.
-                cmds.push(EditorCommand::MoveCursor(MoveDirection::LineEnd, 1));
-                cmds.push(EditorCommand::InsertText("\n".to_string()));
-            }
-            for _ in 0..count {
-                cmds.push(EditorCommand::InsertText(text.clone()));
-            }
-            cmds
+            vec![EditorCommand::Put { after: true }]
         }
         KeyInput::Char('P') => {
             engine.operator = None;
             engine.count = None;
-            let (text, linewise) = engine.paste_register();
-            let mut cmds: Vec<EditorCommand> = Vec::new();
-            if linewise {
-                // Paste before current line: go to line start, insert newline.
-                cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
-                cmds.push(EditorCommand::InsertText("\n".to_string()));
-            }
-            for _ in 0..count {
-                cmds.push(EditorCommand::InsertText(text.clone()));
-            }
-            cmds
+            vec![EditorCommand::Put { after: false }]
+        }
+        KeyInput::Char('D') => {
+            engine.operator = None;
+            engine.count = None;
+            // Delete to end of line.
+            vec![EditorCommand::DeleteToEndOfLine]
+        }
+        KeyInput::Char('C') => {
+            engine.operator = None;
+            engine.count = None;
+            // Change to end of line: delete to EOL, then enter Insert.
+            vec![
+                EditorCommand::DeleteToEndOfLine,
+                EditorCommand::SetMode(Mode::Insert),
+            ]
         }
         KeyInput::Char('u') => {
             engine.operator = None;
@@ -168,6 +185,11 @@ pub fn normal_operators(
             engine.count = None;
             engine.pending = PendingKey::ReplaceChar;
             Vec::new()
+        }
+        KeyInput::Char('~') => {
+            engine.operator = None;
+            engine.count = None;
+            vec![EditorCommand::ToggleCase]
         }
         _ => return None,
     };

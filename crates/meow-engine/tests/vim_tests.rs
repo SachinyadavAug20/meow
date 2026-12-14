@@ -110,7 +110,7 @@ fn p_pastes_register() {
     let mut engine = VimEngine::new();
     engine.register.text = "yanked".to_string();
     let cmds = engine.process_key(KeyInput::Char('p'));
-    assert!(matches!(&cmds[0], EditorCommand::InsertText(t) if t == "yanked"));
+    assert!(matches!(&cmds[0], EditorCommand::Put { after: true }));
 }
 
 #[test]

@@ -9,7 +9,6 @@ use super::{PendingKey, VimEngine};
 pub(crate) fn normal_misc_keys(
     engine: &mut VimEngine,
     key: &KeyInput,
-    _count: usize,
 ) -> Option<Vec<EditorCommand>> {
     let mut cmds: Vec<EditorCommand> = Vec::new();
     match key {
@@ -27,36 +26,39 @@ pub(crate) fn normal_misc_keys(
             engine.operator = None;
             engine.count = None;
             engine.mode = Mode::Insert;
+            // Append after the cursor: `RightInclusive` may reach one past the
+            // last character so text is inserted at end of line.
+            cmds.push(EditorCommand::MoveCursor(MoveDirection::RightInclusive, 1));
             cmds.push(EditorCommand::SetMode(Mode::Insert));
-            cmds.push(EditorCommand::MoveCursor(MoveDirection::Right, 1));
         }
         KeyInput::Char('I') => {
             engine.operator = None;
             engine.count = None;
             engine.mode = Mode::Insert;
+            // Insert at the first non-blank character of the line.
+            cmds.push(EditorCommand::MoveCursor(MoveDirection::FirstNonBlank, 1));
             cmds.push(EditorCommand::SetMode(Mode::Insert));
-            cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
         }
         KeyInput::Char('A') => {
             engine.operator = None;
             engine.count = None;
             engine.mode = Mode::Insert;
-            cmds.push(EditorCommand::SetMode(Mode::Insert));
+            // Append at end of line (inclusive end = one past last char).
             cmds.push(EditorCommand::MoveCursor(MoveDirection::LineEnd, 1));
+            cmds.push(EditorCommand::SetMode(Mode::Insert));
         }
         KeyInput::Char('o') => {
             engine.operator = None;
             engine.count = None;
             engine.mode = Mode::Insert;
-            cmds.push(EditorCommand::InsertNewline);
+            cmds.push(EditorCommand::OpenLineBelow);
             cmds.push(EditorCommand::SetMode(Mode::Insert));
         }
         KeyInput::Char('O') => {
             engine.operator = None;
             engine.count = None;
             engine.mode = Mode::Insert;
-            cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
-            cmds.push(EditorCommand::InsertNewline);
+            cmds.push(EditorCommand::OpenLineAbove);
             cmds.push(EditorCommand::SetMode(Mode::Insert));
         }
         KeyInput::Char('v') => {
@@ -116,9 +118,11 @@ pub(crate) fn normal_misc_keys(
         KeyInput::Char('J') => {
             engine.operator = None;
             engine.count = None;
-            cmds.push(EditorCommand::MoveCursor(MoveDirection::Down, 1));
-            cmds.push(EditorCommand::MoveCursor(MoveDirection::LineEnd, 1));
-            cmds.push(EditorCommand::InsertText(" ".to_string()));
+            cmds.push(EditorCommand::JoinLines { add_space: true });
+        }
+        KeyInput::Char('g') => {
+            // `gJ` handled below via the pending `g` sequence; a bare `g`
+            // starts `PendingKey::G` in `normal_motions`.
         }
         KeyInput::Ctrl('w') => {
             engine.operator = None;

@@ -37,7 +37,7 @@ pub(crate) fn apply_motion_cmd(
     let start_char = buf.pos_to_char(start_pos);
     let mut end_char = buf.pos_to_char_inclusive(pos);
     let text = buf.text_between(start_pos, pos);
-    if dir == MoveDirection::WordEnd {
+    if dir == MoveDirection::WordEnd || dir == MoveDirection::WordEndBig {
         end_char = end_char.saturating_add(1);
     }
     if dir == MoveDirection::LineEnd {
@@ -55,8 +55,10 @@ pub(crate) fn apply_motion_cmd(
         }
         1 => {
             vim.mode = Mode::Normal;
-            buf.set_cursor_position(pos);
-            Some(pos)
+            // Yank leaves the cursor at the start of the yanked text (vim
+            // behavior), not at the end of the motion.
+            buf.set_cursor_position(start_pos);
+            Some(buf.cursor_position())
         }
         _ => {
             vim.mode = Mode::Insert;
@@ -66,6 +68,8 @@ pub(crate) fn apply_motion_cmd(
     }
 }
 
+/// Apply a text object (`di"`, `ci{`, `yiw`, ...). `operator` is one of `d`,
+/// `c`, `y`, `>`, `<`.
 pub(crate) fn apply_text_object(
     workspace: &mut Workspace,
     vim: &mut VimEngine,
@@ -156,55 +160,6 @@ pub(crate) fn apply_text_object(
         col: new_col,
     });
     Some(buf.cursor_position())
-}
-
-pub(crate) fn apply_find_char(
-    workspace: &mut Workspace,
-    forward: bool,
-    till: bool,
-    ch: char,
-    count: usize,
-) -> Option<Position> {
-    let buf = workspace.active_buffer_mut()?;
-    let pos = buf.cursor_position();
-    let line_str = buf.line_str(pos.line).unwrap_or_default();
-    let chars: Vec<char> = line_str.chars().collect();
-    let n = chars.len();
-    let mut cur = pos.col.min(n);
-    let mut found = 0usize;
-    while found < count {
-        let next = if forward {
-            chars[cur..].iter().position(|&c| c == ch).map(|i| cur + i)
-        } else {
-            chars[..cur].iter().rposition(|&c| c == ch)
-        };
-        match next {
-            Some(target) => {
-                cur = target;
-                found += 1;
-                if found < count {
-                    if forward {
-                        cur = cur.saturating_add(1).min(n);
-                    } else {
-                        cur = cur.saturating_sub(1);
-                    }
-                }
-            }
-            None => break,
-        }
-    }
-    if till && cur > 0 {
-        cur -= 1;
-    }
-    cur = cur.min(n);
-    buf.set_cursor_position(Position {
-        line: pos.line,
-        col: cur,
-    });
-    Some(Position {
-        line: pos.line,
-        col: cur,
-    })
 }
 
 pub(crate) fn apply_toggle_comment(workspace: &mut Workspace) -> Option<Position> {

@@ -36,6 +36,15 @@ pub enum EditorCommand {
         ch: char,
         count: usize,
     },
+    /// Operator + find: `d`/`c`/`y` followed by `f`/`F`/`t`/`T`. Operates on the
+    /// range from the cursor to the found character.
+    FindOp {
+        operator: char,
+        forward: bool,
+        till: bool,
+        ch: char,
+        count: usize,
+    },
     /// Toggle the line comment on the current line (`gcc`).
     ToggleComment,
     /// Increment the number under/after the cursor (`Ctrl-a`).
@@ -101,6 +110,38 @@ pub enum EditorCommand {
     /// Delete text starting at the cursor in `direction` for `count` repetitions,
     /// then enter Insert mode.
     ChangeMotion(MoveDirection, usize),
+    /// Open a new line below the current line, copying its leading whitespace,
+    /// then enter Insert mode (`o`).
+    OpenLineBelow,
+    /// Open a new line above the current line, copying its leading whitespace,
+    /// then enter Insert mode (`O`).
+    OpenLineAbove,
+    /// Join the current line with the next line. If `add_space` is true, insert
+    /// a single space between them (unless the current line ends with whitespace
+    /// or the next line begins with whitespace); otherwise join with no space and
+    /// no trimming (`J` / `gJ`).
+    JoinLines { add_space: bool },
+    /// Replace the character under the cursor with `ch` in place, without moving
+    /// the cursor (`r<c>`). No-op on an empty line.
+    ReplaceChar(char),
+    /// Clear the current line's content while preserving its leading whitespace,
+    /// yank the line linewise, and enter Insert mode at the first non-blank
+    /// column (`S` / `cc`).
+    ChangeLine,
+    /// Put register text. `after = true` pastes after the cursor (charwise) or
+    /// below the current line (linewise); `after = false` pastes before the
+    /// cursor or above the current line (`p` / `P`).
+    Put { after: bool },
+    /// Delete the character after (`after = true`, `x`) or before (`after =
+    /// false`, `X`) the cursor, yanking it charwise into the unnamed register,
+    /// then clamping the cursor to the end of line.
+    DeleteChar { after: bool },
+    /// Toggle the case of the character under the cursor and advance one
+    /// position right (`~`). No-op at end of line.
+    ToggleCase,
+    /// Jump to the matching bracket (`%`). Scans forward on the current line
+    /// for the first bracket when the cursor is not on one.
+    MatchBracket,
 }
 
 /// Direction for cursor movement.
@@ -118,8 +159,18 @@ pub enum MoveDirection {
     DocumentStart,
     DocumentEnd,
     WordForward,
+    /// Forward whitespace-delimited WORD (`W`).
+    WordForwardBig,
     WordBackward,
+    /// Backward whitespace-delimited WORD (`B`).
+    WordBackwardBig,
     WordEnd,
+    /// End of current/next whitespace-delimited WORD (`E`).
+    WordEndBig,
+    /// First non-blank character of the current line (`^`, `I`).
+    FirstNonBlank,
+    /// Last non-blank character of the current line (`g_`).
+    LastNonBlank,
     PageUp,
     PageDown,
     HalfPageUp,

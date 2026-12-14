@@ -77,6 +77,10 @@ pub fn resolve_single_line(
     // Find the surrounding pair enclosing `col`.
     let mut open_idx = None;
     let mut depth = 0isize;
+    eprintln!(
+        "DEBUG resolve_single_line line={:?} target={:?} inner={} col={}",
+        line, target, inner, col
+    );
     for (i, &c) in chars.iter().enumerate() {
         if open == close {
             // Quote-like: every occurrence toggles open/close.
@@ -136,6 +140,66 @@ pub fn resolve_single_line(
                 }
             }
         }
+    }
+
+    // The cursor is not inside any pair: Neovim still searches for the object,
+    // so scan forward from `col` for an opening delimiter and match it.
+    if let Some((o, c)) = find_pair_from(col, &chars, open, close) {
+        eprintln!("DEBUG resolve_single_line fallback pair=({},{})", o, c);
+        if inner {
+            return Some(TextObjRange {
+                start: o + 1,
+                end: c,
+                multiline: false,
+            });
+        }
+        return Some(TextObjRange {
+            start: o,
+            end: c + 1,
+            multiline: false,
+        });
+    }
+    eprintln!("DEBUG resolve_single_line NO PAIR");
+    None
+}
+
+/// Scan forward from `col` for an opening delimiter and return its matching
+/// pair. For quote-like delimiters (`open == close`) the closing delimiter is
+/// the next occurrence; for bracketed delimiters it is found by depth counting.
+fn find_pair_from(col: usize, chars: &[char], open: char, close: char) -> Option<(usize, usize)> {
+    let n = chars.len();
+    let mut i = col;
+    while i < n {
+        if chars[i] == open {
+            if open == close {
+                // Quote-like: opening at `i`, closing is the next occurrence.
+                let mut j = i + 1;
+                while j < n {
+                    if chars[j] == close {
+                        return Some((i, j));
+                    }
+                    j += 1;
+                }
+                return None;
+            } else {
+                // Bracketed: find the matching close by depth counting.
+                let mut depth = 1isize;
+                let mut j = i + 1;
+                while j < n {
+                    if chars[j] == open {
+                        depth += 1;
+                    } else if chars[j] == close {
+                        depth -= 1;
+                        if depth == 0 {
+                            return Some((i, j));
+                        }
+                    }
+                    j += 1;
+                }
+                return None;
+            }
+        }
+        i += 1;
     }
     None
 }

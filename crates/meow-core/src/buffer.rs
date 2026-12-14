@@ -18,6 +18,15 @@ pub struct Buffer {
     pub cursor: Position,
     pub undo_stack: UndoStack,
     pub redo_stack: UndoStack,
+    /// While true, buffer mutations are accumulated into a single undo record
+    /// instead of being pushed individually (insert-mode sessions).
+    pub insert_session: bool,
+    /// Character index where the current insert session began.
+    pub session_start: usize,
+    /// Text inserted during the current insert session, in order.
+    pub session_inserted: String,
+    /// Text removed during the current insert session, in order.
+    pub session_removed: String,
 }
 
 impl Buffer {
@@ -32,6 +41,10 @@ impl Buffer {
             cursor: Position::origin(),
             undo_stack: UndoStack::default(),
             redo_stack: UndoStack::default(),
+            insert_session: false,
+            session_start: 0,
+            session_inserted: String::new(),
+            session_removed: String::new(),
         }
     }
 
@@ -49,6 +62,10 @@ impl Buffer {
             cursor: Position::origin(),
             undo_stack: UndoStack::default(),
             redo_stack: UndoStack::default(),
+            insert_session: false,
+            session_start: 0,
+            session_inserted: String::new(),
+            session_removed: String::new(),
         })
     }
 
@@ -143,13 +160,18 @@ impl Buffer {
         self.dirty = true;
         let end = char_idx + s.chars().count();
         self.cursor = self.char_to_pos(end);
-        self.push_edit(EditRecord {
-            char_start: char_idx,
-            char_end: char_idx,
-            inserted: s.to_string(),
-            removed: String::new(),
-            cursor: self.cursor,
-        });
+        if self.insert_session {
+            self.session_inserted.push_str(s);
+            self.session_start = self.session_start.min(char_idx);
+        } else {
+            self.push_edit(EditRecord {
+                char_start: char_idx,
+                char_end: char_idx,
+                inserted: s.to_string(),
+                removed: String::new(),
+                cursor: self.cursor,
+            });
+        }
         self.cursor
     }
 
@@ -168,13 +190,18 @@ impl Buffer {
         self.rope.remove(char_start..char_end);
         self.dirty = true;
         self.cursor = self.char_to_pos(char_start);
-        self.push_edit(EditRecord {
-            char_start,
-            char_end,
-            inserted: String::new(),
-            removed,
-            cursor: self.cursor,
-        });
+        if self.insert_session {
+            self.session_removed.push_str(&removed);
+            self.session_start = self.session_start.min(char_start);
+        } else {
+            self.push_edit(EditRecord {
+                char_start,
+                char_end,
+                inserted: String::new(),
+                removed,
+                cursor: self.cursor,
+            });
+        }
         self.cursor
     }
 
