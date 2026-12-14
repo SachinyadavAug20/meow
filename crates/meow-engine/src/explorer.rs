@@ -74,7 +74,7 @@ impl FileExplorer {
         if dir > 0 {
             idx = (idx + dir as usize) % n;
         } else if dir < 0 {
-            idx = (idx + n - ((-dir) as usize % n)) % n;
+            idx = (idx + n.saturating_sub((-dir) as usize % n)) % n;
         }
         self.selected = idx;
     }

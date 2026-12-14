@@ -46,17 +46,13 @@ impl EditorView {
     }
 
     fn sync_scroll(&mut self, cursor_line: usize) {
-        let buf = self.get_buffer();
-        let max_top = buf.line_count().saturating_sub(self.screen_rows);
-        let top = &mut self.session.workspace.scroll_top;
-        *top = if cursor_line < *top + 4 {
-            cursor_line.saturating_sub(4)
-        } else if cursor_line >= *top + self.screen_rows.saturating_sub(4) {
-            cursor_line - self.screen_rows + 5
-        } else {
-            *top
+        let line_count = {
+            let buf = self.get_buffer();
+            buf.line_count()
         };
-        *top = (*top).min(max_top);
+        let screen_rows = self.screen_rows;
+        let top = &mut self.session.workspace.scroll_top;
+        *top = meow_core::compute_scroll_top(cursor_line, *top, screen_rows, line_count);
     }
 
     pub(crate) fn handle_key_down(

@@ -22,7 +22,7 @@ pub fn render_command_bar(vim: &VimEngine, theme: &Theme) -> Div {
         .pl(px(10.0))
         .child(
             div()
-                .text_color(gpui::rgb(0xe0af68))
+                .text_color(gpui::rgb(theme.mode_command))
                 .font_weight(FontWeight::BOLD)
                 .child(":"),
         )
@@ -57,7 +57,7 @@ pub fn render_search_bar(vim: &VimEngine, theme: &Theme) -> Div {
         .pl(px(10.0))
         .child(
             div()
-                .text_color(gpui::rgb(0x7aa2f7))
+                .text_color(gpui::rgb(theme.cursor))
                 .font_weight(FontWeight::BOLD)
                 .child(prefix),
         )
@@ -67,7 +67,11 @@ pub fn render_search_bar(vim: &VimEngine, theme: &Theme) -> Div {
                 .child(vim.search_buf.clone()),
         )
         .child(render_cursor_block(theme))
-        .child(div().text_color(gpui::rgb(0x565f89)).child(indicator))
+        .child(
+            div()
+                .text_color(gpui::rgb(theme.gutter_fg))
+                .child(indicator),
+        )
 }
 
 /// A small blinking block cursor painted after the input text.
@@ -112,7 +116,7 @@ pub fn render_file_picker(
                         .pl(px(10.0))
                         .child(
                             div()
-                                .text_color(gpui::rgb(0xe0af68))
+                                .text_color(gpui::rgb(theme.mode_command))
                                 .font_weight(FontWeight::BOLD)
                                 .child(">"),
                         )
@@ -127,7 +131,11 @@ pub fn render_file_picker(
                         div()
                             .px(px(10.0))
                             .py(px(2.0))
-                            .text_color(gpui::rgb(if entry.is_dir { 0x7aa2f7 } else { 0xa9b1d6 }))
+                            .text_color(gpui::rgb(if entry.is_dir {
+                                theme.row_folder
+                            } else {
+                                theme.row_file
+                            }))
                             .child(if entry.is_dir { "📁 " } else { "📄 " })
                             .child(entry.name.clone())
                     }),

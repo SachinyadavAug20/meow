@@ -130,7 +130,7 @@ pub(crate) fn apply_text_object(
     let removed: String = line_str
         .chars()
         .skip(range.start)
-        .take(range.end - range.start)
+        .take(range.end.saturating_sub(range.start))
         .collect();
     let new_col = range.start;
     match operator {
@@ -221,7 +221,9 @@ pub(crate) fn apply_toggle_comment(workspace: &mut Workspace) -> Option<Position
         let after = trimmed[p.len()..].trim_start();
         format!(
             "{}{after}",
-            line_str.get(..line_str.len() - trimmed.len()).unwrap_or("")
+            line_str
+                .get(..line_str.len().saturating_sub(trimmed.len()))
+                .unwrap_or("")
         )
     } else if let Some(p) = prefix {
         format!("{p} {}", line_str)

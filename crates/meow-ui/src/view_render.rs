@@ -127,30 +127,14 @@ impl Render for EditorView {
                     .flex_1()
                     .min_h_0()
                     .child(if self.session.workspace.sidebar_open {
-                        let root_dir = self
-                            .session
-                            .workspace
-                            .root_dir
-                            .as_deref()
-                            .unwrap_or(std::path::Path::new(""));
-                        let active_path = self
-                            .session
-                            .workspace
-                            .active_buffer()
-                            .and_then(|b| b.path.as_deref());
                         let mode = self.session.vim.mode;
-                        sidebar::render_sidebar_container(&theme)
-                            .child(sidebar::render_sidebar_header(root_dir))
-                            .children(if let Some(explorer) = &self.session.explorer {
-                                sidebar::render_explorer_items(explorer, active_path, mode, cx)
-                            } else {
-                                sidebar::render_file_entries(&self.session.workspace.file_tree, cx)
-                            })
-                            .child(if let Some(explorer) = &self.session.explorer {
-                                sidebar::render_explorer_prompt(explorer)
-                            } else {
-                                div()
-                            })
+                        sidebar::render_sidebar(
+                            &self.session.workspace,
+                            self.session.explorer.as_ref(),
+                            mode,
+                            &theme,
+                            cx,
+                        )
                     } else {
                         div()
                     })

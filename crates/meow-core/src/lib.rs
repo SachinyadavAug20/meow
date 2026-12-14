@@ -9,6 +9,7 @@ pub mod language;
 pub mod mode;
 pub mod plugin;
 pub mod position;
+pub mod scroll;
 pub mod syntax;
 pub mod undo;
 
@@ -21,5 +22,6 @@ pub use language::Language;
 pub use mode::{CursorShape, Mode};
 pub use plugin::Plugin;
 pub use position::{BufferId, Position, Selection};
+pub use scroll::compute_scroll_top;
 pub use syntax::{HighlightSpan, NativeHighlighter, SyntaxHighlighter, TokenKind};
 pub use undo::EditRecord;

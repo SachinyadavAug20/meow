@@ -125,7 +125,10 @@ pub(crate) fn word_under_cursor(buf: &Buffer, pos: Position) -> Option<String> {
         return None;
     }
     let mut start = pos.col;
-    while start > 0 && (chars[start - 1].is_alphanumeric() || chars[start - 1] == '_') {
+    while start > 0
+        && (chars[start.saturating_sub(1)].is_alphanumeric()
+            || chars[start.saturating_sub(1)] == '_')
+    {
         start -= 1;
     }
     let mut end = pos.col;

@@ -6,7 +6,7 @@ A minimal, zero-bloat, cross-platform GUI text editor in Rust using GPUI + embed
 
 Meow follows strict Clean Architecture boundaries with four crates:
 
-```
+```bash
 crates/meow-core   - Pure domain types & traits (zero gpui/nvim deps)
 crates/meow-engine - nvim --embed backend over async msgpack-RPC
 crates/meow-ui     - Minimal GPUI frontend (grid canvas, cursor, highlights)

@@ -21,6 +21,21 @@ pub struct Theme {
     pub mode_visual: u32,
     pub mode_command: u32,
     pub mode_replace: u32,
+    // Sidebar (file explorer) tokens.
+    pub sidebar_header: u32,
+    pub sidebar_border: u32,
+    pub row_folder: u32,
+    pub row_file: u32,
+    pub row_active: u32,
+    pub row_selected_bg: u32,
+    pub row_selected_accent: u32,
+    pub row_empty: u32,
+    pub prompt_label: u32,
+    pub prompt_input: u32,
+    // Tab bar tokens.
+    pub tab_active_text: u32,
+    pub tab_inactive_text: u32,
+    pub tab_dirty: u32,
 }
 
 impl Theme {
@@ -48,6 +63,19 @@ impl Theme {
             mode_visual: 0xbb9af7,
             mode_command: 0xe0af68,
             mode_replace: 0xf7768e,
+            sidebar_header: 0x7aa2f7,
+            sidebar_border: 0x292e42,
+            row_folder: 0x7aa2f7,
+            row_file: 0xa9b1d6,
+            row_active: 0xc0caf5,
+            row_selected_bg: 0x24283b,
+            row_selected_accent: 0x7aa2f7,
+            row_empty: 0x565f89,
+            prompt_label: 0xc0caf5,
+            prompt_input: 0x7aa2f7,
+            tab_active_text: 0xc0caf5,
+            tab_inactive_text: 0x565f89,
+            tab_dirty: 0xe0af68,
         }
     }
 

@@ -268,11 +268,11 @@ impl KeyInputView {
             "<PageDown>" => meow_core::KeyInput::PageDown,
             " " => meow_core::KeyInput::Space,
             s if s.starts_with("<F") && s.ends_with('>') => {
-                let n: u8 = s[2..s.len() - 1].parse().unwrap_or(1);
+                let n: u8 = s[2..s.len().saturating_sub(1)].parse().unwrap_or(1);
                 meow_core::KeyInput::F(n)
             }
             s if s.starts_with("<C-") && s.ends_with('>') => {
-                let c = &s[3..s.len() - 1];
+                let c = &s[3..s.len().saturating_sub(1)];
                 let ch = c.chars().next().unwrap_or(' ');
                 meow_core::KeyInput::Ctrl(ch)
             }

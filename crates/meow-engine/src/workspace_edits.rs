@@ -134,7 +134,7 @@ pub(crate) fn apply_linewise_delete(
     }
 
     let end_line = (start_line + count).min(line_count);
-    let n_lines = end_line - start_line;
+    let n_lines = end_line.saturating_sub(start_line);
     if n_lines == 0 {
         return None;
     }

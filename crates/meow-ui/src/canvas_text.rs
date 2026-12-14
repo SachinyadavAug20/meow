@@ -43,7 +43,7 @@ pub(crate) fn sanitize_for_shape<'a>(
         if consumed >= sanitized.len() {
             break;
         }
-        let take = run.len.min(sanitized.len() - consumed);
+        let take = run.len.min(sanitized.len().saturating_sub(consumed));
         fixed_runs.push(gpui::TextRun {
             len: take,
             ..run.clone()
@@ -52,7 +52,7 @@ pub(crate) fn sanitize_for_shape<'a>(
     }
     if consumed < sanitized.len() {
         fixed_runs.push(gpui::TextRun {
-            len: sanitized.len() - consumed,
+            len: sanitized.len().saturating_sub(consumed),
             font: gpui::font("FiraCode Nerd Font"),
             color: gpui::rgb(0xc0caf5).into(),
             background_color: None,

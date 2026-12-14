@@ -200,7 +200,7 @@ impl Workspace {
         if line_len > 0 && pos.col >= line_len {
             buf.set_cursor_position(Position {
                 line: pos.line,
-                col: line_len - 1,
+                col: line_len.saturating_sub(1),
             });
         }
     }

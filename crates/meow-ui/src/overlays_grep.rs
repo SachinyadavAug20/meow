@@ -63,7 +63,7 @@ pub fn render_grep(
                         .pl(px(10.0))
                         .child(
                             div()
-                                .text_color(gpui::rgb(0xe0af68))
+                                .text_color(gpui::rgb(theme.mode_command))
                                 .font_weight(FontWeight::BOLD)
                                 .child("Grep > "),
                         )
@@ -106,9 +106,9 @@ pub fn render_grep(
                                             .cursor_pointer()
                                             .text_xs()
                                             .text_color(gpui::rgb(if is_sel {
-                                                0xffffff
+                                                theme.foreground
                                             } else {
-                                                0xa9b1d6
+                                                theme.row_file
                                             }))
                                             .child(if is_sel {
                                                 "▸ ".to_string()
@@ -119,7 +119,9 @@ pub fn render_grep(
                                             .child(format!("{}  ", m.line_num + 1))
                                             .child(snippet.to_string());
                                         if is_sel {
-                                            el = el.bg(Background::from(gpui::rgb(0x3d59a1)));
+                                            el = el.bg(Background::from(gpui::rgb(
+                                                theme.search_match,
+                                            )));
                                         }
                                         let path = m.path.clone();
                                         let line = m.line_num;
@@ -144,7 +146,7 @@ pub fn render_grep(
                                                 .px(px(10.0))
                                                 .py(px(3.0))
                                                 .text_xs()
-                                                .text_color(gpui::rgb(0x565f89))
+                                                .text_color(gpui::rgb(theme.gutter_fg))
                                                 .child(format!(
                                                     "{} (match at col {})",
                                                     rel_path.as_deref().unwrap_or(""),
@@ -158,12 +160,12 @@ pub fn render_grep(
                                                 .px(px(10.0))
                                                 .py(px(2.0))
                                                 .text_xs()
-                                                .text_color(gpui::rgb(0xa9b1d6))
+                                                .text_color(gpui::rgb(theme.row_file))
                                                 .child(format!("{:>4}  ", line_num + 1))
                                                 .child(line.to_string());
                                             if is_match {
                                                 el = el
-                                                    .text_color(gpui::rgb(0xe0af68))
+                                                    .text_color(gpui::rgb(theme.mode_command))
                                                     .font_weight(FontWeight::BOLD);
                                             }
                                             out.push(el);

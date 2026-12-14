@@ -37,8 +37,8 @@ impl Workspace {
                     // Use inclusive positioning so a cursor sitting at col ==
                     // line_len (insert-mode end of line) deletes the last char.
                     let char_idx = buf.pos_to_char_inclusive(pos);
-                    buf.delete_range(char_idx - 1, char_idx);
-                    Some(buf.char_to_pos(char_idx - 1))
+                    buf.delete_range(char_idx.saturating_sub(1), char_idx);
+                    Some(buf.char_to_pos(char_idx.saturating_sub(1)))
                 } else {
                     Some(buf.cursor_position())
                 }

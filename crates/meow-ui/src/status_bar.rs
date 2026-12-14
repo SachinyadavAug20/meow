@@ -4,11 +4,6 @@ use crate::theme::Theme;
 
 pub const STATUS_BAR_HEIGHT: f32 = 26.0;
 
-/// Dark text color used on top of the colored mode pill.
-const MODE_PILL_TEXT: u32 = 0x1a1b26;
-/// Muted separator color.
-const SEPARATOR: u32 = 0x565f89;
-
 /// Bottom status bar: mode pill, filename + dirty badge, pending Vim keys,
 /// status message, Ln/Col, language badge.
 pub fn render_status_bar(
@@ -33,7 +28,7 @@ pub fn render_status_bar(
                 .px(px(7.0))
                 .py(px(1.5))
                 .bg(Background::from(gpui::rgb(mode_color)))
-                .text_color(gpui::rgb(MODE_PILL_TEXT))
+                .text_color(gpui::rgb(theme.background))
                 .font_weight(FontWeight::BOLD)
                 .rounded(gpui::px(5.0))
                 .child(mode_label.to_string()),
@@ -41,7 +36,7 @@ pub fn render_status_bar(
         .child(
             div()
                 .px(px(6.0))
-                .text_color(gpui::rgb(SEPARATOR))
+                .text_color(gpui::rgb(theme.gutter_fg))
                 .child("|"),
         )
         .child(
@@ -52,7 +47,7 @@ pub fn render_status_bar(
         .child(div().flex_1())
         .child(
             div()
-                .text_color(gpui::rgb(0x9aa5b1))
+                .text_color(gpui::rgb(theme.sidebar_fg))
                 .child(if status_msg.is_empty() {
                     "-".to_string()
                 } else {
