@@ -1,6 +1,8 @@
 pub mod keymap;
 
 #[cfg(feature = "gpui")]
+pub mod breadcrumb;
+#[cfg(feature = "gpui")]
 pub mod canvas;
 #[cfg(feature = "gpui")]
 pub mod canvas_painting;

@@ -7,7 +7,9 @@ use meow_engine::syntax::Highlighter;
 use meow_engine::workspace_search::{find_from, smart_case};
 
 use crate::view::EditorView;
-use crate::{canvas, canvas_painting, overlays, overlays_grep, sidebar, status_bar, tab_bar};
+use crate::{
+    breadcrumb, canvas, canvas_painting, overlays, overlays_grep, sidebar, status_bar, tab_bar,
+};
 
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -169,6 +171,10 @@ impl Render for EditorView {
             .on_key_down(cx.listener(Self::handle_key_down))
             .on_scroll_wheel(cx.listener(Self::handle_scroll_wheel))
             .child(tabs)
+            .child(breadcrumb::render_breadcrumb(
+                &self.session.workspace,
+                &theme,
+            ))
             .child({
                 let mut editor_area = div()
                     .flex()
