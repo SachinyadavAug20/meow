@@ -1,5 +1,5 @@
 use meow_core::{KeyInput, Position};
-use meow_engine::{EditorSession, workspace::Workspace};
+use meow_engine::{EditorSession, explorer::FileExplorer, grep::LiveGrep, workspace::Workspace};
 use std::path::PathBuf;
 
 /// Type a sequence of keys into the session.
@@ -265,4 +265,82 @@ fn e2e_search_highlights_noh() {
     type_keys(&mut session, "noh");
     session.handle_key(KeyInput::Enter);
     assert_eq!(session.vim.last_search, None);
+}
+
+/// Regression test for the bare-relative-CLI-path bug:
+///
+/// `Path::new("Cargo.toml").parent()` is `Some("")` in Rust, so the old code
+/// called `fs::read_dir("")`, which failed silently and left the Explorer,
+/// Live Grep, and Fuzzy Finder completely empty when invoked as `meow Cargo.toml`.
+///
+/// `resolve_workspace_root` canonicalizes a bare relative filename to its
+/// parent directory (the project root), guaranteeing an absolute, non-empty
+/// root that `read_dir` can actually read.
+#[test]
+fn e2e_workspace_root_relative_cli_path() {
+    // The test crate lives at crates/meow-engine; the project root is two
+    // levels up.
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let project_root = manifest_dir
+        .join("../..")
+        .canonicalize()
+        .expect("project root must exist");
+
+    // Reproduce the CLI invocation `meow Cargo.toml`: cwd is the project root
+    // and a bare relative filename is passed.
+    let orig_cwd = std::env::current_dir().expect("cwd must exist");
+    std::env::set_current_dir(&project_root).expect("chdir to project root");
+    let root = Workspace::resolve_workspace_root(Some(std::path::Path::new("Cargo.toml")));
+    std::env::set_current_dir(&orig_cwd).expect("restore cwd");
+
+    assert!(root.is_absolute());
+    assert!(!root.as_os_str().is_empty());
+    assert_eq!(root, project_root);
+
+    // Build the workspace and explorer from the resolved root.
+    let mut ws = Workspace::new();
+    ws.root_dir = Some(root.clone());
+    ws.build_file_tree();
+
+    let mut explorer = FileExplorer::new(&root);
+    assert!(!explorer.items.is_empty(), "explorer must not be empty");
+    assert!(
+        explorer
+            .items
+            .iter()
+            .any(|i| i.is_dir && i.name == "crates"),
+        "explorer must contain the crates directory"
+    );
+    assert!(
+        explorer
+            .items
+            .iter()
+            .any(|i| !i.is_dir && i.name == "Cargo.toml"),
+        "explorer must contain Cargo.toml"
+    );
+
+    // Expanding `crates` reveals meow-core, meow-engine, meow-ui, meow-app.
+    let crates_idx = explorer
+        .items
+        .iter()
+        .position(|i| i.name == "crates" && i.is_dir)
+        .expect("crates directory present");
+    explorer.selected = crates_idx;
+    explorer.toggle_dir();
+    for name in ["meow-core", "meow-engine", "meow-ui", "meow-app"] {
+        assert!(
+            explorer.items.iter().any(|i| i.name == name),
+            "expanded crates must contain {name}"
+        );
+    }
+
+    // Live Grep for "workspace" returns real matches from Cargo.toml.
+    let mut grep = LiveGrep::new(&root);
+    grep.set_query("workspace".to_string());
+    grep.search();
+    assert!(!grep.matches.is_empty(), "grep must find matches");
+    assert!(
+        grep.matches.iter().any(|m| m.path.ends_with("Cargo.toml")),
+        "grep must match Cargo.toml"
+    );
 }

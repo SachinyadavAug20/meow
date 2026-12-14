@@ -10,25 +10,23 @@ fn main() -> Result<()> {
 
     let mut workspace = Workspace::new();
 
-    // Open file from CLI args, or use current directory as workspace root
+    // Resolve the canonical workspace root from the first CLI arg (if any).
+    // A bare relative filename like `Cargo.toml` has `.parent() == Some("")`,
+    // which previously made `read_dir("")` fail silently and left the Explorer
+    // (and Live Grep / Fuzzy Finder) completely empty. Canonicalizing to the
+    // parent directory fixes that.
+    let cli_path = file_args.first().map(std::path::Path::new);
+    let root = Workspace::resolve_workspace_root(cli_path);
+    workspace.root_dir = Some(root.clone());
+    workspace.build_file_tree();
+    workspace.sidebar_open = true;
+
+    // Open the file from CLI args (if any) after the root is established.
     if let Some(first_file) = file_args.first() {
         let path = std::path::Path::new(first_file);
-        if path.is_dir() {
-            workspace.root_dir = Some(path.to_path_buf());
-            workspace.build_file_tree();
-            workspace.sidebar_open = true;
-        } else if let Some(parent) = path.parent() {
-            workspace.root_dir = Some(parent.to_path_buf());
-            workspace.build_file_tree();
-            workspace.open_file(path);
-        } else {
+        if path.is_file() {
             workspace.open_file(path);
         }
-    } else {
-        // No args: open current directory with the sidebar visible.
-        workspace.root_dir = Some(std::env::current_dir().unwrap_or_default());
-        workspace.build_file_tree();
-        workspace.sidebar_open = true;
     }
 
     // Always start with at least one (scratch) buffer so the view never
