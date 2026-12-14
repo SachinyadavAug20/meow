@@ -24,6 +24,11 @@ pub fn find_from(
     from_col: usize,
     case_sensitive: bool,
 ) -> Option<usize> {
+    // An empty pattern would match at every byte offset and loop forever when
+    // callers re-search from the match end (which is unchanged for `pat_len == 0`).
+    if pattern.is_empty() {
+        return None;
+    }
     let start_byte = char_to_byte(line_str, from_col);
     if case_sensitive {
         line_str[start_byte..]

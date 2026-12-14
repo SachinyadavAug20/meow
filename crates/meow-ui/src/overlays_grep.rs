@@ -119,7 +119,8 @@ pub fn render_grep(
                                             .child(file_icon(&m.path, 12.0))
                                             .child(format!("{rel}:"))
                                             .child(format!("{}  ", m.line_num + 1))
-                                            .child(snippet.to_string());
+                                            .child(snippet.to_string())
+                                            .id(("grep-row", i));
                                         if is_sel {
                                             el = el.bg(Background::from(gpui::rgb(
                                                 theme.search_match,

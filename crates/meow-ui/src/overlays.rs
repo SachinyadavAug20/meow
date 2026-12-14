@@ -1,5 +1,6 @@
 use gpui::{
-    Background, Corner, Div, FontWeight, IntoElement, ParentElement, Styled, div, point, px,
+    Background, Corner, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled,
+    div, point, px,
 };
 use meow_core::Mode;
 use meow_engine::{
@@ -9,6 +10,7 @@ use meow_engine::{
 
 use crate::icons::file_icon;
 use crate::theme::Theme;
+use crate::view::EditorView;
 
 /// Render the command input bar (`:`). A flow element meant to be placed just
 /// above the status bar.
@@ -90,14 +92,15 @@ pub fn render_file_picker(
     vim: &VimEngine,
     workspace: &Workspace,
     theme: &Theme,
+    cx: &mut gpui::Context<EditorView>,
 ) -> Div {
     let bounds = window.bounds();
-    let cx = (bounds.size.width.to_f64() as f32 - 520.0) / 2.0;
-    let cy = (bounds.size.height.to_f64() as f32 - 240.0) / 2.0;
+    let cx0 = (bounds.size.width.to_f64() as f32 - 520.0) / 2.0;
+    let cy0 = (bounds.size.height.to_f64() as f32 - 240.0) / 2.0;
     let matches = fuzzy_match(&vim.command_buf, &workspace.file_tree);
 
     let picker = gpui::anchored()
-        .position(point(px(cx), px(cy)))
+        .position(point(px(cx0), px(cy0)))
         .anchor(Corner::TopLeft)
         .child(
             div()
@@ -128,17 +131,32 @@ pub fn render_file_picker(
                         ),
                 )
                 .child(div().flex_1().min_h_0().overflow_hidden().children(
-                    matches.into_iter().take(10).map(|entry| {
-                        div()
+                    matches.into_iter().enumerate().take(10).map(|(i, entry)| {
+                        let path = entry.path.clone();
+                        let mut row = div()
+                            .id(("file-picker-row", i))
                             .px(px(10.0))
                             .py(px(2.0))
+                            .flex()
+                            .items_center()
+                            .gap(px(8.0))
+                            .cursor_pointer()
+                            .rounded(gpui::px(6.0))
                             .text_color(gpui::rgb(if entry.is_dir {
                                 theme.row_folder
                             } else {
                                 theme.row_file
                             }))
+                            .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_elevated))))
                             .child(file_icon(&entry.path, 12.0))
-                            .child(entry.name.clone())
+                            .child(entry.name.clone());
+                        let click_handler =
+                            cx.listener(move |this: &mut EditorView, _event, _window, mut_cx| {
+                                this.open_file(path.clone(), mut_cx);
+                                mut_cx.stop_propagation();
+                            });
+                        row.interactivity().on_click(click_handler);
+                        row
                     }),
                 )),
         );

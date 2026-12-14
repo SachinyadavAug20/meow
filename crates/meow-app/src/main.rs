@@ -16,14 +16,6 @@ fn main() -> Result<()> {
     workspace.root_dir = Some(root.clone());
     workspace.build_file_tree();
 
-    // Distraction-free default: hide the sidebar when opening a single file;
-    // show it when opening a directory or no args at all. `Ctrl+f` / `<Space>e`
-    // toggles it instantly either way.
-    let opened_file = file_args
-        .first()
-        .is_some_and(|f| std::path::Path::new(f).is_file());
-    workspace.sidebar_open = !opened_file;
-
     // Open the file from CLI args (if any) after the root is established.
     if let Some(first_file) = file_args.first() {
         let path = std::path::Path::new(first_file);

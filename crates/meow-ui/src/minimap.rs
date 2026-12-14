@@ -40,6 +40,7 @@ pub fn render_minimap(
     let sampled_count = line_count.div_ceil(stride);
 
     div()
+        .id("minimap")
         .w(px(MINIMAP_WIDTH))
         .flex_shrink_0()
         .bg(Background::from(gpui::rgb(theme.bg_editor)))

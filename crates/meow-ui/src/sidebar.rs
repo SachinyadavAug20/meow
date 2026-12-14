@@ -1,6 +1,6 @@
 use gpui::{
-    Background, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled,
-    div, px,
+    Background, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Stateful,
+    Styled, div, px,
 };
 
 use crate::icons::file_icon;
@@ -138,11 +138,12 @@ pub fn render_explorer_items(
     mode: Mode,
     theme: &Theme,
     cx: &mut Context<EditorView>,
-) -> Vec<Div> {
+) -> Vec<Stateful<Div>> {
     let is_explorer = matches!(mode, Mode::FileExplorer);
     if items.is_empty() {
         return vec![
             div()
+                .id("tree-empty")
                 .px(px(10.0))
                 .py(px(6.0))
                 .text_xs()
@@ -157,7 +158,7 @@ pub fn render_explorer_items(
         .map(|(i, item)| {
             let is_sel = is_explorer && i == selected;
             let is_active = active_path.map(|p| item.path == p).unwrap_or(false);
-            let mut el = row_base(item, is_sel, is_active, item.depth, theme);
+            let mut el = row_base(item, is_sel, is_active, item.depth, theme).id(("tree-row", i));
             let path = item.path.clone();
             let is_dir = item.is_dir;
             el.interactivity()

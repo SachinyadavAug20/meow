@@ -1,7 +1,7 @@
 use crate::{canvas_cache::ShapedLineCache, theme::Theme};
 use gpui::{App, Context, FocusHandle, Focusable};
-use meow_core::{Buffer, BufferId};
-use meow_engine::{EditorSession, workspace::Workspace};
+use meow_core::{Buffer, BufferId, Mode, Position, Selection};
+use meow_engine::{EditorSession, grep::LiveGrep, workspace::Workspace};
 
 /// Cache of syntax-highlighted lines for the active buffer.
 ///
@@ -76,7 +76,7 @@ impl EditorView {
     pub fn new(workspace: Workspace, theme: Theme, cx: &mut Context<Self>) -> Self {
         let focus_handle = cx.focus_handle();
         cx.activate(true);
-        Self {
+        let mut view = Self {
             session: EditorSession::new(workspace),
             theme,
             focus_handle,
@@ -88,7 +88,99 @@ impl EditorView {
             syntax_cache: SyntaxCache::new(),
             shaped_line_cache: ShapedLineCache::new(),
             last_clipboard_write: None,
+        };
+        // Deterministic visual-QA trigger: only active when MEOW_QA_ACTION is
+        // set (zero overhead in normal usage). Lets the QA harness reach every
+        // UI state without flaky OS keyboard injection.
+        view.apply_qa_action(cx);
+        view
+    }
+
+    /// Apply a one-off QA action requested via the `MEOW_QA_ACTION` env var.
+    pub(crate) fn apply_qa_action(&mut self, cx: &mut Context<Self>) {
+        let Ok(action) = std::env::var("MEOW_QA_ACTION") else {
+            return;
+        };
+        match action.as_str() {
+            "explorer" => {
+                self.session.workspace.toggle_sidebar();
+            }
+            "fuzzy" => {
+                self.session.workspace.home_screen = false;
+                self.session.vim.mode = Mode::FilePicker;
+            }
+            "grep" => {
+                self.session.workspace.home_screen = false;
+                self.session.vim.mode = Mode::LiveGrep;
+                if self.session.grep.is_none() {
+                    let root_dir = self
+                        .session
+                        .workspace
+                        .root_dir
+                        .as_deref()
+                        .unwrap_or(std::path::Path::new(""));
+                    self.session.grep = Some(LiveGrep::new(root_dir));
+                }
+                // Pre-fill the query and kick off the search off the UI thread so
+                // the window appears immediately instead of freezing initialization.
+                if let Some(g) = self.session.grep.as_mut() {
+                    g.set_query("fn ".to_string());
+                }
+                let query = self.session.grep.as_ref().unwrap().query.clone();
+                let root_dir = self.session.workspace.root_dir.clone().unwrap_or_default();
+                cx.spawn(async move |this, cx| {
+                    let grep = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let mut grep = LiveGrep::new(&root_dir);
+                            grep.set_query(query);
+                            grep.search(); // blocking FS + CPU, off the UI thread
+                            grep
+                        })
+                        .await;
+                    let _ = this.update(cx, |view, cx| {
+                        view.session.grep = Some(grep);
+                        cx.notify();
+                    });
+                })
+                .detach();
+            }
+            "tutor" => {
+                self.open_tutor_buffer(cx);
+            }
+            "visual_line" => {
+                self.session.vim.mode = Mode::VisualLine;
+                if let Some(buf) = self.session.workspace.active_buffer() {
+                    let pos = buf.cursor_position();
+                    let start = Position {
+                        line: pos.line,
+                        col: 0,
+                    };
+                    let end_line = (pos.line + 6).min(buf.line_count().saturating_sub(1));
+                    let end_col = if end_line < buf.line_count() {
+                        0
+                    } else {
+                        buf.line_len(end_line).unwrap_or(0)
+                    };
+                    self.session.selection = Selection::new(
+                        start,
+                        Position {
+                            line: end_line,
+                            col: end_col,
+                        },
+                    );
+                    if let Some(b) = self.session.workspace.active_buffer_mut() {
+                        b.set_cursor_position(Position {
+                            line: end_line,
+                            col: end_col,
+                        });
+                    }
+                    self.sync_scroll(end_line);
+                }
+            }
+            _ => {}
         }
+        cx.notify();
     }
 
     pub(crate) fn get_buffer(&self) -> Option<&Buffer> {

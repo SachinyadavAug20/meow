@@ -90,7 +90,7 @@ pub fn render_tab_bar(
         let label = b.title().to_string();
         let path = b.path.as_deref();
         let dirty = b.dirty;
-        let mut tab = render_tab(&label, path, active, dirty, theme);
+        let mut tab = render_tab(&label, path, active, dirty, theme).id(("tab", i));
 
         // Left-click: switch to this buffer.
         tab.interactivity()
@@ -126,7 +126,8 @@ pub fn render_tab_bar(
             .hover(|s| {
                 s.bg(Background::from(gpui::rgb(theme.bg_elevated)))
                     .text_color(gpui::rgb(theme.accent))
-            });
+            })
+            .id(("tab-close", i));
         close_btn
             .interactivity()
             .on_click(cx.listener(move |this, _, _, cx| {

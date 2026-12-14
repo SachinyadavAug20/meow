@@ -169,6 +169,17 @@ impl Theme {
         }
     }
 
+    /// Mode pill background: low-alpha tint of the mode color so the pill reads
+    /// as a soft chip rather than a harsh solid neon block.
+    pub fn mode_pill_bg(&self, mode_color: u32) -> gpui::Rgba {
+        gpui::Rgba {
+            r: ((mode_color >> 16) & 0xff) as f32 / 255.0,
+            g: ((mode_color >> 8) & 0xff) as f32 / 255.0,
+            b: (mode_color & 0xff) as f32 / 255.0,
+            a: 0.18,
+        }
+    }
+
     /// Returns the subtle color dot for a file based on its extension/language.
     pub fn file_dot_color(path: &std::path::Path) -> u32 {
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");

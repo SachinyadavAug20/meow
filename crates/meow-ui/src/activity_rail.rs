@@ -1,6 +1,6 @@
 use gpui::{
-    Background, Context, Div, InteractiveElement, MouseButton, ParentElement, Styled, Window, div,
-    px,
+    Background, Context, Div, InteractiveElement, IntoElement, MouseButton, ParentElement, Styled,
+    Window, div, px,
 };
 
 use crate::icons::{book_open_icon, chevron_right, folder_icon, search_icon};
@@ -50,46 +50,43 @@ pub fn render_activity_rail(
                 .child(rail_button(
                     cx,
                     theme,
+                    "rail-btn-explorer",
                     RailDest::Explorer,
                     folder_icon("files", RAIL_ICON_SIZE),
                     active == Some(RailDest::Explorer),
-                    "Explorer",
-                    "Ctrl+f",
                 ))
                 .child(rail_button(
                     cx,
                     theme,
+                    "rail-btn-grep",
                     RailDest::LiveGrep,
                     search_icon(RAIL_ICON_SIZE),
                     active == Some(RailDest::LiveGrep),
-                    "Live Grep",
-                    "Ctrl+g",
                 ))
                 .child(rail_button(
                     cx,
                     theme,
+                    "rail-btn-finder",
                     RailDest::FileFinder,
                     chevron_right(RAIL_ICON_SIZE),
                     active == Some(RailDest::FileFinder),
-                    "Find File",
-                    "Ctrl+p",
                 ))
                 .child(rail_button(
                     cx,
                     theme,
+                    "rail-btn-tutor",
                     RailDest::Tutor,
                     book_open_icon(RAIL_ICON_SIZE),
                     active == Some(RailDest::Tutor),
-                    "Tutor",
-                    ":Tutor",
                 )),
         )
         .child(render_rail_footer(theme))
 }
 
 /// Top of rail: crisp geometric meow cat logo button (click toggles Home Screen).
-fn render_rail_logo(theme: &Theme, cx: &mut Context<EditorView>) -> Div {
+fn render_rail_logo(theme: &Theme, cx: &mut Context<EditorView>) -> impl IntoElement {
     div()
+        .id("rail-logo")
         .flex()
         .items_center()
         .justify_center()
@@ -129,13 +126,13 @@ fn render_rail_footer(theme: &Theme) -> Div {
 fn rail_button(
     cx: &mut Context<EditorView>,
     theme: &Theme,
+    id: &'static str,
     dest: RailDest,
     icon: impl gpui::IntoElement,
     active: bool,
-    _title: &str,
-    _key: &str,
-) -> Div {
+) -> impl IntoElement {
     let mut btn = div()
+        .id(id)
         .w(px(32.0))
         .h(px(32.0))
         .flex()

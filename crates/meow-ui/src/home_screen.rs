@@ -110,6 +110,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         .gap(px(8.0))
         .child(action_pill(
             cx,
+            "home-pill-new",
             "e",
             plus_icon(14.0),
             "New file",
@@ -121,6 +122,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         ))
         .child(action_pill(
             cx,
+            "home-pill-find",
             "f",
             search_icon(14.0),
             "Find file",
@@ -131,6 +133,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         ))
         .child(action_pill(
             cx,
+            "home-pill-grep",
             "g",
             live_grep_icon(14.0),
             "Live grep",
@@ -141,6 +144,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         ))
         .child(action_pill(
             cx,
+            "home-pill-explorer",
             "t",
             folder_icon("files", 14.0),
             "Explorer",
@@ -151,6 +155,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         ))
         .child(action_pill(
             cx,
+            "home-pill-tutor",
             "T",
             tutor_icon(14.0),
             "Tutor",
@@ -164,12 +169,13 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
 /// A single compact action pill: keycap badge + icon + label.
 fn action_pill<F>(
     cx: &mut gpui::Context<EditorView>,
+    id: &'static str,
     key: &str,
     icon: impl gpui::IntoElement,
     label: &str,
     _desc: &str,
     on_activate: F,
-) -> Div
+) -> impl gpui::IntoElement
 where
     F: Fn(&mut EditorView, &mut gpui::Context<EditorView>) + 'static,
 {
@@ -186,6 +192,7 @@ where
         .child(key.to_string());
 
     let mut row = div()
+        .id(id)
         .flex()
         .items_center()
         .gap(px(8.0))

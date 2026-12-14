@@ -9,12 +9,13 @@ use crate::view::EditorView;
 /// A single quick-action row: keycap badge + SVG icon + label, clickable.
 pub(super) fn quick_action_row<F>(
     cx: &mut gpui::Context<EditorView>,
+    id: &'static str,
     key: &str,
     icon: impl gpui::IntoElement,
     label: &str,
     desc: &str,
     on_activate: F,
-) -> Div
+) -> gpui::Stateful<Div>
 where
     F: Fn(&mut EditorView, &mut gpui::Context<EditorView>) + 'static,
 {
@@ -61,7 +62,8 @@ where
                         .text_color(gpui::rgb(0x565f89))
                         .child(desc.to_string()),
                 ),
-        );
+        )
+        .id(id);
 
     let handler = move |this: &mut EditorView,
                         _event: &gpui::MouseDownEvent,
@@ -107,6 +109,7 @@ pub(super) fn mru_column(workspace: &Workspace, cx: &mut gpui::Context<EditorVie
             let path_clone = path.clone();
             mru_row(
                 cx,
+                ("mru-column", i),
                 &keycap,
                 file_icon(&path, 13.0),
                 &label,
@@ -122,12 +125,13 @@ pub(super) fn mru_column(workspace: &Workspace, cx: &mut gpui::Context<EditorVie
 /// A single MRU file row.
 pub(super) fn mru_row<F>(
     cx: &mut gpui::Context<EditorView>,
+    id: (&'static str, usize),
     keycap: &str,
     icon: impl gpui::IntoElement,
     label: &str,
     rel: &str,
     on_activate: F,
-) -> Div
+) -> gpui::Stateful<Div>
 where
     F: Fn(&mut EditorView, &mut gpui::Context<EditorView>) + 'static,
 {
@@ -169,7 +173,8 @@ where
                 .text_size(px(10.0))
                 .text_color(gpui::rgb(0x565f89))
                 .child(rel.to_string()),
-        );
+        )
+        .id(id);
 
     let handler = move |this: &mut EditorView,
                         _event: &gpui::MouseDownEvent,

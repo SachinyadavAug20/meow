@@ -247,6 +247,7 @@ impl Render for EditorView {
                     &self.session.vim,
                     &self.session.workspace,
                     &theme,
+                    cx,
                 )
             } else {
                 div()

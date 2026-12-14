@@ -84,27 +84,28 @@ pub fn main_panel(
         .child({
             let window_width = window.bounds().size.width.to_f64() as f32;
             let show_minimap = window_width > 720.0;
-            let mut editor_area =
-                div()
-                    .flex()
-                    .flex_row()
-                    .flex_1()
-                    .min_h_0()
-                    .child(canvas::render_canvas(canvas::CanvasProps {
-                        visible_lines,
-                        shaped_lines,
-                        cursor_pos,
-                        selection,
-                        scroll_top: workspace.scroll_top,
-                        vim_mode,
-                        cursor_visible,
-                        line_count,
-                        scroll_left: workspace.scroll_left,
-                        show_relative: workspace.show_relative_numbers,
-                        theme: theme.clone(),
-                        search_pattern: search_pattern.map(|s| s.to_string()),
-                        font: gpui::font("FiraCode Nerd Font"),
-                    }));
+            let mut editor_area = div()
+                .id("editor-canvas")
+                .flex()
+                .flex_row()
+                .flex_1()
+                .min_h_0()
+                .size_full()
+                .child(canvas::render_canvas(canvas::CanvasProps {
+                    visible_lines,
+                    shaped_lines,
+                    cursor_pos,
+                    selection,
+                    scroll_top: workspace.scroll_top,
+                    vim_mode,
+                    cursor_visible,
+                    line_count,
+                    scroll_left: workspace.scroll_left,
+                    show_relative: workspace.show_relative_numbers,
+                    theme: theme.clone(),
+                    search_pattern: search_pattern.map(|s| s.to_string()),
+                    font: gpui::font("FiraCode Nerd Font"),
+                }));
             editor_area.interactivity().on_mouse_down(
                 MouseButton::Left,
                 cx.listener(EditorView::handle_mouse_down),
@@ -139,6 +140,11 @@ pub fn search_match_info(
     pattern: &str,
     cursor: Position,
 ) -> Option<String> {
+    // No active search → nothing to annotate. Also guards against an empty
+    // pattern, which `find_from` would otherwise match at every offset.
+    if pattern.is_empty() {
+        return None;
+    }
     let case_sensitive = smart_case(pattern);
     let pat_len = pattern.chars().count();
     let mut total = 0usize;

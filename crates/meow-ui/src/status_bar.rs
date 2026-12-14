@@ -4,8 +4,8 @@ use crate::theme::Theme;
 
 pub const STATUS_BAR_HEIGHT: f32 = 26.0;
 
-/// Bottom status bar: mode pill, filename + dirty badge, pending Vim keys,
-/// status message, Ln/Col, language badge.
+/// Bottom status bar: soft mode pill, filename + dirty badge, status message,
+/// Ln/Col, language badge. No harsh neon blocks, no cramped `|` pipes.
 pub fn render_status_bar(
     mode_label: &str,
     mode_color: u32,
@@ -22,31 +22,28 @@ pub fn render_status_bar(
         .items_center()
         .px(px(12.0))
         .text_sm()
+        // Soft tinted mode pill: low-alpha fill of the mode color with
+        // saturated text — readable without the harsh solid neon block.
         .child(
-            // Mode pill: solid colored background with dark bold text.
             div()
-                .px(px(7.0))
+                .px(px(8.0))
                 .py(px(1.5))
-                .bg(Background::from(gpui::rgb(mode_color)))
-                .text_color(gpui::rgb(theme.bg_editor))
+                .bg(Background::from(theme.mode_pill_bg(mode_color)))
+                .text_color(gpui::rgb(mode_color))
                 .font_weight(FontWeight::BOLD)
-                .rounded(gpui::px(5.0))
+                .rounded(gpui::px(6.0))
                 .child(mode_label.to_string()),
         )
         .child(
             div()
-                .px(px(6.0))
+                .px(px(8.0))
                 .text_color(gpui::rgb(theme.gutter_fg))
-                .child("|"),
-        )
-        .child(
-            div()
-                .text_color(gpui::rgb(theme.foreground))
                 .child(status_text.to_string()),
         )
         .child(div().flex_1())
         .child(
             div()
+                .px(px(8.0))
                 .text_color(gpui::rgb(theme.sidebar_fg))
                 .child(if status_msg.is_empty() {
                     "-".to_string()
