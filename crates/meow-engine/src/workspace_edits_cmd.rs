@@ -47,7 +47,13 @@ pub(crate) fn apply_motion_cmd(
         buf.delete_range(start_char.min(end_char), start_char.max(end_char));
     }
     let reg_name = vim.pending_register.take();
-    vim.store_register(reg_name, text, linewise || dir == MoveDirection::LineEnd);
+    let linewise = linewise || dir == MoveDirection::LineEnd;
+    vim.store_register(reg_name, text.clone(), linewise);
+    // Yank also updates the "0 register.
+    if kind == 1 && reg_name.is_none() {
+        vim.registers.yank.text = text;
+        vim.registers.yank.linewise = linewise;
+    }
     match kind {
         0 => {
             buf.set_cursor_position(start_pos);
@@ -91,13 +97,21 @@ pub(crate) fn apply_text_object(
         match operator {
             'd' => {
                 buf.delete_range(start_char, end_char);
-                vim.register.text = line_str[range.start..range.end].to_string();
-                vim.register.linewise = false;
+                let reg_name = vim.pending_register.take();
+                vim.store_register(
+                    reg_name,
+                    line_str[range.start..range.end].to_string(),
+                    false,
+                );
                 vim.mode = Mode::Normal;
             }
             'y' => {
-                vim.register.text = line_str[range.start..range.end].to_string();
-                vim.register.linewise = false;
+                let reg_name = vim.pending_register.take();
+                vim.store_register(
+                    reg_name,
+                    line_str[range.start..range.end].to_string(),
+                    false,
+                );
                 vim.mode = Mode::Normal;
             }
             'c' => {
@@ -140,13 +154,13 @@ pub(crate) fn apply_text_object(
     match operator {
         'd' => {
             buf.delete_range(start_char, end_char);
-            vim.register.text = removed.clone();
-            vim.register.linewise = false;
+            let reg_name = vim.pending_register.take();
+            vim.store_register(reg_name, removed.clone(), false);
             vim.mode = Mode::Normal;
         }
         'y' => {
-            vim.register.text = removed.clone();
-            vim.register.linewise = false;
+            let reg_name = vim.pending_register.take();
+            vim.store_register(reg_name, removed.clone(), false);
             vim.mode = Mode::Normal;
         }
         'c' => {

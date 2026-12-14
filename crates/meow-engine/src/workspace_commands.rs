@@ -110,8 +110,23 @@ impl Workspace {
                 let buf = self.active_buffer_mut()?;
                 buf.redo()
             }
+            EditorCommand::LineUndo => {
+                let buf = self.active_buffer_mut()?;
+                buf.line_undo()
+            }
             EditorCommand::StatusMessage(msg) => {
                 self.set_status(msg);
+                None
+            }
+            EditorCommand::FileInfo => {
+                let buf = self.active_buffer()?;
+                let line_count = buf.line_count();
+                let title = buf.title();
+                let modified = if buf.dirty { " [Modified]" } else { "" };
+                self.set_status(format!(
+                    "\"{}\" {} lines{}{}/{}",
+                    title, line_count, modified, line_count, line_count
+                ));
                 None
             }
             EditorCommand::SetRelativeNumbers(enabled) => {

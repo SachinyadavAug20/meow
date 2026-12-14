@@ -112,7 +112,8 @@ pub(crate) fn apply_delete_char(
     };
     let line_str = buf.line_str(pos.line).unwrap_or_default();
     let removed: String = line_str.chars().skip(col).take(1).collect();
-    vim.store_register(None, removed, false);
+    let reg_name = vim.pending_register.take();
+    vim.store_register(reg_name, removed, false);
     buf.delete_range(char_idx, char_idx + 1);
     let new_col = if after {
         pos.col.min(line_len.saturating_sub(1))

@@ -20,7 +20,17 @@ impl Render for EditorView {
 
         // Home Screen: shown when no file buffer is active.
         if self.session.workspace.home_screen {
-            return home_screen::render_home_screen(&self.session.workspace, &self.theme, cx);
+            return div()
+                .track_focus(&self.focus_handle)
+                .on_key_down(cx.listener(Self::handle_key_down))
+                .size_full()
+                .bg(Background::from(gpui::rgb(self.theme.background)))
+                .child(home_screen::render_home_screen(
+                    &self.session.workspace,
+                    &self.theme,
+                    cx,
+                    &mut self.home_cat,
+                ));
         }
 
         let b = window.bounds();

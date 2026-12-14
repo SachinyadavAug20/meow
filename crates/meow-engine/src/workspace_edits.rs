@@ -182,7 +182,8 @@ pub(crate) fn apply_linewise_delete(
         }
         yank_text.push_str(&buf.line_str(i).unwrap_or_default());
     }
-    vim.store_register(None, yank_text, true);
+    let reg_name = vim.pending_register.take();
+    vim.store_register(reg_name, yank_text, true);
 
     let new_cursor = if start_line == 0 && end_line == line_count {
         // Deleting the entire buffer (only-line, or `dG`-style delete-all).

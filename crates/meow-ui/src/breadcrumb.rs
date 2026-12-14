@@ -1,5 +1,6 @@
 use gpui::{Background, IntoElement, ParentElement, Styled, div, px};
 
+use crate::icons::file_icon;
 use crate::theme::Theme;
 
 /// Slim breadcrumb bar (24px) showing the relative path from workspace root.
@@ -28,6 +29,8 @@ pub fn render_breadcrumb(
                 .to_string()
         });
 
+    let active_path_cloned = active_path.map(|p| p.to_path_buf());
+
     div()
         .h(px(24.0))
         .bg(Background::from(gpui::rgb(theme.background)))
@@ -39,7 +42,21 @@ pub fn render_breadcrumb(
         .pr(px(6.0))
         .text_xs()
         .text_color(gpui::rgb(theme.gutter_fg))
-        .child(if !display.is_empty() {
+        .child(if let Some(path) = active_path_cloned.as_deref() {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .child(file_icon(path, 13.0))
+                .child(if !display.is_empty() {
+                    display.clone()
+                } else {
+                    path.file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("")
+                        .to_string()
+                })
+        } else if !display.is_empty() {
             div().child(display.clone())
         } else {
             div().child("No workspace")

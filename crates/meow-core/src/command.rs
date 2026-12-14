@@ -99,8 +99,12 @@ pub enum EditorCommand {
     Undo,
     /// Redo the last undone edit.
     Redo,
+    /// Undo all changes on the current line (`U`).
+    LineUndo,
     /// Set a status message.
     StatusMessage(String),
+    /// Show file info (`:file` / `g<C-g>`).
+    FileInfo,
     /// Enable/disable relative line numbers.
     SetRelativeNumbers(bool),
     /// Delete text starting at the cursor in `direction` for `count` repetitions.
@@ -179,4 +183,6 @@ pub enum MoveDirection {
     PageDown,
     HalfPageUp,
     HalfPageDown,
+    ParagraphBackward,
+    ParagraphForward,
 }

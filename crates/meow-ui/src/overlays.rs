@@ -7,6 +7,7 @@ use meow_engine::{
     workspace::{FileEntry, Workspace},
 };
 
+use crate::icons::file_icon;
 use crate::theme::Theme;
 
 /// Render the command input bar (`:`). A flow element meant to be placed just
@@ -136,7 +137,7 @@ pub fn render_file_picker(
                             } else {
                                 theme.row_file
                             }))
-                            .child(if entry.is_dir { "📁 " } else { "📄 " })
+                            .child(file_icon(&entry.path, 12.0))
                             .child(entry.name.clone())
                     }),
                 )),

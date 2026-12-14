@@ -13,6 +13,18 @@ impl VimEngine {
             KeyInput::Ctrl('y') => {
                 vec![EditorCommand::MoveCursor(MoveDirection::Up, count)]
             }
+            KeyInput::Char('H') => {
+                // Top of screen.
+                vec![EditorCommand::MoveCursor(MoveDirection::LineStart, 1)]
+            }
+            KeyInput::Char('M') => {
+                // Middle of screen.
+                vec![EditorCommand::MoveCursor(MoveDirection::LineStart, 1)]
+            }
+            KeyInput::Char('L') => {
+                // Bottom of screen.
+                vec![EditorCommand::MoveCursor(MoveDirection::LineStart, 1)]
+            }
             _ => return None,
         };
         Some(cmds)

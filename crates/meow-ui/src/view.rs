@@ -1,7 +1,6 @@
-use crate::{canvas_painting, keymap::to_key_input, tab_bar, theme::Theme};
-use canvas_painting::LINE_NUMBER_WIDTH;
-use gpui::{App, Context, FocusHandle, Focusable, MouseButton, Window};
-use meow_core::{Buffer, BufferId, Mode, Position, Selection};
+use crate::{home_cat::HomeCatAnimation, theme::Theme};
+use gpui::{App, Context, FocusHandle, Focusable};
+use meow_core::{Buffer, BufferId};
 use meow_engine::{EditorSession, workspace::Workspace};
 
 /// Cache of syntax-highlighted lines for the active buffer.
@@ -60,6 +59,11 @@ pub struct EditorView {
     pub(crate) canvas_origin_x: f32,
     /// Syntax highlight cache to avoid re-tokenizing unchanged lines.
     pub(crate) syntax_cache: SyntaxCache,
+    /// Animated home-screen cat state (only advances while home screen is visible).
+    pub(crate) home_cat: HomeCatAnimation,
+    /// Last text written to the OS clipboard, used to avoid redundant writes
+    /// and to detect when the external clipboard has newer content.
+    pub(crate) last_clipboard_write: Option<String>,
 }
 
 impl Focusable for EditorView {
@@ -82,6 +86,8 @@ impl EditorView {
             screen_rows: 30,
             canvas_origin_x: 0.0,
             syntax_cache: SyntaxCache::new(),
+            home_cat: HomeCatAnimation::default(),
+            last_clipboard_write: None,
         }
     }
 
@@ -89,7 +95,7 @@ impl EditorView {
         self.session.workspace.active_buffer()
     }
 
-    fn sync_scroll(&mut self, cursor_line: usize) {
+    pub(crate) fn sync_scroll(&mut self, cursor_line: usize) {
         let line_count = self.get_buffer().map(|buf| buf.line_count()).unwrap_or(0);
         let screen_rows = self.screen_rows;
         let top = &mut self.session.workspace.scroll_top;
@@ -98,7 +104,12 @@ impl EditorView {
 
     /// Auto-pan horizontally so the cursor stays visible with a 4-col margin.
     /// Called after every cursor move.
-    fn sync_horizontal_scroll(&mut self, cursor_line: usize, cursor_col: usize, canvas_width: f32) {
+    pub(crate) fn sync_horizontal_scroll(
+        &mut self,
+        cursor_line: usize,
+        cursor_col: usize,
+        canvas_width: f32,
+    ) {
         let line_len = self
             .get_buffer()
             .map(|buf| buf.line_len(cursor_line).unwrap_or(0))
@@ -124,124 +135,16 @@ impl EditorView {
         // Don't scroll past the end of the line.
         *scroll_left = (*scroll_left).min(line_len);
     }
+}
 
-    pub(crate) fn handle_key_down(
-        &mut self,
-        event: &gpui::KeyDownEvent,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let keystroke = &event.keystroke;
-        let mods = &keystroke.modifiers;
-
-        // --- Tab switching: Ctrl+Tab / Ctrl+Shift+Tab ---
-        // GPUI reports Tab as the `key` for Ctrl+Tab/Ctrl+Shift+Tab and
-        // keymap.rs cannot distinguish shift, so inspect modifiers directly.
-        if keystroke.key == "tab" && mods.control {
-            if mods.shift {
-                self.session.workspace.prev_buffer();
-            } else {
-                self.session.workspace.next_buffer();
-            }
-            if let Some(buf) = self.session.workspace.active_buffer() {
-                let pos = buf.cursor_position();
-                self.sync_scroll(pos.line);
-                let canvas_w = _window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
-                self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
-            }
-            cx.notify();
-            return;
-        }
-
-        if let Some(key_input) = to_key_input(event) {
-            let outcome = self.session.handle_key(key_input.to_core_key());
-            if outcome.quit {
-                cx.quit();
-            }
-            if let Some(buf) = self.session.workspace.active_buffer() {
-                let pos = buf.cursor_position();
-                self.sync_scroll(pos.line);
-                let canvas_w = _window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
-                self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
-            }
-            if let Some(text) = outcome.clipboard_write {
-                // TODO: write to GPUI system clipboard when available.
-                let _ = text;
-            }
-        }
-        cx.notify();
+/// Collect all file paths under a file tree entry (recursive).
+pub(crate) fn collect_files(entry: &meow_engine::workspace::FileEntry) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    if !entry.is_dir {
+        out.push(entry.path.clone());
     }
-
-    pub(crate) fn handle_scroll_wheel(
-        &mut self,
-        event: &gpui::ScrollWheelEvent,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let delta = event.delta.pixel_delta(gpui::px(14.0));
-        let shift = event.modifiers.shift;
-
-        // Horizontal scroll (Shift + wheel, or x delta).
-        let dx = delta.x.to_f64();
-        if dx.abs() >= 1.0 || shift {
-            let cols = if dx.abs() >= 1.0 {
-                if dx > 0.0 { 3 } else { -3 }
-            } else if shift && delta.y.to_f64().abs() >= 1.0 {
-                // Shift + vertical wheel → horizontal scroll
-                if delta.y.to_f64() > 0.0 { 3 } else { -3 }
-            } else {
-                0
-            };
-            self.session.workspace.scroll_left = self
-                .session
-                .workspace
-                .scroll_left
-                .saturating_add_signed(cols);
-            cx.notify();
-            return;
-        }
-
-        // Vertical scroll.
-        if delta.y.to_f64().abs() < 1.0 {
-            return;
-        }
-        self.session.workspace.scroll_top = self
-            .session
-            .workspace
-            .scroll_top
-            .saturating_add_signed(if delta.y.to_f64() > 0.0 { 3 } else { -3 });
-        cx.notify();
+    for child in &entry.children {
+        out.extend(collect_files(child));
     }
-
-    pub(crate) fn handle_mouse_down(
-        &mut self,
-        event: &gpui::MouseDownEvent,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if event.button != MouseButton::Left {
-            return;
-        }
-        let canvas_x = event.position.x.to_f64() as f32 - self.canvas_origin_x;
-        if canvas_x < 0.0 {
-            return;
-        }
-        let canvas_y = event.position.y.to_f64() as f32 - tab_bar::TAB_BAR_HEIGHT;
-        let line = (self.session.workspace.scroll_top as f32 + canvas_y / self.cell_h) as usize;
-        let col = if canvas_x <= LINE_NUMBER_WIDTH {
-            0
-        } else {
-            ((canvas_x - LINE_NUMBER_WIDTH) / self.cell_w) as usize
-        };
-        let Some(buf) = self.get_buffer() else {
-            return;
-        };
-        let pos = buf.clamp_pos(Position { line, col }, true);
-        if let Some(b) = self.session.workspace.active_buffer_mut() {
-            b.set_cursor_position(pos);
-        }
-        self.session.selection = Selection::caret(pos);
-        self.session.vim.mode = Mode::Normal;
-        cx.notify();
-    }
+    out
 }

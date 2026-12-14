@@ -26,6 +26,11 @@ pub struct Buffer {
     pub session_inserted: String,
     /// Text removed during the current insert session, in order.
     pub session_removed: String,
+    /// Snapshot of the current line's original text before the most recent
+    /// edits on that line, used by `U` (line undo). `None` when no edits have
+    /// been made to the current line since the last `U` or since the snapshot
+    /// was consumed.
+    pub line_undo_original: Option<(usize, String)>,
 }
 
 impl Buffer {
@@ -45,6 +50,7 @@ impl Buffer {
             session_start: 0,
             session_inserted: String::new(),
             session_removed: String::new(),
+            line_undo_original: None,
         }
     }
 
@@ -67,6 +73,7 @@ impl Buffer {
             session_start: 0,
             session_inserted: String::new(),
             session_removed: String::new(),
+            line_undo_original: None,
         })
     }
 

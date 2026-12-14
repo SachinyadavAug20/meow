@@ -167,6 +167,11 @@ pub fn normal_operators(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Ed
             engine.count = None;
             vec![EditorCommand::Undo]
         }
+        KeyInput::Char('U') => {
+            engine.operator = None;
+            engine.count = None;
+            vec![EditorCommand::LineUndo]
+        }
         KeyInput::Ctrl('r') => {
             engine.operator = None;
             engine.count = None;

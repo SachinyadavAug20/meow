@@ -2,7 +2,8 @@ use meow_core::{EditorCommand, KeyInput};
 
 use super::{PendingKey, VimEngine};
 use crate::vim::count::normal_count;
-use crate::vim::motions::{normal_motions, normal_pending};
+use crate::vim::motions::normal_motions;
+use crate::vim::motions_pending::normal_pending;
 use crate::vim::normal_keys::normal_misc_keys;
 use crate::vim::operators::normal_operators;
 

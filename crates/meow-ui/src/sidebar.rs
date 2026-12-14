@@ -3,6 +3,7 @@ use gpui::{
     div, px,
 };
 
+use crate::icons::file_icon;
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -95,7 +96,7 @@ fn row_base(
         );
     }
 
-    // Folder chevron or file color dot.
+    // Folder chevron or file SVG icon.
     if is_dir {
         el = el.child(marker).child(" ").child(
             div()
@@ -104,16 +105,7 @@ fn row_base(
         );
     } else {
         el = el
-            .child(
-                div()
-                    .w(px(6.0))
-                    .h(px(6.0))
-                    .rounded_full()
-                    .bg(Background::from(gpui::rgb(Theme::file_dot_color(
-                        &item.path,
-                    ))))
-                    .mr(px(6.0)),
-            )
+            .child(file_icon(&item.path, 11.0))
             .child(item.name.clone());
     }
 

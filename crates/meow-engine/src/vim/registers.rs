@@ -67,7 +67,12 @@ impl VimEngine {
     }
 
     /// Paste from the named register `pending_register`, or the unnamed register.
+    /// If `external_paste_text` is set (OS clipboard content that differs from
+    /// meow's internal register), use that instead and consume it.
     pub(crate) fn paste_register(&mut self) -> (String, bool) {
+        if let Some(text) = self.external_paste_text.take() {
+            return (text, false);
+        }
         let reg_name = self.pending_register.take();
         if let Some(r) = reg_name {
             let reg = self.registers.named.entry(r).or_default();

@@ -100,6 +100,14 @@ impl EditorSession {
 
         self.execute_commands(cmds, &mut outcome);
 
+        // Clipboard sync: when the unnamed register was (re)written, expose the
+        // text so the UI layer can write it to the OS clipboard. The black-hole
+        // register `"_` stores into a named register, leaving `self.register`
+        // untouched, so it never triggers clipboard_write.
+        if self.vim.pending_register.is_none() && !self.vim.register.text.is_empty() {
+            outcome.clipboard_write = Some(self.vim.register.text.clone());
+        }
+
         if is_recording && self.vim.recording_macro.is_some() {
             self.vim.macro_buffer.push(key);
         }

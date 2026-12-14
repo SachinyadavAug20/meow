@@ -143,6 +143,37 @@ pub fn move_cursor(buf: &Buffer, pos: Position, direction: MoveDirection) -> Pos
             line: pos.line + 5,
             col: pos.col,
         },
+        MoveDirection::ParagraphBackward => {
+            // Go to the start of the current paragraph (first line after an
+            // empty line, or the first line of the document).
+            let mut line = pos.line;
+            while line > 0 {
+                let prev = buf.line_str(line - 1).unwrap_or_default();
+                if prev.trim().is_empty() {
+                    break;
+                }
+                line -= 1;
+            }
+            let line_str = buf.line_str(line).unwrap_or_default();
+            let col = first_non_blank_col(&line_str);
+            Position { line, col }
+        }
+        MoveDirection::ParagraphForward => {
+            // Go to the end of the current paragraph (last non-empty line
+            // before an empty line, or the last line of the document).
+            let line_count = buf.line_count();
+            let mut line = pos.line;
+            while line + 1 < line_count {
+                let next = buf.line_str(line + 1).unwrap_or_default();
+                if next.trim().is_empty() {
+                    break;
+                }
+                line += 1;
+            }
+            let line_str = buf.line_str(line).unwrap_or_default();
+            let col = last_non_blank_col(&line_str);
+            Position { line, col }
+        }
     }
 }
 

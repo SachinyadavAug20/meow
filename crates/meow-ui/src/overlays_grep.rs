@@ -3,6 +3,7 @@ use gpui::{
 };
 use meow_engine::{grep::GrepMatch, workspace::Workspace};
 
+use crate::icons::file_icon;
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -115,6 +116,7 @@ pub fn render_grep(
                                             } else {
                                                 "  ".to_string()
                                             })
+                                            .child(file_icon(&m.path, 12.0))
                                             .child(format!("{rel}:"))
                                             .child(format!("{}  ", m.line_num + 1))
                                             .child(snippet.to_string());

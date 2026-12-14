@@ -8,6 +8,7 @@ pub mod insert;
 pub mod jumplist;
 pub mod leader;
 pub mod motions;
+pub mod motions_pending;
 pub mod normal;
 pub mod normal_keys;
 pub mod operators;
@@ -127,6 +128,10 @@ pub struct VimEngine {
     pub last_find: Option<(bool, bool, char)>, // (forward, till, char)
     /// Register name pending after `"`, e.g. `"a`, `"0`, `"_`.
     pub pending_register: Option<char>,
+    /// External OS clipboard text to use on the next paste (set by the UI
+    /// layer when the external clipboard differs from meow's internal
+    /// register). Consumed on first use by `paste_register()`.
+    pub external_paste_text: Option<String>,
     /// Set by visual-mode `d`/`x` when the visual mode was `VisualLine`, so
     /// that `DeleteSelection` (which runs after `self.mode` is reset to
     /// `Normal`) still knows to delete whole lines linewise.
@@ -163,6 +168,7 @@ impl VimEngine {
             search_origin: Position::origin(),
             last_find: None,
             pending_register: None,
+            external_paste_text: None,
             visual_was_linewise: false,
             last_edit: None,
         }

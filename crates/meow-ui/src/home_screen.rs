@@ -1,6 +1,10 @@
-use gpui::{Background, Div, FontWeight, InteractiveElement, ParentElement, Styled, div, px};
+use gpui::{Div, FontWeight, ParentElement, Styled, div, px};
 use meow_engine::workspace::Workspace;
 
+use crate::home_cat::{HomeCatAnimation, cat_element};
+use crate::home_screen_rows::{mru_column, quick_action_row};
+use crate::icons::cat_paw_icon;
+use crate::icons::search_icon;
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -9,36 +13,26 @@ const TAGLINES: &[&str] = &[
     "9 lives, 0 Electron processes.",
     "Purring at 120 FPS — your RAM can finally nap.",
     "Knocking bugs off the table since 2026.",
-    "No mouse required. (Okay, maybe a little.)",
     "Zero bloat. Maximum meow.",
     "Written in Rust. Compiled faster than you can say meow.",
     "The editor that doesn't knock your files off the desk.",
-    "Cuddly syntax, fearless concurrency.",
 ];
 
-/// Multi-line ASCII art of a chill cat.
-const CAT_ASCII: &str = r" /\____/\
-/  o o  \
-(   >^<   )
- \  ---  /
- /       \\
-(___  ___)";
-
 /// Render the Home Screen dashboard.
-///
-/// Shown when no file buffer is active (e.g. `meow`, `meow .`, or after
-/// closing the last tab).
 pub fn render_home_screen(
     workspace: &Workspace,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
+    home_cat: &mut HomeCatAnimation,
 ) -> Div {
     let root_name = workspace
         .root_dir
         .as_deref()
         .and_then(|p| p.file_name().and_then(|n| n.to_str()))
         .unwrap_or("meow");
-    let tagline = TAGLINES[0]; // deterministic first tagline
+    let tagline = TAGLINES[0];
+
+    let (cat_el, _frame) = cat_element(home_cat);
 
     div()
         .flex()
@@ -46,20 +40,14 @@ pub fn render_home_screen(
         .items_center()
         .justify_center()
         .size_full()
-        .bg(Background::from(gpui::rgb(theme.background)))
+        .bg(gpui::Background::from(gpui::rgb(theme.background)))
         .child(
-            // ASCII cat + MEOW wordmark
             div()
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap(px(4.0))
-                .child(
-                    div()
-                        .text_color(gpui::rgb(0x7aa2f7))
-                        .text_size(px(13.0))
-                        .child(CAT_ASCII),
-                )
+                .gap(px(6.0))
+                .child(cat_el)
                 .child(
                     div()
                         .flex()
@@ -71,42 +59,119 @@ pub fn render_home_screen(
                 )
                 .child(
                     div()
-                        .text_color(gpui::rgb(theme.sidebar_fg))
+                        .text_color(gpui::rgb(0x565f89))
                         .text_size(px(13.0))
                         .child(tagline),
                 ),
         )
         .child(
-            // Workspace name
             div()
-                .mt(px(8.0))
+                .mt(px(10.0))
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(0x565f89))
                 .font_weight(FontWeight::BOLD)
                 .child(root_name.to_uppercase()),
         )
         .child(
-            // Quick actions
             div()
-                .mt(px(32.0))
+                .mt(px(24.0))
+                .max_w(px(640.0))
+                .w(px(640.0))
+                .bg(gpui::Background::from(gpui::rgb(0x1f2335)))
+                .border_1()
+                .border_color(gpui::rgb(0x292e42))
+                .rounded(gpui::px(8.0))
+                .px(px(20.0))
+                .py(px(24.0))
                 .flex()
                 .flex_col()
-                .items_center()
-                .gap(px(8.0))
-                .child(quick_action_row("[e]", "New file", cx))
-                .child(quick_action_row("[f]", "Find file", cx))
-                .child(quick_action_row("[g]", "Live grep", cx))
-                .child(quick_action_row("[t]", "Toggle Explorer", cx))
-                .child(quick_action_row("[q]", "Quit", cx)),
+                .gap(px(20.0))
+                .child(quick_actions_column(cx))
+                .child(mru_column(workspace, cx)),
         )
         .child(
-            // Footer
             div()
-                .mt(px(32.0))
+                .mt(px(24.0))
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(0x565f89))
-                .child("meow v0.1  •  Native Rust + GPUI  •  <Space>ff files  <Space>fg grep  Ctrl+f tree"),
+                .child(format!(
+                    "meow v0.1  •  Rust + GPUI  •  {root_dir}  •  <Space>ff files  <Space>fg grep  Ctrl+f tree  :Tutor",
+                    root_dir = workspace
+                        .root_dir
+                        .as_deref()
+                        .and_then(|p| p.to_str())
+                        .unwrap_or("meow")
+                )),
         )
+}
+
+/// Left column — Quick Actions.
+fn quick_actions_column(cx: &mut gpui::Context<EditorView>) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.0))
+        .child(quick_action_row(
+            cx,
+            "e",
+            cat_paw_icon(13.0),
+            "New file",
+            "Create a new scratch buffer",
+            |this, cx| {
+                this.new_scratch(cx);
+                this.session.vim.mode = meow_core::Mode::Normal;
+            },
+        ))
+        .child(quick_action_row(
+            cx,
+            "f",
+            search_icon(13.0),
+            "Find file",
+            "Open the fuzzy file picker",
+            |this, cx| {
+                this.open_file_picker(cx);
+            },
+        ))
+        .child(quick_action_row(
+            cx,
+            "g",
+            search_icon(13.0),
+            "Live grep",
+            "Open the live project grep",
+            |this, cx| {
+                this.open_live_grep(cx);
+            },
+        ))
+        .child(quick_action_row(
+            cx,
+            "t",
+            cat_paw_icon(13.0),
+            "Explorer",
+            "Open the file explorer sidebar",
+            |this, cx| {
+                this.toggle_sidebar(cx);
+            },
+        ))
+        .child(quick_action_row(
+            cx,
+            "T",
+            cat_paw_icon(13.0),
+            "Tutor",
+            "Open the interactive Neovim Tutor",
+            |this, cx| {
+                this.open_tutor_buffer(cx);
+            },
+        ))
+        .child(quick_action_row(
+            cx,
+            "q",
+            cat_paw_icon(13.0),
+            "Quit",
+            "Quit meow cleanly",
+            |_, cx| {
+                cx.quit();
+            },
+        ))
 }
 
 /// Single letter of the MEOW wordmark with a Tokyo Night color.
@@ -116,73 +181,4 @@ fn wordmark_letter(letter: &str, color: u32) -> Div {
         .text_size(px(44.0))
         .font_weight(FontWeight::BOLD)
         .child(letter.to_string())
-}
-
-/// A single quick-action row: keycap badge + label, clickable.
-fn quick_action_row(key: &str, label: &str, cx: &mut gpui::Context<EditorView>) -> Div {
-    let key_div = div()
-        .px(px(5.0))
-        .py(px(1.5))
-        .bg(Background::from(gpui::rgb(0x24283b)))
-        .border_1()
-        .border_color(gpui::rgb(0x3a3f55))
-        .text_size(px(11.0))
-        .text_color(gpui::rgb(0x7aa2f7))
-        .font_weight(FontWeight::BOLD)
-        .child(key.to_string());
-
-    let mut row = div()
-        .flex()
-        .items_center()
-        .gap(px(10.0))
-        .px(px(16.0))
-        .py(px(6.0))
-        .bg(Background::from(gpui::rgb(0x1f2335)))
-        .border_1()
-        .border_color(gpui::rgb(0x292e42))
-        .rounded(gpui::px(6.0))
-        .cursor_pointer()
-        .hover(|s| s.bg(Background::from(gpui::rgb(0x24283b))))
-        .child(key_div)
-        .child(
-            div()
-                .text_size(px(13.0))
-                .text_color(gpui::rgb(0xc0caf5))
-                .child(label.to_string()),
-        );
-
-    match label {
-        "New file" => {
-            row.interactivity()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.new_scratch(cx);
-                }));
-        }
-        "Find file" => {
-            row.interactivity()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_file_picker(cx);
-                }));
-        }
-        "Live grep" => {
-            row.interactivity()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_live_grep(cx);
-                }));
-        }
-        "Toggle Explorer" => {
-            row.interactivity()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.toggle_sidebar(cx);
-                }));
-        }
-        "Quit" => {
-            row.interactivity()
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.quit();
-                }));
-        }
-        _ => {}
-    }
-    row
 }
