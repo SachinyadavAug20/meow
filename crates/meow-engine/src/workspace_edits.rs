@@ -15,6 +15,23 @@ pub(crate) fn apply_edit(
     match cmd {
         EditorCommand::DeleteMotion(dir, count) => apply_motion_cmd(workspace, vim, 0, dir, count),
         EditorCommand::DeleteSelection => {
+            // Visual-line mode deletes whole lines linewise. `vim.mode` has
+            // already been reset to `Normal` by the time this command runs, so
+            // we consult the flag set by visual mode instead.
+            if vim.visual_was_linewise {
+                vim.visual_was_linewise = false;
+                let buf = workspace.active_buffer()?;
+                let start_line = buf.cursor_position().line;
+                // `selection.end().line` is exclusive (one past the last selected
+                // line) for Visual-line selections produced by `V`. Clamp it to
+                // `line_count` so deleting the last line works too.
+                let end_line = buf.line_count().min(selection.end().line);
+                let count = end_line.saturating_sub(start_line);
+                if count == 0 {
+                    return Some(buf.cursor_position());
+                }
+                return apply_linewise_delete(workspace, vim, start_line, count);
+            }
             let buf = workspace.active_buffer_mut()?;
             let start = buf.pos_to_char(selection.start());
             let end = buf.pos_to_char(selection.end());
@@ -29,6 +46,13 @@ pub(crate) fn apply_edit(
                 }
             }
             Some(buf.cursor_position())
+        }
+        EditorCommand::DeleteLine { count } => {
+            let start_line = workspace
+                .active_buffer()
+                .map(|b| b.cursor_position().line)
+                .unwrap_or(0);
+            apply_linewise_delete(workspace, vim, start_line, count)
         }
         EditorCommand::YankMotion(dir, count) => apply_motion_cmd(workspace, vim, 1, dir, count),
         EditorCommand::ChangeMotion(dir, count) => apply_motion_cmd(workspace, vim, 2, dir, count),
@@ -82,4 +106,90 @@ pub(crate) fn apply_edit(
         } => apply_substitute(workspace, pattern, replacement, global, whole_buffer),
         _ => None,
     }
+}
+
+/// Linewise delete of `count` whole lines starting at `start_line`.
+///
+/// Yanks the deleted text (linewise) into the unnamed register and repositions
+/// the cursor. Handles three edge cases so no phantom empty line remains at the
+/// bottom of the buffer and `u` restores the exact deleted text:
+///
+/// * Only line in a 1-line buffer: clears the line to `""`, cursor stays at
+///   `(0, 0)`.
+/// * Last line of a multi-line buffer (`start_line == line_count - 1`):
+///   deletes from the newline that terminates the previous line through EOF,
+///   then moves the cursor to `(start_line - 1, 0)`.
+/// * Everywhere else: deletes `[start_line, start_line + count)` linewise and
+///   leaves the cursor at `(start_line, 0)`.
+pub(crate) fn apply_linewise_delete(
+    workspace: &mut Workspace,
+    vim: &mut VimEngine,
+    start_line: usize,
+    count: usize,
+) -> Option<Position> {
+    let buf = workspace.active_buffer_mut()?;
+    let line_count = buf.line_count();
+    if line_count == 0 || start_line >= line_count || count == 0 {
+        return None;
+    }
+
+    let end_line = (start_line + count).min(line_count);
+    let n_lines = end_line - start_line;
+    if n_lines == 0 {
+        return None;
+    }
+
+    // Yank the deleted lines' contents (linewise; paste re-adds newlines).
+    let mut yank_text = String::new();
+    for i in start_line..end_line {
+        if i > start_line {
+            yank_text.push('\n');
+        }
+        yank_text.push_str(&buf.line_str(i).unwrap_or_default());
+    }
+    vim.store_register(None, yank_text, true);
+
+    let new_cursor = if start_line == 0 && end_line == line_count {
+        // Deleting the entire buffer (only-line, or `dG`-style delete-all).
+        // Clearing to "" leaves a single empty line (ropey reports line_count
+        // == 1 for an empty rope), so the cursor stays at (0, 0).
+        let len = buf.len_chars();
+        buf.delete_range(0, len);
+        Position::origin()
+    } else if end_line == line_count {
+        // Deleting through the last line of a multi-line buffer: remove the
+        // newline terminating the previous line through EOF.
+        let start_char = buf
+            .pos_to_char(Position {
+                line: start_line,
+                col: 0,
+            })
+            .saturating_sub(1);
+        let end_char = buf.len_chars();
+        buf.delete_range(start_char, end_char);
+        Position {
+            line: start_line.saturating_sub(1),
+            col: 0,
+        }
+    } else {
+        // Deleting lines strictly above EOF: remove from the start of
+        // `start_line` to the start of `end_line` (inclusive of their
+        // terminating newlines).
+        let start_char = buf.pos_to_char(Position {
+            line: start_line,
+            col: 0,
+        });
+        let end_char = buf.pos_to_char(Position {
+            line: end_line,
+            col: 0,
+        });
+        buf.delete_range(start_char, end_char);
+        Position {
+            line: start_line,
+            col: 0,
+        }
+    };
+
+    buf.set_cursor_position(new_cursor);
+    Some(buf.cursor_position())
 }

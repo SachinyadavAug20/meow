@@ -42,6 +42,12 @@ pub enum EditorCommand {
     IncNumber { count: usize },
     /// Decrement the number under/after the cursor (`Ctrl-x`).
     DecNumber { count: usize },
+    /// Jump to the next/previous match of the last search pattern.
+    FindNext { forward: bool },
+    /// Search for the word under the cursor, then jump to the next match.
+    SearchWord { forward: bool },
+    /// Clear the last search pattern and its highlights (`:noh`).
+    ClearSearch,
     /// Set a mark (`m<a-z>`).
     SetMark(char),
     /// Jump to a mark (`` `<a-z> ``).
@@ -86,6 +92,10 @@ pub enum EditorCommand {
     SetRelativeNumbers(bool),
     /// Delete text starting at the cursor in `direction` for `count` repetitions.
     DeleteMotion(MoveDirection, usize),
+    /// Delete `count` whole lines starting at the cursor line (linewise), used
+    /// by `dd`/`cc`/`yy` and Visual-line `d`. Handles the last-line and
+    /// single-line buffer edge cases so no phantom empty line remains.
+    DeleteLine { count: usize },
     /// Yank text starting at the cursor in `direction` for `count` repetitions.
     YankMotion(MoveDirection, usize),
     /// Delete text starting at the cursor in `direction` for `count` repetitions,

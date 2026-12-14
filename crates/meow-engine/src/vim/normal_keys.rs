@@ -1,0 +1,208 @@
+use meow_core::{EditorCommand, KeyInput, Mode, MoveDirection};
+
+use super::{PendingKey, VimEngine};
+
+/// Mode-switching and miscellaneous normal-mode keys.
+///
+/// Returns `Some(cmds)` when the key was handled, `None` otherwise (so the
+/// caller can fall through to motion handling).
+pub(crate) fn normal_misc_keys(
+    engine: &mut VimEngine,
+    key: &KeyInput,
+    _count: usize,
+) -> Option<Vec<EditorCommand>> {
+    let mut cmds: Vec<EditorCommand> = Vec::new();
+    match key {
+        KeyInput::Esc | KeyInput::Ctrl('[') => {
+            engine.operator = None;
+            engine.count = None;
+        }
+        KeyInput::Char('i') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::SetMode(Mode::Insert));
+        }
+        KeyInput::Char('a') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::SetMode(Mode::Insert));
+            cmds.push(EditorCommand::MoveCursor(MoveDirection::Right, 1));
+        }
+        KeyInput::Char('I') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::SetMode(Mode::Insert));
+            cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
+        }
+        KeyInput::Char('A') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::SetMode(Mode::Insert));
+            cmds.push(EditorCommand::MoveCursor(MoveDirection::LineEnd, 1));
+        }
+        KeyInput::Char('o') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::InsertNewline);
+            cmds.push(EditorCommand::SetMode(Mode::Insert));
+        }
+        KeyInput::Char('O') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
+            cmds.push(EditorCommand::InsertNewline);
+            cmds.push(EditorCommand::SetMode(Mode::Insert));
+        }
+        KeyInput::Char('v') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::Visual;
+            cmds.push(EditorCommand::SetMode(Mode::Visual));
+        }
+        KeyInput::Char('V') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::VisualLine;
+            cmds.push(EditorCommand::SetMode(Mode::VisualLine));
+        }
+        KeyInput::Char(':') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::Command;
+            cmds.push(EditorCommand::SetMode(Mode::Command));
+        }
+        KeyInput::Char('/') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::Search { forward: true };
+            cmds.push(EditorCommand::SetMode(Mode::Search { forward: true }));
+        }
+        KeyInput::Char('?') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::Search { forward: false };
+            cmds.push(EditorCommand::SetMode(Mode::Search { forward: false }));
+        }
+        KeyInput::Char('n') => {
+            engine.operator = None;
+            engine.count = None;
+            if let Some((_, forward)) = &engine.last_search {
+                cmds.push(EditorCommand::FindNext { forward: *forward });
+            }
+        }
+        KeyInput::Char('N') => {
+            engine.operator = None;
+            engine.count = None;
+            if let Some((_, forward)) = &engine.last_search {
+                cmds.push(EditorCommand::FindNext { forward: !*forward });
+            }
+        }
+        KeyInput::Char('*') => {
+            engine.operator = None;
+            engine.count = None;
+            cmds.push(EditorCommand::SearchWord { forward: true });
+        }
+        KeyInput::Char('#') => {
+            engine.operator = None;
+            engine.count = None;
+            cmds.push(EditorCommand::SearchWord { forward: false });
+        }
+        KeyInput::Char('J') => {
+            engine.operator = None;
+            engine.count = None;
+            cmds.push(EditorCommand::MoveCursor(MoveDirection::Down, 1));
+            cmds.push(EditorCommand::MoveCursor(MoveDirection::LineEnd, 1));
+            cmds.push(EditorCommand::InsertText(" ".to_string()));
+        }
+        KeyInput::Ctrl('w') => {
+            engine.operator = None;
+            engine.count = None;
+            // Window switching - simplified
+        }
+        KeyInput::Ctrl('a') => {
+            engine.operator = None;
+            engine.count = None;
+            let count = engine.count.take().unwrap_or(1);
+            cmds.push(EditorCommand::IncNumber { count });
+        }
+        KeyInput::Ctrl('x') => {
+            engine.operator = None;
+            engine.count = None;
+            let count = engine.count.take().unwrap_or(1);
+            cmds.push(EditorCommand::DecNumber { count });
+        }
+        KeyInput::Space => {
+            engine.pending = PendingKey::Leader;
+        }
+        KeyInput::Char(';') => {
+            engine.operator = None;
+            engine.count = None;
+            if let Some((forward, till, ch)) = engine.last_find {
+                cmds.push(EditorCommand::FindChar {
+                    forward,
+                    till,
+                    ch,
+                    count: 1,
+                });
+            }
+        }
+        KeyInput::Char(',') => {
+            engine.operator = None;
+            engine.count = None;
+            if let Some((forward, till, ch)) = engine.last_find {
+                cmds.push(EditorCommand::FindChar {
+                    forward: !forward,
+                    till,
+                    ch,
+                    count: 1,
+                });
+            }
+        }
+        KeyInput::Char('q') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.pending = PendingKey::MacroRecord(' ');
+            return Some(Vec::new());
+        }
+        KeyInput::Ctrl('f') => {
+            engine.operator = None;
+            engine.count = None;
+            cmds.push(EditorCommand::SetMode(meow_core::Mode::FileExplorer));
+        }
+        KeyInput::Ctrl('g') => {
+            engine.operator = None;
+            engine.count = None;
+            cmds.push(EditorCommand::SetMode(meow_core::Mode::LiveGrep));
+        }
+        KeyInput::Char('@') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.pending = PendingKey::MacroPlay;
+            return Some(Vec::new());
+        }
+        KeyInput::Char('m') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.pending = PendingKey::MarkSet;
+            return Some(Vec::new());
+        }
+        KeyInput::Char('`') | KeyInput::Char('\'') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.pending = PendingKey::MarkJump;
+            return Some(Vec::new());
+        }
+        _ => {
+            engine.operator = None;
+            engine.count = None;
+            return None;
+        }
+    }
+    Some(cmds)
+}

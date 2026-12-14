@@ -1,4 +1,4 @@
-use meow_core::{EditorCommand, KeyInput};
+use meow_core::{EditorCommand, KeyInput, Mode};
 
 use super::{PendingKey, VimEngine};
 
@@ -8,10 +8,13 @@ impl VimEngine {
         let mut cmds: Vec<EditorCommand> = Vec::new();
         match key {
             KeyInput::Char('e') => {
-                cmds.push(EditorCommand::ToggleSidebar);
+                cmds.push(EditorCommand::SetMode(Mode::FileExplorer));
             }
             KeyInput::Char('f') => {
-                cmds.push(EditorCommand::OpenFilePicker);
+                self.pending = PendingKey::LeaderF;
+            }
+            KeyInput::Char('g') => {
+                cmds.push(EditorCommand::SetMode(Mode::LiveGrep));
             }
             KeyInput::Char('w') => {
                 cmds.push(EditorCommand::SaveBuffer);
@@ -21,6 +24,23 @@ impl VimEngine {
             }
             KeyInput::Char('b') => {
                 self.pending = PendingKey::Leader; // wait for n/p/d
+            }
+            _ => {}
+        }
+        cmds
+    }
+
+    /// Second character of a `<Space>f` sequence: `f` = fuzzy finder, `g` = live
+    /// project grep. Any other key cancels the pending sequence.
+    pub(crate) fn leader_f_key(&mut self, key: &KeyInput) -> Vec<EditorCommand> {
+        let mut cmds: Vec<EditorCommand> = Vec::new();
+        self.pending = PendingKey::None;
+        match key {
+            KeyInput::Char('f') => {
+                cmds.push(EditorCommand::SetMode(Mode::FilePicker));
+            }
+            KeyInput::Char('g') => {
+                cmds.push(EditorCommand::SetMode(Mode::LiveGrep));
             }
             _ => {}
         }

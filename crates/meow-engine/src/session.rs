@@ -1,5 +1,8 @@
 use meow_core::{EditorCommand, KeyInput, Mode, Position, Selection};
 
+use crate::explorer::FileExplorer;
+use crate::explorer_cmd::handle_explorer_key;
+use crate::grep::LiveGrep;
 use crate::vim::VimEngine;
 use crate::workspace::Workspace;
 
@@ -13,6 +16,10 @@ pub struct EditorSession {
     pub vim: VimEngine,
     /// The current selection (shared with the UI view).
     pub selection: Selection,
+    /// The interactive file explorer (`Mode::FileExplorer`), if open.
+    pub explorer: Option<FileExplorer>,
+    /// The live project grep (`Mode::LiveGrep`), if open.
+    pub grep: Option<LiveGrep>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -31,6 +38,8 @@ impl EditorSession {
             selection: Selection::caret(Position::origin()),
             workspace,
             vim: VimEngine::new(),
+            explorer: None,
+            grep: None,
         }
     }
 
@@ -43,7 +52,20 @@ impl EditorSession {
         // closing `q` which stops recording) before dispatching.
         let is_recording = self.vim.recording_macro.is_some();
 
-        let cmds = self.vim.process_key(key.clone());
+        let cmds = if self.vim.mode == Mode::FileExplorer {
+            handle_explorer_key(
+                &mut self.workspace,
+                self.explorer.as_mut().expect("explorer open"),
+                &key,
+            )
+            .unwrap_or_default()
+        } else if self.vim.mode == Mode::LiveGrep {
+            self.handle_grep_key(&key)
+        } else if self.vim.mode == Mode::FilePicker {
+            self.handle_file_picker_key(&key)
+        } else {
+            self.vim.process_key(key.clone())
+        };
 
         self.execute_commands(cmds, &mut outcome);
 
@@ -55,6 +77,79 @@ impl EditorSession {
         // Reset replay depth for the next top-level key press.
         self.vim.macro_depth = 0;
         outcome
+    }
+
+    /// Handle one key press while the live-grep modal is focused.
+    fn handle_grep_key(&mut self, key: &KeyInput) -> Vec<EditorCommand> {
+        let grep = self.grep.as_mut().expect("grep open");
+        match key {
+            KeyInput::Esc | KeyInput::Ctrl('[') => {
+                vec![EditorCommand::SetMode(Mode::Normal)]
+            }
+            KeyInput::Enter => {
+                if let Some(m) = grep.selected_match() {
+                    return vec![
+                        EditorCommand::OpenFile(m.path.clone()),
+                        EditorCommand::MoveCursorTo(Position {
+                            line: m.line_num,
+                            col: m.col,
+                        }),
+                        EditorCommand::SetMode(Mode::Normal),
+                    ];
+                }
+                Vec::new()
+            }
+            KeyInput::Ctrl('j') | KeyInput::Down => {
+                grep.navigate(1);
+                Vec::new()
+            }
+            KeyInput::Ctrl('k') | KeyInput::Up => {
+                grep.navigate(-1);
+                Vec::new()
+            }
+            KeyInput::Backspace => {
+                grep.query.pop();
+                grep.search();
+                Vec::new()
+            }
+            KeyInput::Char(c) => {
+                grep.query.push(*c);
+                grep.search();
+                Vec::new()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Handle one key press while the fuzzy file picker is focused.
+    fn handle_file_picker_key(&mut self, key: &KeyInput) -> Vec<EditorCommand> {
+        match key {
+            KeyInput::Esc | KeyInput::Ctrl('[') => {
+                vec![EditorCommand::SetMode(Mode::Normal)]
+            }
+            KeyInput::Enter => {
+                let query = self.vim.command_buf.clone();
+                if let Some(path) =
+                    crate::workspace_search::find_fuzzy_file(&self.workspace, &query)
+                {
+                    vec![
+                        EditorCommand::OpenFile(path),
+                        EditorCommand::SetMode(Mode::Normal),
+                    ]
+                } else {
+                    vec![EditorCommand::SetMode(Mode::Normal)]
+                }
+            }
+            KeyInput::Backspace => {
+                self.vim.command_buf.pop();
+                Vec::new()
+            }
+            KeyInput::Char(c) => {
+                self.vim.command_buf.push(*c);
+                Vec::new()
+            }
+            _ => Vec::new(),
+        }
     }
 
     fn execute_commands(&mut self, cmds: Vec<EditorCommand>, outcome: &mut SessionOutcome) {
@@ -114,7 +209,35 @@ impl EditorSession {
                 }
                 EditorCommand::SetMode(mode) => {
                     let was_input = matches!(self.vim.mode, Mode::Insert | Mode::Replace);
+                    let was_explorer = self.vim.mode == Mode::FileExplorer;
                     self.vim.mode = mode;
+                    match mode {
+                        Mode::FileExplorer => {
+                            if let Some(root) = self.workspace.root_dir.as_deref() {
+                                self.explorer = Some(FileExplorer::new(root));
+                                self.workspace.sidebar_open = true;
+                            } else {
+                                // No workspace root, so there is nothing to explore;
+                                // stay in Normal mode.
+                                self.vim.mode = Mode::Normal;
+                            }
+                        }
+                        Mode::LiveGrep => {
+                            self.grep = Some(LiveGrep::new(
+                                self.workspace
+                                    .root_dir
+                                    .as_deref()
+                                    .unwrap_or(std::path::Path::new("")),
+                            ));
+                        }
+                        Mode::Normal if was_explorer => {
+                            self.explorer = None;
+                        }
+                        Mode::Normal if self.grep.is_some() => {
+                            self.grep = None;
+                        }
+                        _ => {}
+                    }
                     if mode == Mode::VisualLine {
                         // Select the whole current line (linewise).
                         if let Some(buf) = self.workspace.active_buffer() {
@@ -156,6 +279,12 @@ impl EditorSession {
                     }
                 }
             }
+        }
+        // Keep the Normal-mode cursor on a real character (never past end of line).
+        if matches!(self.vim.mode, Mode::Normal)
+            && let Some(buf) = self.workspace.active_buffer_mut()
+        {
+            Workspace::clamp_normal_cursor(buf);
         }
     }
 }

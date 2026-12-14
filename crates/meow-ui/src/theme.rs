@@ -58,7 +58,9 @@ impl Theme {
             meow_core::Mode::Visual | meow_core::Mode::VisualLine => self.mode_visual,
             meow_core::Mode::Command | meow_core::Mode::Search { .. } => self.mode_command,
             meow_core::Mode::Replace => self.mode_replace,
-            meow_core::Mode::FilePicker => self.mode_command,
+            meow_core::Mode::FilePicker
+            | meow_core::Mode::FileExplorer
+            | meow_core::Mode::LiveGrep => self.mode_command,
         }
     }
 

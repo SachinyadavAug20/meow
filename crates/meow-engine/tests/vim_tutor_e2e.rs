@@ -325,6 +325,71 @@ mod advanced {
         type_keys(&mut session, "gcc");
         assert_eq!(buf_lines(&session.workspace), ["hello world"]);
     }
+
+    #[test]
+    fn dd_deletes_last_line_of_multi_line_buffer() {
+        let mut session = session_with_text("line1\nline2\nline3");
+        type_keys(&mut session, "G"); // DocumentEnd -> last line
+        type_keys(&mut session, "0"); // line start
+        type_keys(&mut session, "dd");
+        assert_eq!(buf_lines(&session.workspace), ["line1", "line2"]);
+        let pos = cursor(&session.workspace);
+        assert_eq!(pos, Position { line: 1, col: 0 });
+    }
+
+    #[test]
+    fn dd_deletes_only_line() {
+        let mut session = session_with_text("hello");
+        type_keys(&mut session, "dd");
+        assert_eq!(buf_lines(&session.workspace), [""]);
+        let pos = cursor(&session.workspace);
+        assert_eq!(pos, Position { line: 0, col: 0 });
+    }
+
+    #[test]
+    fn dd_undo_restores_last_line() {
+        let mut session = session_with_text("line1\nline2\nline3");
+        type_keys(&mut session, "G");
+        type_keys(&mut session, "0");
+        type_keys(&mut session, "dd");
+        assert_eq!(buf_lines(&session.workspace), ["line1", "line2"]);
+        type_keys(&mut session, "u");
+        // Undo restores the exact deleted last line.
+        assert_eq!(buf_lines(&session.workspace), ["line1", "line2", "line3"]);
+    }
+
+    #[test]
+    fn dd_deletes_first_line_still_works() {
+        let mut session = session_with_text("line1\nline2\nline3");
+        type_keys(&mut session, "dd");
+        assert_eq!(buf_lines(&session.workspace), ["line2", "line3"]);
+    }
+
+    #[test]
+    fn dj_on_last_line_deletes_current_line() {
+        let mut session = session_with_text("line1\nline2\nline3");
+        type_keys(&mut session, "G");
+        type_keys(&mut session, "0");
+        type_keys(&mut session, "dj");
+        assert_eq!(buf_lines(&session.workspace), ["line1", "line2"]);
+    }
+
+    #[test]
+    fn dk_on_first_line_deletes_current_line() {
+        let mut session = session_with_text("line1\nline2\nline3");
+        type_keys(&mut session, "dk");
+        assert_eq!(buf_lines(&session.workspace), ["line2", "line3"]);
+    }
+
+    #[test]
+    fn visual_line_delete_last_line() {
+        let mut session = session_with_text("line1\nline2\nline3");
+        type_keys(&mut session, "G");
+        type_keys(&mut session, "0");
+        type_keys(&mut session, "V");
+        type_keys(&mut session, "d");
+        assert_eq!(buf_lines(&session.workspace), ["line1", "line2"]);
+    }
 }
 
 mod buffers {

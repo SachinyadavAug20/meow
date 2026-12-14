@@ -11,6 +11,7 @@ pub mod jumplist;
 pub mod leader;
 pub mod motions;
 pub mod normal;
+pub mod normal_keys;
 pub mod operators;
 pub mod registers;
 pub mod replace;
@@ -66,6 +67,8 @@ pub enum PendingKey {
     MacroPlay,
     /// <Space> leader waiting for the leader key
     Leader,
+    /// <Space>`f` waiting for a second char: `f` = fuzzy finder, `g` = live grep.
+    LeaderF,
 }
 
 // ---------------------------------------------------------------------------
@@ -119,6 +122,10 @@ pub struct VimEngine {
     pub last_find: Option<(bool, bool, char)>, // (forward, till, char)
     /// Register name pending after `"`, e.g. `"a`, `"0`, `"_`.
     pub pending_register: Option<char>,
+    /// Set by visual-mode `d`/`x` when the visual mode was `VisualLine`, so
+    /// that `DeleteSelection` (which runs after `self.mode` is reset to
+    /// `Normal`) still knows to delete whole lines linewise.
+    pub visual_was_linewise: bool,
     /// Last mutating editor command, for `.` repeat.
     pub last_edit: Option<EditorCommand>,
 }
@@ -150,6 +157,7 @@ impl VimEngine {
             last_search: None,
             last_find: None,
             pending_register: None,
+            visual_was_linewise: false,
             last_edit: None,
         }
     }
@@ -166,6 +174,10 @@ impl VimEngine {
             Mode::Search { forward } => cmds.extend(self.search_mode(&key, forward)),
             Mode::Replace => cmds.extend(self.replace_mode(&key)),
             Mode::FilePicker => cmds.extend(self.file_picker_mode(&key)),
+            Mode::FileExplorer | Mode::LiveGrep => {
+                // These modes are handled by `EditorSession::handle_key` before
+                // `process_key` is ever reached.
+            }
         }
 
         cmds
@@ -209,6 +221,7 @@ impl VimEngine {
             PendingKey::MacroRecord(reg) => format!("q{reg}"),
             PendingKey::MacroPlay => "@".into(),
             PendingKey::Leader => "<Space>".into(),
+            PendingKey::LeaderF => "<Space>f".into(),
         };
         Some(format!("{count}{key}"))
     }

@@ -1,5 +1,6 @@
 use crate::vim::{VimEngine, text_objects};
 use crate::workspace::Workspace;
+use crate::workspace_edits::apply_linewise_delete;
 use crate::workspace_number::{comment_prefix, substitute_line};
 use meow_core::{Mode, MoveDirection, Position};
 
@@ -21,6 +22,13 @@ pub(crate) fn apply_motion_cmd(
     let linewise = matches!(dir, MoveDirection::Up | MoveDirection::Down)
         || (kind != 0 && dir == MoveDirection::LineEnd);
     if linewise && kind == 0 {
+        if pos.line == start_pos.line {
+            // Motion didn't advance (at a document edge, e.g. `dj` on the last
+            // line or `dk` on the first): delete the current line linewise
+            // instead of deleting nothing. The `buf` borrow ends here so
+            // `apply_linewise_delete` can re-borrow the workspace.
+            return apply_linewise_delete(workspace, vim, start_pos.line, 1);
+        }
         pos = Position {
             line: pos.line.saturating_add(1),
             col: 0,

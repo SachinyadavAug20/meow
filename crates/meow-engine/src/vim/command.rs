@@ -73,6 +73,9 @@ impl VimEngine {
                     cmds.push(sub);
                 }
             }
+            "noh" | "nohide" => {
+                cmds.push(EditorCommand::ClearSearch);
+            }
             _ => {
                 if let Ok(line_num) = cmd.parse::<usize>() {
                     cmds.push(EditorCommand::MoveCursor(MoveDirection::DocumentStart, 1));

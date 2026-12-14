@@ -12,6 +12,10 @@ pub enum Mode {
         forward: bool,
     },
     FilePicker,
+    /// The interactive file-tree explorer sidebar is focused (`Ctrl+f` / `<Space>e`).
+    FileExplorer,
+    /// The live project grep modal is focused (`Ctrl+g` / `<Space>fg`).
+    LiveGrep,
 }
 
 /// Shape of the text cursor for the given mode.
@@ -34,7 +38,9 @@ impl Mode {
             | Mode::VisualLine
             | Mode::Command
             | Mode::Search { .. }
-            | Mode::FilePicker => CursorShape::Block,
+            | Mode::FilePicker
+            | Mode::FileExplorer
+            | Mode::LiveGrep => CursorShape::Block,
         }
     }
 
@@ -45,7 +51,10 @@ impl Mode {
 
     /// Returns `true` if the mode shows a command/search input line.
     pub fn is_command_line(self) -> bool {
-        matches!(self, Mode::Command | Mode::Search { .. } | Mode::FilePicker)
+        matches!(
+            self,
+            Mode::Command | Mode::Search { .. } | Mode::FilePicker | Mode::LiveGrep
+        )
     }
 
     /// Returns a short display label for the mode (used in the status bar pill).
@@ -59,6 +68,8 @@ impl Mode {
             Mode::Command => "COMMAND",
             Mode::Search { .. } => "SEARCH",
             Mode::FilePicker => "PICKER",
+            Mode::FileExplorer => "EXPLORER",
+            Mode::LiveGrep => "GREP",
         }
     }
 }

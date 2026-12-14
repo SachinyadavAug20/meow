@@ -1,0 +1,212 @@
+use gpui::{
+    Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
+    Styled, Window, div,
+};
+use meow_core::Mode;
+use meow_engine::syntax::Highlighter;
+use meow_engine::workspace_search::{find_from, smart_case};
+
+use crate::view::EditorView;
+use crate::{canvas, canvas_painting, overlays, overlays_grep, sidebar, status_bar, tab_bar};
+
+impl Render for EditorView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !self.focused {
+            window.focus(&self.focus_handle);
+            self.focused = true;
+        }
+        let b = window.bounds();
+        (self.cell_w, self.cell_h) = canvas_painting::measure_cell_metrics(
+            window,
+            b.size.width.to_f64() as f32,
+            b.size.height.to_f64() as f32,
+        );
+        self.screen_rows = ((b.size.height.to_f64()
+            - tab_bar::TAB_BAR_HEIGHT as f64
+            - status_bar::STATUS_BAR_HEIGHT as f64)
+            / self.cell_h as f64)
+            .max(5.0) as usize;
+        self.canvas_origin_x = if self.session.workspace.sidebar_open {
+            sidebar::SIDEBAR_WIDTH
+        } else {
+            0.0
+        };
+        let buf = self.get_buffer();
+        let buf_title = buf.title().to_string();
+        let language_str = match buf.language {
+            meow_core::Language::Rust => "Rust",
+            meow_core::Language::Toml => "TOML",
+            meow_core::Language::TypeScript => "TypeScript",
+            meow_core::Language::JavaScript => "JavaScript",
+            meow_core::Language::Python => "Python",
+            meow_core::Language::Go => "Go",
+            meow_core::Language::Json => "JSON",
+            meow_core::Language::Markdown => "Markdown",
+            meow_core::Language::PlainText => "Text",
+        }
+        .to_string();
+        let mode_label = self.session.vim.mode_label().to_string();
+        let mode_color = self.theme.mode_color(self.session.vim.mode);
+        let theme = self.theme.clone();
+        let cursor_visible = matches!(
+            self.session.vim.mode,
+            Mode::Normal | Mode::Insert | Mode::Visual | Mode::VisualLine | Mode::Replace
+        );
+        let status_msg = self
+            .session
+            .workspace
+            .status_message
+            .as_deref()
+            .unwrap_or("");
+        let highlighter = Highlighter::default();
+        let visible_lines: Vec<(usize, String, Vec<meow_core::HighlightSpan>)> = (0..self
+            .screen_rows)
+            .map(|i| self.session.workspace.scroll_top + i)
+            .take_while(|&row| row < buf.line_count())
+            .map(|row| {
+                let line_str = buf.line_str(row).unwrap_or_default();
+                let spans = highlighter.highlight_line(buf.language, &line_str);
+                (row, line_str, spans)
+            })
+            .collect();
+        let tabs = tab_bar::render_tab_bar(
+            &self.session.workspace.buffers,
+            self.session.workspace.active_buffer,
+            &theme,
+            cx,
+        );
+        let dirty_mark = if self.get_buffer().dirty { " [+]" } else { "" };
+        let status_text = format!(
+            "{dirty_mark} {} | Ln {}, Col {} | {}",
+            buf_title,
+            buf.cursor_position().line + 1,
+            buf.cursor_position().col + 1,
+            language_str
+        );
+        // Search match count `[current/total]`.
+        let search_info = self.session.vim.last_search.as_ref().map(|(pattern, _)| {
+            let case_sensitive = smart_case(pattern);
+            let pat_len = pattern.chars().count();
+            let cursor = buf.cursor_position();
+            let mut total = 0usize;
+            let mut current_idx = 0usize;
+            let mut found_current = false;
+            for line in 0..buf.line_count() {
+                let line_str = buf.line_str(line).unwrap_or_default();
+                let mut start = 0;
+                while let Some(col) = find_from(&line_str, pattern, start, case_sensitive) {
+                    total += 1;
+                    let end = col + pat_len;
+                    if !found_current
+                        && line == cursor.line
+                        && cursor.col >= col
+                        && cursor.col < end
+                    {
+                        current_idx = total;
+                        found_current = true;
+                    }
+                    start = end;
+                }
+            }
+            format!(" [{current_idx}/{total}]")
+        });
+        let status_text = format!("{status_text}{}", search_info.unwrap_or_default());
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .bg(Background::from(gpui::rgb(theme.background)))
+            .track_focus(&self.focus_handle)
+            .on_key_down(cx.listener(Self::handle_key_down))
+            .on_scroll_wheel(cx.listener(Self::handle_scroll_wheel))
+            .child(tabs)
+            .child({
+                let mut editor_area = div()
+                    .flex()
+                    .flex_row()
+                    .flex_1()
+                    .min_h_0()
+                    .child(if self.session.workspace.sidebar_open {
+                        sidebar::render_sidebar_container(&theme)
+                            .child(sidebar::render_sidebar_header(&theme))
+                            .children(if let Some(explorer) = &self.session.explorer {
+                                sidebar::render_explorer_items(
+                                    &explorer.items,
+                                    explorer.selected,
+                                    &theme,
+                                    cx,
+                                )
+                            } else {
+                                sidebar::render_file_entries(
+                                    &self.session.workspace.file_tree,
+                                    &theme,
+                                    cx,
+                                )
+                            })
+                    } else {
+                        div()
+                    })
+                    .child(canvas::render_canvas(canvas::CanvasProps {
+                        visible_lines: visible_lines.clone(),
+                        cursor_pos: buf.cursor_position(),
+                        selection: self.session.selection,
+                        scroll_top: self.session.workspace.scroll_top,
+                        vim_mode: self.session.vim.mode,
+                        cursor_visible,
+                        line_count: buf.line_count(),
+                        scroll_left: self.session.workspace.scroll_left,
+                        show_relative: self.session.workspace.show_relative_numbers,
+                        theme: theme.clone(),
+                        search_pattern: self
+                            .session
+                            .vim
+                            .last_search
+                            .as_ref()
+                            .map(|(p, _)| p.clone()),
+                        font: gpui::font("FiraCode Nerd Font"),
+                    }));
+                editor_area
+                    .interactivity()
+                    .on_mouse_down(MouseButton::Left, cx.listener(Self::handle_mouse_down));
+                editor_area
+            })
+            .child(if matches!(self.session.vim.mode, Mode::Command) {
+                overlays::render_command_bar(&self.session.vim, &theme)
+            } else {
+                div()
+            })
+            .child(if matches!(self.session.vim.mode, Mode::Search { .. }) {
+                overlays::render_search_bar(&self.session.vim, &theme)
+            } else {
+                div()
+            })
+            .child(status_bar::render_status_bar(
+                &mode_label,
+                mode_color,
+                &status_text,
+                status_msg,
+                &theme,
+            ))
+            .child(if matches!(self.session.vim.mode, Mode::FilePicker) {
+                overlays::render_file_picker(
+                    window,
+                    &self.session.vim,
+                    &self.session.workspace,
+                    &theme,
+                )
+            } else {
+                div()
+            })
+            .child(if matches!(self.session.vim.mode, Mode::LiveGrep) {
+                overlays_grep::render_grep(
+                    window,
+                    self.session.grep.as_ref().expect("grep open"),
+                    &self.session.workspace,
+                    &theme,
+                    cx,
+                )
+            } else {
+                div()
+            })
+    }
+}

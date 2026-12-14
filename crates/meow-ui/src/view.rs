@@ -1,25 +1,19 @@
-use crate::{
-    canvas, canvas_painting, keymap::to_key_input, overlays, sidebar, status_bar, tab_bar,
-    theme::Theme,
-};
+use crate::{canvas_painting, keymap::to_key_input, tab_bar, theme::Theme};
 use canvas_painting::LINE_NUMBER_WIDTH;
-use gpui::{
-    App, Background, Context, FocusHandle, Focusable, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Render, Styled, Window, div,
-};
+use gpui::{App, Context, FocusHandle, Focusable, MouseButton, Window};
 use meow_core::{Buffer, Mode, Position, Selection};
-use meow_engine::{EditorSession, syntax::Highlighter, workspace::Workspace};
+use meow_engine::{EditorSession, workspace::Workspace};
 use std::path::PathBuf;
 
 pub struct EditorView {
-    session: EditorSession,
-    theme: Theme,
-    focus_handle: FocusHandle,
-    focused: bool,
-    cell_w: f32,
-    cell_h: f32,
-    screen_rows: usize,
-    canvas_origin_x: f32,
+    pub(crate) session: EditorSession,
+    pub(crate) theme: Theme,
+    pub(crate) focus_handle: FocusHandle,
+    pub(crate) focused: bool,
+    pub(crate) cell_w: f32,
+    pub(crate) cell_h: f32,
+    pub(crate) screen_rows: usize,
+    pub(crate) canvas_origin_x: f32,
 }
 
 impl Focusable for EditorView {
@@ -44,7 +38,7 @@ impl EditorView {
         }
     }
 
-    fn get_buffer(&self) -> &Buffer {
+    pub(crate) fn get_buffer(&self) -> &Buffer {
         self.session
             .workspace
             .active_buffer()
@@ -65,7 +59,7 @@ impl EditorView {
         *top = (*top).min(max_top);
     }
 
-    fn handle_key_down(
+    pub(crate) fn handle_key_down(
         &mut self,
         event: &gpui::KeyDownEvent,
         _window: &mut Window,
@@ -87,7 +81,7 @@ impl EditorView {
         cx.notify();
     }
 
-    fn handle_scroll_wheel(
+    pub(crate) fn handle_scroll_wheel(
         &mut self,
         event: &gpui::ScrollWheelEvent,
         _window: &mut Window,
@@ -107,7 +101,7 @@ impl EditorView {
         cx.notify();
     }
 
-    fn handle_mouse_down(
+    pub(crate) fn handle_mouse_down(
         &mut self,
         event: &gpui::MouseDownEvent,
         _window: &mut Window,
@@ -147,152 +141,33 @@ impl EditorView {
         self.session.workspace.open_file(&path);
         cx.notify();
     }
-}
 
-impl Render for EditorView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if !self.focused {
-            window.focus(&self.focus_handle);
-            self.focused = true;
+    /// Open `path` and place the cursor at `(line, col)`.
+    pub(crate) fn open_file_at(
+        &mut self,
+        path: PathBuf,
+        line: usize,
+        col: usize,
+        cx: &mut Context<Self>,
+    ) {
+        self.session.workspace.open_file(&path);
+        if let Some(b) = self.session.workspace.active_buffer_mut() {
+            b.set_cursor_position(Position { line, col });
         }
-        let b = window.bounds();
-        (self.cell_w, self.cell_h) = canvas_painting::measure_cell_metrics(
-            window,
-            b.size.width.to_f64() as f32,
-            b.size.height.to_f64() as f32,
-        );
-        self.screen_rows = ((b.size.height.to_f64()
-            - tab_bar::TAB_BAR_HEIGHT as f64
-            - status_bar::STATUS_BAR_HEIGHT as f64)
-            / self.cell_h as f64)
-            .max(5.0) as usize;
-        self.canvas_origin_x = if self.session.workspace.sidebar_open {
-            sidebar::SIDEBAR_WIDTH
-        } else {
-            0.0
-        };
-        let buf = self.get_buffer();
-        let buf_title = buf.title().to_string();
-        let language_str = match buf.language {
-            meow_core::Language::Rust => "Rust",
-            meow_core::Language::Toml => "TOML",
-            meow_core::Language::TypeScript => "TypeScript",
-            meow_core::Language::JavaScript => "JavaScript",
-            meow_core::Language::Python => "Python",
-            meow_core::Language::Go => "Go",
-            meow_core::Language::Json => "JSON",
-            meow_core::Language::Markdown => "Markdown",
-            meow_core::Language::PlainText => "Text",
+        cx.notify();
+    }
+
+    /// Select explorer item `idx` (clamped).
+    pub(crate) fn explorer_select(&mut self, idx: usize) {
+        if let Some(e) = &mut self.session.explorer {
+            e.selected = idx.min(e.items.len().saturating_sub(1));
         }
-        .to_string();
-        let mode_label = self.session.vim.mode_label().to_string();
-        let mode_color = self.theme.mode_color(self.session.vim.mode);
-        let theme = self.theme.clone();
-        let cursor_visible = matches!(
-            self.session.vim.mode,
-            Mode::Normal | Mode::Insert | Mode::Visual | Mode::VisualLine | Mode::Replace
-        );
-        let status_msg = self
-            .session
-            .workspace
-            .status_message
-            .as_deref()
-            .unwrap_or("");
-        let highlighter = Highlighter::default();
-        let visible_lines: Vec<(usize, String, Vec<meow_core::HighlightSpan>)> = (0..self
-            .screen_rows)
-            .map(|i| self.session.workspace.scroll_top + i)
-            .take_while(|&row| row < buf.line_count())
-            .map(|row| {
-                let line_str = buf.line_str(row).unwrap_or_default();
-                let spans = highlighter.highlight_line(buf.language, &line_str);
-                (row, line_str, spans)
-            })
-            .collect();
-        let tabs = tab_bar::render_tab_bar(
-            &self.session.workspace.buffers,
-            self.session.workspace.active_buffer,
-            &theme,
-            cx,
-        );
-        let dirty_mark = if self.get_buffer().dirty { " [+]" } else { "" };
-        let status_text = format!(
-            "{dirty_mark} {} | Ln {}, Col {} | {}",
-            buf_title,
-            buf.cursor_position().line + 1,
-            buf.cursor_position().col + 1,
-            language_str
-        );
-        div()
-            .flex()
-            .flex_col()
-            .size_full()
-            .bg(Background::from(gpui::rgb(theme.background)))
-            .track_focus(&self.focus_handle)
-            .on_key_down(cx.listener(Self::handle_key_down))
-            .on_scroll_wheel(cx.listener(Self::handle_scroll_wheel))
-            .child(tabs)
-            .child({
-                let mut editor_area = div()
-                    .flex()
-                    .flex_row()
-                    .flex_1()
-                    .min_h_0()
-                    .child(if self.session.workspace.sidebar_open {
-                        sidebar::render_sidebar_container(&theme)
-                            .child(sidebar::render_sidebar_header(&theme))
-                            .children(sidebar::render_file_entries(
-                                &self.session.workspace.file_tree,
-                                &theme,
-                                cx,
-                            ))
-                    } else {
-                        div()
-                    })
-                    .child(canvas::render_canvas(canvas::CanvasProps {
-                        visible_lines: visible_lines.clone(),
-                        cursor_pos: buf.cursor_position(),
-                        selection: self.session.selection,
-                        scroll_top: self.session.workspace.scroll_top,
-                        vim_mode: self.session.vim.mode,
-                        cursor_visible,
-                        line_count: buf.line_count(),
-                        scroll_left: self.session.workspace.scroll_left,
-                        show_relative: self.session.workspace.show_relative_numbers,
-                        theme: theme.clone(),
-                        font: gpui::font("FiraCode Nerd Font"),
-                    }));
-                editor_area
-                    .interactivity()
-                    .on_mouse_down(MouseButton::Left, cx.listener(Self::handle_mouse_down));
-                editor_area
-            })
-            .child(if matches!(self.session.vim.mode, Mode::Command) {
-                overlays::render_command_bar(&self.session.vim, &theme)
-            } else {
-                div()
-            })
-            .child(if matches!(self.session.vim.mode, Mode::Search { .. }) {
-                overlays::render_search_bar(&self.session.vim, &theme)
-            } else {
-                div()
-            })
-            .child(status_bar::render_status_bar(
-                &mode_label,
-                mode_color,
-                &status_text,
-                status_msg,
-                &theme,
-            ))
-            .child(if matches!(self.session.vim.mode, Mode::FilePicker) {
-                overlays::render_file_picker(
-                    window,
-                    &self.session.vim,
-                    &self.session.workspace,
-                    &theme,
-                )
-            } else {
-                div()
-            })
+    }
+
+    /// Toggle the selected explorer directory.
+    pub(crate) fn explorer_toggle_dir(&mut self) {
+        if let Some(e) = &mut self.session.explorer {
+            e.toggle_dir();
+        }
     }
 }

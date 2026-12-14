@@ -1,9 +1,13 @@
 use gpui::px;
-use gpui::{App, Background, BorderStyle, Bounds, Corners, Edges, Hsla, Pixels, Window};
+use gpui::{
+    App, Background, BorderStyle, Bounds, Corners, Edges, Hsla, Pixels, Window, point, size,
+};
 
 use meow_core::{HighlightSpan, Mode, Position};
 use meow_engine::syntax::Highlighter;
+use meow_engine::workspace_search::{find_from, smart_case};
 
+use crate::canvas_text::{make_run, sanitize_for_shape};
 use crate::theme::Theme;
 
 pub const LINE_NUMBER_WIDTH: f32 = 56.0;
@@ -20,69 +24,6 @@ pub fn paint_quad(window: &mut Window, bounds: Bounds<Pixels>, color: u32) {
         border_style: BorderStyle::default(),
     };
     window.paint_quad(quad);
-}
-
-/// Build a styled `TextRun` for a segment of line text.
-pub fn make_run(
-    text: &str,
-    font: &gpui::Font,
-    color: u32,
-    italic: bool,
-    bold: bool,
-) -> gpui::TextRun {
-    let mut f = font.clone();
-    if bold {
-        f = f.bold();
-    }
-    if italic {
-        f = f.italic();
-    }
-    gpui::TextRun {
-        len: text.len(),
-        font: f,
-        color: gpui::rgb(color).into(),
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    }
-}
-
-/// Strip line-ending characters that GPUI's text system rejects, and return a
-/// sanitized string together with runs whose byte lengths sum to its exact
-/// length. Returns `None` when the input is empty after sanitization (caller
-/// should skip `shape_line`).
-pub fn sanitize_for_shape<'a>(
-    text: &'a str,
-    runs: &'a [gpui::TextRun],
-) -> Option<(gpui::SharedString, Vec<gpui::TextRun>)> {
-    let sanitized = text.trim_end_matches(['\r', '\n']);
-    if sanitized.is_empty() {
-        return None;
-    }
-    let mut fixed_runs: Vec<gpui::TextRun> = Vec::with_capacity(runs.len());
-    let mut consumed = 0usize;
-    for run in runs {
-        if consumed >= sanitized.len() {
-            break;
-        }
-        let take = run.len.min(sanitized.len() - consumed);
-        fixed_runs.push(gpui::TextRun {
-            len: take,
-            ..run.clone()
-        });
-        consumed += take;
-    }
-    if consumed < sanitized.len() {
-        fixed_runs.push(gpui::TextRun {
-            len: sanitized.len() - consumed,
-            font: gpui::font("FiraCode Nerd Font"),
-            color: gpui::rgb(0xc0caf5).into(),
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        });
-    }
-    Some((gpui::SharedString::new(sanitized), fixed_runs))
 }
 
 /// Measure the cell width/height for the given font at `FONT_SIZE`.
@@ -199,6 +140,54 @@ pub fn paint_row_owned(
             window,
             cx,
         );
+    }
+}
+
+/// Paint search-match highlights for every visible occurrence of `pattern` on
+/// each visible line. The occurrence under the cursor is painted with the
+/// accent color; all others use `theme.search_match`.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_search_highlights(
+    window: &mut Window,
+    visible_lines: &[(usize, String, Vec<HighlightSpan>)],
+    cursor_pos: Position,
+    search_pattern: &str,
+    code_x: f32,
+    cell_w: f32,
+    cell_h: f32,
+    origin_y: f32,
+    scroll_top: usize,
+    h: f32,
+    theme: &Theme,
+) {
+    const TOP_PAD: f32 = 8.0;
+    let case_sensitive = smart_case(search_pattern);
+    let pat_len = search_pattern.chars().count();
+    for (row, line_text, _) in visible_lines.iter() {
+        let row_y = origin_y + TOP_PAD + (*row as f32 - scroll_top as f32) * cell_h;
+        if row_y < origin_y || row_y >= origin_y + h {
+            continue;
+        }
+        let mut start = 0;
+        while let Some(col) = find_from(line_text, search_pattern, start, case_sensitive) {
+            let end = col + pat_len;
+            let is_current =
+                *row == cursor_pos.line && cursor_pos.col >= col && cursor_pos.col < end;
+            let color = if is_current {
+                0xe0af68
+            } else {
+                theme.search_match
+            };
+            paint_quad(
+                window,
+                Bounds::new(
+                    point(px(code_x + col as f32 * cell_w), px(row_y)),
+                    size(px((end - col) as f32 * cell_w), px(cell_h)),
+                ),
+                color,
+            );
+            start = end;
+        }
     }
 }
 

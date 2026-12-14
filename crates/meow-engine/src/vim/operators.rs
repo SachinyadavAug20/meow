@@ -69,14 +69,10 @@ pub fn normal_operators(
         }
         KeyInput::Char('d') => {
             if engine.operator == Some(Operator::Delete) {
-                // dd - delete the current line (linewise).
+                // dd - delete the current line(s) (linewise).
                 engine.operator = None;
                 engine.count = None;
-                vec![
-                    EditorCommand::MoveCursor(MoveDirection::LineStart, 1),
-                    EditorCommand::DeleteMotion(MoveDirection::LineEnd, 1),
-                    EditorCommand::MoveCursor(MoveDirection::Down, count),
-                ]
+                vec![EditorCommand::DeleteLine { count }]
             } else {
                 engine.operator = Some(Operator::Delete);
                 Vec::new()

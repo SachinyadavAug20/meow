@@ -158,6 +158,19 @@ impl Workspace {
         }
     }
 
+    /// Clamp `buf`'s cursor to a real character (`col < line_len`) when the
+    /// line is non-empty. Used for Normal-mode cursor placement.
+    pub(crate) fn clamp_normal_cursor(buf: &mut Buffer) {
+        let pos = buf.cursor_position();
+        let line_len = buf.line_len(pos.line).unwrap_or(0);
+        if line_len > 0 && pos.col >= line_len {
+            buf.set_cursor_position(Position {
+                line: pos.line,
+                col: line_len - 1,
+            });
+        }
+    }
+
     /// Build the file tree from the root directory.
     pub fn build_file_tree(&mut self) {
         let root = match &self.root_dir {

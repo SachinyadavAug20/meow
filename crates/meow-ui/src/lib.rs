@@ -5,7 +5,11 @@ pub mod canvas;
 #[cfg(feature = "gpui")]
 pub mod canvas_painting;
 #[cfg(feature = "gpui")]
+pub mod canvas_text;
+#[cfg(feature = "gpui")]
 pub mod overlays;
+#[cfg(feature = "gpui")]
+pub mod overlays_grep;
 #[cfg(feature = "gpui")]
 pub mod sidebar;
 #[cfg(feature = "gpui")]
@@ -16,6 +20,8 @@ pub mod tab_bar;
 pub mod theme;
 #[cfg(feature = "gpui")]
 pub mod view;
+#[cfg(feature = "gpui")]
+pub mod view_render;
 
 pub use keymap::to_key_input;
 #[cfg(feature = "gpui")]

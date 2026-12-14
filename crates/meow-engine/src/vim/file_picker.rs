@@ -14,8 +14,8 @@ impl VimEngine {
                 cmds.push(EditorCommand::SetMode(Mode::Normal));
             }
             KeyInput::Char(c) => {
-                // Filter file picker - simplified
-                let _ = c;
+                // Append typed characters to the finder's filter buffer.
+                self.command_buf.push(*c);
             }
             _ => {}
         }

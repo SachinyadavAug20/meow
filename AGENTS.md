@@ -73,3 +73,30 @@ cargo build -p meow-app
 - Every call to `window.text_system().shape_line(...)` must defensively strip
   `\r`/`\n`, ensure `TextRun` byte lengths sum to the sanitized string length,
   and skip `shape_line` on empty strings.
+
+## Self-Test & Repair Loop (mandatory)
+
+Every agent working on this repo must run the full QA loop before considering
+their work complete:
+
+```
+./scripts/qa.sh
+```
+
+The script runs, in order:
+1. `cargo fmt --check`
+2. `cargo clippy --workspace -- -D warnings`
+3. `cargo test --workspace` (unit tests, Vim Tutor E2E, feature E2E, and the
+   2,000-step invariant fuzzer)
+4. `cargo build -p meow-app`
+5. LOC audit: every file under `crates/*/src/` must be <= 300 LOC
+
+If anything fails, the agent must:
+1. Fix the failure (compiler error, clippy warning, test failure, LOC
+   violation, etc.).
+2. Add a regression test for the bug that was found (in
+   `crates/meow-engine/tests/`) so it cannot regress silently.
+3. Re-run `./scripts/qa.sh` until it exits 0 cleanly.
+
+Only after `./scripts/qa.sh` exits 0 may the agent commit. Local commits only:
+no `git push`, `git remote`, or `gh` CLI commands.

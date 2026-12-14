@@ -15,6 +15,9 @@ impl VimEngine {
                 // Swap anchor/head - simplified
             }
             KeyInput::Char('d') | KeyInput::Char('x') => {
+                // Remember whether we were in Visual-line mode so `DeleteSelection`
+                // can delete whole lines linewise after `self.mode` is reset.
+                self.visual_was_linewise = self.mode == Mode::VisualLine;
                 cmds.push(EditorCommand::DeleteSelection);
                 cmds.push(EditorCommand::SetMode(Mode::Normal));
                 self.mode = Mode::Normal;

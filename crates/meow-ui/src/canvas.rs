@@ -1,30 +1,25 @@
-use gpui::{Bounds, Font, IntoElement, Pixels, Styled, Window, px};
-
-use meow_core::{HighlightSpan, Mode, Position, Selection};
-
 use crate::canvas_painting::{
     LINE_NUMBER_WIDTH, measure_cell_metrics, paint_cursor, paint_line_number, paint_quad,
-    paint_row_owned,
+    paint_row_owned, paint_search_highlights,
 };
 use crate::theme::Theme;
+use gpui::{Bounds, Font, IntoElement, Pixels, Styled, Window, px};
+use meow_core::{HighlightSpan, Mode, Position, Selection};
 
 /// Top padding so the first line isn't jammed against the tab bar.
 const TOP_PAD: f32 = 8.0;
 /// Left padding before column 0 so text never touches the gutter edge.
 const LEFT_PAD: f32 = 10.0;
-
 /// `EditorCanvas` paints the text area: gutter, active line, selection,
 /// syntax runs, and cursor.
 #[derive(Clone)]
 pub struct EditorCanvas {
     pub theme: Theme,
 }
-
 impl EditorCanvas {
     pub fn new(theme: Theme) -> Self {
         Self { theme }
     }
-
     /// Paint the text area for one frame.
     #[allow(clippy::too_many_arguments)]
     pub fn paint(
@@ -44,13 +39,13 @@ impl EditorCanvas {
         line_count: usize,
         scroll_left: usize,
         show_relative: bool,
+        search_pattern: Option<&str>,
     ) {
         let origin_x = bounds.origin.x.to_f64() as f32;
         let origin_y = bounds.origin.y.to_f64() as f32;
         let w = bounds.size.width.to_f64() as f32;
         let h = bounds.size.height.to_f64() as f32;
         let theme = &self.theme;
-
         let gutter_x = origin_x;
         let gutter_w = LINE_NUMBER_WIDTH;
         let code_x = origin_x + gutter_w + LEFT_PAD;
@@ -120,6 +115,23 @@ impl EditorCanvas {
                     theme.selection,
                 );
             }
+        }
+
+        // Search match highlights.
+        if let Some(pattern) = search_pattern {
+            paint_search_highlights(
+                window,
+                visible_lines,
+                cursor_pos,
+                pattern,
+                code_x,
+                cell_w,
+                cell_h,
+                origin_y,
+                scroll_top,
+                h,
+                theme,
+            );
         }
 
         // Gutter line numbers.
@@ -201,6 +213,7 @@ pub struct CanvasProps {
     pub scroll_left: usize,
     pub show_relative: bool,
     pub theme: Theme,
+    pub search_pattern: Option<String>,
     pub font: Font,
 }
 
@@ -217,6 +230,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
         scroll_left,
         show_relative,
         theme,
+        search_pattern,
         font,
     } = props;
 
@@ -234,6 +248,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 selection,
                 scroll_top,
                 theme.clone(),
+                search_pattern.clone(),
                 vim_mode,
                 cursor_visible,
                 line_count,
@@ -251,6 +266,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
             selection,
             scroll_top,
             theme,
+            search_pattern,
             vim_mode,
             cursor_visible,
             line_count,
@@ -276,6 +292,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 line_count,
                 scroll_left,
                 show_relative,
+                search_pattern.as_deref(),
             );
         },
     )

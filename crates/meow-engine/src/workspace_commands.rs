@@ -1,5 +1,6 @@
 use crate::vim::VimEngine;
 use crate::workspace_edits::apply_edit;
+use crate::workspace_search::{find_next_match, word_under_cursor};
 use meow_core::{EditorCommand, Mode, Position, Selection};
 
 use super::Workspace;
@@ -110,6 +111,34 @@ impl Workspace {
             }
             EditorCommand::SetRelativeNumbers(enabled) => {
                 self.set_relative_numbers(enabled);
+                None
+            }
+            EditorCommand::FindNext { forward } => {
+                let buf = self.active_buffer_mut()?;
+                let pattern = vim
+                    .last_search
+                    .as_ref()
+                    .map(|(p, _)| p.as_str())
+                    .unwrap_or("");
+                if pattern.is_empty() {
+                    return None;
+                }
+                let pos = buf.cursor_position();
+                let new_pos = find_next_match(buf, pattern, pos, forward)?;
+                buf.set_cursor_position(new_pos);
+                Some(new_pos)
+            }
+            EditorCommand::SearchWord { forward } => {
+                let buf = self.active_buffer_mut()?;
+                let pos = buf.cursor_position();
+                let word = word_under_cursor(buf, pos)?;
+                vim.last_search = Some((word.clone(), forward));
+                let new_pos = find_next_match(buf, &word, pos, forward)?;
+                buf.set_cursor_position(new_pos);
+                Some(new_pos)
+            }
+            EditorCommand::ClearSearch => {
+                vim.last_search = None;
                 None
             }
             EditorCommand::SetMode(mode) => {

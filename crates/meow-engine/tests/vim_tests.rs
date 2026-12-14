@@ -164,13 +164,16 @@ fn visual_mode_d_extends_and_deletes() {
 }
 
 #[test]
-fn leader_space_e_toggles_sidebar() {
+fn leader_space_e_opens_file_explorer() {
     let mut engine = VimEngine::new();
     let cmds = engine.process_key(KeyInput::Space);
     assert_eq!(engine.pending, PendingKey::Leader);
 
     let cmds = engine.process_key(KeyInput::Char('e'));
-    assert!(matches!(&cmds[0], EditorCommand::ToggleSidebar));
+    assert!(matches!(
+        &cmds[0],
+        EditorCommand::SetMode(Mode::FileExplorer)
+    ));
 }
 
 #[test]
