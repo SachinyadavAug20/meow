@@ -1,6 +1,7 @@
 use meow_core::{KeyInput, Position};
 use meow_engine::{EditorSession, explorer::FileExplorer, grep::LiveGrep, workspace::Workspace};
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 /// Type a sequence of keys into the session.
 /// Supports `<Esc>`, `<CR>`, `<C-x>` notation mixed with plain chars.
@@ -758,4 +759,53 @@ fn e2e_switch_buffer_clamped() {
     // Only one buffer, switch to index 5 → clamped to 0.
     session.workspace.switch_buffer(5);
     assert_eq!(session.workspace.active_buffer, 0);
+}
+
+/// Regression test: opening a large file (like Cargo.lock) must not hang.
+/// Opens a 3,000-line synthetic file, runs motions and search, and verifies
+/// each step completes in < 500ms.
+#[test]
+fn e2e_large_file_open_and_navigate() {
+    let (mut session, root) = nested_workspace();
+
+    // Create a synthetic 3,000-line file simulating Cargo.lock size.
+    let big_file = root.join("big.lock");
+    let mut content = String::new();
+    for i in 0..3000 {
+        content.push_str(&format!(
+            "line {i}: some content here with various characters\n"
+        ));
+    }
+    std::fs::write(&big_file, &content).unwrap();
+
+    // Time the file open.
+    let start = Instant::now();
+    session.workspace.open_file_replacing_scratch(&big_file);
+    let open_elapsed = start.elapsed();
+
+    assert!(
+        open_elapsed < Duration::from_millis(500),
+        "opening large file took {:?}",
+        open_elapsed
+    );
+
+    // Verify buffer loaded correctly.
+    let buf = session.workspace.active_buffer().unwrap();
+    assert!(buf.line_count() >= 3000);
+
+    // Run motions and search on the large file, verify speed.
+    let start = Instant::now();
+    // Jump to end of file.
+    type_keys(&mut session, "G");
+    // Search for the last line.
+    type_keys(&mut session, "/line 2999<CR>");
+    let nav_elapsed = start.elapsed();
+
+    assert!(
+        nav_elapsed < Duration::from_millis(500),
+        "navigation on large file took {:?}",
+        nav_elapsed
+    );
+
+    let _ = root;
 }

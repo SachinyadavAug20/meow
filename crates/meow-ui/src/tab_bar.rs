@@ -25,7 +25,8 @@ pub fn render_tab(
         .flex()
         .items_center()
         .gap(px(8.0))
-        .text_sm();
+        .text_sm()
+        .cursor_pointer();
 
     if active {
         tab = tab

@@ -8,7 +8,8 @@ use meow_engine::workspace::Workspace;
 use meow_engine::workspace_search::{find_from, smart_case};
 
 use crate::{
-    activity_rail, breadcrumb, canvas, minimap, sidebar, status_bar, theme::Theme, view::EditorView,
+    activity_rail, breadcrumb, canvas, home_screen, minimap, sidebar, status_bar, theme::Theme,
+    view::EditorView,
 };
 
 /// Which rail destination is active, derived from the vim mode.
@@ -67,7 +68,7 @@ pub fn main_panel(
     mode_color: u32,
     search_pattern: Option<&str>,
     window: &mut Window,
-) -> impl IntoElement {
+) -> Div {
     div()
         .flex_1()
         .flex_col()
@@ -161,4 +162,32 @@ pub fn search_match_info(
     } else {
         None
     }
+}
+
+/// Home Screen panel shown inside the Main Workspace Panel when no buffer is
+/// active. Renders the home screen dashboard plus a slim status bar at the
+/// bottom so the 3-panel shell stays consistent whether or not a buffer is open.
+pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorView>) -> Div {
+    div()
+        .flex_1()
+        .flex_col()
+        .min_w_0()
+        .min_h_0()
+        .bg(Background::from(gpui::rgb(theme.bg_editor)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded(gpui::px(10.0))
+        .overflow_hidden()
+        .child(home_screen::render_home_screen(workspace, theme, cx))
+        .child(status_bar::render_status_bar(
+            "NORMAL",
+            theme.mode_normal,
+            "",
+            status_msg_empty(),
+            theme,
+        ))
+}
+
+fn status_msg_empty() -> &'static str {
+    ""
 }

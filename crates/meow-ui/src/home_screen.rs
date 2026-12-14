@@ -3,67 +3,73 @@ use gpui::{
 };
 use meow_engine::workspace::Workspace;
 
-use crate::home_cat::{HomeCatAnimation, cat_element};
-use crate::home_files::{recent_files_card, recent_files_header};
-use crate::icons::{cat_paw_icon, search_icon};
+use crate::icons::{folder_icon, live_grep_icon, plus_icon, search_icon, tutor_icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
-/// Funny dev-cat taglines shown on the Home Screen.
-const TAGLINES: &[&str] = &[
-    "9 lives, 0 Electron processes.",
-    "Purring at 120 FPS — your RAM can finally nap.",
-    "Knocking bugs off the table since 2026.",
-    "Zero bloat. Maximum meow.",
-    "Written in Rust. Compiled faster than you can say meow.",
-    "The editor that doesn't knock your files off the desk.",
-];
+/// "Recent & Workspace Files" section header.
+pub fn recent_files_header() -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .px(px(8.0))
+        .py(px(6.0))
+        .text_size(px(12.0))
+        .text_color(gpui::rgb(0xc0caf5))
+        .font_weight(FontWeight::BOLD)
+        .child("Recent & Workspace Files")
+}
 
-/// Render the Home Screen dashboard — compact, fits a 700px-tall half-screen
-/// with zero vertical clipping and generous whitespace.
+/// Render the Home Screen dashboard inside the Main Workspace Panel.
+///
+/// Clean, razor-sharp minimal brand mark with a centered layout, crisp
+/// action pills, and a recent files card. No animated cat — just a clean
+/// geometric cat logo emblem.
 pub fn render_home_screen(
     workspace: &Workspace,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
-    home_cat: &mut HomeCatAnimation,
 ) -> Div {
-    let _ = theme;
-    let tagline = TAGLINES[0];
-
-    let (cat_el, _frame) = cat_element(home_cat);
-
     div()
         .flex()
         .flex_col()
         .items_center()
         .size_full()
         .bg(gpui::Background::from(gpui::rgb(theme.bg_editor)))
-        // Generous top/bottom margins so nothing clips in a 700px half-screen.
         .py(px(20.0))
         .child(
+            // Emblem tile: 64×64 dark rounded square with the cat logo.
             div()
+                .w(px(64.0))
+                .h(px(64.0))
+                .rounded(px(16.0))
+                .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_focus))
                 .flex()
-                .flex_col()
                 .items_center()
-                .gap(px(4.0))
-                .child(cat_el)
-                .child(
-                    div()
-                        .text_color(gpui::rgb(0xc0caf5))
-                        .text_size(px(24.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("meow"),
-                )
-                .child(
-                    div()
-                        .text_color(gpui::rgb(0x565f89))
-                        .text_size(px(12.0))
-                        .child(tagline),
-                ),
+                .justify_center()
+                .child(crate::icons::cat_logo(36.0)),
         )
         .child(
             div()
-                .mt(px(24.0))
+                .mt(px(16.0))
+                .text_size(px(22.0))
+                .text_color(gpui::rgb(0xc0caf5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("meow"),
+        )
+        .child(
+            div()
+                .mt(px(6.0))
+                .text_size(px(12.0))
+                .text_color(gpui::rgb(0x565f89))
+                .child("Native Rust + GPUI  •  9 lives, 0 Electron."),
+        )
+        .child(
+            div()
+                .mt(px(32.0))
                 .flex()
                 .flex_col()
                 .items_center()
@@ -72,7 +78,7 @@ pub fn render_home_screen(
         )
         .child(
             div()
-                .mt(px(24.0))
+                .mt(px(32.0))
                 .max_w(px(520.0))
                 .w(px(520.0))
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
@@ -84,15 +90,15 @@ pub fn render_home_screen(
                 .flex()
                 .flex_col()
                 .child(recent_files_header())
-                .child(recent_files_card(workspace, cx)),
+                .child(crate::home_files::recent_files_card(workspace, cx)),
         )
         .child(
             div()
-                .mt(px(24.0))
-                .mb(px(40.0)) // bottom margin so footer never clips
+                .mt(px(32.0))
+                .mb(px(40.0))
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(0x565f89))
-                .child("meow v0.1  •  Native Rust + GPUI  •  q to quit".to_string()),
+                .child("q to quit  •  <Space>ff files  •  <Space>fg grep  •  Ctrl+f tree"),
         )
 }
 
@@ -105,7 +111,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         .child(action_pill(
             cx,
             "e",
-            cat_paw_icon(14.0),
+            plus_icon(14.0),
             "New file",
             "Create a new scratch buffer",
             |this, cx| {
@@ -126,7 +132,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         .child(action_pill(
             cx,
             "g",
-            search_icon(14.0),
+            live_grep_icon(14.0),
             "Live grep",
             "Open the live project grep",
             |this, cx| {
@@ -136,7 +142,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         .child(action_pill(
             cx,
             "t",
-            cat_paw_icon(14.0),
+            folder_icon("files", 14.0),
             "Explorer",
             "Open the file explorer sidebar",
             |this, cx| {
@@ -146,7 +152,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         .child(action_pill(
             cx,
             "T",
-            cat_paw_icon(14.0),
+            tutor_icon(14.0),
             "Tutor",
             "Open the interactive Neovim Tutor",
             |this, cx| {

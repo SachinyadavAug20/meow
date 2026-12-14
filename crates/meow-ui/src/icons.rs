@@ -44,6 +44,7 @@ pub enum IconKind {
     ChevronDown,
     Close,
     Search,
+    FileSearch,
     CatPaw,
     CatLogo,
     BookOpen,
@@ -76,6 +77,7 @@ pub fn icon(icon_kind: IconKind, size: f32, color: u32) -> impl IntoElement {
         IconKind::ChevronDown => "icons/chevron_down.svg",
         IconKind::Close => "icons/close.svg",
         IconKind::Search => "icons/search.svg",
+        IconKind::FileSearch => "icons/file_search.svg",
         IconKind::CatPaw => "icons/cat_paw.svg",
         IconKind::CatLogo => "icons/cat_logo.svg",
         IconKind::BookOpen => "icons/book_open.svg",
@@ -146,6 +148,30 @@ pub fn search_icon(size: f32) -> impl IntoElement {
 }
 pub fn cat_paw_icon(size: f32) -> impl IntoElement {
     icon(IconKind::CatPaw, size, COLOR_CAT)
+}
+
+pub fn book_open_icon(size: f32) -> impl IntoElement {
+    icon(IconKind::BookOpen, size, COLOR_DEFAULT_FILE)
+}
+
+pub fn plus_icon(size: f32) -> impl IntoElement {
+    icon(IconKind::Plus, size, COLOR_DEFAULT_FILE)
+}
+
+pub fn cat_logo(size: f32) -> impl IntoElement {
+    icon(IconKind::CatLogo, size, 0x7aa2f7)
+}
+
+pub fn live_grep_icon(size: f32) -> impl IntoElement {
+    icon(IconKind::Search, size, COLOR_DEFAULT_FILE)
+}
+
+pub fn new_file_icon(size: f32) -> impl IntoElement {
+    icon(IconKind::Plus, size, COLOR_DEFAULT_FILE)
+}
+
+pub fn tutor_icon(size: f32) -> impl IntoElement {
+    icon(IconKind::BookOpen, size, COLOR_DEFAULT_FILE)
 }
 
 #[cfg(test)]

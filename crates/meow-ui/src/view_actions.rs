@@ -80,7 +80,8 @@ impl EditorView {
 
     /// Toggle the explorer sidebar.
     pub(crate) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
-        self.session.workspace.home_screen = false;
+        // Keep the Home Screen visible when toggling from the Home Screen;
+        // the main panel shows the home screen whenever active_buffer() is None.
         self.session.workspace.toggle_sidebar();
         cx.notify();
     }

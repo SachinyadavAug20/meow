@@ -3,7 +3,7 @@ use gpui::{
     px,
 };
 
-use crate::icons::{cat_paw_icon, chevron_right, folder_icon, search_icon};
+use crate::icons::{book_open_icon, chevron_right, folder_icon, search_icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -78,7 +78,7 @@ pub fn render_activity_rail(
                     cx,
                     theme,
                     RailDest::Tutor,
-                    cat_paw_icon(RAIL_ICON_SIZE),
+                    book_open_icon(RAIL_ICON_SIZE),
                     active == Some(RailDest::Tutor),
                     "Tutor",
                     ":Tutor",
@@ -104,7 +104,7 @@ fn render_rail_logo(theme: &Theme, cx: &mut Context<EditorView>) -> Div {
                 cx.notify();
             }),
         )
-        .child(cat_paw_icon(20.0))
+        .child(crate::icons::cat_logo(20.0))
 }
 
 /// Flex spacer that pushes bottom content down.
@@ -160,7 +160,7 @@ fn rail_button(
                         cx: &mut gpui::Context<EditorView>| {
         match dest {
             RailDest::Explorer => {
-                this.session.workspace.home_screen = false;
+                // Open the sidebar next to the Home Screen — do not hide it.
                 this.session.workspace.toggle_sidebar();
             }
             RailDest::LiveGrep => {
@@ -174,6 +174,7 @@ fn rail_button(
             RailDest::Tutor => {
                 this.session.workspace.home_screen = false;
                 this.session.vim.mode = meow_core::Mode::Normal;
+                this.open_tutor_buffer(cx);
             }
         }
         cx.notify();

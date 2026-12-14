@@ -106,6 +106,10 @@ impl AssetSource for MeowAssets {
                 "0 0 24 24",
                 "<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>"
             )),
+            "icons/file_search.svg" => Some(svg!(
+                "0 0 24 24",
+                "<rect x=\"3\" y=\"3\" width=\"14\" height=\"14\" rx=\"2\" ry=\"2\"/><circle cx=\"11\" cy=\"11\" r=\"4\"/><path d=\"m18 18-3-3\"/>"
+            )),
             // ---------- Home / rail icons ----------
             "icons/cat_paw.svg" => Some(svg_fill!(
                 "0 0 24 24",

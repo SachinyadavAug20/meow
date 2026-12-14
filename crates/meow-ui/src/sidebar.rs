@@ -90,7 +90,8 @@ fn row_base(
         .cursor_pointer()
         .rounded(gpui::px(6.0))
         .text_sm()
-        .text_color(gpui::rgb(color));
+        .text_color(gpui::rgb(color))
+        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_elevated))));
 
     // Indent guide lines: vertical 1px lines for each ancestor depth.
     for _ in 0..depth {

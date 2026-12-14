@@ -1,3 +1,4 @@
+use crate::tutor;
 use crate::view::EditorView;
 use crate::view::collect_files;
 use gpui::{ClipboardItem, Context, KeyDownEvent, Keystroke, MouseButton, Window};
@@ -75,12 +76,13 @@ impl EditorView {
         }
     }
 
-    /// Open a tutor buffer (placeholder — full tutor content implemented in Phase 4).
+    /// Open a tutor buffer with Lessons 1–7 text in the Editor immediately.
     pub(crate) fn open_tutor_buffer(&mut self, _cx: &mut Context<Self>) {
-        self.session
-            .workspace
-            .buffers
-            .push(meow_core::Buffer::empty());
+        self.session.workspace.home_screen = false;
+        let mut buf = meow_core::Buffer::empty();
+        buf.insert_str(meow_core::Position::origin(), &tutor::tutor_text());
+        buf.dirty = false;
+        self.session.workspace.buffers.push(buf);
         self.session.workspace.active_buffer = self.session.workspace.buffers.len() - 1;
         self.session.vim.mode = Mode::Normal;
     }

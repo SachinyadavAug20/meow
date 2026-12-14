@@ -3,10 +3,6 @@ pub mod activity_rail;
 #[cfg(feature = "gpui")]
 pub mod canvas_editor;
 #[cfg(feature = "gpui")]
-pub mod home_cat;
-#[cfg(feature = "gpui")]
-pub mod home_cat_paint;
-#[cfg(feature = "gpui")]
 pub mod home_files;
 #[cfg(feature = "gpui")]
 pub mod home_screen;
@@ -17,6 +13,8 @@ pub mod icons;
 pub mod keymap;
 #[cfg(feature = "gpui")]
 pub mod minimap;
+#[cfg(feature = "gpui")]
+pub mod tutor;
 #[cfg(feature = "gpui")]
 pub mod view_layout;
 
