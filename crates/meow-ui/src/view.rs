@@ -1,9 +1,54 @@
 use crate::{canvas_painting, keymap::to_key_input, tab_bar, theme::Theme};
 use canvas_painting::LINE_NUMBER_WIDTH;
 use gpui::{App, Context, FocusHandle, Focusable, MouseButton, Window};
-use meow_core::{Buffer, Mode, Position, Selection};
+use meow_core::{Buffer, BufferId, Mode, Position, Selection};
 use meow_engine::{EditorSession, workspace::Workspace};
 use std::path::PathBuf;
+
+/// Cache of syntax-highlighted lines for the active buffer.
+///
+/// Keyed by (buffer_id, revision) so unchanged lines are never re-tokenized
+/// during cursor moves, scrolling, or window repaints.
+pub(crate) struct SyntaxCache {
+    buffer_id: BufferId,
+    revision: usize,
+    /// Per-line (text, spans) for every line in the buffer.
+    lines: Vec<(String, Vec<meow_core::HighlightSpan>)>,
+}
+
+impl SyntaxCache {
+    fn new() -> Self {
+        Self {
+            buffer_id: BufferId(0),
+            revision: 0,
+            lines: Vec::new(),
+        }
+    }
+
+    /// Returns the cached highlighted lines, rebuilding if the buffer changed.
+    /// `line_texts` must contain the text of every line (index = line number).
+    pub(crate) fn get_or_rebuild(
+        &mut self,
+        buffer_id: BufferId,
+        revision: usize,
+        language: meow_core::Language,
+        line_texts: &[String],
+        highlighter: &meow_engine::syntax::Highlighter,
+    ) -> &[(String, Vec<meow_core::HighlightSpan>)] {
+        if self.buffer_id != buffer_id || self.revision != revision {
+            self.buffer_id = buffer_id;
+            self.revision = revision;
+            self.lines = line_texts
+                .iter()
+                .map(|line_str| {
+                    let spans = highlighter.highlight_line(language, line_str);
+                    (line_str.clone(), spans)
+                })
+                .collect();
+        }
+        &self.lines
+    }
+}
 
 pub struct EditorView {
     pub(crate) session: EditorSession,
@@ -14,6 +59,8 @@ pub struct EditorView {
     pub(crate) cell_h: f32,
     pub(crate) screen_rows: usize,
     pub(crate) canvas_origin_x: f32,
+    /// Syntax highlight cache to avoid re-tokenizing unchanged lines.
+    pub(crate) syntax_cache: SyntaxCache,
 }
 
 impl Focusable for EditorView {
@@ -35,6 +82,7 @@ impl EditorView {
             cell_h: 16.0,
             screen_rows: 30,
             canvas_origin_x: 0.0,
+            syntax_cache: SyntaxCache::new(),
         }
     }
 

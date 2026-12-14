@@ -1,5 +1,6 @@
 pub mod buffer;
 pub mod buffer_cursor;
+pub mod buffer_edit;
 pub mod buffer_io;
 pub mod buffer_session;
 pub mod buffer_word;

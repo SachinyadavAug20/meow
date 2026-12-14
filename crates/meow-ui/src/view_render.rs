@@ -31,20 +31,45 @@ impl Render for EditorView {
         } else {
             0.0
         };
-        let buf = self.get_buffer();
-        let buf_title = buf.title().to_string();
-        let language_str = match buf.language {
-            meow_core::Language::Rust => "Rust",
-            meow_core::Language::Toml => "TOML",
-            meow_core::Language::TypeScript => "TypeScript",
-            meow_core::Language::JavaScript => "JavaScript",
-            meow_core::Language::Python => "Python",
-            meow_core::Language::Go => "Go",
-            meow_core::Language::Json => "JSON",
-            meow_core::Language::Markdown => "Markdown",
-            meow_core::Language::PlainText => "Text",
-        }
-        .to_string();
+        // Copy all buffer data needed for this frame before borrowing the
+        // syntax cache mutably. This ends the immutable borrow of self.
+        let (
+            buf_title,
+            language_str,
+            cursor_pos,
+            dirty,
+            buffer_id,
+            revision,
+            language,
+            line_count,
+            line_texts,
+        ) = {
+            let b = self.get_buffer();
+            (
+                b.title().to_string(),
+                match b.language {
+                    meow_core::Language::Rust => "Rust",
+                    meow_core::Language::Toml => "TOML",
+                    meow_core::Language::TypeScript => "TypeScript",
+                    meow_core::Language::JavaScript => "JavaScript",
+                    meow_core::Language::Python => "Python",
+                    meow_core::Language::Go => "Go",
+                    meow_core::Language::Json => "JSON",
+                    meow_core::Language::Markdown => "Markdown",
+                    meow_core::Language::PlainText => "Text",
+                }
+                .to_string(),
+                b.cursor_position(),
+                b.dirty,
+                b.id,
+                b.revision,
+                b.language,
+                b.line_count(),
+                (0..b.line_count())
+                    .map(|i| b.line_str(i).unwrap_or_default())
+                    .collect::<Vec<_>>(),
+            )
+        };
         let mode_label = self.session.vim.mode_label().to_string();
         let mode_color = self.theme.mode_color(self.session.vim.mode);
         let theme = self.theme.clone();
@@ -59,14 +84,20 @@ impl Render for EditorView {
             .as_deref()
             .unwrap_or("");
         let highlighter = Highlighter::default();
+        let all_lines = self.syntax_cache.get_or_rebuild(
+            buffer_id,
+            revision,
+            language,
+            &line_texts,
+            &highlighter,
+        );
         let visible_lines: Vec<(usize, String, Vec<meow_core::HighlightSpan>)> = (0..self
             .screen_rows)
             .map(|i| self.session.workspace.scroll_top + i)
-            .take_while(|&row| row < buf.line_count())
+            .take_while(|&row| row < line_count)
             .map(|row| {
-                let line_str = buf.line_str(row).unwrap_or_default();
-                let spans = highlighter.highlight_line(buf.language, &line_str);
-                (row, line_str, spans)
+                let (text, spans) = &all_lines[row];
+                (row, text.clone(), spans.clone())
             })
             .collect();
         let tabs = tab_bar::render_tab_bar(
@@ -75,12 +106,12 @@ impl Render for EditorView {
             &theme,
             cx,
         );
-        let dirty_mark = if self.get_buffer().dirty { " [+]" } else { "" };
+        let dirty_mark = if dirty { " [+]" } else { "" };
         let status_text = format!(
             "{dirty_mark} {} | Ln {}, Col {} | {}",
             buf_title,
-            buf.cursor_position().line + 1,
-            buf.cursor_position().col + 1,
+            cursor_pos.line + 1,
+            cursor_pos.col + 1,
             language_str
         );
         // Search match count `[current/total]` (1-based; `[0/0]` when no matches).
@@ -103,13 +134,12 @@ impl Render for EditorView {
         let search_info = search_pattern.map(|pattern| {
             let case_sensitive = smart_case(pattern);
             let pat_len = pattern.chars().count();
-            let cursor = buf.cursor_position();
+            let cursor = cursor_pos;
             let mut total = 0usize;
             let mut current_idx = 0usize;
-            for line in 0..buf.line_count() {
-                let line_str = buf.line_str(line).unwrap_or_default();
+            for (line, line_str) in line_texts.iter().enumerate().take(line_count) {
                 let mut start = 0;
-                while let Some(col) = find_from(&line_str, pattern, start, case_sensitive) {
+                while let Some(col) = find_from(line_str, pattern, start, case_sensitive) {
                     total += 1;
                     let end = col + pat_len;
                     if current_idx == 0
@@ -159,12 +189,12 @@ impl Render for EditorView {
                     })
                     .child(canvas::render_canvas(canvas::CanvasProps {
                         visible_lines: visible_lines.clone(),
-                        cursor_pos: buf.cursor_position(),
+                        cursor_pos,
                         selection: self.session.selection,
                         scroll_top: self.session.workspace.scroll_top,
                         vim_mode: self.session.vim.mode,
                         cursor_visible,
-                        line_count: buf.line_count(),
+                        line_count,
                         scroll_left: self.session.workspace.scroll_left,
                         show_relative: self.session.workspace.show_relative_numbers,
                         theme: theme.clone(),
