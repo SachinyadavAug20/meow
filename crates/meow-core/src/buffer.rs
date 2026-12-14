@@ -1,5 +1,6 @@
 use crate::{BufferId, MoveDirection, Position, language::Language, undo::UndoStack};
 use ropey::Rope;
+use std::io::BufReader;
 use std::path::PathBuf;
 
 /// A text buffer backed by `ropey::Rope`, with undo/redo history.
@@ -56,7 +57,7 @@ impl Buffer {
 
     /// Create a buffer from a file path, reading its contents.
     pub fn from_file(path: &std::path::Path) -> Result<Self, std::io::Error> {
-        let rope = Rope::from_reader(std::fs::File::open(path)?)
+        let rope = Rope::from_reader(BufReader::new(std::fs::File::open(path)?))
             .map_err(|e| std::io::Error::other(format!("rope error: {e}")))?;
         let language = Language::from_path(path);
         Ok(Self {

@@ -15,12 +15,12 @@ pub fn render_status_bar(
 ) -> impl IntoElement {
     div()
         .h(px(STATUS_BAR_HEIGHT))
-        .bg(Background::from(gpui::rgb(theme.status_bg)))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_t_1()
-        .border_color(gpui::rgb(theme.border))
+        .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .items_center()
-        .px(px(10.0))
+        .px(px(12.0))
         .text_sm()
         .child(
             // Mode pill: solid colored background with dark bold text.
@@ -28,7 +28,7 @@ pub fn render_status_bar(
                 .px(px(7.0))
                 .py(px(1.5))
                 .bg(Background::from(gpui::rgb(mode_color)))
-                .text_color(gpui::rgb(theme.background))
+                .text_color(gpui::rgb(theme.bg_editor))
                 .font_weight(FontWeight::BOLD)
                 .rounded(gpui::px(5.0))
                 .child(mode_label.to_string()),

@@ -1,15 +1,14 @@
 use gpui::{
-    Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
-    Styled, Window, div,
+    Background, Context, InteractiveElement, IntoElement, ParentElement, Render, ShapedLine,
+    Styled, Window, div, px,
 };
-use meow_core::Mode;
+use meow_core::{Mode, TokenKind, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
-use meow_engine::workspace_search::{find_from, smart_case};
 
 use crate::{
-    breadcrumb, canvas, canvas_painting, overlays, overlays_grep, sidebar, status_bar, tab_bar,
+    activity_rail, canvas_painting, canvas_text, home_screen, overlays, overlays_grep, sidebar,
+    status_bar, tab_bar, view::EditorView, view_layout,
 };
-use crate::{home_screen, view::EditorView};
 
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -44,11 +43,14 @@ impl Render for EditorView {
             - status_bar::STATUS_BAR_HEIGHT as f64)
             / self.cell_h as f64)
             .max(5.0) as usize;
-        self.canvas_origin_x = if self.session.workspace.sidebar_open {
-            sidebar::SIDEBAR_WIDTH
-        } else {
-            0.0
-        };
+        // Canvas x-origin within the outer frame: root padding(6) + rail(44)
+        // + gap(6) + [explorer(244) + gap(6) when sidebar open].
+        self.canvas_origin_x = 56.0
+            + if self.session.workspace.sidebar_open {
+                sidebar::SIDEBAR_WIDTH + 6.0
+            } else {
+                0.0
+            };
         // Copy all buffer data needed for this frame before borrowing the
         // syntax cache mutably. This ends the immutable borrow of self.
         let (
@@ -118,6 +120,57 @@ impl Render for EditorView {
                 (row, text.clone(), spans.clone())
             })
             .collect();
+        // Shape visible lines using the cache so unchanged lines are never
+        // re-shaped on cursor moves, typing, or vertical scrolling.
+        self.shaped_line_cache
+            .set_revision(revision, self.session.workspace.scroll_left);
+        let font = gpui::font("FiraCode Nerd Font");
+        let font_size = gpui::px(canvas_painting::FONT_SIZE);
+        let mut shaped_lines: Vec<ShapedLine> = Vec::with_capacity(visible_lines.len());
+        for (row, line_text, spans) in &visible_lines {
+            let mut runs: Vec<gpui::TextRun> = Vec::new();
+            let mut last_end = 0;
+            for span in spans {
+                let start = clamp_char_boundary(line_text, span.start_byte);
+                let end = clamp_char_boundary(line_text, span.end_byte);
+                if start > last_end {
+                    runs.push(canvas_text::make_run(
+                        &line_text[last_end..start],
+                        &font,
+                        theme.foreground,
+                        false,
+                        false,
+                    ));
+                }
+                if end > start {
+                    runs.push(canvas_text::make_run(
+                        &line_text[start..end],
+                        &font,
+                        Highlighter::color_for(span.kind),
+                        span.kind == TokenKind::Comment,
+                        false,
+                    ));
+                }
+                last_end = end;
+            }
+            if last_end < line_text.len() {
+                runs.push(canvas_text::make_run(
+                    &line_text[last_end..],
+                    &font,
+                    theme.foreground,
+                    false,
+                    false,
+                ));
+            }
+            let row_text: String = line_text
+                .chars()
+                .skip(self.session.workspace.scroll_left)
+                .collect();
+            shaped_lines.push(
+                self.shaped_line_cache
+                    .get_or_shape(window, *row, &row_text, &runs, &font, font_size),
+            );
+        }
         let tabs = tab_bar::render_tab_bar(
             &self.session.workspace.buffers,
             self.session.workspace.active_buffer,
@@ -133,7 +186,6 @@ impl Render for EditorView {
             language_str
         );
         // Search match count `[current/total]` (1-based; `[0/0]` when no matches).
-        // Use the live `search_buf` while in Search mode, `last_search` otherwise.
         let search_pattern = match self.session.vim.mode {
             meow_core::Mode::Search { .. } => {
                 if self.session.vim.search_buf.is_empty() {
@@ -149,99 +201,60 @@ impl Render for EditorView {
                 .as_ref()
                 .map(|(p, _)| p.as_str()),
         };
-        let search_info = search_pattern.map(|pattern| {
-            let case_sensitive = smart_case(pattern);
-            let pat_len = pattern.chars().count();
-            let cursor = cursor_pos;
-            let mut total = 0usize;
-            let mut current_idx = 0usize;
-            for (line, line_str) in line_texts.iter().enumerate().take(line_count) {
-                let mut start = 0;
-                while let Some(col) = find_from(line_str, pattern, start, case_sensitive) {
-                    total += 1;
-                    let end = col + pat_len;
-                    if current_idx == 0
-                        && line == cursor.line
-                        && cursor.col >= col
-                        && cursor.col < end
-                    {
-                        current_idx = total;
-                    }
-                    start = end;
-                }
-            }
-            // If there are matches but the cursor isn't on one (shouldn't happen
-            // with live preview), default to the first match.
-            if total > 0 && current_idx == 0 {
-                current_idx = 1;
-            }
-            format!(" [{current_idx}/{total}]")
-        });
+        let search_pattern_str = search_pattern.unwrap_or("");
+        let search_info =
+            view_layout::search_match_info(&line_texts, line_count, search_pattern_str, cursor_pos);
         let status_text = format!("{status_text}{}", search_info.unwrap_or_default());
+
+        // Outer frame: deepest canvas behind floating panels.
         div()
-            .flex()
-            .flex_col()
-            .size_full()
-            .bg(Background::from(gpui::rgb(theme.background)))
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::handle_key_down))
             .on_scroll_wheel(cx.listener(Self::handle_scroll_wheel))
-            .child(tabs)
-            .child(breadcrumb::render_breadcrumb(
+            .size_full()
+            .bg(Background::from(gpui::rgb(theme.bg_canvas_frame)))
+            .p(px(6.0))
+            .gap(px(6.0))
+            .flex()
+            .flex_row()
+            .min_h_0()
+            .child(activity_rail::render_activity_rail(
+                view_layout::rail_active(&self.session.vim.mode),
+                &theme,
+                cx,
+            ))
+            .child(if self.session.workspace.sidebar_open {
+                view_layout::explorer_panel(
+                    &self.session.workspace,
+                    self.session.explorer.as_ref(),
+                    self.session.vim.mode,
+                    &theme,
+                    cx,
+                )
+            } else {
+                div()
+            })
+            .child(view_layout::main_panel(
                 &self.session.workspace,
                 &theme,
+                cx,
+                tabs,
+                visible_lines,
+                cursor_pos,
+                self.session.selection,
+                self.session.vim.mode,
+                cursor_visible,
+                line_count,
+                self.cell_h,
+                self.screen_rows,
+                shaped_lines,
+                &status_text,
+                status_msg,
+                &mode_label,
+                mode_color,
+                search_pattern,
+                window,
             ))
-            .child({
-                let mut editor_area = div()
-                    .flex()
-                    .flex_row()
-                    .flex_1()
-                    .min_h_0()
-                    .child(if self.session.workspace.sidebar_open {
-                        let mode = self.session.vim.mode;
-                        sidebar::render_sidebar(
-                            &self.session.workspace,
-                            self.session.explorer.as_ref(),
-                            mode,
-                            &theme,
-                            cx,
-                        )
-                    } else {
-                        div()
-                    })
-                    .child(canvas::render_canvas(canvas::CanvasProps {
-                        visible_lines: visible_lines.clone(),
-                        cursor_pos,
-                        selection: self.session.selection,
-                        scroll_top: self.session.workspace.scroll_top,
-                        vim_mode: self.session.vim.mode,
-                        cursor_visible,
-                        line_count,
-                        scroll_left: self.session.workspace.scroll_left,
-                        show_relative: self.session.workspace.show_relative_numbers,
-                        theme: theme.clone(),
-                        search_pattern: match self.session.vim.mode {
-                            meow_core::Mode::Search { .. } => {
-                                if self.session.vim.search_buf.is_empty() {
-                                    None
-                                } else {
-                                    Some(self.session.vim.search_buf.clone())
-                                }
-                            }
-                            _ => self
-                                .session
-                                .vim
-                                .last_search
-                                .as_ref()
-                                .map(|(p, _)| p.clone()),
-                        },
-                        font: gpui::font("FiraCode Nerd Font"),
-                    }));
-                editor_area
-                    .interactivity()
-                    .on_mouse_down(MouseButton::Left, cx.listener(Self::handle_mouse_down));
-                editor_area
-            })
             .child(if matches!(self.session.vim.mode, Mode::Command) {
                 overlays::render_command_bar(&self.session.vim, &theme)
             } else {
@@ -252,13 +265,6 @@ impl Render for EditorView {
             } else {
                 div()
             })
-            .child(status_bar::render_status_bar(
-                &mode_label,
-                mode_color,
-                &status_text,
-                status_msg,
-                &theme,
-            ))
             .child(if matches!(self.session.vim.mode, Mode::FilePicker) {
                 overlays::render_file_picker(
                     window,

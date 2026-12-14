@@ -8,7 +8,7 @@ use crate::view::EditorView;
 
 use meow_core::{Buffer, KeyInput, Mode};
 
-pub const TAB_BAR_HEIGHT: f32 = 34.0;
+pub const TAB_BAR_HEIGHT: f32 = 36.0;
 pub const TAB_CLOSE_SIZE: f32 = 18.0;
 
 /// Style a single buffer tab (no click handling).
@@ -20,19 +20,19 @@ pub fn render_tab(
     theme: &Theme,
 ) -> Div {
     let mut tab = div()
-        .px(px(8.0))
+        .px(px(12.0))
         .h(px(TAB_BAR_HEIGHT))
         .flex()
         .items_center()
-        .gap(px(4.0))
+        .gap(px(8.0))
         .text_sm();
 
     if active {
         tab = tab
-            .bg(Background::from(gpui::rgb(theme.tab_active)))
+            .bg(Background::from(gpui::rgb(theme.bg_editor)))
             .text_color(gpui::rgb(theme.tab_active_text))
-            .border_b_2()
-            .border_color(gpui::rgb(theme.cursor));
+            .border_t_2()
+            .border_color(gpui::rgb(theme.accent));
     } else {
         tab = tab.text_color(gpui::rgb(theme.tab_inactive_text));
     }
@@ -62,12 +62,13 @@ pub fn render_tab(
 pub fn render_tab_bar_container(theme: &Theme) -> Div {
     div()
         .h(px(TAB_BAR_HEIGHT))
-        .bg(Background::from(gpui::rgb(theme.sidebar_bg)))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_b_1()
-        .border_color(gpui::rgb(theme.border))
+        .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .items_center()
-        .pl(px(10.0))
+        .pl(px(12.0))
+        .pr(px(6.0))
 }
 
 /// Build the full tab bar with clickable buffer tabs.
@@ -117,10 +118,14 @@ pub fn render_tab_bar(
             .items_center()
             .justify_center()
             .cursor_pointer()
-            .hover(|s| s.bg(Background::from(gpui::rgb(0x24283b))))
+            .rounded(gpui::px(4.0))
             .child("×")
             .text_size(px(12.0))
-            .text_color(gpui::rgb(0x565f89));
+            .text_color(gpui::rgb(theme.tab_inactive_text))
+            .hover(|s| {
+                s.bg(Background::from(gpui::rgb(theme.bg_elevated)))
+                    .text_color(gpui::rgb(theme.accent))
+            });
         close_btn
             .interactivity()
             .on_click(cx.listener(move |this, _, _, cx| {

@@ -1,12 +1,13 @@
 use gpui::{Background, Bounds, Corners, Edges, Hsla, Pixels, Window, point, px, size};
 
-/// Tokyo Night palette used by the animated cat.
-const CAT_BODY: u32 = 0x1f2335;
-const CAT_INNER_EAR: u32 = 0xbb9af7;
+/// Tokyo Night palette used by the animated cat emblem.
+const CAT_BODY: u32 = 0x161824;
 const CAT_EYE: u32 = 0x7aa2f7;
 const CAT_EYE_GLOW: u32 = 0x7dcfff;
 const CAT_NOSE: u32 = 0xf7768e;
-const CAT_GLOW: u32 = 0x7aa2f7;
+
+/// Soft glow tint applied behind the cat head (10% alpha).
+const CAT_GLOW_SOFT: u32 = 0x7aa2f7;
 
 /// Paint a filled quad.
 pub fn paint_quad(window: &mut Window, bounds: Bounds<Pixels>, color: u32) {
@@ -21,84 +22,60 @@ pub fn paint_quad(window: &mut Window, bounds: Bounds<Pixels>, color: u32) {
     window.paint_quad(quad);
 }
 
-/// Paint the geometric cat onto the GPU canvas.
-pub fn paint_cat(window: &mut Window, blink: f32, tail: f32, breath: f32) {
-    let cx0 = 70.0;
-    let cy0 = 70.0;
-    let scale = 1.0 + breath * 0.02;
+/// Paint a geometric cat emblem anchored strictly to `bounds.origin`.
+///
+/// All coordinates are relative to `bounds.origin`, so the emblem renders
+/// wherever its canvas is placed instead of hard-coded at `(0, 0)`. The
+/// canvas is sized 88×72 and the emblem sits centered inside it.
+pub fn paint_cat(
+    window: &mut Window,
+    bounds: &Bounds<Pixels>,
+    blink: f32,
+    _tail: f32,
+    _breath: f32,
+) {
+    let ox = bounds.origin.x.to_f64() as f32;
+    let oy = bounds.origin.y.to_f64() as f32;
 
-    // ---- Background glow quad (pulses with breath) ----
-    let glow_size = 150.0 + breath * 20.0;
+    // Emblem canvas is 88×72; center the cat roughly in its middle.
+    // Cat occupies ~56 wide × 44 tall, centered at (44, 36).
+    let cx0 = ox + 44.0;
+    let cy0 = oy + 36.0;
+
+    // ---- Soft radial glow pill behind the head (transparent canvas blend) ----
+    let glow_w = 70.0;
+    let glow_h = 42.0;
     paint_quad(
         window,
         Bounds::new(
-            point(px(cx0 - glow_size / 2.0), px(cy0 - glow_size / 2.0)),
-            size(px(glow_size), px(glow_size)),
+            point(px(cx0 - glow_w / 2.0), px(cy0 - 16.0 - glow_h / 2.0)),
+            size(px(glow_w), px(glow_h)),
         ),
-        CAT_GLOW,
-    );
-
-    // ---- Tail (curved, swaying) ----
-    let tail_len = 55.0;
-    let tail_w = 7.0;
-    let segments = 6;
-    for i in 0..segments {
-        let t = (i as f32) / (segments as f32);
-        let _sway = tail * (1.0 - t) * 0.6;
-        let tx = cx0 + 45.0 * t;
-        let ty = cy0 + 25.0 - t * tail_len * 0.5;
-        let quad_w = tail_w * (1.0 - t * 0.5) * scale;
-        let quad_h = 9.0 * scale;
-        let q = gpui::PaintQuad {
-            bounds: Bounds::new(
-                point(px(tx - quad_w / 2.0), px(ty - quad_h / 2.0)),
-                size(px(quad_w), px(quad_h)),
-            ),
-            corner_radii: Corners::all(px(3.0)),
-            background: Background::from(gpui::rgb(CAT_BODY)),
-            border_widths: Edges::default(),
-            border_color: Hsla::default(),
-            border_style: gpui::BorderStyle::default(),
-        };
-        window.paint_quad(q);
-        let _ = _sway;
-    }
-
-    // ---- Body (sitting oval-ish, two quads) ----
-    paint_quad(
-        window,
-        Bounds::new(
-            point(px(cx0 - 30.0 * scale), px(cy0 + 5.0)),
-            size(px(60.0 * scale), px(40.0 * scale)),
-        ),
-        CAT_BODY,
-    );
-    paint_quad(
-        window,
-        Bounds::new(
-            point(px(cx0 - 26.0 * scale), px(cy0 + 12.0)),
-            size(px(52.0 * scale), px(28.0 * scale)),
-        ),
-        CAT_BODY,
+        CAT_GLOW_SOFT,
     );
 
     // ---- Head ----
+    let head_w = 30.0;
+    let head_h = 26.0;
     paint_quad(
         window,
         Bounds::new(
-            point(px(cx0 - 22.0 * scale), px(cy0 - 30.0 * scale)),
-            size(px(44.0 * scale), px(34.0 * scale)),
+            point(px(cx0 - head_w / 2.0), px(cy0 - 8.0 - head_h / 2.0)),
+            size(px(head_w), px(head_h)),
         ),
         CAT_BODY,
     );
 
-    // ---- Ears (pointed, approximated by quads) ----
-    let ear_h = 16.0 * scale;
-    let ear_w = 12.0 * scale;
+    // ---- Ears (pointed, approximated by two side quads) ----
+    let ear_w = 10.0;
+    let ear_h = 14.0;
     paint_quad(
         window,
         Bounds::new(
-            point(px(cx0 - 18.0 * scale), px(cy0 - 34.0 * scale)),
+            point(
+                px(cx0 - head_w / 2.0 - 4.0),
+                px(cy0 - 8.0 - head_h / 2.0 - 6.0),
+            ),
             size(px(ear_w), px(ear_h)),
         ),
         CAT_BODY,
@@ -106,115 +83,73 @@ pub fn paint_cat(window: &mut Window, blink: f32, tail: f32, breath: f32) {
     paint_quad(
         window,
         Bounds::new(
-            point(px(cx0 + 6.0 * scale), px(cy0 - 34.0 * scale)),
+            point(
+                px(cx0 + head_w / 2.0 - 6.0),
+                px(cy0 - 8.0 - head_h / 2.0 - 6.0),
+            ),
             size(px(ear_w), px(ear_h)),
         ),
         CAT_BODY,
     );
-    paint_quad(
-        window,
-        Bounds::new(
-            point(px(cx0 - 14.0 * scale), px(cy0 - 31.0 * scale)),
-            size(px(ear_w * 0.5), px(ear_h * 0.6)),
-        ),
-        CAT_INNER_EAR,
-    );
-    paint_quad(
-        window,
-        Bounds::new(
-            point(px(cx0 + 10.0 * scale), px(cy0 - 31.0 * scale)),
-            size(px(ear_w * 0.5), px(ear_h * 0.6)),
-        ),
-        CAT_INNER_EAR,
-    );
 
-    // ---- Eyes (glowing, blink closes them) ----
-    let eye_open = 1.0 - blink;
-    let eye_h = (4.0 * eye_open).max(0.5) * scale;
-    let eye_w = 7.0 * scale;
-    paint_quad(
-        window,
-        Bounds::new(
-            point(px(cx0 - 13.0 * scale), px(cy0 - 15.0 * scale)),
-            size(px(eye_w + 2.0), px(eye_h + 2.0)),
-        ),
-        CAT_EYE_GLOW,
-    );
-    paint_quad(
-        window,
-        Bounds::new(
-            point(px(cx0 + 6.0 * scale), px(cy0 - 15.0 * scale)),
-            size(px(eye_w + 2.0), px(eye_h + 2.0)),
-        ),
-        CAT_EYE_GLOW,
-    );
-    if eye_open > 0.1 {
+    // ---- Eyes (blinking) ----
+    let eye_open = (1.0 - blink).clamp(0.0, 1.0);
+    let eye_h = (4.0 * eye_open).max(0.5);
+    let eye_w = 6.0;
+    // Glow behind each eye.
+    for ex in [-10.0, 10.0] {
         paint_quad(
             window,
             Bounds::new(
-                point(px(cx0 - 12.0 * scale), px(cy0 - 14.0 * scale)),
-                size(px(eye_w), px(eye_h)),
+                point(px(cx0 + ex - 3.0), px(cy0 - 4.0 - 2.0)),
+                size(px(eye_w + 2.0), px(eye_h + 2.0)),
             ),
-            CAT_EYE,
+            CAT_EYE_GLOW,
         );
     }
+    // Pupils.
     if eye_open > 0.1 {
-        paint_quad(
-            window,
-            Bounds::new(
-                point(px(cx0 + 7.0 * scale), px(cy0 - 14.0 * scale)),
-                size(px(eye_w), px(eye_h)),
-            ),
-            CAT_EYE,
-        );
+        for ex in [-9.0, 9.0] {
+            paint_quad(
+                window,
+                Bounds::new(
+                    point(px(cx0 + ex - 2.0), px(cy0 - 3.0)),
+                    size(px(eye_w), px(eye_h)),
+                ),
+                CAT_EYE,
+            );
+        }
     }
 
     // ---- Nose ----
     paint_quad(
         window,
-        Bounds::new(
-            point(px(cx0 - 2.0 * scale), px(cy0 - 8.0 * scale)),
-            size(px(4.0 * scale), px(4.0 * scale)),
-        ),
+        Bounds::new(point(px(cx0 - 2.0), px(cy0 + 1.0)), size(px(4.0), px(4.0))),
         CAT_NOSE,
     );
 
     // ---- Whiskers ----
-    for (dx, dy) in [(-14.0, -4.0), (-14.0, 0.0), (-14.0, 4.0)] {
-        paint_quad(
-            window,
-            Bounds::new(
-                point(px(cx0 + dx * scale), px(cy0 + dy * scale)),
-                size(px(10.0 * scale), px(1.0)),
-            ),
-            CAT_BODY,
-        );
-    }
-    for (dx, dy) in [(10.0, -4.0), (10.0, 0.0), (10.0, 4.0)] {
-        paint_quad(
-            window,
-            Bounds::new(
-                point(px(cx0 + dx * scale), px(cy0 + dy * scale)),
-                size(px(10.0 * scale), px(1.0)),
-            ),
-            CAT_BODY,
-        );
+    for dx in [-12.0, 12.0] {
+        for dy in [-3.0, 0.0, 3.0] {
+            paint_quad(
+                window,
+                Bounds::new(
+                    point(px(cx0 + dx), px(cy0 + 3.0 + dy)),
+                    size(px(10.0), px(1.0)),
+                ),
+                CAT_BODY,
+            );
+        }
     }
 
-    // ---- Front paws ----
+    // ---- Body (soft pill below head) ----
+    let body_w = 36.0;
+    let body_h = 14.0;
     paint_quad(
         window,
         Bounds::new(
-            point(px(cx0 - 16.0 * scale), px(cy0 + 38.0)),
-            size(px(14.0 * scale), px(6.0 * scale)),
-        ),
-        CAT_BODY,
-    );
-    paint_quad(
-        window,
-        Bounds::new(
-            point(px(cx0 + 2.0 * scale), px(cy0 + 38.0)),
-            size(px(14.0 * scale), px(6.0 * scale)),
+            point(px(cx0 - body_w / 2.0), px(cy0 + 10.0 - body_h / 2.0)),
+            size(px(body_w), px(body_h)),
         ),
         CAT_BODY,
     );

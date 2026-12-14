@@ -40,6 +40,16 @@ pub struct Theme {
     pub tab_active_text: u32,
     pub tab_inactive_text: u32,
     pub tab_dirty: u32,
+    // Floating panel surface palette (Tokyo Night deep).
+    pub bg_canvas_frame: u32, // deepest outer frame behind floating panels
+    pub bg_rail: u32,         // left 44px activity icon rail
+    pub bg_panel: u32,        // explorer sidebar surface
+    pub bg_editor: u32,       // main editor & home surface
+    pub bg_elevated: u32,     // active tab pill, hover row, command card
+    pub bg_selected: u32,     // selected sidebar row / active pill
+    pub border_subtle: u32,   // crisp 1px panel hairline border
+    pub border_focus: u32,    // subtle border on focused panel/modal
+    pub accent: u32,          // Tokyo Night blue
     // Typography tokens.
     pub code_font: String,
     pub ui_font: String,
@@ -87,6 +97,16 @@ impl Theme {
             tab_active_text: 0xc0caf5,
             tab_inactive_text: 0x565f89,
             tab_dirty: 0xe0af68,
+            // Floating panel surface palette.
+            bg_canvas_frame: 0x0f111a,
+            bg_rail: 0x131520,
+            bg_panel: 0x161824,
+            bg_editor: 0x1a1c28,
+            bg_elevated: 0x202334,
+            bg_selected: 0x262b42,
+            border_subtle: 0x1f2336,
+            border_focus: 0x2e3554,
+            accent: 0x7aa2f7,
             code_font: "FiraCode Nerd Font".to_string(),
             ui_font: "system-ui".to_string(),
         }
@@ -135,6 +155,18 @@ impl Theme {
 
     pub fn as_rgba(&self, color: u32) -> gpui::Rgba {
         gpui::rgb(color)
+    }
+
+    /// Accent color at ~15% alpha for soft fills (hover states, glow, pill
+    /// accents). Same hue as `accent`, only lightness/alpha differs.
+    pub fn accent_soft(&self) -> gpui::Rgba {
+        let c = self.accent;
+        gpui::Rgba {
+            r: ((c >> 16) & 0xff) as f32 / 255.0,
+            g: ((c >> 8) & 0xff) as f32 / 255.0,
+            b: (c & 0xff) as f32 / 255.0,
+            a: 0.15,
+        }
     }
 
     /// Returns the subtle color dot for a file based on its extension/language.

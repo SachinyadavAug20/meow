@@ -11,20 +11,23 @@ use meow_core::Mode;
 use meow_engine::explorer::{ExplorerItem, FileExplorer};
 use meow_engine::workspace::{FileEntry, Workspace};
 
-pub const SIDEBAR_WIDTH: f32 = 220.0;
+pub const SIDEBAR_WIDTH: f32 = 244.0;
 /// Width of the vertical indent guide line.
 const INDENT_GUIDE_WIDTH: f32 = 1.0;
+/// Height of a single explorer row.
+const ROW_HEIGHT: f32 = 28.0;
 
 /// Sidebar container (shown only when `sidebar_open`).
 pub fn render_sidebar_container(theme: &Theme) -> Div {
     div()
         .w(px(SIDEBAR_WIDTH))
-        .bg(Background::from(gpui::rgb(theme.sidebar_bg)))
-        .border_r_1()
-        .border_color(gpui::rgb(theme.border))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .flex_col()
         .min_h_0()
+        .overflow_hidden()
 }
 
 /// Sidebar header showing the uppercased root directory name with a subtle
@@ -36,13 +39,17 @@ pub fn render_sidebar_header(root_dir: &std::path::Path, theme: &Theme) -> impl 
         .unwrap_or("project")
         .to_uppercase();
     div()
+        .h(px(38.0))
         .px(px(10.0))
-        .py(px(6.0))
+        .py(px(8.0))
+        .flex()
+        .items_center()
+        .gap(px(6.0))
         .text_xs()
         .text_color(gpui::rgb(theme.sidebar_header))
         .font_weight(FontWeight::BOLD)
         .border_b_1()
-        .border_color(gpui::rgb(theme.sidebar_border))
+        .border_color(gpui::rgb(theme.border_subtle))
         .child(name)
 }
 
@@ -71,17 +78,17 @@ fn row_base(
     } else {
         theme.row_file
     };
-    // Depth-based horizontal padding: 10px base + 14px per nesting level.
-    let depth_pad = 10.0 + (depth as f32) * 14.0;
 
     let mut el = div()
+        .h(px(ROW_HEIGHT))
+        .mx(px(6.0)) // pill inset so the highlight never touches panel edges
         .px(px(10.0))
-        .py(px(3.0))
-        .pl(px(depth_pad))
-        .pr(px(10.0))
+        .py(px(2.0))
         .flex()
         .items_center()
+        .gap(px(8.0)) // between chevron/icon and filename
         .cursor_pointer()
+        .rounded(gpui::px(6.0))
         .text_sm()
         .text_color(gpui::rgb(color));
 
@@ -91,14 +98,14 @@ fn row_base(
             div()
                 .w(px(INDENT_GUIDE_WIDTH))
                 .h(px(12.0))
-                .bg(Background::from(gpui::rgb(theme.border)))
+                .bg(Background::from(gpui::rgb(theme.border_subtle)))
                 .mr(px(2.0)),
         );
     }
 
     // Folder chevron or file SVG icon.
     if is_dir {
-        el = el.child(marker).child(" ").child(
+        el = el.child(marker).child(
             div()
                 .font_weight(FontWeight::MEDIUM)
                 .child(item.name.clone()),
@@ -110,10 +117,7 @@ fn row_base(
     }
 
     if is_sel {
-        el = el
-            .bg(Background::from(gpui::rgb(theme.row_selected_bg)))
-            .border_l_2()
-            .border_color(gpui::rgb(theme.row_selected_accent));
+        el = el.bg(Background::from(gpui::rgb(theme.row_selected_bg)));
     } else if is_active {
         el = el.font_weight(FontWeight::BOLD);
     }

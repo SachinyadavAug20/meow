@@ -1,13 +1,24 @@
 #[cfg(feature = "gpui")]
+pub mod activity_rail;
+#[cfg(feature = "gpui")]
+pub mod canvas_editor;
+#[cfg(feature = "gpui")]
 pub mod home_cat;
 #[cfg(feature = "gpui")]
 pub mod home_cat_paint;
 #[cfg(feature = "gpui")]
+pub mod home_files;
+#[cfg(feature = "gpui")]
 pub mod home_screen;
 #[cfg(feature = "gpui")]
-pub mod home_screen_rows;
+pub mod icon_assets;
+#[cfg(feature = "gpui")]
 pub mod icons;
 pub mod keymap;
+#[cfg(feature = "gpui")]
+pub mod minimap;
+#[cfg(feature = "gpui")]
+pub mod view_layout;
 
 #[cfg(feature = "gpui")]
 pub mod view;
@@ -20,6 +31,8 @@ pub mod view_input;
 pub mod breadcrumb;
 #[cfg(feature = "gpui")]
 pub mod canvas;
+#[cfg(feature = "gpui")]
+pub mod canvas_cache;
 #[cfg(feature = "gpui")]
 pub mod canvas_painting;
 #[cfg(feature = "gpui")]

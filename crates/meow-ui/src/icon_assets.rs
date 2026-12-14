@@ -1,0 +1,143 @@
+/// Build a color-tintable SVG string at runtime.
+/// Uses `stroke="currentColor"` so color is controlled by `text_color`.
+macro_rules! svg {
+    ($viewbox:expr, $paths:expr) => {{
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"{}\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{}</svg>",
+            $viewbox, $paths
+        )
+    }};
+}
+
+/// Macro for paths that are explicitly filled (geometric solid shapes).
+macro_rules! svg_fill {
+    ($viewbox:expr, $paths:expr) => {{
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"{}\" fill=\"currentColor\">{}</svg>",
+            $viewbox, $paths
+        )
+    }};
+}
+
+use gpui::AssetSource;
+
+/// The application's asset source, providing inline SVG icons.
+///
+/// Every icon is embedded as a string so there are no external asset files to
+/// manage. Colors are applied at render time via `text_color` (`currentColor`).
+#[derive(Default)]
+pub struct MeowAssets;
+
+impl AssetSource for MeowAssets {
+    fn load(&self, path: &str) -> gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        let svg: Option<String> = match path {
+            // ---------- UI / Rail icons ----------
+            "icons/folder.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M3 7v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\"/><path d=\"M3 13h18\"/><path d=\"M3 5h9\"/>"
+            )),
+            "icons/folder_open.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M3 7v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\"/><path d=\"M10 13h8a1 1 0 0 0 .707-.293l4.585-4.585a1 1 0 0 0 0-1.414L16.585 5H10\"/><path d=\"M3 5h9\"/>"
+            )),
+            "icons/rust.svg" => Some(svg_fill!(
+                "0 0 24 24",
+                "<path d=\"M12 2c5.523 0 10 4.477 10 10s-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16z\"/>"
+            )),
+            "icons/toml.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2z\"/><path d=\"M8 5h8v8H8z\"/>"
+            )),
+            "icons/markdown.svg" => Some(svg_fill!(
+                "0 0 24 24",
+                "<path d=\"M4 2L12 14L20 2H4zm0 10L12 22 20 10H4zm0-2L12 18 20 6H4zm0-2L12 14 20 2H4z\"/>"
+            )),
+            "icons/json.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M2 3h20a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z\"/><path d=\"M12 8l4 4 4-4\"/><path d=\"M12 16l4-4 4 4\"/>"
+            )),
+            "icons/lock.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M15 13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2m0 0h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1\"/><path d=\"M11 7h2a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-2\"/>"
+            )),
+            "icons/git.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M3 7v6c0 3.308 2.692 6 6 6V19a3 3 0 0 0 6-6v-6c0-3.308-2.692-6-6-6S3 3.692 3 7z\"/><path d=\"M3 13h18v-6H3z\"/>"
+            )),
+            "icons/shell.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M4 14h2c1.105 0 2-.895 2-2s-.895-2-2-2H4c-1.105 0-2 .895-2 2s.895 2 2 2zM20 12h-2c-1.105 0-2 .895-2 2s.895 2 2 2h2c1.105 0 2-.895 2-2s-.895-2-2-2zM12 10h-2c-1.105 0-2 .895-2 2s.895 2 2 2h2c1.105 0 2-.895 2-2s-.895-2-2-2zM20 6h-2c-1.105 0-2 .895-2 2s.895-2-2-2z\"/>"
+            )),
+            "icons/ts_js.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z\"/><path d=\"M12 6l6 6M12 18l6-6\"/>"
+            )),
+            "icons/python.svg" => Some(svg_fill!(
+                "0 0 24 24",
+                "<path d=\"M12 2c5.523 0 10 4.477 10 10s-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16z\"/>"
+            )),
+            "icons/go.svg" => Some(svg_fill!(
+                "0 0 24 24",
+                "<path d=\"M12 2c5.523 0 10 4.477 10 10s-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16z\"/>"
+            )),
+            "icons/c_cpp.svg" => Some(svg_fill!(
+                "0 0 24 24",
+                "<path d=\"M12 2c5.523 0 10 4.477 10 10s-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16z\"/>"
+            )),
+            "icons/yaml.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M4 3h16v14H4z\"/><path d=\"M8 9l4 4 4-4\"/><path d=\"M8 13l4 4 4-4\"/>"
+            )),
+            "icons/license.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z\"/><path d=\"M12 8l4 4-4 4\"/>"
+            )),
+            "icons/file_default.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"/><polyline points=\"14 2 14 8 20 8\"/>"
+            )),
+            "icons/chevron_right.svg" => Some(svg!("0 0 24 24", "<path d=\"M9 18l6-6-6-6\"/>")),
+            "icons/chevron_down.svg" => Some(svg!("0 0 24 24", "<path d=\"M18 9l-6 6-6-6\"/>")),
+            "icons/close.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M6 6l12 12\"/><path d=\"M18 6l-12 12\"/>"
+            )),
+            "icons/search.svg" => Some(svg!(
+                "0 0 24 24",
+                "<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>"
+            )),
+            // ---------- Home / rail icons ----------
+            "icons/cat_paw.svg" => Some(svg_fill!(
+                "0 0 24 24",
+                "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"7\" cy=\"6\" r=\"2\"/><circle cx=\"17\" cy=\"6\" r=\"2\"/><circle cx=\"12\" cy=\"18\" r=\"2\"/>"
+            )),
+            "icons/cat_logo.svg" => Some(svg_fill!(
+                "0 0 24 24",
+                "<path d=\"M12 2c5.523 0 10 4.477 10 10s-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2zm0 2c-4.411 0-8 3.589-8 8s3.589 8 8 8 8-3.589 8-8-3.589-8-8-8zm-3 4c0-1.654 1.346-3 3-3s3 1.346 3 3-1.346 3-3 3-3-1.346-3-3zm6 0c0-1.654 1.346-3 3-3s3 1.346 3 3-1.346 3-3 3-3-1.346-3-3z\"/><path d=\"M8 8c0-2.209 1.791-4 4-4s4 1.791 4 4-1.791 4-4 4-4-1.791-4-4z\"/><path d=\"M12 8c0-2.209 1.791-4 4-4s4 1.791 4 4-1.791 4-4 4-4-1.791-4-4z\"/>"
+            )),
+            "icons/book_open.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"/><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"/>"
+            )),
+            "icons/plus.svg" => Some(svg!("0 0 24 24", "<path d=\"M12 5v14M5 12h14\"/>")),
+            "icons/power.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M3 12a9 9 0 0 1 9-9c.964 0 1.869.177 2.707.505L18 10.707A9 9 0 0 1 12 19a9 9 0 0 1-9-7\"/><path d=\"M12 18h.01\"/>"
+            )),
+            "icons/code.svg" => Some(svg!(
+                "0 0 24 24",
+                "<path d=\"M18 10l-5-5-5 5\"/><polyline points=\"6 12 18 12\"/><path d=\"M6 15l5 5 5-5\"/>"
+            )),
+            "icons/gear.svg" => Some(svg!(
+                "0 0 24 24",
+                "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06-.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z\"/>"
+            )),
+            _ => None,
+        };
+        Ok(svg.map(|s| std::borrow::Cow::Owned(s.into_bytes())))
+    }
+
+    fn list(&self, _path: &str) -> gpui::Result<Vec<gpui::SharedString>> {
+        Ok(vec![])
+    }
+}

@@ -12,6 +12,10 @@ use crate::theme::Theme;
 
 pub const LINE_NUMBER_WIDTH: f32 = 56.0;
 pub const FONT_SIZE: f32 = 14.0;
+/// Top padding so the first line isn't jammed against the tab bar.
+pub const TOP_PAD: f32 = 8.0;
+/// Left padding before column 0 so text never touches the gutter edge.
+pub const LEFT_PAD: f32 = 10.0;
 
 /// Paint a filled quad.
 pub fn paint_quad(window: &mut Window, bounds: Bounds<Pixels>, color: u32) {
@@ -283,5 +287,3 @@ pub fn paint_cursor(
         _ => {}
     }
 }
-
-// (CanvasProps and render_canvas live in canvas.rs)

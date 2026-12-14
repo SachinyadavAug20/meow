@@ -1,4 +1,4 @@
-use crate::{home_cat::HomeCatAnimation, theme::Theme};
+use crate::{canvas_cache::ShapedLineCache, home_cat::HomeCatAnimation, theme::Theme};
 use gpui::{App, Context, FocusHandle, Focusable};
 use meow_core::{Buffer, BufferId};
 use meow_engine::{EditorSession, workspace::Workspace};
@@ -59,6 +59,8 @@ pub struct EditorView {
     pub(crate) canvas_origin_x: f32,
     /// Syntax highlight cache to avoid re-tokenizing unchanged lines.
     pub(crate) syntax_cache: SyntaxCache,
+    /// Shaped-line cache to avoid re-shaping unchanged visible lines.
+    pub(crate) shaped_line_cache: ShapedLineCache,
     /// Animated home-screen cat state (only advances while home screen is visible).
     pub(crate) home_cat: HomeCatAnimation,
     /// Last text written to the OS clipboard, used to avoid redundant writes
@@ -86,6 +88,7 @@ impl EditorView {
             screen_rows: 30,
             canvas_origin_x: 0.0,
             syntax_cache: SyntaxCache::new(),
+            shaped_line_cache: ShapedLineCache::new(),
             home_cat: HomeCatAnimation::default(),
             last_clipboard_write: None,
         }

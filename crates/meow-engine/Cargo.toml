@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 meow-core = { path = "../meow-core" }
+rayon = { workspace = true }
 
 [lib]
 path = "src/lib.rs"

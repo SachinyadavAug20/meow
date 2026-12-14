@@ -54,12 +54,12 @@ pub fn cat_element(animation: &mut HomeCatAnimation) -> (impl gpui::IntoElement,
         .rounded(gpui::px(60.0));
     let cat = gpui::canvas(
         move |_bounds, _window, _cx| frame_clone,
-        move |_bounds, frame, window, _cx| {
-            paint_cat(window, frame.blink, frame.tail, frame.breath);
+        move |bounds, frame, window, _cx| {
+            paint_cat(window, &bounds, frame.blink, frame.tail, frame.breath);
         },
     )
-    .w(px(140.0))
-    .h(px(120.0));
+    .w(px(88.0))
+    .h(px(72.0));
     (glow.child(cat), frame)
 }
 

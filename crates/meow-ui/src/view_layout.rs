@@ -1,0 +1,164 @@
+use gpui::{
+    Background, Context, Div, InteractiveElement, IntoElement, MouseButton, ParentElement,
+    ShapedLine, Styled, Window, div, px,
+};
+use meow_core::{Mode, Position};
+use meow_engine::explorer::FileExplorer;
+use meow_engine::workspace::Workspace;
+use meow_engine::workspace_search::{find_from, smart_case};
+
+use crate::{
+    activity_rail, breadcrumb, canvas, minimap, sidebar, status_bar, theme::Theme, view::EditorView,
+};
+
+/// Which rail destination is active, derived from the vim mode.
+pub fn rail_active(mode: &Mode) -> Option<activity_rail::RailDest> {
+    match mode {
+        Mode::FileExplorer => Some(activity_rail::RailDest::Explorer),
+        Mode::LiveGrep => Some(activity_rail::RailDest::LiveGrep),
+        Mode::FilePicker => Some(activity_rail::RailDest::FileFinder),
+        _ => None,
+    }
+}
+
+/// Floating explorer panel (collapsible sibling of the main panel).
+pub fn explorer_panel(
+    workspace: &Workspace,
+    explorer: Option<&FileExplorer>,
+    mode: Mode,
+    theme: &Theme,
+    cx: &mut Context<EditorView>,
+) -> Div {
+    div()
+        .w(px(sidebar::SIDEBAR_WIDTH))
+        .flex_shrink_0()
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded(gpui::px(10.0))
+        .overflow_hidden()
+        .flex()
+        .flex_col()
+        .min_h_0()
+        .child(sidebar::render_sidebar(
+            workspace, explorer, mode, theme, cx,
+        ))
+}
+
+/// Main workspace floating panel: tabs + breadcrumb + canvas + status bar.
+#[allow(clippy::too_many_arguments)]
+pub fn main_panel(
+    workspace: &Workspace,
+    theme: &Theme,
+    cx: &mut Context<EditorView>,
+    tabs: impl IntoElement,
+    visible_lines: Vec<(usize, String, Vec<meow_core::HighlightSpan>)>,
+    cursor_pos: meow_core::Position,
+    selection: meow_core::Selection,
+    vim_mode: Mode,
+    cursor_visible: bool,
+    line_count: usize,
+    cell_h: f32,
+    screen_rows: usize,
+    shaped_lines: Vec<ShapedLine>,
+    status_text: &str,
+    status_msg: &str,
+    mode_label: &str,
+    mode_color: u32,
+    search_pattern: Option<&str>,
+    window: &mut Window,
+) -> impl IntoElement {
+    div()
+        .flex_1()
+        .flex_col()
+        .min_w_0()
+        .min_h_0()
+        .bg(Background::from(gpui::rgb(theme.bg_editor)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded(gpui::px(10.0))
+        .overflow_hidden()
+        .child(tabs)
+        .child(breadcrumb::render_breadcrumb(workspace, theme))
+        .child({
+            let window_width = window.bounds().size.width.to_f64() as f32;
+            let show_minimap = window_width > 720.0;
+            let mut editor_area =
+                div()
+                    .flex()
+                    .flex_row()
+                    .flex_1()
+                    .min_h_0()
+                    .child(canvas::render_canvas(canvas::CanvasProps {
+                        visible_lines,
+                        shaped_lines,
+                        cursor_pos,
+                        selection,
+                        scroll_top: workspace.scroll_top,
+                        vim_mode,
+                        cursor_visible,
+                        line_count,
+                        scroll_left: workspace.scroll_left,
+                        show_relative: workspace.show_relative_numbers,
+                        theme: theme.clone(),
+                        search_pattern: search_pattern.map(|s| s.to_string()),
+                        font: gpui::font("FiraCode Nerd Font"),
+                    }));
+            editor_area.interactivity().on_mouse_down(
+                MouseButton::Left,
+                cx.listener(EditorView::handle_mouse_down),
+            );
+            if show_minimap {
+                let minimap = minimap::render_minimap(
+                    line_count,
+                    workspace.scroll_top,
+                    screen_rows,
+                    cell_h,
+                    theme,
+                    cx,
+                );
+                editor_area = editor_area.child(minimap);
+            }
+            editor_area
+        })
+        .child(status_bar::render_status_bar(
+            mode_label,
+            mode_color,
+            status_text,
+            status_msg,
+            theme,
+        ))
+}
+
+/// Compute the search match count annotation `[current/total]` for the status
+/// bar. Returns `None` when there are no matches.
+pub fn search_match_info(
+    line_texts: &[String],
+    line_count: usize,
+    pattern: &str,
+    cursor: Position,
+) -> Option<String> {
+    let case_sensitive = smart_case(pattern);
+    let pat_len = pattern.chars().count();
+    let mut total = 0usize;
+    let mut current_idx = 0usize;
+    for (line, line_str) in line_texts.iter().enumerate().take(line_count) {
+        let mut start = 0;
+        while let Some(col) = find_from(line_str, pattern, start, case_sensitive) {
+            total += 1;
+            let end = col + pat_len;
+            if current_idx == 0 && line == cursor.line && cursor.col >= col && cursor.col < end {
+                current_idx = total;
+            }
+            start = end;
+        }
+    }
+    if total > 0 && current_idx == 0 {
+        current_idx = 1;
+    }
+    if total > 0 {
+        Some(format!(" [{current_idx}/{total}]"))
+    } else {
+        None
+    }
+}

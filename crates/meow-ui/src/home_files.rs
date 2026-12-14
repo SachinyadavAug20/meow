@@ -1,0 +1,142 @@
+use gpui::{
+    Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, Window, div, px,
+};
+use meow_engine::workspace::Workspace;
+
+use crate::icons::file_icon;
+use crate::view::EditorView;
+
+/// "Workspace Files" section header.
+pub fn recent_files_header() -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .px(px(8.0))
+        .py(px(6.0))
+        .text_size(px(12.0))
+        .text_color(gpui::rgb(0xc0caf5))
+        .font_weight(FontWeight::BOLD)
+        .child("Workspace Files")
+}
+
+/// Recent / project files card: up to 6 files, 30px rows.
+pub fn recent_files_card(workspace: &Workspace, cx: &mut gpui::Context<EditorView>) -> Div {
+    let mut files: Vec<_> = workspace.file_tree.iter().flat_map(collect_files).collect();
+    files.sort();
+    files.dedup();
+    let files: Vec<_> = files.into_iter().take(6).collect();
+
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .children(files.into_iter().enumerate().map(|(i, path)| {
+            let label = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("file")
+                .to_string();
+            let keycap = format!("[{i}]");
+            let rel = path
+                .strip_prefix(
+                    workspace
+                        .root_dir
+                        .as_deref()
+                        .unwrap_or(std::path::Path::new("")),
+                )
+                .ok()
+                .and_then(|p| p.to_str())
+                .unwrap_or("")
+                .to_string();
+            let path_clone = path.clone();
+            mru_row(
+                cx,
+                &keycap,
+                file_icon(&path, 13.0),
+                &label,
+                &rel,
+                move |this, cx| {
+                    this.open_mru_file(i, cx);
+                    let _ = path_clone;
+                },
+            )
+        }))
+}
+
+/// A single recent file row: keycap + icon + filename + relative path.
+pub fn mru_row<F>(
+    cx: &mut gpui::Context<EditorView>,
+    keycap: &str,
+    icon: impl gpui::IntoElement,
+    label: &str,
+    rel: &str,
+    on_activate: F,
+) -> Div
+where
+    F: Fn(&mut EditorView, &mut gpui::Context<EditorView>) + 'static,
+{
+    let key_div = div()
+        .px(px(4.0))
+        .py(px(1.0))
+        .bg(gpui::Background::from(gpui::rgb(0x24283b)))
+        .border_1()
+        .border_color(gpui::rgb(0x3a3f55))
+        .text_size(px(10.0))
+        .text_color(gpui::rgb(0x7aa2f7))
+        .font_weight(FontWeight::BOLD)
+        .rounded(gpui::px(3.0))
+        .child(keycap.to_string());
+
+    let mut row = div()
+        .h(px(30.0))
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .px(px(10.0))
+        .py(px(4.0))
+        .bg(gpui::Background::from(gpui::rgb(0x1a1c28)))
+        .border_1()
+        .border_color(gpui::rgb(0x1f2336))
+        .rounded(gpui::px(6.0))
+        .cursor_pointer()
+        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(0x202334))))
+        .child(key_div)
+        .child(icon)
+        .child(
+            div()
+                .text_size(px(12.0))
+                .text_color(gpui::rgb(0xc0caf5))
+                .child(label.to_string()),
+        )
+        .child(
+            div()
+                .flex_1()
+                .text_size(px(10.0))
+                .text_color(gpui::rgb(0x565f89))
+                .child(rel.to_string()),
+        );
+
+    let handler = move |this: &mut EditorView,
+                        _event: &gpui::MouseDownEvent,
+                        _window: &mut Window,
+                        cx: &mut gpui::Context<EditorView>| {
+        on_activate(this, cx);
+        cx.notify();
+    };
+    row.interactivity()
+        .on_mouse_down(MouseButton::Left, cx.listener(handler));
+    row
+}
+
+/// Collect all file paths under a file tree entry (recursive).
+pub(crate) fn collect_files(entry: &meow_engine::workspace::FileEntry) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    if !entry.is_dir {
+        out.push(entry.path.clone());
+    }
+    for child in &entry.children {
+        out.extend(collect_files(child));
+    }
+    out
+}
