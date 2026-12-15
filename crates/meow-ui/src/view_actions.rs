@@ -1,6 +1,7 @@
 use crate::view::EditorView;
 use gpui::Context;
 use meow_core::Mode;
+use meow_engine::grep::LiveGrep;
 use std::path::PathBuf;
 
 impl EditorView {
@@ -34,6 +35,10 @@ impl EditorView {
     /// Open `path` in a new buffer tab (smart scratch replacement).
     pub(crate) fn open_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let _idx = self.session.workspace.open_file_replacing_scratch(&path);
+        // Reset vertical scroll so the newly opened file starts at line 1;
+        // the ShapedLineCache is invalidated automatically on the next render
+        // because `sync` keys on `buffer_id`.
+        self.session.workspace.scroll_top = 0;
         cx.notify();
     }
 
@@ -72,10 +77,57 @@ impl EditorView {
     }
 
     /// Open the live grep modal.
+    ///
+    /// Initializes the grep state and kicks off the filesystem search off the
+    /// UI thread so the window never freezes and the overlay never panics on an
+    /// empty query or zero matches.
     pub(crate) fn open_live_grep(&mut self, cx: &mut Context<Self>) {
         self.session.workspace.home_screen = false;
         self.session.vim.mode = meow_core::Mode::LiveGrep;
+        self.start_live_grep(cx, "".to_string());
         cx.notify();
+    }
+
+    /// Start (or restart) a live-grep search for `query` off the UI thread.
+    ///
+    /// The blocking filesystem walk + scan runs on GPUI's background executor;
+    /// when it completes the result is applied to `self.session.grep` through
+    /// a `WeakEntity`-guarded update so it can never panic if the user closes
+    /// the modal or switches views in the meantime.
+    fn start_live_grep(&mut self, cx: &mut Context<Self>, query: String) {
+        let root_dir = self.session.workspace.root_dir.clone().unwrap_or_default();
+        if self.session.grep.is_none() {
+            self.session.grep = Some(LiveGrep::new(&root_dir));
+        }
+        if let Some(g) = self.session.grep.as_mut() {
+            g.set_query(query);
+        }
+        let q = self
+            .session
+            .grep
+            .as_ref()
+            .map(|g| g.query.clone())
+            .unwrap_or_default();
+        let root = self.session.workspace.root_dir.clone().unwrap_or_default();
+        cx.spawn(async move |this, cx| {
+            let grep = cx
+                .background_executor()
+                .spawn(async move {
+                    let mut grep = LiveGrep::new(&root);
+                    grep.set_query(q);
+                    grep.search(); // blocking FS + CPU, off the UI thread
+                    grep
+                })
+                .await;
+            if let Some(view) = this.upgrade() {
+                view.update(cx, |view, cx| {
+                    view.session.grep = Some(grep);
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
     }
 
     /// Toggle the explorer sidebar.

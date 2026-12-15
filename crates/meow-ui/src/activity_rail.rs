@@ -38,7 +38,6 @@ pub fn render_activity_rail(
         .flex_col()
         .min_h_0()
         .child(render_rail_logo(theme, cx))
-        .child(render_rail_spacer())
         .child(
             div()
                 .flex()
@@ -80,6 +79,7 @@ pub fn render_activity_rail(
                     active == Some(RailDest::Tutor),
                 )),
         )
+        .child(render_rail_spacer())
         .child(render_rail_footer(theme))
 }
 
@@ -161,8 +161,7 @@ fn rail_button(
                 this.session.workspace.toggle_sidebar();
             }
             RailDest::LiveGrep => {
-                this.session.workspace.home_screen = false;
-                this.session.vim.mode = meow_core::Mode::LiveGrep;
+                this.open_live_grep(cx);
             }
             RailDest::FileFinder => {
                 this.session.workspace.home_screen = false;

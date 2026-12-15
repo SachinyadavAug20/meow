@@ -1,6 +1,6 @@
 use gpui::{
-    Background, Context, Div, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    ShapedLine, Styled, Window, div, px,
+    Background, Context, Div, InteractiveElement, MouseButton, ParentElement, ShapedLine, Styled,
+    Window, div, px,
 };
 use meow_core::{Mode, Position};
 use meow_engine::explorer::FileExplorer;
@@ -52,7 +52,7 @@ pub fn main_panel(
     workspace: &Workspace,
     theme: &Theme,
     cx: &mut Context<EditorView>,
-    tabs: impl IntoElement,
+    tabs: Div,
     visible_lines: Vec<(usize, String, Vec<meow_core::HighlightSpan>)>,
     cursor_pos: meow_core::Position,
     selection: meow_core::Selection,
@@ -79,8 +79,8 @@ pub fn main_panel(
         .border_color(gpui::rgb(theme.border_subtle))
         .rounded(gpui::px(10.0))
         .overflow_hidden()
-        .child(tabs)
-        .child(breadcrumb::render_breadcrumb(workspace, theme))
+        .child(tabs.flex_shrink_0())
+        .child(breadcrumb::render_breadcrumb(workspace, theme).flex_shrink_0())
         .child({
             let window_width = window.bounds().size.width.to_f64() as f32;
             let show_minimap = window_width > 720.0;
@@ -90,7 +90,7 @@ pub fn main_panel(
                 .flex_row()
                 .flex_1()
                 .min_h_0()
-                .size_full()
+                .w_full()
                 .child(canvas::render_canvas(canvas::CanvasProps {
                     visible_lines,
                     shaped_lines,

@@ -1,6 +1,6 @@
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Stateful,
-    Styled, div, px,
+    StatefulInteractiveElement, Styled, div, px,
 };
 
 use crate::icons::file_icon;
@@ -204,14 +204,23 @@ pub fn render_sidebar(
 
     render_sidebar_container(theme)
         .child(render_sidebar_header(root_dir, theme))
-        .children(render_explorer_items(
-            &items,
-            selected,
-            active_path,
-            mode,
-            theme,
-            cx,
-        ))
+        // Scrollable tree list: fills remaining height and scrolls long
+        // expanded trees without clipping or jumping. Header stays fixed.
+        .child(
+            div()
+                .id("explorer-scroll")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .children(render_explorer_items(
+                    &items,
+                    selected,
+                    active_path,
+                    mode,
+                    theme,
+                    cx,
+                )),
+        )
         .child(if let Some(explorer) = explorer {
             render_explorer_prompt(explorer, theme)
         } else {

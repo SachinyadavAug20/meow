@@ -8,9 +8,12 @@ use crate::theme::Theme;
 use crate::view::EditorView;
 
 /// Centered Telescope-style live-grep modal (`760px × 480px`).
+///
+/// `grep` is `None` before the first async search completes; render gracefully
+/// (empty query, no matches) instead of panicking.
 pub fn render_grep(
     window: &gpui::Window,
-    grep: &meow_engine::grep::LiveGrep,
+    grep: Option<&meow_engine::grep::LiveGrep>,
     workspace: &Workspace,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
@@ -18,6 +21,8 @@ pub fn render_grep(
     let bounds = window.bounds();
     let cx0 = (bounds.size.width.to_f64() as f32 - 760.0) / 2.0;
     let cy0 = (bounds.size.height.to_f64() as f32 - 480.0) / 2.0;
+    let empty_grep = meow_engine::grep::LiveGrep::new(std::path::Path::new(""));
+    let grep = grep.unwrap_or(&empty_grep);
     let selected = grep.selected;
     let selected_match = grep.matches.get(selected);
 
@@ -103,7 +108,9 @@ pub fn render_grep(
                                             .px(px(10.0))
                                             .py(px(3.0))
                                             .flex()
+                                            .flex_row()
                                             .items_center()
+                                            .gap(px(8.0))
                                             .cursor_pointer()
                                             .text_xs()
                                             .text_color(gpui::rgb(if is_sel {
@@ -162,6 +169,10 @@ pub fn render_grep(
                                             let mut el = div()
                                                 .px(px(10.0))
                                                 .py(px(2.0))
+                                                .flex()
+                                                .flex_row()
+                                                .items_baseline()
+                                                .gap(px(12.0))
                                                 .text_xs()
                                                 .text_color(gpui::rgb(theme.row_file))
                                                 .child(format!("{:>4}  ", line_num + 1))

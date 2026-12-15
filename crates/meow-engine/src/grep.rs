@@ -200,7 +200,7 @@ const MAX_MATCHES: usize = 500;
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
 
 /// Names skipped when scanning directories.
-const IGNORED: &[&str] = &[".git", "target", "node_modules", ".DS_Store"];
+const IGNORED: &[&str] = &[".git", "target", "node_modules", ".DS_Store", "tmp_qa"];
 
 /// Smart-case: case-sensitive if the query contains an uppercase letter.
 fn smart_case(query: &str) -> bool {

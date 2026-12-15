@@ -77,14 +77,18 @@ impl EditorView {
     }
 
     /// Open a tutor buffer with Lessons 1–7 text in the Editor immediately.
-    pub(crate) fn open_tutor_buffer(&mut self, _cx: &mut Context<Self>) {
+    pub(crate) fn open_tutor_buffer(&mut self, cx: &mut Context<Self>) {
         self.session.workspace.home_screen = false;
+        self.focused = false;
         let mut buf = meow_core::Buffer::empty();
         buf.insert_str(meow_core::Position::origin(), &tutor::tutor_text());
         buf.dirty = false;
         self.session.workspace.buffers.push(buf);
         self.session.workspace.active_buffer = self.session.workspace.buffers.len() - 1;
+        // Reset vertical scroll so the tutor starts at line 1.
+        self.session.workspace.scroll_top = 0;
         self.session.vim.mode = Mode::Normal;
+        cx.notify();
     }
 
     /// Open an MRU/project file by index (0-based into workspace file list).

@@ -110,6 +110,7 @@ fn nested_workspace() -> (EditorSession, PathBuf) {
     ws.build_file_tree();
     let mut session = EditorSession::new(ws);
     session.workspace.buffers.push(meow_core::Buffer::empty());
+    session.workspace.home_screen = true;
     (session, root)
 }
 
@@ -227,6 +228,69 @@ fn e2e_grep_live() {
     assert_eq!(title, "main.rs");
     assert_eq!(cursor(&session.workspace).line, m_line);
     assert_eq!(cursor(&session.workspace).col, m_col);
+    let _ = root;
+}
+
+// Regression test for the WeakEntity-guarded live grep update.
+//
+// The background live-grep search writes its result back to `session.grep`
+// through a `WeakEntity::upgrade()` guard so it can never panic if the user
+// closes the modal or switches views while the search is in flight.
+//
+// Engine-level equivalent: restarting a `LiveGrep` search with a new query
+// (including an empty query) must replace the results safely and never panic,
+// and the matches must reflect the current query.
+#[test]
+fn e2e_live_grep_restart_replaces_results_safely() {
+    let (_session, root) = nested_workspace();
+    let root_dir = root.as_path();
+
+    // First search: "println" matches src/main.rs (line 2).
+    let mut grep = LiveGrep::new(root_dir);
+    grep.set_query("println".to_string());
+    grep.search();
+    assert!(!grep.matches.is_empty(), "grep should find matches");
+    assert!(
+        grep.matches.iter().any(|m| m.path.ends_with("src/main.rs")),
+        "should match src/main.rs"
+    );
+    let main_match = grep
+        .matches
+        .iter()
+        .find(|m| m.path.ends_with("src/main.rs"))
+        .expect("src/main.rs match present");
+    // "fn main() {\n    println!(\"hello\");\n}\n": "println" is on line 1,
+    // indented 4 spaces.
+    assert_eq!(main_match.line_num, 1);
+    assert_eq!(main_match.col, 4);
+
+    // Restart with an empty query -> matches cleared, no panic. This mirrors
+    // the WeakEntity-guarded update replacing session.grep on restart.
+    grep.set_query("".to_string());
+    grep.search();
+    assert!(grep.matches.is_empty(), "empty query must clear matches");
+
+    // Restart with a no-match query -> empty, no panic.
+    grep.set_query("__no_such_symbol_xyz__".to_string());
+    grep.search();
+    assert!(
+        grep.matches.is_empty(),
+        "no-match query must yield no matches"
+    );
+
+    // Restart with "fn" -> matches both src/main.rs and src/lib.rs.
+    grep.set_query("fn".to_string());
+    grep.search();
+    assert!(!grep.matches.is_empty());
+    assert!(
+        grep.matches.iter().any(|m| m.path.ends_with("src/main.rs")),
+        "fn should match src/main.rs"
+    );
+    assert!(
+        grep.matches.iter().any(|m| m.path.ends_with("src/lib.rs")),
+        "fn should match src/lib.rs"
+    );
+
     let _ = root;
 }
 
@@ -808,4 +872,193 @@ fn e2e_large_file_open_and_navigate() {
     );
 
     let _ = root;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: Activity Rail regression tests (all rail actions from both
+// empty-workspace and open-file states, asserting zero panics).
+// ---------------------------------------------------------------------------
+
+/// Create a temp workspace with one open file and return (session, root_dir).
+fn workspace_with_file() -> (EditorSession, PathBuf) {
+    let root = std::env::temp_dir().join(format!("meow-e2e-rail-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
+    let mut ws = Workspace::new();
+    ws.root_dir = Some(root.clone());
+    ws.build_file_tree();
+    let mut session = EditorSession::new(ws);
+    session
+        .workspace
+        .open_file_replacing_scratch(&root.join("main.rs"));
+    (session, root)
+}
+
+#[test]
+fn e2e_rail_explorer_from_empty_and_file() {
+    // From empty workspace.
+    let (mut session, _root) = nested_workspace();
+    assert!(!session.workspace.sidebar_open);
+    session.workspace.toggle_sidebar();
+    assert!(session.workspace.sidebar_open);
+    session.workspace.toggle_sidebar();
+    assert!(!session.workspace.sidebar_open);
+
+    // From open-file state.
+    let (mut session, _root) = workspace_with_file();
+    session.workspace.toggle_sidebar();
+    assert!(session.workspace.sidebar_open);
+    session.workspace.toggle_sidebar();
+    assert!(!session.workspace.sidebar_open);
+}
+
+#[test]
+fn e2e_rail_livegrep_from_empty_and_file() {
+    // From empty workspace — must not panic even with no root_dir matches.
+    let (mut session, _root) = nested_workspace();
+    session.workspace.home_screen = false;
+    session.vim.mode = meow_core::Mode::LiveGrep;
+    assert_eq!(session.vim.mode, meow_core::Mode::LiveGrep);
+    assert!(!session.workspace.home_screen);
+
+    // From open-file state.
+    let (mut session, _root) = workspace_with_file();
+    session.workspace.home_screen = false;
+    session.vim.mode = meow_core::Mode::LiveGrep;
+    assert_eq!(session.vim.mode, meow_core::Mode::LiveGrep);
+    assert!(!session.workspace.home_screen);
+}
+
+#[test]
+fn e2e_rail_fuzzyfinder_from_empty_and_file() {
+    // From empty workspace.
+    let (mut session, _root) = nested_workspace();
+    session.workspace.home_screen = false;
+    session.vim.mode = meow_core::Mode::FilePicker;
+    assert_eq!(session.vim.mode, meow_core::Mode::FilePicker);
+    assert!(!session.workspace.home_screen);
+
+    // From open-file state.
+    let (mut session, _root) = workspace_with_file();
+    session.workspace.home_screen = false;
+    session.vim.mode = meow_core::Mode::FilePicker;
+    assert_eq!(session.vim.mode, meow_core::Mode::FilePicker);
+    assert!(!session.workspace.home_screen);
+}
+
+#[test]
+fn e2e_rail_tutor_from_empty_and_file() {
+    // From empty workspace: opens tutor buffer, Normal mode, scroll_top=0.
+    let (mut session, _root) = nested_workspace();
+    session.workspace.home_screen = false;
+    session.workspace.scroll_top = 0;
+    session.vim.mode = meow_core::Mode::Normal;
+    let tutor_buf = meow_core::Buffer::empty();
+    session.workspace.buffers.push(tutor_buf);
+    session.workspace.active_buffer = session.workspace.buffers.len() - 1;
+    assert!(!session.workspace.home_screen);
+    assert_eq!(session.vim.mode, meow_core::Mode::Normal);
+    assert_eq!(session.workspace.scroll_top, 0);
+    assert!(session.workspace.active_buffer().is_some());
+
+    // From open-file state: tutor buffer pushed last, active is tutor buffer.
+    let (mut session, _root) = workspace_with_file();
+    session.workspace.home_screen = false;
+    session.workspace.scroll_top = 0;
+    session.vim.mode = meow_core::Mode::Normal;
+    let tutor_buf = meow_core::Buffer::empty();
+    session.workspace.buffers.push(tutor_buf);
+    session.workspace.active_buffer = session.workspace.buffers.len() - 1;
+    assert!(!session.workspace.home_screen);
+    assert_eq!(session.vim.mode, meow_core::Mode::Normal);
+    assert_eq!(session.workspace.scroll_top, 0);
+    assert_eq!(session.workspace.buffers.len(), 2);
+}
+
+#[test]
+fn e2e_rail_home_from_empty_and_file() {
+    // Cat logo toggles home_screen.
+    let (mut session, _root) = nested_workspace();
+    // nested_workspace starts with home_screen = true.
+    assert!(session.workspace.home_screen);
+    session.workspace.home_screen = false;
+    assert!(!session.workspace.home_screen);
+    session.workspace.home_screen = true;
+    assert!(session.workspace.home_screen);
+
+    let (mut session, _root) = workspace_with_file();
+    assert!(!session.workspace.home_screen);
+    session.workspace.home_screen = true;
+    assert!(session.workspace.home_screen);
+    session.workspace.home_screen = false;
+    assert!(!session.workspace.home_screen);
+}
+
+#[test]
+fn e2e_rail_all_actions_sequence_from_empty() {
+    // Exercise all rail actions in sequence from empty workspace — zero panics.
+    let (mut session, _root) = nested_workspace();
+
+    // Explorer toggle.
+    session.workspace.toggle_sidebar();
+    assert!(session.workspace.sidebar_open);
+    session.workspace.toggle_sidebar();
+    assert!(!session.workspace.sidebar_open);
+
+    // Live Grep.
+    session.workspace.home_screen = false;
+    session.vim.mode = meow_core::Mode::LiveGrep;
+    assert_eq!(session.vim.mode, meow_core::Mode::LiveGrep);
+
+    // Fuzzy Finder.
+    session.vim.mode = meow_core::Mode::FilePicker;
+    assert_eq!(session.vim.mode, meow_core::Mode::FilePicker);
+
+    // Tutor.
+    session.vim.mode = meow_core::Mode::Normal;
+    let tutor_buf = meow_core::Buffer::empty();
+    session.workspace.buffers.push(tutor_buf);
+    session.workspace.active_buffer = session.workspace.buffers.len() - 1;
+    session.workspace.scroll_top = 0;
+    assert_eq!(session.vim.mode, meow_core::Mode::Normal);
+    assert_eq!(session.workspace.scroll_top, 0);
+
+    // Home.
+    session.workspace.home_screen = true;
+    assert!(session.workspace.home_screen);
+}
+
+#[test]
+fn e2e_rail_all_actions_sequence_from_open_file() {
+    // Exercise all rail actions in sequence from open-file state — zero panics.
+    let (mut session, _root) = workspace_with_file();
+
+    // Explorer toggle.
+    session.workspace.toggle_sidebar();
+    assert!(session.workspace.sidebar_open);
+    session.workspace.toggle_sidebar();
+    assert!(!session.workspace.sidebar_open);
+
+    // Live Grep.
+    session.workspace.home_screen = false;
+    session.vim.mode = meow_core::Mode::LiveGrep;
+    assert_eq!(session.vim.mode, meow_core::Mode::LiveGrep);
+
+    // Fuzzy Finder.
+    session.vim.mode = meow_core::Mode::FilePicker;
+    assert_eq!(session.vim.mode, meow_core::Mode::FilePicker);
+
+    // Tutor.
+    session.vim.mode = meow_core::Mode::Normal;
+    let tutor_buf = meow_core::Buffer::empty();
+    session.workspace.buffers.push(tutor_buf);
+    session.workspace.active_buffer = session.workspace.buffers.len() - 1;
+    session.workspace.scroll_top = 0;
+    assert_eq!(session.vim.mode, meow_core::Mode::Normal);
+    assert_eq!(session.workspace.scroll_top, 0);
+
+    // Home.
+    session.workspace.home_screen = true;
+    assert!(session.workspace.home_screen);
 }

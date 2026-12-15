@@ -107,6 +107,8 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
     div()
         .flex()
         .flex_row()
+        .flex_wrap()
+        .justify_center()
         .gap(px(8.0))
         .child(action_pill(
             cx,

@@ -126,7 +126,12 @@ impl EditorView {
                 if let Some(g) = self.session.grep.as_mut() {
                     g.set_query("fn ".to_string());
                 }
-                let query = self.session.grep.as_ref().unwrap().query.clone();
+                let query = self
+                    .session
+                    .grep
+                    .as_ref()
+                    .map(|g| g.query.clone())
+                    .unwrap_or_default();
                 let root_dir = self.session.workspace.root_dir.clone().unwrap_or_default();
                 cx.spawn(async move |this, cx| {
                     let grep = cx
@@ -138,10 +143,13 @@ impl EditorView {
                             grep
                         })
                         .await;
-                    let _ = this.update(cx, |view, cx| {
-                        view.session.grep = Some(grep);
-                        cx.notify();
-                    });
+                    if let Some(view) = this.upgrade() {
+                        view.update(cx, |view, cx| {
+                            view.session.grep = Some(grep);
+                            cx.notify();
+                        })
+                        .ok();
+                    }
                 })
                 .detach();
             }

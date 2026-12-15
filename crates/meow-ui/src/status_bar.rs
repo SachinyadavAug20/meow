@@ -1,4 +1,4 @@
-use gpui::{Background, FontWeight, IntoElement, ParentElement, Styled, div, px};
+use gpui::{Background, Div, FontWeight, ParentElement, Styled, div, px};
 
 use crate::theme::Theme;
 
@@ -12,7 +12,7 @@ pub fn render_status_bar(
     status_text: &str,
     status_msg: &str,
     theme: &Theme,
-) -> impl IntoElement {
+) -> Div {
     div()
         .h(px(STATUS_BAR_HEIGHT))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
@@ -51,4 +51,5 @@ pub fn render_status_bar(
                     status_msg.to_string()
                 }),
         )
+        .flex_shrink_0()
 }

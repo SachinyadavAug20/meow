@@ -237,7 +237,7 @@ impl Workspace {
                 // Skip common ignore patterns
                 !matches!(
                     name_str.as_ref(),
-                    ".git" | "target" | "node_modules" | ".DS_Store"
+                    ".git" | "target" | "node_modules" | ".DS_Store" | "tmp_qa"
                 )
             })
             .collect();

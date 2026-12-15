@@ -103,4 +103,4 @@ fn walk_dir(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// Names skipped when scanning directories.
-const IGNORED: &[&str] = &[".git", "target", "node_modules", ".DS_Store"];
+const IGNORED: &[&str] = &[".git", "target", "node_modules", ".DS_Store", "tmp_qa"];

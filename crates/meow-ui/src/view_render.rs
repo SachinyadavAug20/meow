@@ -91,8 +91,12 @@ impl Render for EditorView {
                         (row, text.clone(), spans.clone())
                     })
                     .collect();
-                self.shaped_line_cache
-                    .set_revision(revision, self.session.workspace.scroll_left);
+                self.shaped_line_cache.sync(
+                    buffer_id,
+                    revision,
+                    self.session.workspace.scroll_left,
+                    cursor_pos.line,
+                );
                 let font = gpui::font("FiraCode Nerd Font");
                 let font_size = gpui::px(canvas_painting::FONT_SIZE);
                 let mut shaped_lines: Vec<ShapedLine> = Vec::with_capacity(visible_lines.len());
@@ -255,10 +259,7 @@ impl Render for EditorView {
             .child(if matches!(self.session.vim.mode, Mode::LiveGrep) {
                 overlays_grep::render_grep(
                     window,
-                    self.session
-                        .grep
-                        .as_ref()
-                        .expect("grep open in LiveGrep mode"),
+                    self.session.grep.as_ref(),
                     &self.session.workspace,
                     &theme,
                     cx,

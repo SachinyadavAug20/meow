@@ -1,14 +1,11 @@
-use gpui::{Background, IntoElement, ParentElement, Styled, div, px};
+use gpui::{Background, Div, ParentElement, Styled, div, px};
 
 use crate::icons::file_icon;
 use crate::theme::Theme;
 
 /// Slim breadcrumb bar (24px) showing the relative path from workspace root.
 /// Always visible, even when Explorer is hidden.
-pub fn render_breadcrumb(
-    workspace: &meow_engine::workspace::Workspace,
-    theme: &Theme,
-) -> impl IntoElement {
+pub fn render_breadcrumb(workspace: &meow_engine::workspace::Workspace, theme: &Theme) -> Div {
     let root_dir = workspace.root_dir.as_deref();
     let active_path = workspace.active_buffer().and_then(|b| b.path.as_deref());
 
@@ -62,4 +59,5 @@ pub fn render_breadcrumb(
             div().child("No workspace")
         })
         .child(div().flex_1())
+        .flex_shrink_0()
 }

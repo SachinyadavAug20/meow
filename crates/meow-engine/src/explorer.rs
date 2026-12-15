@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// Names skipped when scanning directories for the explorer / grep / finder.
-const IGNORED: &[&str] = &[".git", "target", "node_modules", ".DS_Store"];
+const IGNORED: &[&str] = &[".git", "target", "node_modules", ".DS_Store", "tmp_qa"];
 
 /// A flattened, indented file-tree entry produced by `scan_dir`.
 #[derive(Debug, Clone)]
