@@ -1,77 +1,12 @@
 use crate::{
     canvas_cache::ShapedLineCache,
+    search_match_cache::SearchMatchCache,
     syntax_cache::SyntaxCache,
     theme::{Theme, ThemeEngine},
 };
 use gpui::{App, Context, FocusHandle, Focusable, Window};
-use meow_core::{Buffer, BufferId, Position};
+use meow_core::{Buffer, Position};
 use meow_engine::{EditorSession, palette::PaletteRegistry, workspace::Workspace};
-
-/// Cache of the search match count annotation `[current/total]`.
-///
-/// Keyed by `(buffer_id, revision, pattern, cursor_line, cursor_col)` so
-/// rendering during an active search never re-scans the whole file unless one
-/// of those changes.
-pub(crate) struct SearchMatchCache {
-    buffer_id: BufferId,
-    revision: usize,
-    pattern: String,
-    cursor_line: usize,
-    cursor_col: usize,
-    info: Option<String>,
-}
-
-impl SearchMatchCache {
-    pub(crate) fn new() -> Self {
-        Self {
-            buffer_id: BufferId(0),
-            revision: 0,
-            pattern: String::new(),
-            cursor_line: 0,
-            cursor_col: 0,
-            info: None,
-        }
-    }
-
-    /// Returns the cached annotation if the key matches, otherwise `None`.
-    pub(crate) fn get(
-        &self,
-        buffer_id: BufferId,
-        revision: usize,
-        pattern: &str,
-        cursor_line: usize,
-        cursor_col: usize,
-    ) -> Option<&str> {
-        if self.buffer_id == buffer_id
-            && self.revision == revision
-            && self.pattern == pattern
-            && self.cursor_line == cursor_line
-            && self.cursor_col == cursor_col
-        {
-            self.info.as_deref()
-        } else {
-            None
-        }
-    }
-
-    /// Store the computed annotation for the current key.
-    pub(crate) fn set(
-        &mut self,
-        buffer_id: BufferId,
-        revision: usize,
-        pattern: String,
-        cursor_line: usize,
-        cursor_col: usize,
-        info: Option<String>,
-    ) {
-        self.buffer_id = buffer_id;
-        self.revision = revision;
-        self.pattern = pattern;
-        self.cursor_line = cursor_line;
-        self.cursor_col = cursor_col;
-        self.info = info;
-    }
-}
 
 pub struct EditorView {
     pub(crate) session: EditorSession,
@@ -133,6 +68,8 @@ pub struct EditorView {
     pub(crate) tasks: Vec<meow_core::Task>,
     /// Loaded custom keymaps from `.meow/keymaps.toml` files.
     pub(crate) custom_keymaps: Vec<meow_core::Keymap>,
+    /// Persisted session state (MRU files, last workspace) in XDG state dir.
+    pub(crate) state_store: meow_engine::state_store::StateStore,
 }
 
 impl Focusable for EditorView {
@@ -182,7 +119,22 @@ impl EditorView {
             palette: PaletteRegistry::default(),
             tasks: Vec::new(),
             custom_keymaps: Vec::new(),
+            state_store: meow_engine::state_store::StateStore::load(),
         };
+        // Record the workspace root in the XDG session state store.
+        if let Some(root) = view.session.workspace.root_dir.as_deref() {
+            view.state_store.record_workspace(root);
+        }
+        // Reveal the active file in the explorer tree on startup (CLI arg or
+        // QA action opened a file) so the sidebar shows the right file selected.
+        if let Some(buf) = view.session.workspace.active_buffer()
+            && let Some(path) = buf.path.as_deref()
+            && let Some(explorer) = view.session.explorer.as_mut()
+        {
+            explorer.reveal_path(path);
+            // Record the opened file in the MRU list.
+            view.state_store.record_file_open(path);
+        }
         // Deterministic visual-QA trigger: only active when MEOW_QA_ACTION is
         // set (zero overhead in normal usage). Lets the QA harness reach every
         // UI state without flaky OS keyboard injection.

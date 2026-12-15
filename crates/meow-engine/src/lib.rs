@@ -8,6 +8,7 @@ pub mod palette;
 pub mod palette_cmds;
 pub mod session;
 pub mod session_commands;
+pub mod state_store;
 pub mod syntax;
 pub mod vim;
 pub mod workspace;

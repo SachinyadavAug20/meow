@@ -88,6 +88,91 @@ row gets a `2px` `cursor` accent bar on the left.
 - Tab bar: `32px` tall, `px(14)` tab padding, `px(6)` dirty dot margin.
 - Status bar: `26px`, `px(10)` horizontal padding, rounded `px(5)` mode pill.
 
+## Design System Tokens (`crates/meow-ui/src/tokens.rs`)
+
+Single source of truth for all layout & spacing constants. Zero magic pixel
+numbers are scattered across components.
+
+| Category | Token | Value | Use |
+|----------|-------|-------|-----|
+| Spacing | `SPACE_XS` | 4px | keycap gaps, micro spacing |
+| Spacing | `SPACE_SM` | 6px | tight component gaps |
+| Spacing | `SPACE_MD` | 8px | base component padding |
+| Spacing | `SPACE_LG` | 12px | section padding, modal px |
+| Spacing | `SPACE_XL` | 16px | major section gaps |
+| Spacing | `SPACE_2XL` | 24px | outer breathing room |
+| Radius | `RADIUS_SM` | 4px | keycaps / pills |
+| Radius | `RADIUS_MD` | 6px | rows / buttons |
+| Radius | `RADIUS_LG` | 10px | panels |
+| Radius | `RADIUS_XL` | 12px | modals |
+| Chrome | `RAIL_W` | 44px | activity rail width |
+| Chrome | `SIDEBAR_W` | 244px | explorer sidebar width |
+| Chrome | `TAB_BAR_H` | 36px | tab bar height |
+| Chrome | `BREADCRUMB_H` | 26px | breadcrumb bar height |
+| Chrome | `STATUS_BAR_H` | 28px | status bar height |
+| Chrome | `MODAL_ROW_H` | 32px | modal row height |
+| Chrome | `MODAL_FOOTER_H` | 30px | modal footer height |
+
+All values are multiples of 2px and follow a 4px base grid. `SPACE_SM = 6px`
+is used for tight control zones; `SPACE_2XL = 24px` for major areas.
+
+## Unified Modal Shell (`crates/meow-ui/src/modal_shell.rs`)
+
+All four modals (Fuzzy Finder, Live Grep, Theme Picker, Command Palette)
+share one consistent floating modal chrome:
+
+- **Backdrop:** dimmed scrim (`rgba(0,0,0,0.55)`), absolute, full-window,
+  centered flex container. Clicking the scrim closes the modal.
+- **Card:** `rounded(12px)`, `bg(bg_panel)`, crisp `1px` `border(border_active)`,
+  responsive max width (`min(640px, 85vw)` single-pane / `min(920px, 90vw)`
+  split-pane), max height `72vh`.
+- **Search Header** (`h(44px)`): leading icon, query text with accent caret
+  or muted placeholder, right-aligned muted result-count badge. Bottom
+  hairline `border_subtle`.
+- **List Rows** (`h(32px)`, `px(12px)`, `rounded(6px)`, `cursor_pointer()`):
+  selected row gets `bg(bg_active)` + `2px` left accent bar; hover gets
+  `bg(bg_hover)`. Right-aligned monospace shortcut keycap badges.
+- **Footer Bar** (`h(30px)`): top hairline `border_subtle`, `bg(bg_panel)`,
+  compact keycap hints (`↑↓ navigate · ↵ select · Esc close`). List container
+  uses `overflow_hidden()` so rows never overlap the footer.
+
+## Depth Strategy
+
+Borders-only (clean, technical, dense) — no drop shadows. Surfaces are
+separated by `1px` `border` hairlines and subtle surface lightness shifts.
+The active tab gets a `2px` accent bar on bottom; the selected explorer row
+gets a `2px` accent bar on the left; the active gutter line gets a `2px`
+accent bar on the left edge.
+
+## XDG Session State & Lazy `.meow/`
+
+### Strict Lazy `.meow/` Creation
+
+Opening a workspace **never** auto-creates `<workspace>/.meow/`. The directory
+is created only when the user explicitly runs:
+- `:meow init` / `:config local`
+- `Ctrl+P → "Config: Init Workspace .meow/"`
+- Explicitly saves a workspace-scoped config
+
+The `.meow/` directory is only touched by `write_config()` (config.rs), which
+is called exclusively from these explicit user actions. Reading `.meow/ignore`
+or `.meow/config.toml` never creates the directory.
+
+### XDG Ephemeral State (`state.toml`)
+
+Personal, non-repo session state lives in
+`$XDG_STATE_HOME/meow/state.toml` (default `~/.local/state/meow/state.toml`),
+**never** inside `<workspace>/.meow/`:
+
+- `recent_files`: Real MRU list (up to 15 files, deduplicated, pruned if
+  deleted on disk). Displayed on the Home Screen `[0]`..`[5]` before falling
+  back to workspace root files.
+- `last_workspace`: Last workspace root path.
+
+Saved cleanly on file open and clean exit (via `Drop`), never panics on
+read-only or missing directories. Unit tests live in
+`crates/meow-engine/src/state_store.rs`.
+
 ## Component patterns
 
 **Explorer row** (`sidebar::row_base`):

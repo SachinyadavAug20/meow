@@ -74,6 +74,7 @@ pub fn main_panel(
     search_pattern: Option<&str>,
     window: &mut Window,
     line_sigs: &[(f32, Option<u32>)],
+    theme_name: &str,
 ) -> Div {
     div()
         .flex()
@@ -147,6 +148,9 @@ pub fn main_panel(
             language,
             font_size,
             theme,
+            cx,
+            false,
+            theme_name,
         ))
 }
 
@@ -198,7 +202,12 @@ pub fn search_match_info(
 /// void). The home content is centered; the status bar sits at the bottom and
 /// always spans 100% of the Main Panel width (`flex_shrink_0`, never inside an
 /// `items_center()` container that would shrink it).
-pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorView>) -> Div {
+pub fn home_panel(
+    workspace: &Workspace,
+    theme: &Theme,
+    cx: &mut Context<EditorView>,
+    theme_name: &str,
+) -> Div {
     div()
         .flex()
         .flex_col()
@@ -236,6 +245,9 @@ pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorV
                 meow_core::Language::PlainText,
                 14.0,
                 theme,
+                cx,
+                true,
+                theme_name,
             )
             .flex_shrink_0(),
         )

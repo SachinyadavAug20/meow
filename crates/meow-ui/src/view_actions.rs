@@ -38,6 +38,8 @@ impl EditorView {
     /// Open `path` in a new buffer tab (smart scratch replacement).
     pub(crate) fn open_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let _idx = self.session.workspace.open_file_replacing_scratch(&path);
+        // Record in session state (MRU).
+        self.state_store.record_file_open(&path);
         // Reset vertical scroll so the newly opened file starts at line 1;
         // the ShapedLineCache is invalidated automatically on the next render
         // because `sync` keys on `buffer_id`.
@@ -57,6 +59,8 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         let _idx = self.session.workspace.open_file_replacing_scratch(&path);
+        // Record in session state (MRU).
+        self.state_store.record_file_open(&path);
         if let Some(b) = self.session.workspace.active_buffer_mut() {
             b.set_cursor_position(meow_core::Position { line, col });
         }

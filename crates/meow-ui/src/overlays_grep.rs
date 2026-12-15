@@ -1,18 +1,20 @@
 use gpui::{Background, Div, FontWeight, InteractiveElement, ParentElement, Styled, div, px};
-use meow_core::Mode;
 use meow_engine::{grep::GrepMatch, workspace::Workspace};
 
 use crate::icons::file_icon;
-use crate::overlays::modal_backdrop;
+use crate::modal_shell::{
+    close_modal, modal_card, modal_footer, modal_list, modal_row, modal_shell, query_text_div,
+    result_count_badge, search_header, search_icon_div,
+};
 use crate::theme::Theme;
+use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS};
 use crate::view::EditorView;
 
 /// Centered live-grep modal (`860×520px`) with dimmed backdrop.
 ///
-/// Top input bar: magnifying glass + query + live match count badge +
-/// "Searching..." indicator while the background task runs. Virtualized result
-/// list with matched substring highlighted. Right preview pane with the match
-/// line highlighted.
+/// Uses the unified modal shell: dimmed backdrop, crisp elevated split-pane
+/// card, uniform search header, uniform list rows, right preview pane, compact
+/// footer.
 pub fn render_grep(
     _window: &gpui::Window,
     grep: Option<&meow_engine::grep::LiveGrep>,
@@ -42,47 +44,69 @@ pub fn render_grep(
         .as_deref()
         .unwrap_or(std::path::Path::new(""));
 
-    let card = div()
-        .w(px(860.0))
-        .max_w(gpui::relative(0.90))
-        .h(px(500.0))
-        .max_h(gpui::relative(0.82))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_focus))
-        .rounded(gpui::px(12.0))
-        .flex()
-        .flex_col()
+    let rows = grep.matches.iter().enumerate().take(18).map(|(i, m)| {
+        let is_sel = i == selected;
+        let rel = m
+            .path
+            .strip_prefix(root_dir)
+            .ok()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| m.path.to_string_lossy().to_string());
+        let mut el = modal_row(theme, is_sel)
+            .px(px(SPACE_MD))
+            .py(px(SPACE_XS))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(SPACE_MD))
+            .text_xs()
+            .child(if is_sel {
+                "▸ ".to_string()
+            } else {
+                "  ".to_string()
+            })
+            .child(file_icon(&m.path, 12.0))
+            .child(
+                div()
+                    .flex_1()
+                    .child(highlight_match(&m.line, &m.match_range, theme)),
+            )
+            .child(
+                div()
+                    .text_size(px(10.0))
+                    .text_color(gpui::rgb(theme.gutter_fg))
+                    .child(format!("{rel}:{}", m.line_num + 1)),
+            );
+        if is_sel {
+            el = el.bg(Background::from(gpui::rgb(theme.search_match)));
+        }
+        let path = m.path.clone();
+        let line = m.line_num;
+        let col = m.col;
+        el.interactivity()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.open_file_at(path.clone(), line, col, cx);
+            }));
+        el
+    });
+
+    let card = modal_card(theme, true)
         .child(
-            // Top input bar: magnifying glass + query + match count + searching indicator.
-            div()
-                .h(px(44.0))
-                .flex()
-                .items_center()
-                .gap(px(10.0))
-                .px(px(14.0))
-                .child(
-                    div()
-                        .text_color(gpui::rgb(theme.mode_command))
-                        .font_weight(FontWeight::BOLD)
-                        .child("🔍"),
-                )
-                .child(
-                    div()
-                        .text_color(gpui::rgb(theme.foreground))
-                        .flex_1()
-                        .child(grep.query.clone()),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.0))
-                        .text_color(gpui::rgb(theme.gutter_fg))
-                        .child(if is_searching {
-                            "Searching…".to_string()
-                        } else {
-                            format!("{match_count} matches")
-                        }),
-                ),
+            // Uniform search header: icon + query + count / searching badge.
+            search_header(
+                theme,
+                search_icon_div(theme, "🔍"),
+                query_text_div(theme, &grep.query, "Grep workspace…"),
+                Some(result_count_badge(
+                    theme,
+                    match_count,
+                    if is_searching {
+                        "matches (searching…)"
+                    } else {
+                        "matches"
+                    },
+                )),
+            ),
         )
         .child(
             div()
@@ -92,7 +116,7 @@ pub fn render_grep(
                 .flex()
                 .flex_row()
                 .child(
-                    // Results list: 420px wide, virtualized to 18 rows.
+                    // Results list: 420px wide.
                     div()
                         .w(px(420.0))
                         .border_r_1()
@@ -102,58 +126,7 @@ pub fn render_grep(
                         .overflow_hidden()
                         .flex()
                         .flex_col()
-                        .children(grep.matches.iter().enumerate().take(18).map(|(i, m)| {
-                            let is_sel = i == selected;
-                            let rel = m
-                                .path
-                                .strip_prefix(root_dir)
-                                .ok()
-                                .map(|p| p.to_string_lossy().to_string())
-                                .unwrap_or_else(|| m.path.to_string_lossy().to_string());
-                            let mut el = div()
-                                .id(("grep-row", i))
-                                .px(px(10.0))
-                                .py(px(3.0))
-                                .flex()
-                                .flex_row()
-                                .items_center()
-                                .gap(px(8.0))
-                                .cursor_pointer()
-                                .text_xs()
-                                .text_color(gpui::rgb(if is_sel {
-                                    theme.foreground
-                                } else {
-                                    theme.row_file
-                                }))
-                                .child(if is_sel {
-                                    "▸ ".to_string()
-                                } else {
-                                    "  ".to_string()
-                                })
-                                .child(file_icon(&m.path, 12.0))
-                                .child(div().flex_1().child(highlight_match(
-                                    &m.line,
-                                    &m.match_range,
-                                    theme,
-                                )))
-                                .child(
-                                    div()
-                                        .text_size(px(10.0))
-                                        .text_color(gpui::rgb(theme.gutter_fg))
-                                        .child(format!("{rel}:{}", m.line_num + 1)),
-                                );
-                            if is_sel {
-                                el = el.bg(Background::from(gpui::rgb(theme.search_match)));
-                            }
-                            let path = m.path.clone();
-                            let line = m.line_num;
-                            let col = m.col;
-                            el.interactivity()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.open_file_at(path.clone(), line, col, cx);
-                                }));
-                            el
-                        })),
+                        .child(modal_list(rows)),
                 )
                 .child(
                     // Preview pane: highlighted match line.
@@ -166,8 +139,8 @@ pub fn render_grep(
                                 let mut out: Vec<Div> = Vec::new();
                                 out.push(
                                     div()
-                                        .px(px(10.0))
-                                        .py(px(3.0))
+                                        .px(px(SPACE_MD))
+                                        .py(px(SPACE_XS))
                                         .text_xs()
                                         .text_color(gpui::rgb(theme.gutter_fg))
                                         .child(format!(
@@ -180,12 +153,12 @@ pub fn render_grep(
                                     let line_num = start + j;
                                     let is_match = line_num == m.line_num;
                                     let mut el = div()
-                                        .px(px(10.0))
-                                        .py(px(2.0))
+                                        .px(px(SPACE_MD))
+                                        .py(px(SPACE_XS))
                                         .flex()
                                         .flex_row()
                                         .items_baseline()
-                                        .gap(px(12.0))
+                                        .gap(px(SPACE_LG))
                                         .text_xs()
                                         .text_color(gpui::rgb(theme.row_file))
                                         .child(format!("{:>4}  ", line_num + 1))
@@ -208,8 +181,8 @@ pub fn render_grep(
                             }
                             None => vec![
                                 div()
-                                    .px(px(10.0))
-                                    .py(px(3.0))
+                                    .px(px(SPACE_MD))
+                                    .py(px(SPACE_XS))
                                     .text_xs()
                                     .text_color(gpui::rgb(theme.fg_muted))
                                     .child("No match selected"),
@@ -218,20 +191,12 @@ pub fn render_grep(
                 ),
         )
         .child(
-            // Slim footer hint.
-            div()
-                .h(px(26.0))
-                .flex()
-                .items_center()
-                .px(px(14.0))
-                .text_size(px(11.0))
-                .text_color(gpui::rgb(theme.gutter_fg))
-                .child("↑↓ navigate  •  ↵ open  •  Esc close"),
+            // Uniform footer bar.
+            modal_footer(theme, div().child("↑↓ navigate  •  ↵ open  •  Esc close")),
         );
 
-    modal_backdrop(cx, card, |this, cx| {
-        this.session.vim.mode = Mode::Normal;
-        cx.notify();
+    modal_shell(cx, card, |this, cx| {
+        close_modal(this, cx);
     })
 }
 

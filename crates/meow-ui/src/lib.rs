@@ -65,12 +65,15 @@ pub mod canvas_search;
 #[cfg(feature = "gpui")]
 pub mod canvas_text;
 #[cfg(feature = "gpui")]
+pub mod modal_shell;
+#[cfg(feature = "gpui")]
 pub mod overlays;
 #[cfg(feature = "gpui")]
 pub mod overlays_grep;
 #[cfg(feature = "gpui")]
 pub mod overlays_palette;
 #[cfg(feature = "gpui")]
+pub mod search_match_cache;
 pub mod sidebar;
 #[cfg(feature = "gpui")]
 pub mod status_bar;
@@ -80,6 +83,8 @@ pub mod syntax_cache;
 pub mod tab_bar;
 #[cfg(feature = "gpui")]
 pub mod theme;
+#[cfg(feature = "gpui")]
+pub mod tokens;
 #[cfg(feature = "gpui")]
 pub mod view_render;
 

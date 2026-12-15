@@ -104,6 +104,16 @@ impl EditorCanvas {
                     ),
                     theme.active_line,
                 );
+                // Subtle 2px vertical accent bar on the left edge of the
+                // active line in the gutter (Zed/VS Code style).
+                paint_quad(
+                    window,
+                    Bounds::new(
+                        gpui::point(px(gutter_x), px(active_y)),
+                        gpui::size(px(2.0), px(cell_h)),
+                    ),
+                    theme.accent,
+                );
             }
         }
 

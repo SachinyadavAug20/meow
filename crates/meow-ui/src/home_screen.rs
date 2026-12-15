@@ -42,7 +42,7 @@ pub fn render_home_screen(
         .id("home-scroll")
         .overflow_y_scroll()
         .px(px(24.0))
-        .py(px(14.0))
+        .py(px(20.0))
         .gap(px(12.0))
         .child(
             // Emblem tile: 64×64 dark rounded square with the geometric cat logo.
@@ -98,7 +98,7 @@ pub fn render_home_screen(
             div()
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(theme.fg_muted))
-                .child("q to quit  •  <Space>ff files  •  <Space>fg grep  •  Ctrl+f tree"),
+                .child("q to quit  •  <Space>ff files  •  <Space>fg grep  •  Ctrl+f tree  •  Ctrl+P commands"),
         )
 }
 

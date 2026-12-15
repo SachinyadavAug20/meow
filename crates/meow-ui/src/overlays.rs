@@ -9,6 +9,10 @@ use meow_engine::{
 };
 
 use crate::icons::file_icon;
+use crate::modal_shell::{
+    close_modal, modal_card, modal_footer, modal_list, modal_row, modal_shell, query_text_div,
+    result_count_badge, search_header, search_icon_div,
+};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -125,8 +129,8 @@ fn render_cursor_block(theme: &Theme) -> impl IntoElement {
 
 /// Centered fuzzy file picker modal, floated with the anchored element.
 ///
-/// 580px wide card with dimmed backdrop, virtualized result list (14 rows),
-/// crisp file icons, and match count badge.
+/// Uses the unified modal shell: dimmed backdrop, crisp elevated card,
+/// uniform search header, uniform list rows, compact footer.
 pub fn render_file_picker(
     _window: &gpui::Window,
     vim: &VimEngine,
@@ -142,136 +146,83 @@ pub fn render_file_picker(
         .as_deref()
         .unwrap_or(std::path::Path::new(""));
 
-    let card = div()
-        .w(px(580.0))
-        .max_w(gpui::relative(0.85))
-        .h(px(340.0))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_focus))
-        .rounded(gpui::px(12.0))
-        .flex()
-        .flex_col()
+    let rows = matches.into_iter().enumerate().take(14).map(|(i, entry)| {
+        let path = entry.path.clone();
+        let is_dir = entry.is_dir;
+        let is_sel = i == vim.file_picker_selected;
+        let rel = path
+            .strip_prefix(root_dir)
+            .ok()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| path.to_string_lossy().to_string());
+        let parent_rel = entry
+            .path
+            .parent()
+            .and_then(|p| p.to_str())
+            .unwrap_or("")
+            .to_string();
+        let root_str = root_dir.to_str().unwrap_or("");
+        let parent_rel = if !root_str.is_empty() {
+            parent_rel
+                .strip_prefix(root_str)
+                .unwrap_or(&parent_rel)
+                .trim_start_matches('/')
+                .to_string()
+        } else {
+            parent_rel
+        };
+
+        let text_color = if is_sel {
+            theme.foreground
+        } else if is_dir {
+            theme.row_folder
+        } else {
+            theme.row_file
+        };
+        let mut row = modal_row(theme, is_sel)
+            .text_color(gpui::rgb(text_color))
+            .child(file_icon(&entry.path, 14.0))
+            .child(div().flex_1().child(rel.clone()))
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .text_color(gpui::rgb(theme.gutter_fg))
+                    .child(parent_rel),
+            );
+
+        if is_sel {
+            row = row
+                .text_color(gpui::rgb(theme.foreground))
+                .border_l(px(2.0))
+                .border_color(gpui::rgb(theme.accent));
+        }
+
+        let click_handler = cx.listener(move |this: &mut EditorView, _event, _window, mut_cx| {
+            this.open_file(path.clone(), mut_cx);
+            mut_cx.stop_propagation();
+        });
+        row.interactivity().on_click(click_handler);
+        row
+    });
+
+    let card = modal_card(theme, false)
         .child(
-            // Top input bar: 42px, magnifying glass + query + match count.
-            div()
-                .h(px(42.0))
-                .flex()
-                .items_center()
-                .gap(px(10.0))
-                .px(px(14.0))
-                .child(
-                    div()
-                        .text_color(gpui::rgb(theme.mode_command))
-                        .font_weight(FontWeight::BOLD)
-                        .child(">"),
-                )
-                .child(
-                    div()
-                        .text_color(gpui::rgb(theme.foreground))
-                        .flex_1()
-                        .child(vim.command_buf.clone()),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.0))
-                        .text_color(gpui::rgb(theme.gutter_fg))
-                        .child(format!("{match_count} files")),
-                ),
+            // Uniform search header: icon + query + count badge.
+            search_header(
+                theme,
+                search_icon_div(theme, ">"),
+                query_text_div(theme, &vim.command_buf, "Find a file…"),
+                Some(result_count_badge(theme, match_count, "files")),
+            ),
         )
+        .child(modal_list(rows))
         .child(
-            // Virtualized result list: 14 rows, selected row highlighted.
-            div()
-                .flex_1()
-                .min_h_0()
-                .overflow_hidden()
-                .flex()
-                .flex_col()
-                .children(matches.into_iter().enumerate().take(14).map(|(i, entry)| {
-                    let path = entry.path.clone();
-                    let is_dir = entry.is_dir;
-                    let is_sel = i == vim.file_picker_selected;
-                    let rel = path
-                        .strip_prefix(root_dir)
-                        .ok()
-                        .map(|p| p.to_string_lossy().to_string())
-                        .unwrap_or_else(|| path.to_string_lossy().to_string());
-                    let mut row = div()
-                        .id(("file-picker-row", i))
-                        .px(px(12.0))
-                        .py(px(3.0))
-                        .flex()
-                        .items_center()
-                        .gap(px(10.0))
-                        .cursor_pointer()
-                        .rounded(gpui::px(6.0))
-                        .text_size(px(13.0))
-                        .bg(if is_sel {
-                            Background::from(gpui::rgb(theme.row_selected_bg))
-                        } else {
-                            Background::from(gpui::rgb(theme.bg_panel))
-                        })
-                        .border_l(if is_sel { px(2.0) } else { px(0.0) })
-                        .border_color(if is_sel {
-                            gpui::rgb(theme.accent)
-                        } else {
-                            gpui::rgb(theme.bg_panel)
-                        })
-                        .text_color(gpui::rgb(if is_sel {
-                            theme.foreground
-                        } else if is_dir {
-                            theme.row_folder
-                        } else {
-                            theme.row_file
-                        }))
-                        .child(file_icon(&entry.path, 14.0))
-                        .child(div().flex_1().child(rel.clone()))
-                        .child({
-                            let parent_rel = entry
-                                .path
-                                .parent()
-                                .and_then(|p| p.to_str())
-                                .unwrap_or("")
-                                .to_string();
-                            let root_str = root_dir.to_str().unwrap_or("");
-                            let parent_rel = if !root_str.is_empty() {
-                                parent_rel
-                                    .strip_prefix(root_str)
-                                    .unwrap_or(&parent_rel)
-                                    .trim_start_matches('/')
-                                    .to_string()
-                            } else {
-                                parent_rel
-                            };
-                            div()
-                                .text_size(px(11.0))
-                                .text_color(gpui::rgb(theme.gutter_fg))
-                                .child(parent_rel)
-                        });
-                    let click_handler =
-                        cx.listener(move |this: &mut EditorView, _event, _window, mut_cx| {
-                            this.open_file(path.clone(), mut_cx);
-                            mut_cx.stop_propagation();
-                        });
-                    row.interactivity().on_click(click_handler);
-                    row
-                })),
-        )
-        .child(
-            // Slim footer hint.
-            div()
-                .h(px(26.0))
-                .flex()
-                .items_center()
-                .px(px(14.0))
-                .text_size(px(11.0))
-                .text_color(gpui::rgb(theme.gutter_fg))
-                .child("↑↓ navigate  •  ↵ open  •  Esc close"),
+            // Uniform footer bar.
+            modal_footer(theme, div().child("↑↓ navigate  •  ↵ open  •  Esc close")),
         );
 
-    modal_backdrop(cx, card, |this, cx| {
-        this.session.vim.mode = Mode::Normal;
-        cx.notify();
+    modal_shell(cx, card, |this, cx| {
+        close_modal(this, cx);
     })
 }
 

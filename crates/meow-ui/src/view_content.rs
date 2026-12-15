@@ -188,6 +188,13 @@ impl EditorView {
                     _ => String::new(),
                 };
                 status_text.push_str(&search_info);
+                let theme_name = self
+                    .theme_engine
+                    .available
+                    .iter()
+                    .find(|t| t.id == self.theme_engine.active_id())
+                    .map(|t| t.name.as_str())
+                    .unwrap_or("Theme");
                 view_layout::main_panel(
                     &self.session.workspace,
                     theme,
@@ -216,9 +223,19 @@ impl EditorView {
                     search_pattern,
                     window,
                     &line_sigs,
+                    theme_name,
                 )
             }
-            None => view_layout::home_panel(&self.session.workspace, theme, cx),
+            None => {
+                let theme_name = self
+                    .theme_engine
+                    .available
+                    .iter()
+                    .find(|t| t.id == self.theme_engine.active_id())
+                    .map(|t| t.name.as_str())
+                    .unwrap_or("Theme");
+                view_layout::home_panel(&self.session.workspace, theme, cx, theme_name)
+            }
         }
     }
 }

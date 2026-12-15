@@ -1,10 +1,12 @@
-use crate::overlays::modal_backdrop;
+use crate::modal_shell::{
+    close_modal, modal_card, modal_footer, modal_list, modal_row, query_text_div,
+    result_count_badge, search_header, search_icon_div,
+};
 use crate::theme::Theme;
 use crate::theme::ThemeEngine;
+use crate::tokens::{SPACE_LG, SPACE_XS};
 use crate::view::EditorView;
-use gpui::{
-    Background, Context, Div, FontWeight, InteractiveElement, ParentElement, Styled, div, px,
-};
+use gpui::{Context, Div, FontWeight, InteractiveElement, ParentElement, Styled, div, px};
 use meow_engine::palette::PaletteRegistry;
 use meow_engine::workspace::Workspace;
 
@@ -24,80 +26,31 @@ pub fn render_command_palette(
     let matches = registry.filter(filter);
     let sel = selected.min(matches.len().saturating_sub(1));
 
-    let card = div()
-        .w(px(640.0))
-        .max_w(gpui::relative(0.90))
-        .h(px(520.0))
-        .max_h(gpui::relative(0.85))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_active))
-        .rounded(gpui::px(12.0))
-        .flex()
-        .flex_col()
+    let rows = render_command_groups(&matches, workspace, theme, engine, cx, sel);
+
+    let card = modal_card(theme, false)
         .child(
-            // Header.
-            div()
-                .h(px(46.0))
-                .flex()
-                .items_center()
-                .px(px(16.0))
-                .text_size(px(15.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(gpui::rgb(theme.fg_primary))
-                .child("Command Palette"),
+            // Uniform search header: icon + filter + command count badge.
+            search_header(
+                theme,
+                search_icon_div(theme, "⌘"),
+                query_text_div(theme, filter, "Type a command…"),
+                Some(result_count_badge(theme, matches.len(), "commands")),
+            ),
         )
+        .child(modal_list(rows))
         .child(
-            // Filter input.
-            div()
-                .h(px(40.0))
-                .flex()
-                .items_center()
-                .px(px(16.0))
-                .child(
-                    div()
-                        .text_color(gpui::rgb(theme.fg_muted))
-                        .text_size(px(12.0))
-                        .child("⌘"),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .text_color(gpui::rgb(theme.fg_primary))
-                        .child(filter.to_string()),
-                ),
-        )
-        .child(
-            // Command list, grouped by category.
-            div()
-                .id("palette-list")
-                .flex_1()
-                .min_h_0()
-                .overflow_hidden()
-                .pb(px(8.0))
-                .flex()
-                .flex_col()
-                .children(render_command_groups(
-                    &matches, workspace, theme, engine, cx, sel,
-                )),
-        )
-        .child(
-            // Footer hints.
-            div()
-                .h(px(30.0))
-                .flex()
-                .items_center()
-                .px(px(16.0))
-                .text_size(px(11.0))
-                .text_color(gpui::rgb(theme.fg_muted))
-                .child("↑/↓ or j/k to browse  •  ↵ or click to run  •  Esc to close"),
+            // Uniform footer bar.
+            modal_footer(
+                theme,
+                div().child("↑/↓ or j/k to browse  •  ↵ or click to run  •  Esc to close"),
+            ),
         );
 
-    modal_backdrop(cx, card, |this, cx| {
-        this.palette_close(cx);
+    crate::modal_shell::modal_shell(cx, card, |this, cx| {
+        close_modal(this, cx);
     })
 }
-
 /// Render commands grouped by category, each with a category heading pill.
 fn render_command_groups(
     matches: &[&meow_engine::palette::PaletteCommand],
@@ -155,24 +108,10 @@ fn render_command_row(
     let cmd_id = cmd.id.clone();
     let title = cmd.title.clone();
     let shortcut = cmd.shortcut.as_deref().map(|s| s.to_string());
-    let mut row = div()
-        .h(px(36.0))
-        .px(px(14.0))
-        .flex()
-        .items_center()
-        .gap(px(10.0))
-        .cursor_pointer()
+    let mut row = modal_row(theme, is_sel)
+        .px(px(SPACE_LG))
+        .py(px(SPACE_XS))
         .text_size(px(13.0))
-        .text_color(if is_sel {
-            gpui::rgb(theme.fg_primary)
-        } else {
-            gpui::rgb(theme.fg_secondary)
-        })
-        .bg(if is_sel {
-            Background::from(gpui::rgb(theme.bg_hover))
-        } else {
-            Background::from(gpui::rgb(theme.bg_panel))
-        })
         .child(div().flex_1().child(title));
 
     if let Some(state) = state {

@@ -1,5 +1,7 @@
 use gpui::px;
-use gpui::{App, Background, BorderStyle, Bounds, Corners, Edges, Hsla, Pixels, Window};
+use gpui::{
+    App, Background, BorderStyle, Bounds, Corners, Edges, FontWeight, Hsla, Pixels, Window,
+};
 
 use meow_core::{HighlightSpan, Mode, Position, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
@@ -80,10 +82,28 @@ pub fn paint_line_number(
     } else {
         theme.gutter_fg
     };
+    // Active line number: bold, slightly left-aligned so it reads as "here".
+    // Inactive numbers: regular weight, right-aligned (muted relative offsets).
+    let weight = if active {
+        FontWeight::BOLD
+    } else {
+        FontWeight::NORMAL
+    };
+    let x = if active {
+        // Left-aligned with a 4px inner margin.
+        origin_x + 4.0
+    } else {
+        // Monospace digits: right-align with a 4px margin inside the gutter.
+        origin_x + LINE_NUMBER_WIDTH - 4.0 - (text.chars().count() as f32) * cell_w
+    };
     let font = gpui::font("FiraCode Nerd Font");
-    let runs = vec![make_run(&text, &font, color, false, false)];
-    // Monospace digits: right-align with a 4px margin inside the gutter.
-    let x = origin_x + LINE_NUMBER_WIDTH - 4.0 - (text.chars().count() as f32) * cell_w;
+    let runs = vec![make_run(
+        &text,
+        &font,
+        color,
+        false,
+        weight == FontWeight::BOLD,
+    )];
     if let Some((shaped_text, runs)) = sanitize_for_shape(&text, &runs, color) {
         let shaped = window
             .text_system()
