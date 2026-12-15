@@ -3,9 +3,6 @@ use meow_core::EditorCommand;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-/// Names skipped when scanning directories for the explorer / grep / finder.
-const IGNORED: &[&str] = &[".git", "target", "node_modules", ".DS_Store", "tmp_qa"];
-
 /// A flattened, indented file-tree entry produced by `scan_dir`.
 #[derive(Debug, Clone)]
 pub struct ExplorerItem {
@@ -47,7 +44,7 @@ pub struct FileExplorer {
 
 impl FileExplorer {
     pub fn new(root: &Path) -> Self {
-        let items = scan_dir(root, 0, &HashSet::new());
+        let items = crate::explorer_tree::scan_dir(root, 0, &HashSet::new());
         let selected = 0;
         Self {
             root: root.to_path_buf(),
@@ -59,8 +56,49 @@ impl FileExplorer {
     }
 
     pub fn refresh(&mut self) {
-        self.items = scan_dir(&self.root, 0, &self.expanded);
+        self.items = crate::explorer_tree::scan_dir(&self.root, 0, &self.expanded);
         self.selected = self.selected.min(self.items.len().saturating_sub(1));
+    }
+
+    /// Reveal `target` in the tree: canonicalize it against the workspace root,
+    /// expand every ancestor directory from the root down to `target.parent()`,
+    /// rebuild the flattened list, and select the exact row of `target`
+    /// (falling back to `0` when there is no match).
+    ///
+    /// This is the engine-side half of Neo-tree's `follow_current_file`.
+    pub fn reveal_path(&mut self, target: &Path) {
+        let Ok(target) = target.canonicalize() else {
+            self.selected = 0;
+            return;
+        };
+        let Ok(root) = self.root.canonicalize() else {
+            self.selected = 0;
+            return;
+        };
+
+        // Expand every ancestor directory from `root` down to `target.parent()`.
+        let mut ancestors: Vec<PathBuf> = Vec::new();
+        let mut cur = target.parent();
+        while let Some(p) = cur {
+            if p == root {
+                break;
+            }
+            ancestors.push(p.to_path_buf());
+            cur = p.parent();
+        }
+        ancestors.reverse();
+        for a in &ancestors {
+            self.expanded.insert(a.clone());
+        }
+
+        self.refresh();
+
+        // Select the exact row of `target`, falling back to `0`.
+        self.selected = self
+            .items
+            .iter()
+            .position(|i| i.path == target)
+            .unwrap_or(0);
     }
 
     /// Move the selection cursor by `dir` (positive = down), clamping to the
@@ -226,58 +264,4 @@ impl FileExplorer {
         self.selected = self.selected.min(self.items.len().saturating_sub(1));
         result
     }
-}
-
-/// Recursively scan `dir` into a flattened list of `ExplorerItem`s.
-///
-/// Directories are listed before files, both sorted alphabetically. Entries
-/// matching `IGNORED` are skipped. Only directories present in `expanded` are
-/// recursed into.
-fn scan_dir(dir: &Path, depth: usize, expanded: &HashSet<PathBuf>) -> Vec<ExplorerItem> {
-    let mut items: Vec<ExplorerItem> = Vec::new();
-    let Ok(read_dir) = std::fs::read_dir(dir) else {
-        return items;
-    };
-
-    let mut entries: Vec<_> = read_dir
-        .filter_map(|e| e.ok())
-        .filter(|e| {
-            let name = e.file_name();
-            let name_str = name.to_string_lossy();
-            !IGNORED.contains(&name_str.as_ref())
-        })
-        .collect();
-
-    entries.sort_by(|a, b| {
-        let a_dir = a.file_type().is_ok_and(|ft| ft.is_dir());
-        let b_dir = b.file_type().is_ok_and(|ft| ft.is_dir());
-        match (a_dir, b_dir) {
-            (true, false) => std::cmp::Ordering::Less,
-            (false, true) => std::cmp::Ordering::Greater,
-            _ => a.file_name().cmp(&b.file_name()),
-        }
-    });
-
-    for entry in entries {
-        let path = entry.path();
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("")
-            .to_string();
-        let is_dir = entry.file_type().is_ok_and(|ft| ft.is_dir());
-        let item_expanded = is_dir && expanded.contains(&path);
-        items.push(ExplorerItem {
-            path: path.clone(),
-            name,
-            is_dir,
-            depth,
-            expanded: item_expanded,
-        });
-        if is_dir && expanded.contains(&path) {
-            let mut children = scan_dir(&path, depth + 1, expanded);
-            items.append(&mut children);
-        }
-    }
-    items
 }

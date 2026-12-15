@@ -1,4 +1,5 @@
 use gpui::{Background, Div, FontWeight, InteractiveElement, ParentElement, Styled, div, px};
+use meow_core::Mode;
 use meow_engine::{grep::GrepMatch, workspace::Workspace};
 
 use crate::icons::file_icon;
@@ -208,7 +209,7 @@ pub fn render_grep(
                                     .px(px(10.0))
                                     .py(px(3.0))
                                     .text_xs()
-                                    .text_color(gpui::rgb(0x565f89))
+                                    .text_color(gpui::rgb(theme.fg_muted))
                                     .child("No match selected"),
                             ],
                         }),
@@ -226,9 +227,10 @@ pub fn render_grep(
                 .child("↑↓ navigate  •  ↵ open  •  Esc close"),
         );
 
-    let picker = modal_backdrop(cx, card);
-
-    div().child(picker)
+    modal_backdrop(cx, card, |this, cx| {
+        this.session.vim.mode = Mode::Normal;
+        cx.notify();
+    })
 }
 
 /// Highlight the matched substring within a line, rendering the match in bold
@@ -245,7 +247,7 @@ fn highlight_match(line: &str, range: &(usize, usize), theme: &Theme) -> Div {
     }
     row = row.child(
         div()
-            .text_color(gpui::rgb(0xe0af68))
+            .text_color(gpui::rgb(theme.accent))
             .font_weight(FontWeight::BOLD)
             .child(line[start..end].to_string()),
     );

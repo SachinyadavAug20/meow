@@ -9,7 +9,7 @@ use crate::theme::Theme;
 use crate::view::EditorView;
 
 /// "Recent & Workspace Files" section header.
-pub fn recent_files_header() -> Div {
+pub fn recent_files_header(theme: &Theme) -> Div {
     div()
         .flex()
         .items_center()
@@ -17,7 +17,7 @@ pub fn recent_files_header() -> Div {
         .px(px(8.0))
         .py(px(6.0))
         .text_size(px(12.0))
-        .text_color(gpui::rgb(0xc0caf5))
+        .text_color(gpui::rgb(theme.foreground))
         .font_weight(FontWeight::BOLD)
         .child("Recent & Workspace Files")
 }
@@ -61,14 +61,14 @@ pub fn render_home_screen(
         .child(
             div()
                 .text_size(px(22.0))
-                .text_color(gpui::rgb(0xc0caf5))
+                .text_color(gpui::rgb(theme.foreground))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child("meow"),
         )
         .child(
             div()
                 .text_size(px(12.0))
-                .text_color(gpui::rgb(0x565f89))
+                .text_color(gpui::rgb(theme.fg_muted))
                 .child("Native Rust + GPUI  •  9 lives, 0 Electron."),
         )
         .child(
@@ -77,7 +77,7 @@ pub fn render_home_screen(
                 .flex_col()
                 .items_center()
                 .gap(px(10.0))
-                .child(action_pill_strip(cx)),
+                .child(action_pill_strip(cx, theme)),
         )
         .child(
             div()
@@ -91,19 +91,19 @@ pub fn render_home_screen(
                 .py(px(8.0))
                 .flex()
                 .flex_col()
-                .child(recent_files_header())
-                .child(crate::home_files::recent_files_card(workspace, cx)),
+                .child(recent_files_header(theme))
+                .child(crate::home_files::recent_files_card(workspace, cx, theme)),
         )
         .child(
             div()
                 .text_size(px(11.0))
-                .text_color(gpui::rgb(0x565f89))
+                .text_color(gpui::rgb(theme.fg_muted))
                 .child("q to quit  •  <Space>ff files  •  <Space>fg grep  •  Ctrl+f tree"),
         )
 }
 
 /// Single-row action pill strip: 5 compact horizontal action pills.
-fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
+fn action_pill_strip(cx: &mut gpui::Context<EditorView>, theme: &Theme) -> Div {
     div()
         .flex()
         .flex_row()
@@ -112,6 +112,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         .gap(px(8.0))
         .child(action_pill(
             cx,
+            theme,
             "home-pill-new",
             "e",
             plus_icon(14.0),
@@ -124,6 +125,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         ))
         .child(action_pill(
             cx,
+            theme,
             "home-pill-find",
             "f",
             search_icon(14.0),
@@ -135,6 +137,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         ))
         .child(action_pill(
             cx,
+            theme,
             "home-pill-grep",
             "g",
             live_grep_icon(14.0),
@@ -146,6 +149,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         ))
         .child(action_pill(
             cx,
+            theme,
             "home-pill-explorer",
             "t",
             folder_icon("files", 14.0),
@@ -157,6 +161,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
         ))
         .child(action_pill(
             cx,
+            theme,
             "home-pill-tutor",
             "T",
             tutor_icon(14.0),
@@ -169,8 +174,10 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>) -> Div {
 }
 
 /// A single compact action pill: keycap badge + icon + label.
+#[allow(clippy::too_many_arguments)]
 fn action_pill<F>(
     cx: &mut gpui::Context<EditorView>,
+    theme: &Theme,
     id: &'static str,
     key: &str,
     icon: impl gpui::IntoElement,
@@ -184,11 +191,11 @@ where
     let key_div = div()
         .px(px(5.0))
         .py(px(1.5))
-        .bg(gpui::Background::from(gpui::rgb(0x24283b)))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
         .border_1()
-        .border_color(gpui::rgb(0x3a3f55))
+        .border_color(gpui::rgb(theme.border_subtle))
         .text_size(px(10.0))
-        .text_color(gpui::rgb(0x7aa2f7))
+        .text_color(gpui::rgb(theme.accent))
         .font_weight(FontWeight::BOLD)
         .rounded(gpui::px(4.0))
         .child(key.to_string());
@@ -200,18 +207,18 @@ where
         .gap(px(8.0))
         .px(px(12.0))
         .py(px(7.0))
-        .bg(gpui::Background::from(gpui::rgb(0x202334)))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
-        .border_color(gpui::rgb(0x292e42))
+        .border_color(gpui::rgb(theme.border_subtle))
         .rounded(gpui::px(8.0))
         .cursor_pointer()
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(0x262b42))))
+        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
         .child(key_div)
         .child(icon)
         .child(
             div()
                 .text_size(px(13.0))
-                .text_color(gpui::rgb(0xc0caf5))
+                .text_color(gpui::rgb(theme.foreground))
                 .child(label.to_string()),
         );
 

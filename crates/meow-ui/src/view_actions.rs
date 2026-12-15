@@ -9,6 +9,7 @@ impl EditorView {
     pub(crate) fn switch_buffer(&mut self, idx: usize, cx: &mut Context<Self>) {
         if idx < self.session.workspace.buffers.len() {
             self.session.workspace.switch_buffer(idx);
+            self.reveal_active_file_if_explorer();
             cx.notify();
         }
     }
@@ -41,6 +42,7 @@ impl EditorView {
         self.session.workspace.scroll_top = 0;
         // Always land in Normal mode focused on the editor after opening a file.
         self.session.vim.mode = Mode::Normal;
+        self.reveal_active_file_if_explorer();
         cx.notify();
     }
 
@@ -149,19 +151,46 @@ impl EditorView {
     }
 
     /// Toggle the explorer sidebar.
+    ///
+    /// Single-press behavior: when closed, opens the sidebar and immediately
+    /// focuses it (`Mode::FileExplorer`) so `j`/`k`/`Enter` work right away,
+    /// and auto-reveals the active file. When open, closes the sidebar and
+    /// returns to `Mode::Normal`.
     pub(crate) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
-        // Keep the Home Screen visible when toggling from the Home Screen;
-        // the main panel shows the home screen whenever active_buffer() is None.
+        let opening = !self.session.workspace.sidebar_open;
         self.session.workspace.toggle_sidebar();
-        // Eagerly initialize the explorer when the sidebar is opened so clicks
-        // work immediately without needing `Ctrl+f`.
-        if self.session.workspace.sidebar_open
-            && self.session.explorer.is_none()
-            && let Some(root) = self.session.workspace.root_dir.as_deref()
-        {
-            self.session.explorer = Some(FileExplorer::new(root));
+        if opening {
+            // Eagerly initialize the explorer so navigation works immediately.
+            if let Some(root) = self.session.workspace.root_dir.as_deref()
+                && self.session.explorer.is_none()
+            {
+                self.session.explorer = Some(FileExplorer::new(root));
+            }
+            self.session.vim.mode = Mode::FileExplorer;
+            self.reveal_active_file_if_explorer();
+        } else if self.session.vim.mode == Mode::FileExplorer {
+            // Closing: return focus to the editor.
+            self.session.vim.mode = Mode::Normal;
         }
         cx.notify();
+    }
+
+    /// Reveal the active buffer's file in the explorer when the sidebar is open
+    /// (Neo-tree `follow_current_file` behavior).
+    fn reveal_active_file_if_explorer(&mut self) {
+        if !self.session.workspace.sidebar_open {
+            return;
+        }
+        let Some(explorer) = &mut self.session.explorer else {
+            return;
+        };
+        let Some(buf) = self.session.workspace.active_buffer() else {
+            return;
+        };
+        let Some(path) = buf.path.as_deref() else {
+            return;
+        };
+        explorer.reveal_path(path);
     }
 
     /// Select explorer item `idx` (clamped).

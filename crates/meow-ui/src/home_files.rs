@@ -4,10 +4,11 @@ use gpui::{
 use meow_engine::workspace::Workspace;
 
 use crate::icons::file_icon;
+use crate::theme::Theme;
 use crate::view::EditorView;
 
 /// "Workspace Files" section header.
-pub fn recent_files_header() -> Div {
+pub fn recent_files_header(theme: &Theme) -> Div {
     div()
         .flex()
         .items_center()
@@ -15,13 +16,17 @@ pub fn recent_files_header() -> Div {
         .px(px(8.0))
         .py(px(6.0))
         .text_size(px(12.0))
-        .text_color(gpui::rgb(0xc0caf5))
+        .text_color(gpui::rgb(theme.foreground))
         .font_weight(FontWeight::BOLD)
         .child("Workspace Files")
 }
 
 /// Recent / project files card: up to 6 files, 30px rows.
-pub fn recent_files_card(workspace: &Workspace, cx: &mut gpui::Context<EditorView>) -> Div {
+pub fn recent_files_card(
+    workspace: &Workspace,
+    cx: &mut gpui::Context<EditorView>,
+    theme: &Theme,
+) -> Div {
     let mut files: Vec<_> = workspace.file_tree.iter().flat_map(collect_files).collect();
     files.sort();
     files.dedup();
@@ -52,6 +57,7 @@ pub fn recent_files_card(workspace: &Workspace, cx: &mut gpui::Context<EditorVie
             let path_clone = path.clone();
             mru_row(
                 cx,
+                theme,
                 ("mru-recent", i),
                 &keycap,
                 file_icon(&path, 13.0),
@@ -66,8 +72,10 @@ pub fn recent_files_card(workspace: &Workspace, cx: &mut gpui::Context<EditorVie
 }
 
 /// A single recent file row: keycap + icon + filename + relative path.
+#[allow(clippy::too_many_arguments)]
 pub fn mru_row<F>(
     cx: &mut gpui::Context<EditorView>,
+    theme: &Theme,
     id: (&'static str, usize),
     keycap: &str,
     icon: impl gpui::IntoElement,
@@ -81,11 +89,11 @@ where
     let key_div = div()
         .px(px(4.0))
         .py(px(1.0))
-        .bg(gpui::Background::from(gpui::rgb(0x24283b)))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
         .border_1()
-        .border_color(gpui::rgb(0x3a3f55))
+        .border_color(gpui::rgb(theme.border_subtle))
         .text_size(px(10.0))
-        .text_color(gpui::rgb(0x7aa2f7))
+        .text_color(gpui::rgb(theme.accent))
         .font_weight(FontWeight::BOLD)
         .rounded(gpui::px(3.0))
         .child(keycap.to_string());
@@ -97,25 +105,25 @@ where
         .gap(px(8.0))
         .px(px(10.0))
         .py(px(4.0))
-        .bg(gpui::Background::from(gpui::rgb(0x1a1c28)))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
-        .border_color(gpui::rgb(0x1f2336))
+        .border_color(gpui::rgb(theme.border_subtle))
         .rounded(gpui::px(6.0))
         .cursor_pointer()
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(0x202334))))
+        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
         .child(key_div)
         .child(icon)
         .child(
             div()
                 .text_size(px(12.0))
-                .text_color(gpui::rgb(0xc0caf5))
+                .text_color(gpui::rgb(theme.foreground))
                 .child(label.to_string()),
         )
         .child(
             div()
                 .flex_1()
                 .text_size(px(10.0))
-                .text_color(gpui::rgb(0x565f89))
+                .text_color(gpui::rgb(theme.fg_muted))
                 .child(rel.to_string()),
         )
         .id(id);

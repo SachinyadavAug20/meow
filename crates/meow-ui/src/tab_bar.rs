@@ -37,7 +37,7 @@ pub fn render_tab(
     } else {
         tab = tab
             .text_color(gpui::rgb(theme.tab_inactive_text))
-            .hover(|s| s.bg(Background::from(gpui::rgb(0x25293e))));
+            .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));
     }
 
     // Crisp 15px SVG file icon.

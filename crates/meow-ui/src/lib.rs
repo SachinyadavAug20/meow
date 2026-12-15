@@ -25,6 +25,8 @@ pub mod view_actions;
 #[cfg(feature = "gpui")]
 pub mod view_config;
 #[cfg(feature = "gpui")]
+pub mod view_content;
+#[cfg(feature = "gpui")]
 pub mod view_grep;
 #[cfg(feature = "gpui")]
 pub mod view_home;
@@ -32,6 +34,8 @@ pub mod view_home;
 pub mod view_input;
 #[cfg(feature = "gpui")]
 pub mod view_mouse;
+#[cfg(feature = "gpui")]
+pub mod view_palette;
 #[cfg(feature = "gpui")]
 pub mod view_qa;
 #[cfg(feature = "gpui")]
@@ -58,6 +62,8 @@ pub mod canvas_text;
 pub mod overlays;
 #[cfg(feature = "gpui")]
 pub mod overlays_grep;
+#[cfg(feature = "gpui")]
+pub mod overlays_palette;
 #[cfg(feature = "gpui")]
 pub mod sidebar;
 #[cfg(feature = "gpui")]

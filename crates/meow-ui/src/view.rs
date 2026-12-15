@@ -5,7 +5,7 @@ use crate::{
 };
 use gpui::{App, Context, FocusHandle, Focusable, Window};
 use meow_core::{Buffer, BufferId, Position};
-use meow_engine::{EditorSession, workspace::Workspace};
+use meow_engine::{EditorSession, palette::PaletteRegistry, workspace::Workspace};
 
 /// Cache of the search match count annotation `[current/total]`.
 ///
@@ -123,6 +123,12 @@ pub struct EditorView {
     /// `true` while a debounced live-grep search task is in flight, used to
     /// show a "Searching…" indicator in the grep modal.
     pub(crate) is_grep_searching: bool,
+    /// Command Palette modal state.
+    pub(crate) palette_open: bool,
+    pub(crate) palette_selected: usize,
+    pub(crate) palette_filter: String,
+    /// Built-in Command Palette command registry.
+    pub(crate) palette: PaletteRegistry,
 }
 
 impl Focusable for EditorView {
@@ -166,6 +172,10 @@ impl EditorView {
             last_click_time: None,
             last_click_pos: None,
             is_grep_searching: false,
+            palette_open: false,
+            palette_selected: 0,
+            palette_filter: String::new(),
+            palette: PaletteRegistry::default(),
         };
         // Deterministic visual-QA trigger: only active when MEOW_QA_ACTION is
         // set (zero overhead in normal usage). Lets the QA harness reach every

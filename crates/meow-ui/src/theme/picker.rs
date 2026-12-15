@@ -1,9 +1,7 @@
+use crate::overlays::modal_backdrop;
 use crate::theme::ThemeEngine;
 use crate::view::EditorView;
-use gpui::{
-    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Rgba,
-    Styled, div, px,
-};
+use gpui::{Context, Div, FontWeight, InteractiveElement, ParentElement, Styled, div, px};
 use meow_core::theme::{ThemeDef, ThemeKind};
 
 /// Render the live-preview Theme Picker modal.
@@ -29,7 +27,6 @@ pub fn render_theme_picker(
     let sel = selected.min(matches.len().saturating_sub(1));
 
     let card = div()
-        .id("theme-picker")
         .w(px(560.0))
         .h(px(460.0))
         .bg(gpui::Background::from(gpui::rgb(engine.current.bg_panel)))
@@ -98,7 +95,7 @@ pub fn render_theme_picker(
                             .bg(if is_sel {
                                 gpui::Background::from(gpui::rgb(engine.current.bg_hover))
                             } else {
-                                gpui::Background::from(gpui::rgb(0x00000000))
+                                gpui::Background::from(gpui::rgb(engine.current.bg_panel))
                             })
                             .child(
                                 div()
@@ -115,7 +112,7 @@ pub fn render_theme_picker(
                                         .rounded(gpui::px(5.0))
                                         .bg(gpui::Background::from(gpui::rgb(*c)))
                                         .border_1()
-                                        .border_color(gpui::rgb(0x00000000))
+                                        .border_color(gpui::rgb(engine.current.bg_panel))
                                 }),
                             ));
                     if is_sel {
@@ -138,28 +135,7 @@ pub fn render_theme_picker(
                 .child("↑/↓ or j/k to browse  •  Enter to apply  •  Esc to cancel"),
         );
 
-    let backdrop = div()
-        .id("theme-picker-backdrop")
-        .absolute()
-        .inset_0()
-        .bg(Background::from(Rgba {
-            r: 0.0,
-            g: 0.0,
-            b: 0.0,
-            a: 0.75,
-        }))
-        .flex()
-        .items_center()
-        .justify_center()
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(|this, _, _, cx| {
-                this.theme_picker_cancel(cx);
-            }),
-        )
-        .child(card.on_mouse_down(MouseButton::Left, |_, _, cx| {
-            cx.stop_propagation();
-        }));
-
-    div().child(backdrop)
+    modal_backdrop(cx, card, |this, cx| {
+        this.theme_picker_cancel(cx);
+    })
 }

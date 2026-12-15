@@ -3,7 +3,7 @@ use gpui::{
     Window, div, px,
 };
 
-use crate::icons::{book_open_icon, chevron_right, folder_icon, search_icon};
+use crate::icons::{IconKind, book_open_icon, chevron_right, folder_icon, icon, search_icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -81,6 +81,7 @@ pub fn render_activity_rail(
                 )),
         )
         .child(render_rail_spacer())
+        .child(render_rail_theme_button(theme, cx))
         .child(render_rail_footer(theme))
 }
 
@@ -121,6 +122,35 @@ fn render_rail_footer(theme: &Theme) -> Div {
         .text_xs()
         .text_color(gpui::rgb(theme.border_focus))
         .child("meow")
+}
+
+/// Theme / Palette button: gear icon near the bottom of the rail that opens the
+/// live-preview Theme Picker in one click.
+fn render_rail_theme_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl IntoElement {
+    div()
+        .id("rail-btn-theme")
+        .w(px(32.0))
+        .h(px(32.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(gpui::px(8.0))
+        .cursor_pointer()
+        .flex_shrink_0()
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .text_color(gpui::rgb(theme.accent))
+        .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
+        .child(icon(IconKind::Gear, RAIL_ICON_SIZE, theme.accent))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                this.session.workspace.home_screen = false;
+                this.theme_picker_open(cx);
+                cx.notify();
+            }),
+        )
 }
 
 /// A single rail icon button: centered 18px icon with hover/active states.

@@ -84,7 +84,7 @@ pub fn paint_line_number(
     let runs = vec![make_run(&text, &font, color, false, false)];
     // Monospace digits: right-align with a 4px margin inside the gutter.
     let x = origin_x + LINE_NUMBER_WIDTH - 4.0 - (text.chars().count() as f32) * cell_w;
-    if let Some((shaped_text, runs)) = sanitize_for_shape(&text, &runs) {
+    if let Some((shaped_text, runs)) = sanitize_for_shape(&text, &runs, color) {
         let shaped = window
             .text_system()
             .shape_line(shaped_text, gpui::px(FONT_SIZE), &runs, None);
@@ -138,7 +138,7 @@ pub fn paint_row_owned(
 
     let row_text: String = line_text.chars().skip(scroll_left).collect();
 
-    if let Some((text, runs)) = sanitize_for_shape(&row_text, &runs) {
+    if let Some((text, runs)) = sanitize_for_shape(&row_text, &runs, theme.foreground) {
         let shaped = window
             .text_system()
             .shape_line(text, gpui::px(FONT_SIZE), &runs, None);
@@ -210,7 +210,9 @@ pub fn paint_cursor(
                     false,
                     false,
                 )];
-                if let Some((text, runs)) = sanitize_for_shape(&ch.to_string(), &runs) {
+                if let Some((text, runs)) =
+                    sanitize_for_shape(&ch.to_string(), &runs, theme.background)
+                {
                     let shaped =
                         window
                             .text_system()

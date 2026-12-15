@@ -12,28 +12,36 @@ use crate::icons::file_icon;
 use crate::theme::Theme;
 use crate::view::EditorView;
 
-/// A full-window dimmed backdrop that wraps centered overlay cards
-/// (fuzzy finder, live grep). Clicking the backdrop (not the card) closes
-/// the overlay by returning to Normal mode.
-pub fn modal_backdrop(cx: &mut gpui::Context<EditorView>, card: Div) -> impl IntoElement {
+/// A full-window dimmed backdrop that wraps a centered overlay card
+/// (fuzzy finder, live grep, theme picker, command palette).
+///
+/// The backdrop is `.absolute().inset_0().size_full()` and attached directly
+/// as a child of the `.relative().size_full()` root container, so it renders
+/// dead-center over the whole window — on the Home Screen or in an open file
+/// — instead of being laid out to the right of the flex `main_panel`.
+///
+/// `on_backdrop` runs when the dimmed area (not the card) is clicked.
+pub fn modal_backdrop<F>(cx: &mut gpui::Context<EditorView>, card: Div, on_backdrop: F) -> Div
+where
+    F: Fn(&mut EditorView, &mut gpui::Context<EditorView>) + 'static,
+{
     div()
-        .id("modal-backdrop")
         .absolute()
         .inset_0()
+        .size_full()
         .bg(Background::from(gpui::Rgba {
-            r: 0x08 as f32 / 255.0,
-            g: 0x0a as f32 / 255.0,
-            b: 0x10 as f32 / 255.0,
-            a: 0.80,
+            r: 0x00 as f32 / 255.0,
+            g: 0x00 as f32 / 255.0,
+            b: 0x00 as f32 / 255.0,
+            a: 0.55,
         }))
         .flex()
         .items_center()
         .justify_center()
         .on_mouse_down(
             MouseButton::Left,
-            cx.listener(|this, _, _, cx| {
-                this.session.vim.mode = Mode::Normal;
-                cx.notify();
+            cx.listener(move |this, _, _, cx| {
+                on_backdrop(this, cx);
             }),
         )
         .child(card.on_mouse_down(MouseButton::Left, |_, _, cx| {
@@ -199,15 +207,15 @@ pub fn render_file_picker(
                         .rounded(gpui::px(6.0))
                         .text_size(px(13.0))
                         .bg(if is_sel {
-                            Background::from(gpui::rgb(0x262c47))
+                            Background::from(gpui::rgb(theme.row_selected_bg))
                         } else {
-                            Background::from(gpui::rgb(0x00000000))
+                            Background::from(gpui::rgb(theme.bg_panel))
                         })
                         .border_l(if is_sel { px(2.0) } else { px(0.0) })
                         .border_color(if is_sel {
-                            gpui::rgb(0x7aa2f7)
+                            gpui::rgb(theme.accent)
                         } else {
-                            gpui::rgb(0x00000000)
+                            gpui::rgb(theme.bg_panel)
                         })
                         .text_color(gpui::rgb(if is_sel {
                             theme.foreground
@@ -252,9 +260,10 @@ pub fn render_file_picker(
                 .child("↑↓ navigate  •  ↵ open  •  Esc close"),
         );
 
-    let picker = modal_backdrop(cx, card);
-
-    div().child(picker)
+    modal_backdrop(cx, card, |this, cx| {
+        this.session.vim.mode = Mode::Normal;
+        cx.notify();
+    })
 }
 
 /// Simple fuzzy filter: case-insensitive substring match over file paths.

@@ -46,6 +46,7 @@ SCENARIOS = [
     ("07_tutor", [".", ], "tutor", True),
     ("08_theme_picker", [".", ], "theme_picker", True),
     ("09_light_theme", ["crates/meow-ui/src/view.rs"], "light_theme", True),
+    ("10_command_palette", [".", ], "command_palette", True),
 ]
 
 STARTUP_TIMEOUT_S = 4.0
@@ -175,7 +176,7 @@ def _png_decode_rgb(path: Path) -> tuple[int, int, list[int]] | None:
         chunk = data[pos + 8:pos + 8 + length]
         pos += 12 + length
         if ctype == b"IHDR":
-            width, height, bit_depth, color_type = struct.unpack(">IIBBB", chunk[:10])
+            width, height, bit_depth, color_type = struct.unpack(">IIBB", chunk[:10])
         elif ctype == b"IDAT":
             idat += chunk
         elif ctype == b"IEND":
@@ -312,6 +313,53 @@ def is_solid_color(path: Path) -> bool:
         return False
 
 
+def _region_stats(
+    path: Path, x0f: float, y0f: float, x1f: float, y1f: float
+) -> tuple[float, float, float, int, int] | None:
+    """Return ``(mean_r, mean_g, mean_b, min_channel, max_channel)`` for a
+    fractional region of the image, using the pure-stdlib PNG decoder.
+
+    Sampling every other pixel keeps this fast even for 1080p captures.
+    Returns ``None`` if the image cannot be decoded or the region is empty.
+    """
+    decoded = _png_decode_rgb(path)
+    if decoded is None:
+        return None
+    w, h, pixels = decoded
+    x0 = max(0, int(w * x0f))
+    y0 = max(0, int(h * y0f))
+    x1 = min(w, max(x0 + 1, int(w * x1f)))
+    y1 = min(h, max(y0 + 1, int(h * y1f)))
+    sr = sg = sb = 0
+    n = 0
+    minc = [255, 255, 255]
+    maxc = [0, 0, 0]
+    for y in range(y0, y1, 2):
+        base = y * w * 3
+        for x in range(x0, x1, 2):
+            o = base + x * 3
+            r, g, b = pixels[o], pixels[o + 1], pixels[o + 2]
+            sr += r
+            sg += g
+            sb += b
+            n += 1
+            if r < minc[0]:
+                minc[0] = r
+            if g < minc[1]:
+                minc[1] = g
+            if b < minc[2]:
+                minc[2] = b
+            if r > maxc[0]:
+                maxc[0] = r
+            if g > maxc[1]:
+                maxc[1] = g
+            if b > maxc[2]:
+                maxc[2] = b
+    if n == 0:
+        return None
+    return (sr / n, sg / n, sb / n, min(minc), max(maxc))
+
+
 def run_scenario(
     name: str,
     args: list[str],
@@ -342,6 +390,8 @@ def run_scenario(
     captured = False
     black_void_fraction_val = 0.0
     black_void_ok = True
+    assertion_ok = True
+    assertion_msg = ""
 
     if geometry is not None:
         x, y, w, h = geometry
@@ -404,6 +454,60 @@ def run_scenario(
             if not black_void_ok:
                 log(f"  {name}: BLACK VOID DETECTED — {black_void_fraction_val:.0%} of right strip is pure black")
 
+        # --- Automated pixel assertions ---
+        # Assertion A: full-height editor canvas — bottom 30% of the editor
+        # area must contain non-background text pixels (proves the 29-line cap
+        # is fixed).
+        if name in ("03_editor_rust", "07_tutor") and png_ok:
+            stats = _region_stats(png_path, 0.15, 0.65, 0.55, 0.90)
+            if stats is None:
+                assertion_ok = False
+                assertion_msg = "Assertion A: could not sample editor region"
+            else:
+                _mr, _mg, _mb, cmin, cmax = stats
+                # Background is uniform; text creates per-channel variation.
+                if max(cmax - cmin, 0) < 25:
+                    assertion_ok = False
+                    assertion_msg = (
+                        "Assertion A: editor bottom region is uniform background "
+                        "(29-line cap still present?)"
+                    )
+
+        # Assertion B: centered modal visibility — the center 40%x40% must
+        # differ significantly from a pure-backdrop corner (proves modals are
+        # dead-center, not pushed off-screen).
+        if name in ("05_fuzzy_finder", "06_live_grep", "08_theme_picker", "10_command_palette") and png_ok:
+            center = _region_stats(png_path, 0.30, 0.30, 0.70, 0.70)
+            corner = _region_stats(png_path, 0.0, 0.0, 0.10, 0.10)
+            if center is None or corner is None:
+                assertion_ok = False
+                assertion_msg = "Assertion B: could not sample modal region"
+            else:
+                cmr, cmg, cmb = center[0], center[1], center[2]
+                omr, omg, omb = corner[0], corner[1], corner[2]
+                dist = max(
+                    abs(cmr - omr), abs(cmg - omg), abs(cmb - omb)
+                )
+                if dist < 7:
+                    assertion_ok = False
+                    assertion_msg = (
+                        f"Assertion B: center region matches backdrop corner "
+                        f"(delta {dist:.0f}) — modal off-screen?"
+                    )
+
+        # Assertion C: home 3-panel shell — left Activity Rail strip present
+        # (non-black) in addition to the existing zero-black-void check.
+        if name in ("01_home", "02_home_explorer") and png_ok:
+            rail = _region_stats(png_path, 0.0, 0.0, 0.06, 1.0)
+            if rail is None:
+                assertion_ok = False
+                assertion_msg = "Assertion C: could not sample activity rail"
+            else:
+                # Rail strip should not be near-black void.
+                if max(rail[0], rail[1], rail[2]) < 30:
+                    assertion_ok = False
+                    assertion_msg = "Assertion C: Activity Rail strip is black/missing"
+
     return {
         "scenario": name,
         "startup_ms": round(startup_ms, 1),
@@ -415,6 +519,8 @@ def run_scenario(
         "cmd": " ".join(cmd),
         "black_void_ok": black_void_ok,
         "black_void_fraction": black_void_fraction_val,
+        "assertion_ok": assertion_ok,
+        "assertion_msg": assertion_msg,
     }
 
 
@@ -454,6 +560,8 @@ def headless_startup_check(release: bool, bin_path: Path) -> dict:
         "ok": ok,
         "black_void_ok": True,
         "black_void_fraction": 0.0,
+        "assertion_ok": True,
+        "assertion_msg": "",
     }
 
 
@@ -475,13 +583,22 @@ def main() -> int:
     results.append(headless_startup_check(release, bin_path))
 
     # Table.
-    header = f"{'scenario':<20} {'startup_ms':>10} {'window':>10} {'resp':>5} {'panic':>6} {'png':>5} {'void':>7}  path"
+    header = (
+        f"{'scenario':<20} {'startup_ms':>10} {'window':>10} {'resp':>5} "
+        f"{'panic':>6} {'png':>5} {'void':>7} {'assert':>8}  path"
+    )
     print()
     print(header)
     print("-" * len(header))
     all_ok = True
     for r in results:
-        ok = r["responsive"] and not r["panic"] and (not r["png_path"] or r["png_ok"]) and r["black_void_ok"]
+        ok = (
+            r["responsive"]
+            and not r["panic"]
+            and (not r["png_path"] or r["png_ok"])
+            and r["black_void_ok"]
+            and r["assertion_ok"]
+        )
         if r["scenario"] == "headless_startup":
             ok = r["ok"]
         all_ok = all_ok and ok
@@ -492,7 +609,9 @@ def main() -> int:
             f"{str(r['responsive']):>5} "
             f"{str(r['panic']):>6} "
             f"{str(r['png_ok']):>5} "
-            f"{str(r['black_void_ok']):>7}  {r['png_path'] or '-'}"
+            f"{str(r['black_void_ok']):>7} "
+            f"{str(r['assertion_ok']):>8}  {r['png_path'] or '-'}"
+            + (f"  [{r['assertion_msg']}]" if r["assertion_msg"] else "")
         )
     print()
 

@@ -28,10 +28,12 @@ pub(crate) fn make_run(
 /// Strip line-ending characters that GPUI's text system rejects, and return a
 /// sanitized string together with runs whose byte lengths sum to its exact
 /// length. Returns `None` when the input is empty after sanitization (caller
-/// should skip `shape_line`).
+/// should skip `shape_line`). `fallback_color` paints any trailing text not
+/// covered by the supplied runs.
 pub(crate) fn sanitize_for_shape<'a>(
     text: &'a str,
     runs: &'a [gpui::TextRun],
+    fallback_color: u32,
 ) -> Option<(gpui::SharedString, Vec<gpui::TextRun>)> {
     let sanitized = text.trim_end_matches(['\r', '\n']);
     if sanitized.is_empty() {
@@ -54,7 +56,7 @@ pub(crate) fn sanitize_for_shape<'a>(
         fixed_runs.push(gpui::TextRun {
             len: sanitized.len().saturating_sub(consumed),
             font: gpui::font("FiraCode Nerd Font"),
-            color: gpui::rgb(0xc0caf5).into(),
+            color: rgb(fallback_color).into(),
             background_color: None,
             underline: None,
             strikethrough: None,

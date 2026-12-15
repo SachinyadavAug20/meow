@@ -69,6 +69,10 @@ impl EditorView {
                 self.session.workspace.home_screen = false;
                 self.theme_picker_open(cx);
             }
+            "command_palette" => {
+                self.session.workspace.home_screen = false;
+                self.palette_open(cx);
+            }
             "light_theme" => {
                 self.session.workspace.home_screen = false;
                 self.theme_engine.switch("github-light");

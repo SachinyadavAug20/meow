@@ -44,7 +44,7 @@ pub fn render_status_bar(
         div()
             .w(px(6.0))
             .h(px(6.0))
-            .bg(Background::from(gpui::rgb(0xe0af68)))
+            .bg(Background::from(gpui::rgb(theme.tab_dirty)))
             .rounded(gpui::px(3.0))
     } else {
         div().w(px(6.0)).h(px(6.0))
@@ -117,7 +117,7 @@ pub fn render_status_bar(
                 } else {
                     div().child(search_info.to_string())
                 })
-                .child(wrap_tag(wrap))
+                .child(wrap_tag(wrap, theme))
                 .child(
                     div()
                         .text_color(gpui::rgb(theme.gutter_fg))
@@ -172,21 +172,17 @@ fn git_branch_pill(branch: Option<&str>, theme: &Theme) -> Div {
 }
 
 /// Subtle `WRAP` tag, shown only when soft line wrapping is enabled.
-fn wrap_tag(wrap: bool) -> Div {
+fn wrap_tag(wrap: bool, theme: &Theme) -> Div {
     if !wrap {
         return div();
     }
     div()
         .px(px(6.0))
         .py(px(1.0))
-        .bg(Background::from(gpui::rgb(theme_accent_bg())))
-        .text_color(gpui::rgb(0x7aa2f7))
+        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
+        .text_color(gpui::rgb(theme.accent))
         .text_size(px(10.0))
         .font_weight(FontWeight::BOLD)
         .rounded(gpui::px(4.0))
         .child("WRAP")
-}
-
-fn theme_accent_bg() -> u32 {
-    0x24283b
 }

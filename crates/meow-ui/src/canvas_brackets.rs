@@ -7,9 +7,6 @@ use crate::canvas_painting::{TOP_PAD, paint_quad};
 use crate::canvas_row::CanvasRow;
 use crate::theme::Theme;
 
-/// Matching bracket highlight background.
-const MATCH_BRACKET_BG: u32 = 0x2b3352;
-
 /// Paint matching bracket highlight boxes on both brackets when the cursor sits
 /// on `()[]{}<>`. Uses `theme.match_bracket` for the bottom border and a subtle
 /// background.
@@ -135,7 +132,7 @@ pub fn paint_matching_brackets(
         paint_quad(
             window,
             Bounds::new(point(px(x), px(row_y)), size(px(cell_w), px(cell_h))),
-            MATCH_BRACKET_BG,
+            theme.bg_elevated,
         );
         // Bottom border accent.
         paint_quad(

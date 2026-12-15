@@ -79,6 +79,11 @@ impl EditorView {
             return;
         }
 
+        // --- Command Palette modal input (takes priority when open) ---
+        if crate::view_palette::handle_palette_key(self, event, cx) {
+            return;
+        }
+
         // --- Home Screen input context: intercept before vim engine ---
         if self.session.workspace.home_screen {
             self.handle_home_key(keystroke, window, cx);
@@ -95,6 +100,27 @@ impl EditorView {
         // keystrokes. Handle all input here and do not forward to the vim engine.
         if self.session.vim.mode == Mode::LiveGrep {
             self.handle_live_grep_key(keystroke, window, cx);
+            return;
+        }
+
+        // --- Explorer toggle: Ctrl+f opens/focuses the sidebar with a single
+        // press (Mode::FileExplorer, j/k/Enter work immediately) or closes it
+        // when already open. Handled here so the behavior is identical whether
+        // triggered from Normal mode, Explorer mode, or the Home Screen.
+        if keystroke.key == "f"
+            && ctrl
+            && !matches!(
+                self.session.vim.mode,
+                Mode::FilePicker | Mode::LiveGrep | Mode::Command | Mode::Search { .. }
+            )
+        {
+            self.toggle_sidebar(cx);
+            return;
+        }
+
+        // `Ctrl+p` (and `Ctrl+Shift+p`): open the Command Palette from any mode.
+        if keystroke.key == "p" && ctrl {
+            self.palette_open(cx);
             return;
         }
 

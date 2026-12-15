@@ -195,8 +195,9 @@ pub fn search_match_info(
 
 /// Home Screen panel shown inside the Main Workspace Panel when no buffer is
 /// active. Fills the main panel edge-to-edge (zero fixed width, zero black
-/// void) so the 3-panel shell stays consistent whether or not a buffer is
-/// open.
+/// void). The home content is centered; the status bar sits at the bottom and
+/// always spans 100% of the Main Panel width (`flex_shrink_0`, never inside an
+/// `items_center()` container that would shrink it).
 pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorView>) -> Div {
     div()
         .flex()
@@ -204,26 +205,40 @@ pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorV
         .flex_1()
         .w_full()
         .h_full()
-        .items_center()
-        .justify_center()
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .child(home_screen::render_home_screen(workspace, theme, cx))
-        .child(status_bar::render_status_bar(
-            "NORMAL",
-            theme.mode_normal,
-            workspace.git_branch.as_deref(),
-            workspace.wrap,
-            "",
-            false,
-            status_msg_empty(),
-            "",
-            0,
-            0,
-            0,
-            meow_core::Language::PlainText,
-            14.0,
-            theme,
-        ))
+        .bg(Background::from(gpui::rgb(theme.bg_editor)))
+        .child(
+            // Centered home content that fills the available height.
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .items_center()
+                .justify_center()
+                .child(home_screen::render_home_screen(workspace, theme, cx)),
+        )
+        .child(
+            // Status bar: always full width of the Main Panel, pinned to the
+            // bottom, never shrunk or centered.
+            status_bar::render_status_bar(
+                "NORMAL",
+                theme.mode_normal,
+                workspace.git_branch.as_deref(),
+                workspace.wrap,
+                "",
+                false,
+                status_msg_empty(),
+                "",
+                0,
+                0,
+                0,
+                meow_core::Language::PlainText,
+                14.0,
+                theme,
+            )
+            .flex_shrink_0(),
+        )
 }
 
 fn status_msg_empty() -> &'static str {
