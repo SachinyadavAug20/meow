@@ -13,7 +13,6 @@ fn sync_cursor_view(view: &mut EditorView, window: &mut Window) {
         view.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
     }
 }
-
 impl EditorView {
     /// Handle a key down on the editor canvas.
     ///
@@ -36,13 +35,11 @@ impl EditorView {
     ) {
         let keystroke = &event.keystroke;
         let ctrl = keystroke.modifiers.control;
-
         // --- Step 1: Establish focus first so keys are NEVER lost ---
         if !self.focused {
             window.focus(&self.focus_handle);
             self.focused = true;
         }
-
         // --- Step 2: Global chords that work EVERYWHERE ---
         // Font zoom.
         if ctrl {
@@ -62,19 +59,33 @@ impl EditorView {
                 _ => {}
             }
         }
-
-        // Ctrl+p / Ctrl+Shift+p -> Command Palette.
+        // Ctrl+p -> Quick Open (fuzzy file finder). Typing `>` switches to the
+        // Command Palette; typing `:N` jumps to line N. Ctrl+Shift+p opens the
+        // Command Palette directly.
         if keystroke.key == "p" && ctrl {
-            self.palette_open(cx);
+            if keystroke.modifiers.shift {
+                self.palette_open(cx);
+            } else {
+                self.session.workspace.home_screen = false;
+                self.session.vim.mode = meow_core::Mode::FilePicker;
+                self.session.vim.command_buf.clear();
+                cx.notify();
+            }
             return;
         }
-
+        // Ctrl+g -> Go to Line (opens Quick Open pre-filled with `:`).
+        if keystroke.key == "g" && ctrl {
+            self.session.workspace.home_screen = false;
+            self.session.vim.mode = meow_core::Mode::FilePicker;
+            self.session.vim.command_buf = ":".to_string();
+            cx.notify();
+            return;
+        }
         // Ctrl+f -> toggle Explorer sidebar (1-press toggle).
         if keystroke.key == "f" && ctrl {
             self.toggle_sidebar(cx);
             return;
         }
-
         // Ctrl+Tab / Ctrl+Shift+Tab -> next/prev tab.
         if keystroke.key == "tab" && ctrl {
             if keystroke.modifiers.shift {
@@ -86,7 +97,6 @@ impl EditorView {
             cx.notify();
             return;
         }
-
         // Alt+1..9 -> switch tab 1..9.
         if keystroke.modifiers.alt
             && let Some(key_char) = keystroke.key_char.as_deref()
@@ -105,7 +115,6 @@ impl EditorView {
             cx.notify();
             return;
         }
-
         // Ctrl+w / Ctrl+q -> close tab / quit cleanly.
         if ctrl {
             match keystroke.key.as_str() {
@@ -127,10 +136,14 @@ impl EditorView {
                     cx.quit();
                     return;
                 }
+                "t" if keystroke.modifiers.shift => {
+                    // Ctrl+Shift+T -> reopen closed tab.
+                    self.reopen_closed_tab(cx);
+                    return;
+                }
                 _ => {}
             }
         }
-
         // --- Step 3: Active Modal / Overlay (captures ALL typing) ---
         // Theme Picker modal input (takes priority when open).
         if self.theme_picker_open {
@@ -174,19 +187,16 @@ impl EditorView {
             }
             return;
         }
-
         // Command Palette modal input (takes priority when open).
         if crate::view_palette::handle_palette_key(self, event, cx) {
             window.focus(&self.focus_handle);
             return;
         }
-
         // --- Step 4: Active File Explorer ---
         if self.session.vim.mode == Mode::FileExplorer {
             self.handle_explorer_key(keystroke, cx);
             return;
         }
-
         // --- Step 5: Home Screen — MUST intercept BEFORE VimEngine! ---
         if self.session.workspace.home_screen {
             self.handle_home_key(keystroke, window, cx);
@@ -195,13 +205,15 @@ impl EditorView {
             window.focus(&self.focus_handle);
             return;
         }
-
         // --- Step 6: Live Grep overlay (async debounced search) ---
         if self.session.vim.mode == Mode::LiveGrep {
             self.handle_live_grep_key(keystroke, window, cx);
             return;
         }
-
+        // --- Quick Open prefix resolution (delegated to view_input_extra) ---
+        if self.handle_quick_open_prefix(window, event, cx) {
+            return;
+        }
         // --- Clipboard sync: before a paste ---
         if self.should_read_clipboard_on_paste(keystroke)
             && let Some(item) = cx.read_from_clipboard()
@@ -226,39 +238,10 @@ impl EditorView {
             sync_cursor_view(self, window);
             cx.notify();
         }
-
         // --- Custom keymaps (.meow/keymaps.toml) ---
-        // Check custom bindings before dispatching to the vim engine.
-        let key_str = keystroke.key.as_str();
-        let key_char = keystroke.key_char.as_deref().unwrap_or(key_str);
-        let vim_mode = self.session.vim.mode;
-        let mode_str = match vim_mode {
-            Mode::Normal => "normal",
-            Mode::Insert => "insert",
-            Mode::Visual | Mode::VisualLine => "visual",
-            Mode::Replace => "replace",
-            Mode::Command => "command",
-            Mode::Search { .. } => "command",
-            Mode::FilePicker => "picker",
-            Mode::FileExplorer => "explorer",
-            Mode::LiveGrep => "grep",
-        };
-        let matched_command: Option<String> =
-            if !self.session.workspace.home_screen && !self.theme_picker_open && !self.palette_open
-            {
-                self.custom_keymaps
-                    .iter()
-                    .find(|km| km.mode == mode_str && (km.keys == key_str || km.keys == key_char))
-                    .map(|km| km.command.clone())
-            } else {
-                None
-            };
-        if let Some(cmd) = matched_command {
-            self.execute_custom_command(&cmd, cx);
-            cx.notify();
+        if self.handle_custom_keymaps(keystroke, cx) {
             return;
         }
-
         if let Some(key_input) = crate::keymap::to_key_input(event) {
             let outcome = self.session.handle_key(key_input.to_core_key());
             if outcome.quit {
@@ -271,7 +254,6 @@ impl EditorView {
                 cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
                 self.last_clipboard_write = Some(text.clone());
             }
-
             // --- Theme / config commands dispatched from `:theme` / `:config` ---
             if let Some(theme_id) = &outcome.theme_request {
                 if theme_id.is_empty() {
@@ -290,6 +272,10 @@ impl EditorView {
             }
             if outcome.config_open_local {
                 self.init_workspace_config(cx);
+            }
+            // Refresh git status after a save so Explorer/tab badges stay current.
+            if outcome.saved {
+                self.refresh_git_status(cx);
             }
             sync_cursor_view(self, window);
         }

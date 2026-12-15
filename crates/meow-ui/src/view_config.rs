@@ -66,6 +66,9 @@ impl EditorView {
             if let Some(minimap) = ed.minimap {
                 self.session.workspace.minimap = minimap;
             }
+            if let Some(autopairs) = ed.autopairs {
+                self.session.workspace.set_autopairs(autopairs);
+            }
         }
         cx.notify();
     }
@@ -75,9 +78,7 @@ impl EditorView {
         let root = self.session.workspace.root_dir.clone().unwrap_or_default();
         let config = resolve_config(&root);
         self.apply_config(&config, cx);
-        self.session
-            .workspace
-            .set_status("Config reloaded".to_string());
+        self.show_toast("Config reloaded", cx);
     }
 
     /// Open a config file path in a new buffer tab.
@@ -112,6 +113,7 @@ tab_size = 4
 expand_tab = true
 line_numbers = true
 relative_line_numbers = true
+autopairs = true
 
 [font]
 font_family = "JetBrainsMono Nerd Font"

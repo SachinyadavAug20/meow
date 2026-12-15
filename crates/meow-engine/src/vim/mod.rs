@@ -149,6 +149,9 @@ pub struct VimEngine {
     /// layer when the external clipboard differs from meow's internal
     /// register). Consumed on first use by `paste_register()`.
     pub external_paste_text: Option<String>,
+    /// Auto-insert closing brackets/quotes in Insert mode. Synced from
+    /// `Workspace::autopairs`.
+    pub autopairs: bool,
     /// Set by visual-mode `d`/`x` when the visual mode was `VisualLine`, so
     /// that `DeleteSelection` (which runs after `self.mode` is reset to
     /// `Normal`) still knows to delete whole lines linewise.
@@ -193,6 +196,7 @@ impl VimEngine {
             last_find: None,
             pending_register: None,
             external_paste_text: None,
+            autopairs: true,
             visual_was_linewise: false,
             last_edit: None,
         }

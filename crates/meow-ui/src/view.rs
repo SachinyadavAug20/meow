@@ -8,7 +8,6 @@ use crate::{
 use gpui::{App, Context, FocusHandle, Focusable, Window};
 use meow_core::{Buffer, Position};
 use meow_engine::{EditorSession, palette::PaletteRegistry, workspace::Workspace};
-
 pub struct EditorView {
     pub(crate) session: EditorSession,
     pub(crate) theme: Theme,
@@ -84,14 +83,16 @@ pub struct EditorView {
     pub(crate) custom_keymaps: Vec<meow_core::Keymap>,
     /// Persisted session state (MRU files, last workspace) in XDG state dir.
     pub(crate) state_store: meow_engine::state_store::StateStore,
+    /// Async git status cache for Explorer/Tab badges.
+    pub(crate) git_status: meow_engine::git_status::GitStatus,
+    /// Transient toast notifications (auto-dismissing).
+    pub(crate) toast_manager: crate::toast::ToastManager,
 }
-
 impl Focusable for EditorView {
     fn focus_handle(&self, _cx: &App) -> FocusHandle {
         self.focus_handle.clone()
     }
 }
-
 impl EditorView {
     pub fn new(
         workspace: Workspace,
@@ -141,6 +142,8 @@ impl EditorView {
             tasks: Vec::new(),
             custom_keymaps: Vec::new(),
             state_store: meow_engine::state_store::StateStore::load(),
+            git_status: meow_engine::git_status::GitStatus::default(),
+            toast_manager: crate::toast::ToastManager::default(),
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.as_deref() {
@@ -165,14 +168,14 @@ impl EditorView {
         // set (zero overhead in normal usage). Lets the QA harness reach every
         // UI state without flaky OS keyboard injection.
         view.apply_qa_action(cx);
-
+        // Kick off an async git-status refresh so Explorer/tab badges are
+        // populated without blocking the UI thread.
+        view.refresh_git_status(cx);
         // Load tasks from .meow/tasks.toml files and register them in the
         // Command Palette.
         view.load_tasks(cx);
-
         // Load custom keymaps from .meow/keymaps.toml files.
         view.load_keymaps(cx);
-
         // Immediate focus so Home Screen keys work on Wayland/Hyprland without
         // an initial click, plus the activation observer below handles
         // re-focus whenever the window is (re)activated by the compositor.
@@ -185,21 +188,17 @@ impl EditorView {
             }
         })
         .detach();
-
         view
     }
-
     pub(crate) fn get_buffer(&self) -> Option<&Buffer> {
         self.session.workspace.active_buffer()
     }
-
     pub(crate) fn sync_scroll(&mut self, cursor_line: usize) {
         let line_count = self.get_buffer().map(|buf| buf.line_count()).unwrap_or(0);
         let screen_rows = self.screen_rows;
         let top = &mut self.session.workspace.scroll_top;
         *top = meow_core::compute_scroll_top(cursor_line, *top, screen_rows, line_count);
     }
-
     /// Auto-pan horizontally so the cursor stays visible with a 4-col margin.
     /// Called after every cursor move.
     pub(crate) fn sync_horizontal_scroll(
@@ -220,7 +219,6 @@ impl EditorView {
         let visible_cols = (canvas_width / self.cell_w).max(1.0) as usize;
         let margin = 4usize;
         let scroll_left = &mut self.session.workspace.scroll_left;
-
         // If cursor is past the right edge, scroll right.
         if cursor_col
             >= scroll_left
@@ -238,7 +236,6 @@ impl EditorView {
         // Don't scroll past the end of the line.
         *scroll_left = (*scroll_left).min(line_len);
     }
-
     /// Capture a snapshot of the active buffer's visible viewport for rendering.
     ///
     /// Copies out buffer data under a temporary borrow; the owned snapshot frees
@@ -276,7 +273,6 @@ impl EditorView {
         })
     }
 }
-
 /// Snapshot of the active buffer's visible viewport, captured for rendering.
 pub(crate) struct BufferSnapshot {
     pub title: String,

@@ -80,6 +80,14 @@ FRAME_SETTLE_S = 3.0
 TERM_GRACE_S = 1.5
 HEADLESS_STARTUP_BUDGET_MS = 2000
 
+# Panel background (Catppuccin Mocha bg_app = 0x11111b). Home-screen content
+# (logo, title, action pills, recent-files card, explorer tree rows) must
+# paint noticeably different pixels in the center region.
+HOME_PANEL_BG: tuple[int, int, int] = (0x11, 0x11, 0x1b)
+# Minimum fraction of center-region pixels that must differ from the panel
+# background to prove the home screen is actually painted (not blank).
+HOME_CENTER_NONBG_MIN_FRACTION = 0.015
+
 # Black-void guard: sample pixels along the rightmost 15% strip of home-screen
 # captures. Fail if more than this fraction are pure black.
 BLACK_VOID_MAX_FRACTION = 0.20
@@ -263,6 +271,73 @@ def _png_decode_rgb(path: Path) -> tuple[int, int, list[int]] | None:
             out[o + 2] = recon[x + 2]
         prev = recon
     return width, height, out
+
+
+def region_nonbackground_fraction(
+    path: Path, x0f: float, y0f: float, x1f: float, y1f: float,
+    bg_r: int, bg_g: int, bg_b: int, threshold: int = 18,
+) -> float | None:
+    """Fraction of pixels in a fractional region that differ from `bg`.
+
+    A pixel "differs" if any channel is more than `threshold` away from the
+    corresponding background channel. Returns None if the image can't be
+    decoded.
+    """
+    try:
+        from PIL import Image  # type: ignore
+        with Image.open(path) as im:
+            im = im.convert("RGB")
+            w, h = im.size
+            x0 = max(0, int(w * x0f))
+            y0 = max(0, int(h * y0f))
+            x1 = min(w, max(x0 + 1, int(w * x1f)))
+            y1 = min(h, max(y0 + 1, int(h * y1f)))
+            total = 0
+            differ = 0
+            step = max(1, min(w, h) // 60)
+            for y in range(y0, y1, step):
+                for x in range(x0, x1, step):
+                    r, g, b = im.getpixel((x, y))
+                    total += 1
+                    if (
+                        abs(r - bg_r) > threshold
+                        or abs(g - bg_g) > threshold
+                        or abs(b - bg_b) > threshold
+                    ):
+                        differ += 1
+            return differ / total if total else None
+    except ImportError:
+        pass
+    except Exception:
+        return None
+
+    try:
+        decoded = _png_decode_rgb(path)
+    except Exception:
+        return None
+    if decoded is None:
+        return None
+    w, h, pixels = decoded
+    x0 = max(0, int(w * x0f))
+    y0 = max(0, int(h * y0f))
+    x1 = min(w, max(x0 + 1, int(w * x1f)))
+    y1 = min(h, max(y0 + 1, int(h * y1f)))
+    total = 0
+    differ = 0
+    step = max(1, min(w, h) // 60)
+    for y in range(y0, y1, step):
+        base = y * w * 3
+        for x in range(x0, x1, step):
+            o = base + x * 3
+            r, g, b = pixels[o], pixels[o + 1], pixels[o + 2]
+            total += 1
+            if (
+                abs(r - bg_r) > threshold
+                or abs(g - bg_g) > threshold
+                or abs(b - bg_b) > threshold
+            ):
+                differ += 1
+    return differ / total if total else None
 
 
 def black_void_fraction(path: Path) -> float:
@@ -521,18 +596,26 @@ def run_scenario(
                         f"(delta {dist:.0f}) — modal off-screen?"
                     )
 
-        # Assertion C: home 3-panel shell — left Activity Rail strip present
-        # (non-black) in addition to the existing zero-black-void check.
+        # Assertion C: home screen actually painted — sample the center
+        # 50%x50% region and FAIL if fewer than 1.5% of pixels differ from the
+        # panel background (proving the logo, title, action pills, and
+        # recent-files card are actually painted, not blank).
         if name in ("01_home", "02_home_explorer") and png_ok:
-            rail = _region_stats(png_path, 0.0, 0.0, 0.06, 1.0)
-            if rail is None:
+            center_nonbg = region_nonbackground_fraction(
+                png_path,
+                0.25, 0.25, 0.75, 0.75,
+                HOME_PANEL_BG[0], HOME_PANEL_BG[1], HOME_PANEL_BG[2],
+            )
+            if center_nonbg is None:
                 assertion_ok = False
-                assertion_msg = "Assertion C: could not sample activity rail"
-            else:
-                # Rail strip should not be near-black void.
-                if max(rail[0], rail[1], rail[2]) < 30:
-                    assertion_ok = False
-                    assertion_msg = "Assertion C: Activity Rail strip is black/missing"
+                assertion_msg = "Assertion C: could not sample home center region"
+            elif center_nonbg < HOME_CENTER_NONBG_MIN_FRACTION:
+                assertion_ok = False
+                assertion_msg = (
+                    f"Assertion C: home center region is {center_nonbg:.1%} "
+                    f"non-background (need >="
+                    f" {HOME_CENTER_NONBG_MIN_FRACTION:.1%}) — home screen blank?"
+                )
 
     return {
         "scenario": name,

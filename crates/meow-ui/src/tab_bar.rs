@@ -1,5 +1,6 @@
 use gpui::{
-    Background, Context, Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px,
+    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled,
+    div, px,
 };
 
 use crate::icons::{close_icon, file_icon};
@@ -7,6 +8,7 @@ use crate::theme::Theme;
 use crate::view::EditorView;
 
 use meow_core::{Buffer, KeyInput, Mode};
+use meow_engine::git_status::{GitFileState, GitStatus};
 
 pub const TAB_BAR_HEIGHT: f32 = 36.0;
 pub const TAB_CLOSE_SIZE: f32 = 18.0;
@@ -18,6 +20,7 @@ pub fn render_tab(
     active: bool,
     dirty: bool,
     theme: &Theme,
+    git_state: Option<GitFileState>,
 ) -> Div {
     let mut tab = div()
         .px(px(10.0))
@@ -46,6 +49,24 @@ pub fn render_tab(
     }
 
     tab = tab.child(label.to_string());
+
+    // Git status badge: M / U / D.
+    if let Some(state) = git_state {
+        let (badge_text, badge_color) = match state {
+            GitFileState::Modified => ("M", theme.warning),
+            GitFileState::Untracked => ("U", theme.success),
+            GitFileState::Added => ("A", theme.accent),
+            GitFileState::Deleted => ("D", theme.error),
+        };
+        tab = tab.child(
+            div()
+                .text_size(px(9.0))
+                .text_color(gpui::rgb(badge_color))
+                .font_weight(FontWeight::BOLD)
+                .ml(px(4.0))
+                .child(badge_text.to_string()),
+        );
+    }
 
     if dirty {
         tab = tab.child(
@@ -80,9 +101,11 @@ pub fn render_tab_bar_container(theme: &Theme) -> Div {
 /// - left-click switches to that buffer (and leaves Explorer mode)
 /// - middle-click closes the tab
 /// - has a clickable close button (with stop_propagation)
+/// - shows a git status badge (M/U/D) for tracked files
 pub fn render_tab_bar(
     buffers: &[Buffer],
     active_idx: usize,
+    git_status: &GitStatus,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Div {
@@ -92,7 +115,8 @@ pub fn render_tab_bar(
         let label = b.title().to_string();
         let path = b.path.as_deref();
         let dirty = b.dirty;
-        let mut tab = render_tab(&label, path, active, dirty, theme).id(("tab", i));
+        let git_state = path.and_then(|p| git_status.state_for(p));
+        let mut tab = render_tab(&label, path, active, dirty, theme, git_state).id(("tab", i));
 
         // Left-click: switch to this buffer.
         tab.interactivity()

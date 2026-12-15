@@ -182,6 +182,15 @@ pub(crate) fn apply_cmd_ext(
                         workspace.show_relative_numbers
                     }
                 }
+                "autopairs" => {
+                    if is_toggle {
+                        workspace.autopairs = !workspace.autopairs;
+                        workspace.autopairs
+                    } else {
+                        workspace.autopairs = enabled;
+                        workspace.autopairs
+                    }
+                }
                 _ => {
                     workspace.set_status(format!("Unknown option: {canonical}"));
                     enabled

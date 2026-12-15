@@ -3,6 +3,8 @@ pub mod activity_rail;
 #[cfg(feature = "gpui")]
 pub mod canvas_editor;
 #[cfg(feature = "gpui")]
+pub mod find_widget;
+#[cfg(feature = "gpui")]
 pub mod home_files;
 #[cfg(feature = "gpui")]
 pub mod home_screen;
@@ -14,6 +16,10 @@ pub mod keymap;
 #[cfg(feature = "gpui")]
 pub mod minimap;
 #[cfg(feature = "gpui")]
+pub mod overlays_find;
+#[cfg(feature = "gpui")]
+pub mod toast;
+#[cfg(feature = "gpui")]
 pub mod tutor;
 #[cfg(feature = "gpui")]
 pub mod view_layout;
@@ -22,6 +28,8 @@ pub mod view_layout;
 pub mod view;
 #[cfg(feature = "gpui")]
 pub mod view_actions;
+#[cfg(feature = "gpui")]
+pub mod view_actions_extra;
 #[cfg(feature = "gpui")]
 pub mod view_config;
 #[cfg(feature = "gpui")]
@@ -34,6 +42,8 @@ pub mod view_grep;
 pub mod view_home;
 #[cfg(feature = "gpui")]
 pub mod view_input;
+#[cfg(feature = "gpui")]
+pub mod view_input_extra;
 #[cfg(feature = "gpui")]
 pub mod view_mouse;
 #[cfg(feature = "gpui")]
@@ -75,6 +85,8 @@ pub mod overlays_palette;
 #[cfg(feature = "gpui")]
 pub mod search_match_cache;
 pub mod sidebar;
+#[cfg(feature = "gpui")]
+pub mod sidebar_rows;
 #[cfg(feature = "gpui")]
 pub mod status_bar;
 #[cfg(feature = "gpui")]

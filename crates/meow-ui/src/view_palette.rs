@@ -196,6 +196,9 @@ impl EditorView {
             "file.find-files" => {
                 self.open_file_picker(cx);
             }
+            "file.reopen-closed-tab" => {
+                self.reopen_closed_tab(cx);
+            }
             "search.live-grep" => {
                 self.open_live_grep(cx);
             }

@@ -135,6 +135,12 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         Some("<Space>ff"),
     ),
     (
+        "file.reopen-closed-tab",
+        "File: Reopen Closed Tab",
+        "Navigation",
+        Some("Ctrl+Shift+T"),
+    ),
+    (
         "search.live-grep",
         "Search: Live Grep",
         "Navigation",

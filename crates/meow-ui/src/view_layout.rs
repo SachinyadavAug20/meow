@@ -26,6 +26,7 @@ pub fn rail_active(mode: &Mode) -> Option<activity_rail::RailDest> {
 pub fn explorer_panel(
     workspace: &Workspace,
     explorer: Option<&FileExplorer>,
+    git_status: &meow_engine::git_status::GitStatus,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Div {
@@ -41,7 +42,9 @@ pub fn explorer_panel(
         .flex()
         .flex_col()
         .min_h_0()
-        .child(sidebar::render_sidebar(workspace, explorer, theme, cx))
+        .child(sidebar::render_sidebar(
+            workspace, explorer, git_status, theme, cx,
+        ))
 }
 
 /// Main workspace floating panel: tabs + breadcrumb + canvas + status bar.
@@ -89,7 +92,7 @@ pub fn main_panel(
         .rounded(gpui::px(10.0))
         .overflow_hidden()
         .child(tabs.flex_shrink_0())
-        .child(breadcrumb::render_breadcrumb(workspace, theme).flex_shrink_0())
+        .child(breadcrumb::render_breadcrumb(workspace, theme, cx).flex_shrink_0())
         .child({
             let window_width = window.bounds().size.width.to_f64() as f32;
             let show_minimap = window_width > 960.0 && workspace.minimap;
@@ -214,6 +217,7 @@ pub fn home_panel(
         .flex_1()
         .w_full()
         .h_full()
+        .min_h_0()
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .child(
             // Centered home content that fills the available height.

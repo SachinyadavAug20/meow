@@ -28,6 +28,7 @@ pub struct EditorConfig {
     pub relative_line_numbers: Option<bool>,
     pub ignore_case: Option<bool>,
     pub smart_case: Option<bool>,
+    pub autopairs: Option<bool>,
 }
 
 /// Font options (`[font]`).
@@ -79,6 +80,7 @@ impl AppConfig {
                 relative_line_numbers: Some(true),
                 ignore_case: Some(false),
                 smart_case: Some(true),
+                autopairs: Some(true),
             }),
             font: Some(FontConfig {
                 font_family: Some("JetBrainsMono Nerd Font".to_string()),
@@ -124,6 +126,7 @@ fn merge_editor(
             relative_line_numbers: o.relative_line_numbers.or(b.relative_line_numbers),
             ignore_case: o.ignore_case.or(b.ignore_case),
             smart_case: o.smart_case.or(b.smart_case),
+            autopairs: o.autopairs.or(b.autopairs),
         }),
         (None, Some(o)) => Some(o.clone()),
         (Some(b), None) => Some(b.clone()),

@@ -1,12 +1,23 @@
-use gpui::{Background, Div, FontWeight, ParentElement, Styled, div, px};
+use gpui::{
+    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled,
+    div, px,
+};
 
 use crate::icons::file_icon;
 use crate::theme::Theme;
+use crate::view::EditorView;
 
 /// Slim breadcrumb bar (24px) showing the relative path from workspace root.
 /// Hidden entirely when there is no active file buffer (Home Screen, scratch,
 /// Tutor) — no more stray "No workspace" strip.
-pub fn render_breadcrumb(workspace: &meow_engine::workspace::Workspace, theme: &Theme) -> Div {
+///
+/// Directory segments are clickable: clicking one opens the Explorer,
+/// expands all ancestor directories, and selects that folder.
+pub fn render_breadcrumb(
+    workspace: &meow_engine::workspace::Workspace,
+    theme: &Theme,
+    cx: &mut Context<EditorView>,
+) -> Div {
     let root_dir = workspace.root_dir.as_deref();
     let active_path = workspace.active_buffer().and_then(|b| b.path.as_deref());
 
@@ -22,13 +33,23 @@ pub fn render_breadcrumb(workspace: &meow_engine::workspace::Workspace, theme: &
         return div();
     };
 
-    let display: String = relative
+    let components: Vec<&std::ffi::OsStr> = relative
         .components()
         .filter_map(|c| c.as_os_str().to_str())
-        .collect::<Vec<_>>()
-        .join(" › ");
+        .map(std::ffi::OsStr::new)
+        .collect();
 
-    div()
+    let n = components.len();
+
+    // Build cumulative paths for each component (root + comp[0..=i]).
+    let mut cumulative: Vec<std::path::PathBuf> = Vec::with_capacity(n);
+    let mut cur = root_dir.to_path_buf();
+    for comp in &components {
+        cur = cur.join(comp);
+        cumulative.push(cur.clone());
+    }
+
+    let mut bar = div()
         .h(px(24.0))
         .bg(Background::from(gpui::rgb(theme.background)))
         .border_b_1()
@@ -39,21 +60,57 @@ pub fn render_breadcrumb(workspace: &meow_engine::workspace::Workspace, theme: &
         .pr(px(6.0))
         .text_xs()
         .text_color(gpui::rgb(theme.gutter_fg))
-        .child(file_icon(active_path, 13.0))
-        .child(
+        .child(file_icon(active_path, 13.0));
+
+    if n == 0 {
+        // File is at workspace root — show just the file name.
+        bar = bar.child(
             div()
                 .text_color(gpui::rgb(theme.fg_primary))
                 .font_weight(FontWeight::MEDIUM)
-                .child(if display.is_empty() {
+                .child(
                     active_path
                         .file_name()
                         .and_then(|n| n.to_str())
                         .unwrap_or("")
-                        .to_string()
-                } else {
-                    display
-                }),
-        )
-        .child(div().flex_1())
-        .flex_shrink_0()
+                        .to_string(),
+                ),
+        );
+    } else {
+        // Render directory segments (0..n-1) as clickable buttons, then the
+        // file name (n-1) as plain text.
+        for (i, comp) in components.iter().enumerate() {
+            let label = comp.to_string_lossy().to_string();
+            if i < n - 1 {
+                // Directory segment — clickable.
+                let path = cumulative[i].clone();
+                bar = bar.child(
+                    div()
+                        .text_color(gpui::rgb(theme.accent))
+                        .font_weight(FontWeight::MEDIUM)
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(gpui::rgb(theme.fg_primary)))
+                        .child(label)
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, mut_cx| {
+                                this.reveal_breadcrumb_segment(&path, mut_cx);
+                                mut_cx.stop_propagation();
+                            }),
+                        ),
+                );
+                bar = bar.child(div().text_color(gpui::rgb(theme.gutter_fg)).child(" › "));
+            } else {
+                // File name — not clickable.
+                bar = bar.child(
+                    div()
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(label),
+                );
+            }
+        }
+    }
+
+    bar.child(div().flex_1()).flex_shrink_0()
 }

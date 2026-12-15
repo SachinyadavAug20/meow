@@ -94,9 +94,14 @@ impl EditorView {
                 }
             }
             "p" if ctrl => {
-                // Ctrl+p = open fuzzy file picker.
-                self.session.workspace.home_screen = false;
-                self.open_file_picker(cx);
+                // Ctrl+p = open Quick Open (fuzzy file picker).
+                // Ctrl+Shift+p = open Command Palette.
+                if keystroke.modifiers.shift {
+                    self.palette_open(cx);
+                } else {
+                    self.session.workspace.home_screen = false;
+                    self.open_file_picker(cx);
+                }
             }
             "g" => {
                 // g (or Ctrl+g) = open live grep.

@@ -38,6 +38,8 @@ pub struct SessionOutcome {
     pub config_open_global: bool,
     /// Initialize + open the workspace config (`:meow init` / `:config local`).
     pub config_open_local: bool,
+    /// A buffer was just saved to disk; refresh derived state (git badges).
+    pub saved: bool,
 }
 
 impl EditorSession {
@@ -58,6 +60,8 @@ impl EditorSession {
     /// tiny UI-level side effects.
     pub fn handle_key(&mut self, key: KeyInput) -> SessionOutcome {
         let mut outcome = SessionOutcome::default();
+        // Sync workspace settings to the vim engine.
+        self.vim.autopairs = self.workspace.autopairs;
         let is_recording = self.vim.recording_macro.is_some();
 
         // --- Global tab-switching keys (work in every mode) ---
@@ -92,6 +96,16 @@ impl EditorSession {
             | KeyInput::F(_)
             | KeyInput::Alt(_)
             | KeyInput::Space => {}
+        }
+
+        // --- Auto-pairs in Insert mode (buffer access needed) ---
+        if self.vim.mode == Mode::Insert
+            && self.workspace.autopairs
+            && let Some(cmds) = self.handle_insert_autopairs(&key)
+        {
+            self.execute_commands(cmds, &mut outcome);
+            outcome.needs_redraw = true;
+            return outcome;
         }
 
         let cmds = if self.vim.mode == Mode::FileExplorer {

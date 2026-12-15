@@ -1,6 +1,6 @@
 use crate::{
-    activity_rail, canvas_painting, overlays, overlays_grep, status_bar, tab_bar, view::EditorView,
-    view_layout,
+    activity_rail, canvas_painting, find_widget, overlays, overlays_find, overlays_grep,
+    status_bar, tab_bar, view::EditorView, view_layout,
 };
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -30,6 +30,43 @@ impl Render for EditorView {
             .as_deref()
             .unwrap_or("")
             .to_string();
+
+        // Compute `[current/total]` match info for the floating find widget
+        // when a search is active.
+        let find_match_info: Option<String> = match self.session.vim.mode {
+            meow_core::Mode::Search { .. } => {
+                let pattern = if !self.session.vim.search_buf.is_empty() {
+                    self.session.vim.search_buf.as_str()
+                } else {
+                    self.session
+                        .vim
+                        .last_search
+                        .as_ref()
+                        .map(|(p, _)| p.as_str())
+                        .unwrap_or("")
+                };
+                if !pattern.is_empty() {
+                    if let Some(buf) = self.get_buffer() {
+                        view_layout::search_match_info(
+                            buf,
+                            buf.line_count(),
+                            pattern,
+                            buf.cursor_position(),
+                        )
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+        let find_case_sensitive = self
+            .session
+            .vim
+            .search_force_ic
+            .unwrap_or(self.session.workspace.ignorecase);
 
         // Derive `screen_rows` from the actual window/canvas height so the
         // editor canvas fills 100% of the vertical editor height at any
@@ -101,6 +138,7 @@ impl Render for EditorView {
                 view_layout::explorer_panel(
                     &self.session.workspace,
                     self.session.explorer.as_ref(),
+                    &self.git_status,
                     &theme,
                     cx,
                 )
@@ -118,11 +156,23 @@ impl Render for EditorView {
             } else {
                 div()
             })
+            .child(if matches!(self.session.vim.mode, Mode::Search { .. }) {
+                find_widget::render_find_widget(
+                    &self.session.vim,
+                    find_match_info.as_deref(),
+                    find_case_sensitive,
+                    &theme,
+                    cx,
+                )
+            } else {
+                div()
+            })
             .child(if matches!(self.session.vim.mode, Mode::FilePicker) {
-                overlays::render_file_picker(
+                overlays_find::render_file_picker(
                     window,
                     &self.session.vim,
                     &self.session.workspace,
+                    &self.palette,
                     &theme,
                     cx,
                 )
@@ -164,5 +214,7 @@ impl Render for EditorView {
             } else {
                 div()
             })
+            // Transient toast notifications (bottom-right, above status bar).
+            .child(self.toast_manager.render(&theme))
     }
 }

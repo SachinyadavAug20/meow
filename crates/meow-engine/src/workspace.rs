@@ -58,6 +58,11 @@ pub struct Workspace {
     /// Used for `<Space>ff`, `<Space>fg`, `<Space>th`, `<Space>p`, `<Space>e`
     /// from the Home Screen and Normal mode.
     pub space_leader_pending: bool,
+    /// Auto-insert closing brackets/quotes in Insert mode. Default `true`.
+    pub autopairs: bool,
+    /// Recently closed file tabs, for `Ctrl+Shift+T` reopen.
+    /// Stores `(path, cursor_line, cursor_col)` so reopening restores position.
+    pub closed_tabs: Vec<(PathBuf, usize, usize)>,
     pub highlighter: crate::syntax::Highlighter,
     /// Background file index for the fuzzy finder and live grep. Populated on a
     /// background thread once the workspace root is known; empty until ready.
@@ -84,38 +89,10 @@ impl Workspace {
             status_message: None,
             home_screen: false,
             space_leader_pending: false,
+            autopairs: true,
+            closed_tabs: Vec::new(),
             highlighter: crate::syntax::Highlighter::new(),
             index: WorkspaceIndex::new(),
-        }
-    }
-    /// Resolve the canonical workspace root from an optional CLI path.
-    ///
-    /// - `None` → the current working directory.
-    /// - `Some(p)` → `p` made absolute relative to `cwd`, then canonicalized.
-    ///   Directories are returned as-is; files (or non-existent paths) fall back
-    ///   to their parent directory, or `cwd` when there is no usable parent.
-    ///
-    /// The result is always absolute and never an empty `OsStr`, so
-    /// `fs::read_dir(root)` and `Path::parent()` on CLI filenames like
-    /// `Cargo.toml` (whose parent is `""`) never silently fail.
-    pub fn resolve_workspace_root(cli_path: Option<&Path>) -> PathBuf {
-        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-        let Some(cli_path) = cli_path else {
-            return cwd;
-        };
-        let abs = if cli_path.is_absolute() {
-            cli_path.to_path_buf()
-        } else {
-            cwd.join(cli_path)
-        };
-        let resolved = std::fs::canonicalize(&abs).unwrap_or(abs);
-        if resolved.is_dir() {
-            return resolved;
-        }
-        // File or not-yet-existent path: use its parent directory.
-        match resolved.parent() {
-            Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
-            _ => cwd,
         }
     }
     pub fn active_buffer_id(&self) -> Option<BufferId> {
@@ -153,7 +130,19 @@ impl Workspace {
         if self.buffers.is_empty() {
             return;
         }
-        self.buffers.remove(self.active_buffer);
+        // Record the closed tab (path + cursor) before removing, so
+        // `Ctrl+Shift+T` can reopen it at its last position.
+        let removed = self.buffers.remove(self.active_buffer);
+        if let Some(path) = removed.path.clone()
+            && !path.as_os_str().is_empty()
+        {
+            let pos = removed.cursor_position();
+            // Keep the stack bounded.
+            if self.closed_tabs.len() >= 32 {
+                self.closed_tabs.remove(0);
+            }
+            self.closed_tabs.push((path, pos.line, pos.col));
+        }
         if self.buffers.is_empty() {
             // No buffers left: push a fresh scratch and show the Home Screen.
             self.buffers.push(Buffer::empty());
@@ -194,6 +183,9 @@ impl Workspace {
     pub fn set_ignorecase(&mut self, enabled: bool) {
         self.ignorecase = enabled;
     }
+    pub fn set_autopairs(&mut self, enabled: bool) {
+        self.autopairs = enabled;
+    }
     pub fn set_hlsearch(&mut self, enabled: bool) {
         self.hlsearch = enabled;
     }
@@ -231,6 +223,8 @@ impl Workspace {
             });
         }
     }
+    /// Reopen the most recently closed file tab, restoring its cursor
+    /// position. Returns `true` if a tab was reopened.
     /// Build the file tree from the root directory.
     pub fn build_file_tree(&mut self) {
         let root = match &self.root_dir {

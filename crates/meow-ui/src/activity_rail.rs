@@ -52,6 +52,7 @@ pub fn render_activity_rail(
                     theme,
                     "rail-btn-explorer",
                     RailDest::Explorer,
+                    "Explorer",
                     folder_icon("files", RAIL_ICON_SIZE),
                     active == Some(RailDest::Explorer),
                 ))
@@ -60,6 +61,7 @@ pub fn render_activity_rail(
                     theme,
                     "rail-btn-grep",
                     RailDest::LiveGrep,
+                    "Grep",
                     search_icon(RAIL_ICON_SIZE),
                     active == Some(RailDest::LiveGrep),
                 ))
@@ -68,6 +70,7 @@ pub fn render_activity_rail(
                     theme,
                     "rail-btn-finder",
                     RailDest::FileFinder,
+                    "Files",
                     chevron_right(RAIL_ICON_SIZE),
                     active == Some(RailDest::FileFinder),
                 ))
@@ -76,6 +79,7 @@ pub fn render_activity_rail(
                     theme,
                     "rail-btn-tutor",
                     RailDest::Tutor,
+                    "Tutor",
                     book_open_icon(RAIL_ICON_SIZE),
                     active == Some(RailDest::Tutor),
                 )),
@@ -154,11 +158,13 @@ fn render_rail_theme_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl
 }
 
 /// A single rail icon button: centered 18px icon with hover/active states.
+/// Shows a small label beside the icon when hovered.
 fn rail_button(
     cx: &mut Context<EditorView>,
     theme: &Theme,
     id: &'static str,
     dest: RailDest,
+    label: &'static str,
     icon: impl gpui::IntoElement,
     active: bool,
 ) -> impl IntoElement {
@@ -172,8 +178,26 @@ fn rail_button(
         .rounded(gpui::px(8.0))
         .cursor_pointer()
         .flex_shrink_0()
+        .relative()
         .child(icon)
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_elevated))));
+
+    // Small tooltip label to the right of the button, shown on hover.
+    btn = btn.child(
+        div()
+            .absolute()
+            .left(px(38.0))
+            .top(px(8.0))
+            .px(px(5.0))
+            .py(px(1.5))
+            .bg(Background::from(gpui::rgb(theme.bg_panel)))
+            .border_1()
+            .border_color(gpui::rgb(theme.border_active))
+            .rounded(gpui::px(4.0))
+            .text_size(px(10.0))
+            .text_color(gpui::rgb(theme.fg_secondary))
+            .child(label.to_string()),
+    );
 
     if active {
         btn = btn
@@ -188,7 +212,6 @@ fn rail_button(
                         cx: &mut gpui::Context<EditorView>| {
         match dest {
             RailDest::Explorer => {
-                // Open the sidebar next to the Home Screen — do not hide it.
                 this.session.workspace.toggle_sidebar();
             }
             RailDest::LiveGrep => {

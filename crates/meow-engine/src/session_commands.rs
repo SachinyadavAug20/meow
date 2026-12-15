@@ -45,6 +45,7 @@ impl EditorSession {
                         self.workspace.set_status(format!("Save failed: {e}"));
                     } else {
                         self.workspace.set_status("Saved".to_string());
+                        outcome.saved = true;
                         if path_is_config {
                             outcome.config_reload = true;
                         }

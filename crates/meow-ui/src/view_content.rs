@@ -120,6 +120,7 @@ impl EditorView {
                 let tabs = tab_bar::render_tab_bar(
                     &self.session.workspace.buffers,
                     self.session.workspace.active_buffer,
+                    &self.git_status,
                     theme,
                     cx,
                 );
