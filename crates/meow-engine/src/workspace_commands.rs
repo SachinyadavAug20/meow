@@ -1,17 +1,13 @@
+use crate::explorer::ExplorerItem;
 use crate::vim::VimEngine;
+use crate::workspace::{FileEntry, Workspace};
 use crate::workspace_edits::apply_edit;
 use crate::workspace_search::{find_next_match, word_under_cursor};
 use meow_core::{Buffer, EditorCommand, Mode, Position, Selection};
 use std::path::Path;
 
-use super::Workspace;
-
 impl Workspace {
     /// Apply an editor command to the workspace / active buffer.
-    ///
-    /// `vim` and `selection` are passed in so the engine can update the Vim
-    /// register / mode and the view selection directly, keeping the UI layer
-    /// thin. Returns the new cursor position when the command moves it.
     pub fn apply_command(
         &mut self,
         vim: &mut VimEngine,
@@ -35,8 +31,6 @@ impl Workspace {
                 let buf = self.active_buffer_mut()?;
                 let pos = buf.cursor_position();
                 if pos.col > 0 {
-                    // Use inclusive positioning so a cursor sitting at col ==
-                    // line_len (insert-mode end of line) deletes the last char.
                     let char_idx = buf.pos_to_char_inclusive(pos);
                     buf.delete_range(char_idx.saturating_sub(1), char_idx);
                     Some(buf.char_to_pos(char_idx.saturating_sub(1)))
@@ -135,8 +129,6 @@ impl Workspace {
             }
             EditorCommand::FindNext { forward } => {
                 let buf = self.active_buffer_mut()?;
-                // During live incremental search, use the as-typed `search_buf`
-                // instead of the committed `last_search`.
                 let pattern = if matches!(vim.mode, Mode::Search { .. }) {
                     vim.search_buf.as_str()
                 } else {
@@ -194,8 +186,6 @@ impl Workspace {
                     pos = buf.move_cursor(pos, dir);
                 }
                 buf.set_cursor_position(pos);
-                // Extend the selection head in visual modes; caret otherwise.
-                // The anchor stays fixed at the position where visual mode started.
                 let sel = if matches!(vim.mode, Mode::Visual | Mode::VisualLine) {
                     Selection::new(selection.anchor, pos)
                 } else {
@@ -251,7 +241,6 @@ impl Workspace {
     /// it with the given file buffer so `scratch` never pollutes the tab bar.
     /// Returns the index of the new buffer.
     pub fn open_file_replacing_scratch(&mut self, path: &Path) -> usize {
-        // If already open, switch to it.
         if let Some(idx) = self
             .buffers
             .iter()
@@ -261,7 +250,6 @@ impl Workspace {
             self.home_screen = false;
             return idx;
         }
-        // Smart scratch replacement: only one buffer, empty, unmodified, no path.
         if self.buffers.len() == 1 {
             let b = &self.buffers[0];
             if b.path.is_none() && b.line_count() <= 1 && !b.dirty {
@@ -284,6 +272,28 @@ impl Workspace {
                 self.active_buffer
             }
             Err(_) => self.active_buffer,
+        }
+    }
+}
+
+/// Flatten a recursive `FileEntry` tree into depth-first `ExplorerItem`s.
+pub fn flatten_file_tree(entries: &[FileEntry]) -> Vec<ExplorerItem> {
+    let mut items = Vec::new();
+    flatten_entry(entries, 0, &mut items);
+    items
+}
+
+fn flatten_entry(entries: &[FileEntry], depth: usize, out: &mut Vec<ExplorerItem>) {
+    for entry in entries {
+        out.push(ExplorerItem {
+            path: entry.path.clone(),
+            name: entry.name.clone(),
+            is_dir: entry.is_dir,
+            depth,
+            expanded: false,
+        });
+        if entry.is_dir {
+            flatten_entry(&entry.children, depth + 1, out);
         }
     }
 }

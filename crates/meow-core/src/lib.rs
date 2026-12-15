@@ -16,6 +16,7 @@ pub mod scroll;
 pub mod syntax;
 pub mod undo;
 pub mod utf8;
+pub mod wrap;
 
 pub use buffer::Buffer;
 pub use command::{EditorCommand, MoveDirection};

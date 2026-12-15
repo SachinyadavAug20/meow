@@ -1,7 +1,7 @@
 use crate::view::EditorView;
 use gpui::Context;
 use meow_core::Mode;
-use meow_engine::explorer::FileExplorer;
+use meow_engine::explorer::{ExplorerAction, FileExplorer};
 use meow_engine::grep::LiveGrep;
 use std::env;
 use std::path::PathBuf;
@@ -177,6 +177,23 @@ impl EditorView {
     pub(crate) fn explorer_toggle_dir(&mut self, cx: &mut Context<Self>) {
         if let Some(e) = &mut self.session.explorer {
             e.toggle_dir();
+            cx.notify();
+        }
+    }
+
+    /// Begin the inline "New file" prompt on the explorer.
+    pub(crate) fn explorer_new_file(&mut self, cx: &mut Context<Self>) {
+        if let Some(e) = &mut self.session.explorer {
+            e.start_prompt(ExplorerAction::Create);
+            cx.notify();
+        }
+    }
+
+    /// Collapse every expanded directory in the explorer.
+    pub(crate) fn explorer_collapse_all(&mut self, cx: &mut Context<Self>) {
+        if let Some(e) = &mut self.session.explorer {
+            e.expanded.clear();
+            e.refresh();
             cx.notify();
         }
     }

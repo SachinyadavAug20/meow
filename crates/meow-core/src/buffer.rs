@@ -13,8 +13,10 @@ pub struct Buffer {
     pub rope: Rope,
     pub dirty: bool,
     pub cursor: Position,
-    /// Monotonically increasing revision counter, incremented on every
-    /// mutation. Used by the UI to cache syntax highlight spans.
+    /// Optional override for the buffer's tab/display title. When `Some`,
+    /// `title()` returns this instead of the file name (used for the `Tutor`
+    /// and `Help` buffers so they don't show as `"scratch"`).
+    pub display_title: Option<String>,
     pub revision: usize,
     pub undo_stack: UndoStack,
     pub redo_stack: UndoStack,
@@ -44,6 +46,7 @@ impl Buffer {
             rope: Rope::new(),
             dirty: false,
             cursor: Position::origin(),
+            display_title: None,
             revision: 0,
             undo_stack: UndoStack::default(),
             redo_stack: UndoStack::default(),
@@ -67,6 +70,7 @@ impl Buffer {
             rope,
             dirty: false,
             cursor: Position::origin(),
+            display_title: None,
             revision: 0,
             undo_stack: UndoStack::default(),
             redo_stack: UndoStack::default(),
@@ -79,10 +83,14 @@ impl Buffer {
     }
 
     pub fn title(&self) -> &str {
-        self.path
-            .as_ref()
-            .and_then(|p| p.file_name())
-            .and_then(|n| n.to_str())
+        self.display_title
+            .as_deref()
+            .or_else(|| {
+                self.path
+                    .as_ref()
+                    .and_then(|p| p.file_name())
+                    .and_then(|n| n.to_str())
+            })
             .unwrap_or("scratch")
     }
 

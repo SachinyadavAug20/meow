@@ -8,7 +8,7 @@ use crate::view::EditorView;
 
 use meow_core::{Buffer, KeyInput, Mode};
 
-pub const TAB_BAR_HEIGHT: f32 = 32.0;
+pub const TAB_BAR_HEIGHT: f32 = 36.0;
 pub const TAB_CLOSE_SIZE: f32 = 18.0;
 
 /// Style a single buffer tab (no click handling).

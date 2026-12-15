@@ -1,5 +1,6 @@
 use gpui::{Context, Keystroke, Window};
 use meow_core::Mode;
+use meow_engine::NVIM_TUTOR_TEXT;
 
 use crate::view::EditorView;
 
@@ -75,12 +76,31 @@ impl EditorView {
         }
     }
 
-    /// Open a tutor buffer with Lessons 1–7 text in the Editor immediately.
+    /// Open a tutor buffer with the full Neovim Tutor text.
+    ///
+    /// If a `Tutor` tab is already open, switches to it instead of creating a
+    /// duplicate. The buffer is titled `"Tutor"` (not `"scratch"`).
     pub(crate) fn open_tutor_buffer(&mut self, cx: &mut Context<Self>) {
         self.session.workspace.home_screen = false;
         self.focused = false;
+
+        // Reuse an existing `Tutor` tab rather than duplicating it.
+        if let Some(idx) = self
+            .session
+            .workspace
+            .buffers
+            .iter()
+            .position(|b| b.title() == "Tutor")
+        {
+            self.session.workspace.active_buffer = idx;
+            self.session.vim.mode = Mode::Normal;
+            cx.notify();
+            return;
+        }
+
         let mut buf = meow_core::Buffer::empty();
-        buf.insert_str(meow_core::Position::origin(), &crate::tutor::tutor_text());
+        buf.display_title = Some("Tutor".to_string());
+        buf.insert_str(meow_core::Position::origin(), NVIM_TUTOR_TEXT);
         buf.dirty = false;
         self.session.workspace.buffers.push(buf);
         self.session.workspace.active_buffer = self.session.workspace.buffers.len() - 1;

@@ -6,8 +6,8 @@ use meow_core::{Mode, TokenKind, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
 
 use crate::{
-    activity_rail, canvas_painting, canvas_text, minimap, overlays, overlays_grep, tab_bar,
-    view::EditorView, view_layout,
+    activity_rail, canvas_painting, canvas_row, canvas_text, minimap, overlays, overlays_grep,
+    tab_bar, view::EditorView, view_layout,
 };
 
 impl Render for EditorView {
@@ -34,11 +34,30 @@ impl Render for EditorView {
         let Some(s) = self.snapshot(window) else {
             return view_layout::home_panel(&self.session.workspace, &theme, cx);
         };
-
         let highlighter = Highlighter::default();
         let scroll_left = self.session.workspace.scroll_left;
-        // Highlight only the visible viewport lines via the cache.
-        let visible_lines: Vec<(usize, String, Vec<meow_core::HighlightSpan>)> = s
+        let wrap = self.session.workspace.wrap;
+        let effective_scroll_left = if wrap { 0 } else { scroll_left };
+        let win_bounds = window.bounds();
+        let win_w = win_bounds.size.width.to_f64() as f32;
+        let win_h = win_bounds.size.height.to_f64() as f32;
+        let (cell_w_measured, _cell_h) =
+            canvas_painting::measure_cell_metrics(window, win_w, win_h);
+        let gutter_w = canvas_painting::LINE_NUMBER_WIDTH;
+        let left_pad = canvas_painting::LEFT_PAD;
+        let rail_w = 44.0 + 6.0; // activity rail + gap
+        let sidebar_w = if self.session.workspace.sidebar_open {
+            crate::sidebar::SIDEBAR_WIDTH + 6.0
+        } else {
+            0.0
+        };
+        let text_width = (win_w - rail_w - sidebar_w - gutter_w - left_pad - 12.0).max(40.0);
+        let max_cols = if wrap {
+            ((text_width / cell_w_measured).floor() as usize).max(20)
+        } else {
+            0
+        };
+        let highlighted: Vec<(usize, String, Vec<meow_core::HighlightSpan>)> = s
             .visible_texts
             .iter()
             .map(|(row, text)| {
@@ -53,18 +72,21 @@ impl Render for EditorView {
                 (*row, text.clone(), spans)
             })
             .collect();
+        let visual_rows =
+            canvas_row::build_visual_rows(&highlighted, wrap, max_cols, effective_scroll_left);
+
         let font = gpui::font(theme.code_font.clone());
         let font_size = gpui::px(canvas_painting::FONT_SIZE);
-        let mut shaped_lines: Vec<ShapedLine> = Vec::with_capacity(visible_lines.len());
-        for (row, line_text, spans) in &visible_lines {
+        let mut shaped_lines: Vec<ShapedLine> = Vec::with_capacity(visual_rows.len());
+        for (i, row) in visual_rows.iter().enumerate() {
             let mut runs: Vec<gpui::TextRun> = Vec::new();
             let mut last_end = 0;
-            for span in spans {
-                let start = clamp_char_boundary(line_text, span.start_byte);
-                let end = clamp_char_boundary(line_text, span.end_byte);
+            for span in &row.spans {
+                let start = clamp_char_boundary(&row.text, span.start_byte);
+                let end = clamp_char_boundary(&row.text, span.end_byte);
                 if start > last_end {
                     runs.push(canvas_text::make_run(
-                        &line_text[last_end..start],
+                        &row.text[last_end..start],
                         &font,
                         theme.foreground,
                         false,
@@ -73,7 +95,7 @@ impl Render for EditorView {
                 }
                 if end > start {
                     runs.push(canvas_text::make_run(
-                        &line_text[start..end],
+                        &row.text[start..end],
                         &font,
                         Highlighter::color_for(span.kind),
                         span.kind == TokenKind::Comment,
@@ -82,23 +104,22 @@ impl Render for EditorView {
                 }
                 last_end = end;
             }
-            if last_end < line_text.len() {
+            if last_end < row.text.len() {
                 runs.push(canvas_text::make_run(
-                    &line_text[last_end..],
+                    &row.text[last_end..],
                     &font,
                     theme.foreground,
                     false,
                     false,
                 ));
             }
-            let row_text: String = line_text.chars().skip(scroll_left).collect();
             shaped_lines.push(self.shaped_line_cache.get_or_shape(
                 window,
                 s.buffer_id,
                 s.revision,
-                scroll_left,
-                *row,
-                &row_text,
+                effective_scroll_left,
+                i,
+                &row.text,
                 &runs,
                 font_size,
             ));
@@ -132,8 +153,8 @@ impl Render for EditorView {
                 .as_ref()
                 .map(|(p, _)| p.as_str()),
         };
-        // Compute minimap line signatures (ink density + syntax tint)
-        // from the active buffer for the code-bar minimap.
+        // Compute minimap line signatures from the active buffer for the
+        // code-bar minimap.
         let line_sigs: Vec<(f32, Option<u32>)> = self
             .get_buffer()
             .map(|buf| {
@@ -146,7 +167,6 @@ impl Render for EditorView {
             })
             .unwrap_or_default();
 
-        // Zero-cost search match count: skip when no pattern.
         let search_info = match search_pattern {
             Some(pattern) if !pattern.is_empty() => {
                 let cached = self
@@ -188,7 +208,8 @@ impl Render for EditorView {
             &theme,
             cx,
             tabs,
-            visible_lines,
+            visual_rows,
+            effective_scroll_left,
             s.cursor_pos,
             self.session.selection,
             self.session.vim.mode,

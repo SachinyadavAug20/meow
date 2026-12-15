@@ -8,8 +8,8 @@ use meow_engine::workspace::Workspace;
 use meow_engine::workspace_search::{find_from, smart_case};
 
 use crate::{
-    activity_rail, breadcrumb, canvas, home_screen, minimap, sidebar, status_bar, theme::Theme,
-    view::EditorView,
+    activity_rail, breadcrumb, canvas, canvas_row::CanvasRow, home_screen, minimap, sidebar,
+    status_bar, theme::Theme, view::EditorView,
 };
 
 /// Which rail destination is active, derived from the vim mode.
@@ -50,7 +50,8 @@ pub fn main_panel(
     theme: &Theme,
     cx: &mut Context<EditorView>,
     tabs: Div,
-    visible_lines: Vec<(usize, String, Vec<meow_core::HighlightSpan>)>,
+    visible_lines: Vec<CanvasRow>,
+    scroll_left: usize,
     cursor_pos: meow_core::Position,
     selection: meow_core::Selection,
     vim_mode: Mode,
@@ -88,7 +89,7 @@ pub fn main_panel(
         .child(breadcrumb::render_breadcrumb(workspace, theme).flex_shrink_0())
         .child({
             let window_width = window.bounds().size.width.to_f64() as f32;
-            let show_minimap = window_width > 720.0;
+            let show_minimap = window_width > 960.0 && workspace.minimap;
             let mut editor_area = div()
                 .id("editor-canvas")
                 .flex()
@@ -105,7 +106,7 @@ pub fn main_panel(
                     vim_mode,
                     cursor_visible,
                     line_count,
-                    scroll_left: workspace.scroll_left,
+                    scroll_left,
                     show_relative: workspace.show_relative_numbers,
                     theme: theme.clone(),
                     search_pattern: search_pattern.map(|s| s.to_string()),
@@ -132,12 +133,15 @@ pub fn main_panel(
         .child(status_bar::render_status_bar(
             mode_label,
             mode_color,
+            workspace.git_branch.as_deref(),
+            workspace.wrap,
             filename,
             dirty,
             status_msg,
             search_info,
             line,
             col,
+            line_count,
             language,
             font_size,
             theme,
@@ -206,10 +210,13 @@ pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorV
         .child(status_bar::render_status_bar(
             "NORMAL",
             theme.mode_normal,
+            workspace.git_branch.as_deref(),
+            workspace.wrap,
             "",
             false,
             status_msg_empty(),
             "",
+            0,
             0,
             0,
             meow_core::Language::PlainText,

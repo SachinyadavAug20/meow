@@ -4,6 +4,7 @@ use gpui::{App, Background, BorderStyle, Bounds, Corners, Edges, Hsla, Pixels, W
 use meow_core::{HighlightSpan, Mode, Position, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
 
+use crate::canvas_row::CanvasRow;
 use crate::canvas_text::{make_run, sanitize_for_shape};
 use crate::theme::Theme;
 
@@ -14,8 +15,6 @@ pub const TOP_PAD: f32 = 8.0;
 /// Left padding before column 0 so text never touches the gutter edge.
 pub const LEFT_PAD: f32 = 10.0;
 
-/// Indent guide color: ultra-subtle vertical lines at 4-column stops.
-/// (Uses `theme.indent_guide` at paint time.)
 /// Paint a filled quad.
 pub fn paint_quad(window: &mut Window, bounds: Bounds<Pixels>, color: u32) {
     let quad = gpui::PaintQuad {
@@ -166,6 +165,9 @@ pub fn paint_row_owned(
 }
 
 /// Paint the text cursor for the given Vim mode.
+///
+/// `cursor_row` is the `CanvasRow` (visual segment) containing the cursor, so
+/// the cursor can paint the character under it even when the line is wrapped.
 #[allow(clippy::too_many_arguments)]
 pub fn paint_cursor(
     window: &mut Window,
@@ -177,7 +179,7 @@ pub fn paint_cursor(
     vim_mode: Mode,
     cursor_visible: bool,
     line_count: usize,
-    visible_lines: &[(usize, String, Vec<HighlightSpan>)],
+    cursor_row: Option<&CanvasRow>,
     cursor_pos: Position,
     theme: &Theme,
     font: &gpui::Font,
@@ -197,9 +199,8 @@ pub fn paint_cursor(
                 cursor_color,
             );
             if cursor_pos.line < line_count
-                && let Some((_, line_text, _)) =
-                    visible_lines.iter().find(|(r, _, _)| *r == cursor_pos.line)
-                && let Some(ch) = line_text.chars().nth(cursor_pos.col)
+                && let Some(row) = cursor_row
+                && let Some(ch) = row.text.chars().nth(cursor_pos.col - row.start_char)
                 && ch != ' '
             {
                 let runs = vec![make_run(

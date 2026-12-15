@@ -1,6 +1,6 @@
 use gpui::{
-    Background, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Stateful,
-    StatefulInteractiveElement, Styled, div, px,
+    Background, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Stateful, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 use crate::icons::{IconKind, file_icon, icon};
@@ -8,7 +8,7 @@ use crate::theme::Theme;
 use crate::view::EditorView;
 
 use meow_engine::explorer::{ExplorerItem, FileExplorer};
-use meow_engine::workspace::{FileEntry, Workspace};
+use meow_engine::workspace::Workspace;
 
 pub const SIDEBAR_WIDTH: f32 = 244.0;
 /// Width of the vertical indent guide line.
@@ -16,7 +16,6 @@ const INDENT_GUIDE_WIDTH: f32 = 1.0;
 /// Height of a single explorer row.
 const ROW_HEIGHT: f32 = 28.0;
 
-/// Sidebar container (shown only when `sidebar_open`).
 pub fn render_sidebar_container(theme: &Theme) -> Div {
     div()
         .w(px(SIDEBAR_WIDTH))
@@ -29,9 +28,11 @@ pub fn render_sidebar_container(theme: &Theme) -> Div {
         .overflow_hidden()
 }
 
-/// Sidebar header showing the uppercased root directory name with a subtle
-/// bottom hairline.
-pub fn render_sidebar_header(root_dir: &std::path::Path, theme: &Theme) -> impl IntoElement {
+pub fn render_sidebar_header(
+    root_dir: &std::path::Path,
+    theme: &Theme,
+    cx: &mut Context<EditorView>,
+) -> impl IntoElement {
     let name = root_dir
         .file_name()
         .and_then(|n| n.to_str())
@@ -50,12 +51,65 @@ pub fn render_sidebar_header(root_dir: &std::path::Path, theme: &Theme) -> impl 
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .child(name)
+        .child(div().flex_1())
+        .child(header_action_button(
+            cx,
+            theme,
+            "sidebar-btn-new-file",
+            "+",
+            move |this, cx| this.explorer_new_file(cx),
+        ))
+        .child(header_action_button(
+            cx,
+            theme,
+            "sidebar-btn-collapse-all",
+            "∧",
+            move |this, cx| this.explorer_collapse_all(cx),
+        ))
 }
 
-/// Style a single flattened explorer row (no click handling).
-///
-/// Uses crisp chevrons (▾/▸) for folders and 6px colored dots for files — no
-/// Nerd Font glyphs that render as tofu boxes.
+/// A small, subtle icon button in the explorer header.
+fn header_action_button<F>(
+    cx: &mut Context<EditorView>,
+    theme: &Theme,
+    id: &'static str,
+    glyph: &str,
+    on_activate: F,
+) -> Stateful<Div>
+where
+    F: Fn(&mut EditorView, &mut Context<EditorView>) + 'static,
+{
+    let mut btn = div()
+        .id(id)
+        .w(px(22.0))
+        .h(px(22.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(gpui::px(4.0))
+        .cursor_pointer()
+        .text_xs()
+        .text_color(gpui::rgb(theme.sidebar_fg))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .child(glyph.to_string())
+        .hover(|s| {
+            s.bg(Background::from(gpui::rgb(theme.bg_elevated)))
+                .text_color(gpui::rgb(theme.accent))
+        });
+    let handler = move |this: &mut EditorView,
+                        _event: &gpui::MouseDownEvent,
+                        _window: &mut Window,
+                        cx: &mut gpui::Context<EditorView>| {
+        on_activate(this, cx);
+        cx.notify();
+    };
+    btn.interactivity()
+        .on_mouse_down(MouseButton::Left, cx.listener(handler));
+    btn
+}
+
 fn row_base(
     item: &ExplorerItem,
     is_sel: bool,
@@ -173,11 +227,6 @@ pub fn render_explorer_items(
         .collect()
 }
 
-/// Build the sidebar from a `Workspace` plus its optional `FileExplorer`.
-///
-/// Always renders the same clean vertical lazy tree, whether the explorer is
-/// focused (`Mode::FileExplorer`) or not. Returns the container `Div` with
-/// header, rows, and inline prompt as children.
 pub fn render_sidebar(
     workspace: &Workspace,
     explorer: Option<&FileExplorer>,
@@ -193,12 +242,12 @@ pub fn render_sidebar(
     let items: Vec<ExplorerItem> = if let Some(explorer) = explorer {
         explorer.items.clone()
     } else {
-        flatten_file_tree(&workspace.file_tree)
+        meow_engine::workspace_commands::flatten_file_tree(&workspace.file_tree)
     };
     let selected = explorer.map(|e| e.selected).unwrap_or(0);
 
     render_sidebar_container(theme)
-        .child(render_sidebar_header(root_dir, theme))
+        .child(render_sidebar_header(root_dir, theme, cx))
         // Scrollable tree list: fills remaining height and scrolls long
         // expanded trees without clipping or jumping. Header stays fixed.
         .child(
@@ -226,8 +275,6 @@ pub fn render_sidebar(
         })
 }
 
-/// Render the active inline explorer prompt (create / rename / delete) at the
-/// bottom of the sidebar with high-contrast text.
 pub fn render_explorer_prompt(explorer: &FileExplorer, theme: &Theme) -> Div {
     let Some(prompt) = &explorer.prompt else {
         return div();
@@ -250,30 +297,4 @@ pub fn render_explorer_prompt(explorer: &FileExplorer, theme: &Theme) -> Div {
                 .text_color(gpui::rgb(theme.prompt_input))
                 .child(prompt.buf.clone()),
         )
-}
-
-/// Flatten a recursive `FileEntry` tree into depth-first `ExplorerItem`s.
-///
-/// Every directory is collapsed (`expanded: false`) so the result is a
-/// read-only, depth-indented flat list suitable for sidebar display outside
-/// `Mode::FileExplorer`.
-fn flatten_file_tree(entries: &[FileEntry]) -> Vec<ExplorerItem> {
-    let mut items = Vec::new();
-    flatten_entry(entries, 0, &mut items);
-    items
-}
-
-fn flatten_entry(entries: &[FileEntry], depth: usize, out: &mut Vec<ExplorerItem>) {
-    for entry in entries {
-        out.push(ExplorerItem {
-            path: entry.path.clone(),
-            name: entry.name.clone(),
-            is_dir: entry.is_dir,
-            depth,
-            expanded: false,
-        });
-        if entry.is_dir {
-            flatten_entry(&entry.children, depth + 1, out);
-        }
-    }
 }

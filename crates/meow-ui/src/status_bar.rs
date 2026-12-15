@@ -6,20 +6,23 @@ use crate::theme::Theme;
 
 pub const STATUS_BAR_HEIGHT: f32 = 26.0;
 
-/// Bottom status bar: soft mode pill (left), filename + dirty dot +
-/// transient status message; right side: showcmd, search match badge,
-/// Ln/Col, UTF-8, font size (if zoomed), language badge. Clean `gap`
-/// spacing — no harsh `|` pipes.
+/// Bottom status bar: soft mode pill + git branch pill (left), file icon +
+/// filename + dirty dot + status message; right side: search match badge,
+/// WRAP tag (when soft wrap is on), UTF-8, Ln/Col, scroll %, language badge.
+/// Clean `gap` spacing — no harsh `|` pipes.
 #[allow(clippy::too_many_arguments)]
 pub fn render_status_bar(
     mode_label: &str,
     mode_color: u32,
+    git_branch: Option<&str>,
+    wrap: bool,
     filename: &str,
     dirty: bool,
     status_msg: &str,
     search_info: &str,
     line: usize,
     col: usize,
+    line_count: usize,
     language: Language,
     font_size: f32,
     theme: &Theme,
@@ -47,6 +50,12 @@ pub fn render_status_bar(
         div().w(px(6.0)).h(px(6.0))
     };
 
+    let scroll_pct = if line_count > 0 {
+        (line as f32 / line_count as f32 * 100.0).round() as usize
+    } else {
+        0
+    };
+
     div()
         .h(px(STATUS_BAR_HEIGHT))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
@@ -55,9 +64,10 @@ pub fn render_status_bar(
         .flex()
         .items_center()
         .px(px(12.0))
-        .gap(px(14.0))
+        .gap(px(10.0))
         .text_sm()
-        // Left side: mode pill + file icon + filename + dirty dot + status msg.
+        // Left side: mode pill + git branch pill + file icon + filename +
+        // dirty dot + transient status message.
         .child(
             div()
                 .px(px(8.0))
@@ -68,6 +78,7 @@ pub fn render_status_bar(
                 .rounded(gpui::px(6.0))
                 .child(mode_label.to_string()),
         )
+        .child(git_branch_pill(git_branch, theme))
         .child(
             div()
                 .w(px(10.0))
@@ -92,7 +103,8 @@ pub fn render_status_bar(
                 }),
         )
         .child(div().flex_1())
-        // Right side: search match badge, Ln/Col, UTF-8, font size, language.
+        // Right side: search match badge, WRAP tag, UTF-8, Ln/Col, scroll %,
+        // language badge.
         .child(
             div()
                 .flex()
@@ -105,10 +117,16 @@ pub fn render_status_bar(
                 } else {
                     div().child(search_info.to_string())
                 })
+                .child(wrap_tag(wrap))
                 .child(
                     div()
                         .text_color(gpui::rgb(theme.gutter_fg))
                         .child(format!("Ln {}, Col {}", line, col)),
+                )
+                .child(
+                    div()
+                        .text_color(gpui::rgb(theme.gutter_fg))
+                        .child(format!("{scroll_pct}%")),
                 )
                 .child(div().child("UTF-8"))
                 .child(if (font_size - 14.0).abs() > f32::EPSILON {
@@ -128,4 +146,47 @@ pub fn render_status_bar(
                 ),
         )
         .flex_shrink_0()
+}
+
+/// Subtle git branch pill (`main` with a `git` icon), shown when a branch is
+/// resolved. Rendered as an empty div when there is no branch.
+fn git_branch_pill(branch: Option<&str>, theme: &Theme) -> Div {
+    let Some(branch) = branch else {
+        return div();
+    };
+    div()
+        .px(px(8.0))
+        .py(px(1.5))
+        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .text_color(gpui::rgb(theme.gutter_fg))
+        .text_size(px(11.0))
+        .font_weight(FontWeight::MEDIUM)
+        .rounded(gpui::px(6.0))
+        .flex()
+        .items_center()
+        .gap(px(5.0))
+        .child("git")
+        .child(branch.to_string())
+}
+
+/// Subtle `WRAP` tag, shown only when soft line wrapping is enabled.
+fn wrap_tag(wrap: bool) -> Div {
+    if !wrap {
+        return div();
+    }
+    div()
+        .px(px(6.0))
+        .py(px(1.0))
+        .bg(Background::from(gpui::rgb(theme_accent_bg())))
+        .text_color(gpui::rgb(0x7aa2f7))
+        .text_size(px(10.0))
+        .font_weight(FontWeight::BOLD)
+        .rounded(gpui::px(4.0))
+        .child("WRAP")
+}
+
+fn theme_accent_bg() -> u32 {
+    0x24283b
 }

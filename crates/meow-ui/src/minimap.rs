@@ -133,13 +133,13 @@ pub fn render_minimap(
                     let (ink, tint) = line_sigs.get(i).copied().unwrap_or((1.0, None));
                     let bar_w = MINIMAP_WIDTH * 0.5 + MINIMAP_WIDTH * 0.5 * ink.clamp(0.0, 1.0);
                     let color = tint.unwrap_or(theme.foreground);
-                    // Paint at ~35% alpha for subtlety.
+                    // Paint at ~55% alpha so bars are clearly visible.
                     let c = color;
                     let rgba = gpui::Rgba {
                         r: ((c >> 16) & 0xff) as f32 / 255.0,
                         g: ((c >> 8) & 0xff) as f32 / 255.0,
                         b: (c & 0xff) as f32 / 255.0,
-                        a: 0.35,
+                        a: 0.55,
                     };
                     window.paint_quad(gpui::PaintQuad {
                         bounds: Bounds::new(point(px(ox), px(y)), size(px(bar_w), px(bar_h))),

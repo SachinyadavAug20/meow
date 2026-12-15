@@ -67,6 +67,21 @@ impl VimEngine {
                         "nornu" | "nonu" => {
                             cmds.push(EditorCommand::SetRelativeNumbers(false));
                         }
+                        "wrap" => {
+                            cmds.push(EditorCommand::SetWrap(true));
+                        }
+                        "nowrap" => {
+                            cmds.push(EditorCommand::SetWrap(false));
+                        }
+                        "invwrap" => {
+                            cmds.push(EditorCommand::ToggleWrap);
+                        }
+                        "minimap" => {
+                            cmds.push(EditorCommand::SetMinimap(true));
+                        }
+                        "nominimap" => {
+                            cmds.push(EditorCommand::SetMinimap(false));
+                        }
                         _ => {}
                     }
                 }

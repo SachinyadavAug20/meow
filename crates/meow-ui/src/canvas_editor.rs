@@ -7,10 +7,15 @@ use crate::canvas_painting::{
     LEFT_PAD, LINE_NUMBER_WIDTH, TOP_PAD, paint_cursor, paint_line_number, paint_quad,
     paint_row_owned,
 };
+use crate::canvas_row::CanvasRow;
 use crate::canvas_search::paint_search_highlights;
 use crate::theme::Theme;
 
 /// Paint the text area for one frame.
+///
+/// `visible_lines` is now a list of visual rows (`CanvasRow`): one entry per
+/// screen row. When soft wrapping is on, a logical line expands into multiple
+/// visual rows; when off there is exactly one row per logical line.
 #[derive(Clone)]
 pub struct EditorCanvas {
     pub theme: Theme,
@@ -19,6 +24,7 @@ impl EditorCanvas {
     pub fn new(theme: Theme) -> Self {
         Self { theme }
     }
+
     /// Paint the text area for one frame.
     #[allow(clippy::too_many_arguments)]
     pub fn paint(
@@ -29,7 +35,7 @@ impl EditorCanvas {
         cell_w: f32,
         cell_h: f32,
         font: &gpui::Font,
-        visible_lines: &[(usize, String, Vec<meow_core::HighlightSpan>)],
+        visible_lines: &[CanvasRow],
         shaped_lines: &[ShapedLine],
         cursor_pos: Position,
         selection: Selection,
@@ -48,9 +54,12 @@ impl EditorCanvas {
         let theme = &self.theme;
         let gutter_x = origin_x;
         let gutter_w = LINE_NUMBER_WIDTH;
-        // Horizontal scroll offset (in columns), subtracted from x positions.
+        // Horizontal scroll offset (in columns). When wrapping is on the UI
+        // layer keeps `scroll_left` at 0, so this term vanishes and lines wrap
+        // instead of scrolling horizontally.
         let scroll_left_px = scroll_left as f32 * cell_w;
         let code_x = origin_x + gutter_w + LEFT_PAD - scroll_left_px;
+
         // Background.
         paint_quad(window, bounds, theme.background);
 
@@ -74,38 +83,61 @@ impl EditorCanvas {
             theme.border,
         );
 
-        // Active line highlight.
-        let active_y = origin_y + TOP_PAD + (cursor_pos.line as f32 - scroll_top as f32) * cell_h;
-        if active_y >= origin_y && active_y < origin_y + h {
-            paint_quad(
-                window,
-                Bounds::new(
-                    gpui::point(px(code_x), px(active_y)),
-                    gpui::size(px(w - gutter_w - LEFT_PAD), px(cell_h)),
-                ),
-                theme.active_line,
-            );
+        // Find the visual row that contains the cursor (for the cursorline
+        // highlight, cursor paint, and bracket highlight).
+        let cursor_row_idx = visible_lines.iter().position(|r| {
+            r.logical_line == cursor_pos.line
+                && cursor_pos.col >= r.start_char
+                && cursor_pos.col < r.end_char
+        });
+        let cursor_row = cursor_row_idx.map(|i| &visible_lines[i]);
+
+        // Active line highlight: the visual row containing the cursor.
+        if let Some(idx) = cursor_row_idx {
+            let active_y = origin_y + TOP_PAD + (idx as f32) * cell_h;
+            if active_y >= origin_y && active_y < origin_y + h {
+                paint_quad(
+                    window,
+                    Bounds::new(
+                        gpui::point(px(code_x), px(active_y)),
+                        gpui::size(px(w - gutter_w - LEFT_PAD), px(cell_h)),
+                    ),
+                    theme.active_line,
+                );
+            }
         }
-        // Selection highlight.
+
+        // Selection highlight across wrapped visual rows.
         if !selection.is_empty() {
-            let sel = selection;
-            let start = sel.start();
-            let end = sel.end();
-            for row in start.line..=end.line {
-                let row_y = origin_y + TOP_PAD + (row as f32 - scroll_top as f32) * cell_h;
+            let sel_start = selection.start();
+            let sel_end = selection.end();
+            for (i, row) in visible_lines.iter().enumerate() {
+                let l = row.logical_line;
+                if l < sel_start.line || l > sel_end.line {
+                    continue;
+                }
+                let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
                 if row_y < origin_y || row_y >= origin_y + h {
                     continue;
                 }
-                let x_start = if row == start.line {
-                    code_x + start.col as f32 * cell_w
+                // Char range of the selection on this logical line.
+                let line_sel_start = if l == sel_start.line {
+                    sel_start.col
                 } else {
-                    code_x
+                    0
                 };
-                let x_end = if row == end.line {
-                    code_x + end.col as f32 * cell_w
+                let line_sel_end = if l == sel_end.line {
+                    sel_end.col
                 } else {
-                    code_x + 2000.0
+                    row.end_char
                 };
+                let overlap_start = row.start_char.max(line_sel_start);
+                let overlap_end = row.end_char.min(line_sel_end);
+                if overlap_start >= overlap_end {
+                    continue;
+                }
+                let x_start = code_x + (overlap_start - row.start_char) as f32 * cell_w;
+                let x_end = code_x + (overlap_end - row.start_char) as f32 * cell_w;
                 paint_quad(
                     window,
                     Bounds::new(
@@ -149,21 +181,21 @@ impl EditorCanvas {
             theme,
         );
 
-        // Gutter line numbers.
+        // Gutter line numbers: paint only on the first segment of each logical
+        // line (Neovim behavior — continuation rows leave the gutter blank).
         let visible_rows = ((h / cell_h).max(1.0)) as usize;
-        for (i, (row, _, _)) in visible_lines
-            .iter()
-            .enumerate()
-            .take(visible_rows.min(visible_lines.len()))
-        {
+        for (i, row) in visible_lines.iter().enumerate().take(visible_rows) {
+            if !row.is_first_segment {
+                continue;
+            }
             let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
             paint_line_number(
                 window,
                 cx,
-                row + 1,
+                row.logical_line + 1,
                 show_relative,
                 cursor_pos.line + 1,
-                *row == cursor_pos.line,
+                true, // absolute number on the wrapped line's first segment
                 gutter_x,
                 row_y,
                 cell_w,
@@ -171,14 +203,12 @@ impl EditorCanvas {
             );
         }
 
-        // Syntax-highlighted text rows. Use pre-shaped lines from the cache
-        // when available (avoids re-shaping unchanged lines), falling back to
-        // inline shaping otherwise.
+        // Syntax-highlighted text rows.
         for i in 0..visible_rows {
             if i >= visible_lines.len() {
                 break;
             }
-            let (_row, line_text, spans) = &visible_lines[i];
+            let row = &visible_lines[i];
             let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
             if let Some(shaped) = shaped_lines.get(i)
                 && !shaped.text.is_empty()
@@ -192,37 +222,32 @@ impl EditorCanvas {
                 continue;
             }
             paint_row_owned(
-                window,
-                cx,
-                line_text,
-                spans,
-                code_x,
-                row_y,
-                cell_w,
-                cell_h,
-                font,
-                scroll_left,
+                window, cx, &row.text, &row.spans, code_x, row_y, cell_w, cell_h, font,
+                0, // scroll_left: text is already sliced to the segment
                 theme,
             );
         }
 
         // Cursor.
-        let cursor_x = code_x + cursor_pos.col as f32 * cell_w;
-        let cursor_y = origin_y + TOP_PAD + (cursor_pos.line as f32 - scroll_top as f32) * cell_h;
-        paint_cursor(
-            window,
-            cx,
-            cursor_x,
-            cursor_y,
-            cell_w,
-            cell_h,
-            vim_mode,
-            cursor_visible,
-            line_count,
-            visible_lines,
-            cursor_pos,
-            theme,
-            font,
-        );
+        if let Some(idx) = cursor_row_idx {
+            let row = &visible_lines[idx];
+            let cursor_x = code_x + (cursor_pos.col - row.start_char) as f32 * cell_w;
+            let cursor_y = origin_y + TOP_PAD + (idx as f32) * cell_h;
+            paint_cursor(
+                window,
+                cx,
+                cursor_x,
+                cursor_y,
+                cell_w,
+                cell_h,
+                vim_mode,
+                cursor_visible,
+                line_count,
+                cursor_row,
+                cursor_pos,
+                theme,
+                font,
+            );
+        }
     }
 }

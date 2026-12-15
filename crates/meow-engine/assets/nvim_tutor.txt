@@ -1,0 +1,507 @@
+===============================================================================
+                           Neovim Tutor — Lessons 1–7
+===============================================================================
+
+Welcome to the meow Tutor. This is an interactive buffer — you can edit the
+text here to practice the commands. When you are done, press `q` to quit the
+tutor and return to the Home Screen, or type `:q` to close this buffer.
+
+NOTE: The meow Tutor is a read-along practice buffer. Read each lesson, then
+try the command in this buffer. The lessons build on one another, so work
+through them in order.
+
+===============================================================================
+                                  Lesson 0
+===============================================================================
+
+      0.1  The meow editor is a modal, vim-like editor.
+
+meow has different modes. In Normal mode (the default) keys move the cursor
+and run commands. In Insert mode keys type text. You switch between them with
+keys like `i`, `a`, `<Esc>`, and so on.
+
+      0.2  Read, then practice.
+
+Each lesson below shows a command. Move your cursor to the practice line and
+press the keys shown. Then watch what happens.
+
+      0.3  Quitting the tutor.
+
+Press `q` while in Normal mode to close the tutor buffer and go back to the
+Home Screen. If you have made changes you do not want to keep, use `:q!`.
+
+===============================================================================
+                                Lesson 1
+===============================================================================
+
+                                1.1  Moving the cursor
+-------------------------------------------------------------------------------
+
+Move the cursor using the arrow keys, or the 'h', 'j', 'k', 'l' keys:
+
+  h  Move left one character
+  j  Move down one line
+  k  Move up one line
+  l  Move right one character
+
+Practice: move your cursor around this line using h, j, k, l.
+
+-------------------------------------------------------------------------------
+
+                                1.2  Quitting (:q!)
+-------------------------------------------------------------------------------
+
+To quit without saving changes, type `:q!` and press <Enter>.
+
+Practice: type `:q!<Enter>` would quit — but do not do that yet, finish the
+tutor first!
+
+-------------------------------------------------------------------------------
+
+                                1.3  Deleting a character (x)
+-------------------------------------------------------------------------------
+
+  x  Delete the character under the cursor.
+
+Practice: move to the word 'delete' below and press `x` repeatedly:
+
+  Please delete this character from the line.
+
+-------------------------------------------------------------------------------
+
+                                1.4  Inserting text (i)
+-------------------------------------------------------------------------------
+
+To insert text, enter Insert mode by pressing:
+
+  i  Insert text before the cursor.
+
+Press <Esc> to return to Normal mode.
+
+Practice: press `i`, type some text, then press <Esc>.
+
+-------------------------------------------------------------------------------
+
+                                1.5  Appending at end of line (A)
+-------------------------------------------------------------------------------
+
+  A  Append text at the end of the current line.
+
+Practice: move to a line and press `A`, type some text, then press <Esc>.
+
+-------------------------------------------------------------------------------
+
+                                1.6  Saving and quitting (:wq)
+-------------------------------------------------------------------------------
+
+  :w  Write (save) the current buffer.
+  :q  Quit the editor.
+  :wq  Save and quit.
+  :q!  Quit without saving.
+
+Practice: type `:wq<Enter>` would save and quit — not just yet!
+
+-------------------------------------------------------------------------------
+
+                            Lesson 1 Summary
+-------------------------------------------------------------------------------
+
+  h/j/k/l   Move the cursor.
+  i         Insert before the cursor.
+  A         Append at end of line.
+  x         Delete the character under the cursor.
+  :wq       Save and quit.
+  :q!       Quit without saving.
+  <Esc>     Return to Normal mode.
+
+===============================================================================
+                                Lesson 2
+===============================================================================
+
+                                2.1  Deleting a word (dw)
+-------------------------------------------------------------------------------
+
+  dw  Delete from the cursor to the end of the word.
+
+Practice: move to the word 'delete' below and press `dw`:
+
+  Please delete this word from the line.
+
+-------------------------------------------------------------------------------
+
+                                2.2  Deleting to end of line (d$)
+-------------------------------------------------------------------------------
+
+  d$  Delete from the cursor to the end of the line.
+
+Practice: move to the middle of this line and press `d$`:
+
+  Delete everything from here to the end of this line.
+
+-------------------------------------------------------------------------------
+
+                                2.3  Operators and motions
+-------------------------------------------------------------------------------
+
+An operator does something to a motion. Common operators:
+
+  d  Delete.
+  c  Change (delete and enter Insert mode).
+  y  Yank (copy).
+
+Common motions:
+
+  w  Forward to the start of the next word.
+  e  Forward to the end of the current word.
+  b  Backward to the start of the previous word.
+  0  To the start of the line.
+  $  To the end of the line.
+
+Combine them: `dw`, `de`, `db`, `cw`, `ye`, etc.
+
+-------------------------------------------------------------------------------
+
+                                2.4  Counts
+-------------------------------------------------------------------------------
+
+Prefix a command with a number to repeat it:
+
+  2w  Move forward two words.
+  3dw Delete three words.
+  5j  Move down five lines.
+
+Practice: type `2w` to jump two words forward.
+
+-------------------------------------------------------------------------------
+
+                                2.5  Deleting two words (d2w)
+-------------------------------------------------------------------------------
+
+  d2w Delete two words starting at the cursor.
+
+Practice: move to the start of this line and press `d2w`:
+
+  Delete these two words now.
+
+-------------------------------------------------------------------------------
+
+                                2.6  Deleting whole lines (dd / 2dd)
+-------------------------------------------------------------------------------
+
+  dd  Delete the whole current line.
+  2dd Delete two whole lines.
+
+Practice: move to a line below and press `dd`.
+
+  This line should be deleted.
+  And this one too.
+
+-------------------------------------------------------------------------------
+
+                                2.7  Undo and redo (u / U / Ctrl-r)
+-------------------------------------------------------------------------------
+
+  u       Undo the last change.
+  U       Undo all changes on the current line.
+  Ctrl-r  Redo the last undone change.
+
+Practice: delete a word with `dw`, then press `u` to bring it back.
+
+-------------------------------------------------------------------------------
+
+                            Lesson 2 Summary
+-------------------------------------------------------------------------------
+
+  dw     Delete to end of word.
+  d$     Delete to end of line.
+  d      Delete operator (combine with motions).
+  c      Change operator.
+  y      Yank (copy) operator.
+  2w / 3dw  Prefix with a count to repeat.
+  dd     Delete whole line.
+  u      Undo.
+  U      Undo whole line.
+  Ctrl-r Redo.
+
+===============================================================================
+                                Lesson 3
+===============================================================================
+
+                                3.1  Putting text (p / P)
+-------------------------------------------------------------------------------
+
+  p  Put (paste) yanked/deleted text after the cursor.
+  P  Put (paste) yanked/deleted text before the cursor.
+
+Practice: yank a word with `yw`, move elsewhere, then press `p` to paste it.
+
+-------------------------------------------------------------------------------
+
+                                3.2  Replacing a character (r)
+-------------------------------------------------------------------------------
+
+  r{char} Replace the character under the cursor with {char} (no <Esc> needed).
+
+Practice: move to a letter and press `rx` to replace it with `x`.
+
+-------------------------------------------------------------------------------
+
+                                3.3  Changing to end of word (ce)
+-------------------------------------------------------------------------------
+
+  ce  Change from the cursor to the end of the word (delete + Insert mode).
+
+Practice: move to a word and press `ce`, type a new word, then <Esc>.
+
+-------------------------------------------------------------------------------
+
+                                3.4  Changing to end of line (c$)
+-------------------------------------------------------------------------------
+
+  c$  Change from the cursor to the end of the line.
+
+Practice: move to the middle of a line and press `c$`, type new text.
+
+-------------------------------------------------------------------------------
+
+                            Lesson 3 Summary
+-------------------------------------------------------------------------------
+
+  p    Put after the cursor.
+  P    Put before the cursor.
+  r    Replace one character.
+  ce   Change to end of word.
+  c$   Change to end of line.
+
+===============================================================================
+                                Lesson 4
+===============================================================================
+
+                                4.1  File info and going to a line (Ctrl-g / G / gg)
+-------------------------------------------------------------------------------
+
+  Ctrl-g  Show the current file name and line number.
+  G       Go to the last line of the file.
+  gg      Go to the first line of the file.
+  {n}G    Go to line {n}.
+
+Practice: press `G` to jump to the last line, then `gg` to return to the top.
+
+-------------------------------------------------------------------------------
+
+                                4.2  Searching (/ ? n N Ctrl-o Ctrl-i)
+-------------------------------------------------------------------------------
+
+  /pattern  Search forward for `pattern`.
+  ?pattern  Search backward for `pattern`.
+  n         Repeat the last search in the same direction.
+  N         Repeat the last search in the opposite direction.
+  Ctrl-o    Jump to the older cursor position.
+  Ctrl-i    Jump to the newer cursor position.
+
+Practice: type `/Lesson` to search forward for the word "Lesson".
+
+-------------------------------------------------------------------------------
+
+                                4.3  Matching brackets (%)
+-------------------------------------------------------------------------------
+
+  %  Jump to the matching bracket ( ) [ ] { } < >.
+
+Practice: move to a `(` and press `%` to jump to its matching `)`.
+
+-------------------------------------------------------------------------------
+
+                                4.4  Substitution (:s / :%s/g / :%s/gc)
+-------------------------------------------------------------------------------
+
+  :s/old/new/           Replace the first `old` on the current line with `new`.
+  :s/old/new/g          Replace all `old` on the current line.
+  :%s/old/new/g         Replace all `old` in the whole file.
+  :%s/old/new/gc        Replace all `old`, confirming each one.
+
+Practice: type `:%s/foo/bar/g` to replace every "foo" with "bar" in this file.
+
+-------------------------------------------------------------------------------
+
+                            Lesson 4 Summary
+-------------------------------------------------------------------------------
+
+  Ctrl-g   Show file info.
+  G / gg   Go to last / first line.
+  / ?      Search forward / backward.
+  n / N    Repeat search.
+  %        Jump to matching bracket.
+  :s       Substitute text.
+
+===============================================================================
+                                Lesson 5
+===============================================================================
+
+                                5.1  Running shell commands (:!cmd)
+-------------------------------------------------------------------------------
+
+  :!{cmd}  Execute shell command {cmd}.
+
+Practice: type `:!echo hello<Enter>` to run a shell command.
+
+-------------------------------------------------------------------------------
+
+                                5.2  Saving to a file (:w file)
+-------------------------------------------------------------------------------
+
+  :w {file}  Save the current buffer to {file}.
+
+Practice: type `:w /tmp/meow-tutor-practice.txt<Enter>` to save this buffer.
+
+-------------------------------------------------------------------------------
+
+                                5.3  Visual block write (v :'<,'>w)
+-------------------------------------------------------------------------------
+
+  v        Enter Visual mode (select characters).
+  :'<,'>w {file}  Save the selected lines to {file}.
+
+Practice: select a few lines with `v`, then type `:'<,'>w /tmp/meow-sel.txt<Enter>`.
+
+-------------------------------------------------------------------------------
+
+                                5.4  Reading files (:r file / :r !cmd)
+-------------------------------------------------------------------------------
+
+  :r {file}   Insert the contents of {file} below the cursor.
+  :r !{cmd}   Insert the output of shell command {cmd}.
+
+Practice: type `:r /etc/hostname<Enter>` to insert a file's contents.
+
+-------------------------------------------------------------------------------
+
+                            Lesson 5 Summary
+-------------------------------------------------------------------------------
+
+  :!cmd          Run a shell command.
+  :w file        Save buffer to file.
+  v :'<,'>w      Write visual selection to file.
+  :r file        Insert a file below the cursor.
+  :r !cmd        Insert command output below the cursor.
+
+===============================================================================
+                                Lesson 6
+===============================================================================
+
+                                6.1  Opening lines (o / O)
+-------------------------------------------------------------------------------
+
+  o  Open a new line below the cursor and enter Insert mode.
+  O  Open a new line above the cursor and enter Insert mode.
+
+Practice: move to a line and press `o`, type text, then <Esc>.
+
+-------------------------------------------------------------------------------
+
+                                6.2  Appending after cursor (a)
+-------------------------------------------------------------------------------
+
+  a  Append text after the cursor (enter Insert mode).
+
+Practice: move mid-word and press `a`, type text, then <Esc>.
+
+-------------------------------------------------------------------------------
+
+                                6.3  Replace mode (R)
+-------------------------------------------------------------------------------
+
+  R  Enter Replace mode: typed characters overwrite existing text.
+
+Practice: press `R`, type some text, then <Esc>.
+
+-------------------------------------------------------------------------------
+
+                                6.4  Yank and put (v y p)
+-------------------------------------------------------------------------------
+
+  v  Enter Visual mode (characterwise).
+  V  Enter Visual mode (linewise).
+  y  Yank (copy) the selection.
+  p  Put (paste) after the cursor.
+  P  Put (paste) before the cursor.
+
+Practice: select text with `v`, press `y`, move, then press `p`.
+
+-------------------------------------------------------------------------------
+
+                                6.5  Options (:set ic / hls / is)
+-------------------------------------------------------------------------------
+
+  :set ic     Ignore case in searches.
+  :set hls    Highlight search matches.
+  :set is     Incremental search.
+  :set wrap   Wrap long lines.
+  :set nowrap Disable line wrapping.
+
+Practice: type `:set wrap<Enter>` then `:set nowrap<Enter>`.
+
+-------------------------------------------------------------------------------
+
+                            Lesson 6 Summary
+-------------------------------------------------------------------------------
+
+  o / O   Open a new line below / above.
+  a       Append after the cursor.
+  R       Replace mode.
+  v / y / p  Visual select, yank, put.
+  :set    Toggle editor options.
+
+===============================================================================
+                                Lesson 7
+===============================================================================
+
+                                7.1  Help (:help)
+-------------------------------------------------------------------------------
+
+  :help  Open the built-in help.
+
+Practice: type `:help<Enter>` to open help (then `:q` to close it).
+
+-------------------------------------------------------------------------------
+
+                                7.2  Tab completion (<Tab> / <C-d>)
+-------------------------------------------------------------------------------
+
+  <Tab>   Complete the current command or filename.
+  <C-d>   Show all possible completions.
+
+-------------------------------------------------------------------------------
+
+                                7.3  Configuration (init file)
+-------------------------------------------------------------------------------
+
+meow reads a config file on startup. Set options and key mappings there so
+your editor behaves the way you like every time you open it.
+
+-------------------------------------------------------------------------------
+
+                            Lesson 7 Summary
+-------------------------------------------------------------------------------
+
+  :help     Open built-in help.
+  <Tab>     Complete commands / filenames.
+  <C-d>     Show completions.
+  Config    Customize meow via its init file.
+
+===============================================================================
+                              Conclusion
+===============================================================================
+
+That completes the meow Tutor (Lessons 0–7). You now know the essentials:
+
+  Moving:      h j k l   w e b   0 $   G gg
+  Editing:     i a o A   x dw dd   ce c$   r R   u Ctrl-r
+  Yank/Put:    v y p P   yy
+  Search:      / ? n N   %
+  Files:       :w :q :wq :q!   :e :r :!   :s / :%s/g
+  Options:     :set wrap   :set ic   :set hls
+
+Keep practicing, and consult `:help` for the full reference. Happy editing!
+
+===============================================================================

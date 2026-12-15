@@ -79,6 +79,15 @@ impl EditorSession {
                 EditorCommand::SetRelativeNumbers(enabled) => {
                     self.workspace.set_relative_numbers(enabled);
                 }
+                EditorCommand::SetWrap(enabled) => {
+                    self.workspace.wrap = enabled;
+                }
+                EditorCommand::ToggleWrap => {
+                    self.workspace.wrap = !self.workspace.wrap;
+                }
+                EditorCommand::SetMinimap(enabled) => {
+                    self.workspace.minimap = enabled;
+                }
                 EditorCommand::Undo => {
                     if let Some(b) = self.workspace.active_buffer_mut() {
                         b.undo();

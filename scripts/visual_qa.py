@@ -40,6 +40,7 @@ SCENARIOS = [
     ("04_editor_visual", ["crates/meow-core/src/buffer.rs"], "visual_line", True),
     ("05_fuzzy_finder", ["crates/meow-ui/src/view.rs"], "fuzzy", True),
     ("06_live_grep", ["crates/meow-ui/src/view.rs"], "grep", True),
+    ("07_tutor", [".", ], "tutor", True),
 ]
 
 STARTUP_TIMEOUT_S = 4.0

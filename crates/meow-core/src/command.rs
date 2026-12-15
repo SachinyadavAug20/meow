@@ -107,6 +107,12 @@ pub enum EditorCommand {
     FileInfo,
     /// Enable/disable relative line numbers.
     SetRelativeNumbers(bool),
+    /// Enable/disable soft line wrapping.
+    SetWrap(bool),
+    /// Toggle soft line wrapping (`:set invwrap`).
+    ToggleWrap,
+    /// Enable/disable the code-bar minimap.
+    SetMinimap(bool),
     /// Delete text starting at the cursor in `direction` for `count` repetitions.
     DeleteMotion(MoveDirection, usize),
     /// Delete `count` whole lines starting at the cursor line (linewise), used

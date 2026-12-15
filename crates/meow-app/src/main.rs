@@ -15,6 +15,7 @@ fn main() -> Result<()> {
     let root = Workspace::resolve_workspace_root(cli_path);
     workspace.root_dir = Some(root.clone());
     workspace.build_file_tree();
+    workspace.read_git_branch();
 
     // Open the file from CLI args (if any) after the root is established.
     if let Some(first_file) = file_args.first() {

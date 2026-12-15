@@ -43,6 +43,7 @@ pub mod canvas_cache;
 pub mod canvas_indent;
 #[cfg(feature = "gpui")]
 pub mod canvas_painting;
+pub mod canvas_row;
 #[cfg(feature = "gpui")]
 pub mod canvas_search;
 #[cfg(feature = "gpui")]

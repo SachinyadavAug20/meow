@@ -10,6 +10,7 @@ pub mod workspace_commands;
 pub mod workspace_edits;
 pub mod workspace_edits_cmd;
 pub mod workspace_find_cmd;
+pub mod workspace_git;
 pub mod workspace_index;
 pub mod workspace_line_ops;
 pub mod workspace_line_put;
@@ -20,3 +21,7 @@ pub use session::{EditorSession, SessionOutcome};
 pub use vim::VimEngine;
 pub use workspace::{FileEntry, Workspace};
 pub use workspace_index::WorkspaceIndex;
+
+/// Full, unabridged Neovim Tutor (Lessons 0–7 + summaries), embedded at
+/// compile time. Used by the UI to open a dedicated `Tutor` buffer.
+pub const NVIM_TUTOR_TEXT: &str = include_str!("../assets/nvim_tutor.txt");

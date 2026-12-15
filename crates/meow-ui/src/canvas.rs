@@ -1,12 +1,16 @@
 use crate::canvas_editor::EditorCanvas;
 use crate::canvas_painting::measure_cell_metrics;
+use crate::canvas_row::CanvasRow;
 use crate::theme::Theme;
 use gpui::{Font, IntoElement, ShapedLine, Styled};
-use meow_core::{HighlightSpan, Mode, Position, Selection};
+use meow_core::{Mode, Position, Selection};
 ///
 /// All data is owned so it can be moved into the `'static` GPU paint closures.
 pub struct CanvasProps {
-    pub visible_lines: Vec<(usize, String, Vec<HighlightSpan>)>,
+    /// One entry per screen row (visual row). When soft wrapping is on, a
+    /// logical line expands into multiple `CanvasRow`s; when off there is one
+    /// row per logical line.
+    pub visible_lines: Vec<CanvasRow>,
     /// Pre-shaped lines parallel to `visible_lines` (cache hit avoids
     /// re-shaping). When empty, the canvas falls back to shaping inline.
     pub shaped_lines: Vec<ShapedLine>,

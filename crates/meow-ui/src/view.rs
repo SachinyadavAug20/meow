@@ -169,6 +169,11 @@ impl EditorView {
         cursor_col: usize,
         canvas_width: f32,
     ) {
+        // Soft wrapping is on: lines wrap instead of scrolling horizontally, so
+        // keep `scroll_left` at 0 and leave horizontal panning disabled.
+        if self.session.workspace.wrap {
+            return;
+        }
         let line_len = self
             .get_buffer()
             .map(|buf| buf.line_len(cursor_line).unwrap_or(0))

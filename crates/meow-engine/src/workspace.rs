@@ -44,6 +44,13 @@ pub struct Workspace {
     pub show_relative_numbers: bool,
     pub scroll_top: usize,
     pub scroll_left: usize,
+    /// Soft line wrapping (`:set wrap` / `:set nowrap`). Default `true`.
+    pub wrap: bool,
+    /// Minimap visibility (`:set minimap` / `:set nominimap`). Default `true`
+    /// on wide windows, auto-hidden on narrow splits.
+    pub minimap: bool,
+    /// Resolved git branch name (read once from `.git/HEAD` on workspace open).
+    pub git_branch: Option<String>,
     pub status_message: Option<String>,
     /// When true, the Home Screen is shown instead of an editor buffer.
     pub home_screen: bool,
@@ -64,6 +71,9 @@ impl Workspace {
             show_relative_numbers: true,
             scroll_top: 0,
             scroll_left: 0,
+            wrap: true,
+            minimap: true,
+            git_branch: None,
             status_message: None,
             home_screen: false,
             highlighter: crate::syntax::Highlighter::new(),
