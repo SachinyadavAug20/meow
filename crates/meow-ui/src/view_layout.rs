@@ -31,6 +31,7 @@ pub fn explorer_panel(
 ) -> Div {
     div()
         .w(px(sidebar::SIDEBAR_WIDTH))
+        .h_full()
         .flex_shrink_0()
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
@@ -78,8 +79,9 @@ pub fn main_panel(
         .flex()
         .flex_1()
         .flex_col()
-        .min_w_0()
-        .min_h_0()
+        .min_w(px(0.0))
+        .h_full()
+        .overflow_hidden()
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
@@ -192,26 +194,20 @@ pub fn search_match_info(
 }
 
 /// Home Screen panel shown inside the Main Workspace Panel when no buffer is
-/// active. Renders the home screen dashboard plus a slim status bar at the
-/// bottom so the 3-panel shell stays consistent whether or not a buffer is open.
+/// active. Fills the main panel edge-to-edge (zero fixed width, zero black
+/// void) so the 3-panel shell stays consistent whether or not a buffer is
+/// open.
 pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorView>) -> Div {
     div()
-        .size_full()
         .flex()
         .flex_col()
-        .min_w_0()
-        .min_h_0()
-        .bg(Background::from(gpui::rgb(theme.bg_editor)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(10.0))
-        .overflow_hidden()
-        .child({
-            let home = home_screen::render_home_screen(workspace, theme, cx);
-            // Ensure the home screen content stretches to fill the full width
-            // next to the rail, eliminating any black void on the right.
-            div().size_full().flex_1().flex_col().min_w_0().child(home)
-        })
+        .flex_1()
+        .w_full()
+        .h_full()
+        .items_center()
+        .justify_center()
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .child(home_screen::render_home_screen(workspace, theme, cx))
         .child(status_bar::render_status_bar(
             "NORMAL",
             theme.mode_normal,

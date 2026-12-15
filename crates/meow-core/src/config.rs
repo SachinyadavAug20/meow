@@ -1,0 +1,198 @@
+//! Application configuration data model.
+//!
+//! Pure, serializable configuration with `Option` fields so partial TOML files
+//! merge cleanly across the layered resolution (built-in defaults < global
+//! `~/.config/meow/config.toml` < workspace `<root>/.meow/config.toml`).
+//! Runtime session changes (`:set`, `:theme`) sit on top of all layers and are
+//! held by the UI layer, not here.
+
+use serde::{Deserialize, Serialize};
+
+/// Top-level configuration file (`config.toml`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AppConfig {
+    pub editor: Option<EditorConfig>,
+    pub font: Option<FontConfig>,
+    pub theme: Option<ThemeConfig>,
+    pub search: Option<SearchConfig>,
+}
+
+/// Editor behavior options (`[editor]`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct EditorConfig {
+    pub wrap: Option<bool>,
+    pub minimap: Option<bool>,
+    pub tab_size: Option<usize>,
+    pub expand_tab: Option<bool>,
+    pub line_numbers: Option<bool>,
+    pub relative_line_numbers: Option<bool>,
+    pub ignore_case: Option<bool>,
+    pub smart_case: Option<bool>,
+}
+
+/// Font options (`[font]`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct FontConfig {
+    pub font_family: Option<String>,
+    pub ui_font_family: Option<String>,
+    pub font_size: Option<f32>,
+    pub line_height: Option<f32>,
+}
+
+/// Theme options (`[theme]`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ThemeConfig {
+    pub theme: Option<String>,
+    pub dark_theme: Option<String>,
+    pub light_theme: Option<String>,
+    pub overrides: Option<ThemeOverrides>,
+}
+
+/// Per-channel color overrides (`[theme.overrides]`).
+///
+/// Values are hex strings like `"#89b4fa"` or `"89b4fa"`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ThemeOverrides {
+    pub accent: Option<String>,
+    pub cursor: Option<String>,
+    pub selection: Option<String>,
+}
+
+/// Search options (`[search]`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SearchConfig {
+    pub exclude: Option<Vec<String>>,
+}
+
+/// Built-in opinionated defaults (the layer below global and workspace config).
+impl AppConfig {
+    /// The built-in defaults. Every `Option` here resolves to a concrete value
+    /// when applied; missing TOML fields fall back to these.
+    pub fn defaults() -> Self {
+        Self {
+            editor: Some(EditorConfig {
+                wrap: Some(true),
+                minimap: Some(true),
+                tab_size: Some(4),
+                expand_tab: Some(true),
+                line_numbers: Some(true),
+                relative_line_numbers: Some(true),
+                ignore_case: Some(false),
+                smart_case: Some(true),
+            }),
+            font: Some(FontConfig {
+                font_family: Some("JetBrainsMono Nerd Font".to_string()),
+                ui_font_family: Some("Inter".to_string()),
+                font_size: Some(14.0),
+                line_height: Some(1.5),
+            }),
+            theme: Some(ThemeConfig {
+                theme: Some("catppuccin-mocha".to_string()),
+                dark_theme: Some("catppuccin-mocha".to_string()),
+                light_theme: Some("github-light".to_string()),
+                overrides: None,
+            }),
+            search: Some(SearchConfig {
+                exclude: Some(vec![".git".into(), "target".into(), "node_modules".into()]),
+            }),
+        }
+    }
+}
+
+/// Merge `overlay` onto `base`, field by field (non-`None` wins). Used to
+/// layer workspace config over global config over defaults.
+pub fn merge(base: &AppConfig, overlay: &AppConfig) -> AppConfig {
+    AppConfig {
+        editor: merge_editor(base.editor.as_ref(), overlay.editor.as_ref()),
+        font: merge_font(base.font.as_ref(), overlay.font.as_ref()),
+        theme: merge_theme(base.theme.as_ref(), overlay.theme.as_ref()),
+        search: merge_search(base.search.as_ref(), overlay.search.as_ref()),
+    }
+}
+
+fn merge_editor(
+    base: Option<&EditorConfig>,
+    overlay: Option<&EditorConfig>,
+) -> Option<EditorConfig> {
+    match (base, overlay) {
+        (Some(b), Some(o)) => Some(EditorConfig {
+            wrap: o.wrap.or(b.wrap),
+            minimap: o.minimap.or(b.minimap),
+            tab_size: o.tab_size.or(b.tab_size),
+            expand_tab: o.expand_tab.or(b.expand_tab),
+            line_numbers: o.line_numbers.or(b.line_numbers),
+            relative_line_numbers: o.relative_line_numbers.or(b.relative_line_numbers),
+            ignore_case: o.ignore_case.or(b.ignore_case),
+            smart_case: o.smart_case.or(b.smart_case),
+        }),
+        (None, Some(o)) => Some(o.clone()),
+        (Some(b), None) => Some(b.clone()),
+        (None, None) => None,
+    }
+}
+
+fn merge_font(base: Option<&FontConfig>, overlay: Option<&FontConfig>) -> Option<FontConfig> {
+    match (base, overlay) {
+        (Some(b), Some(o)) => Some(FontConfig {
+            font_family: o.font_family.clone().or(b.font_family.clone()),
+            ui_font_family: o.ui_font_family.clone().or(b.ui_font_family.clone()),
+            font_size: o.font_size.or(b.font_size),
+            line_height: o.line_height.or(b.line_height),
+        }),
+        (None, Some(o)) => Some(o.clone()),
+        (Some(b), None) => Some(b.clone()),
+        (None, None) => None,
+    }
+}
+
+fn merge_theme(base: Option<&ThemeConfig>, overlay: Option<&ThemeConfig>) -> Option<ThemeConfig> {
+    match (base, overlay) {
+        (Some(b), Some(o)) => Some(ThemeConfig {
+            theme: o.theme.clone().or(b.theme.clone()),
+            dark_theme: o.dark_theme.clone().or(b.dark_theme.clone()),
+            light_theme: o.light_theme.clone().or(b.light_theme.clone()),
+            overrides: merge_overrides(b.overrides.as_ref(), o.overrides.as_ref()),
+        }),
+        (None, Some(o)) => Some(o.clone()),
+        (Some(b), None) => Some(b.clone()),
+        (None, None) => None,
+    }
+}
+
+fn merge_overrides(
+    base: Option<&ThemeOverrides>,
+    overlay: Option<&ThemeOverrides>,
+) -> Option<ThemeOverrides> {
+    match (base, overlay) {
+        (Some(b), Some(o)) => Some(ThemeOverrides {
+            accent: o.accent.clone().or(b.accent.clone()),
+            cursor: o.cursor.clone().or(b.cursor.clone()),
+            selection: o.selection.clone().or(b.selection.clone()),
+        }),
+        (None, Some(o)) => Some(o.clone()),
+        (Some(b), None) => Some(b.clone()),
+        (None, None) => None,
+    }
+}
+
+fn merge_search(
+    base: Option<&SearchConfig>,
+    overlay: Option<&SearchConfig>,
+) -> Option<SearchConfig> {
+    match (base, overlay) {
+        (Some(b), Some(o)) => Some(SearchConfig {
+            exclude: o.exclude.clone().or(b.exclude.clone()),
+        }),
+        (None, Some(o)) => Some(o.clone()),
+        (Some(b), None) => Some(b.clone()),
+        (None, None) => None,
+    }
+}
+
+/// Resolve a single `Option<T>` field: overlay wins, else base, else `default`.
+pub fn resolve<T: Clone>(overlay: Option<&T>, base: Option<&T>, default: T) -> T {
+    overlay
+        .cloned()
+        .or_else(|| base.cloned())
+        .unwrap_or(default)
+}

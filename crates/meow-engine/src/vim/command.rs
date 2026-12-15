@@ -26,32 +26,20 @@ impl VimEngine {
                 self.completion_matches.clear();
                 self.completion_idx = 0;
             }
-            KeyInput::Tab => {
-                self.complete_command(true);
-            }
+            KeyInput::Tab => self.complete_command(true),
             KeyInput::Char(c) => {
                 self.command_buf.push(*c);
                 self.completion_matches.clear();
                 self.completion_idx = 0;
             }
-            KeyInput::Ctrl('n') => {
-                self.complete_command(true);
-            }
-            KeyInput::Ctrl('p') => {
-                self.complete_command(false);
-            }
+            KeyInput::Ctrl('n') => self.complete_command(true),
+            KeyInput::Ctrl('p') => self.complete_command(false),
             KeyInput::Ctrl('d') => {
                 cmds.extend(self.show_completions());
             }
-            KeyInput::F(1) => {
-                cmds.push(EditorCommand::Help);
-            }
-            KeyInput::Up => {
-                self.complete_command(false);
-            }
-            KeyInput::Down => {
-                self.complete_command(true);
-            }
+            KeyInput::F(1) => cmds.push(EditorCommand::Help),
+            KeyInput::Up => self.complete_command(false),
+            KeyInput::Down => self.complete_command(true),
             _ => {}
         }
         cmds
@@ -245,6 +233,19 @@ impl VimEngine {
             }
             "help" => {
                 cmds.push(EditorCommand::Help);
+            }
+            "theme" => {
+                cmds.push(EditorCommand::SetTheme(
+                    parts.get(1).map(|s| s.to_string()).unwrap_or_default(),
+                ));
+            }
+            "config" => {
+                let target = parts.get(1).copied().unwrap_or("");
+                cmds.push(match target {
+                    "reload" => EditorCommand::ConfigReload,
+                    "local" => EditorCommand::ConfigOpenLocal,
+                    _ => EditorCommand::ConfigOpenGlobal,
+                });
             }
             _ => {
                 if let Ok(line_num) = cmd.parse::<usize>() {

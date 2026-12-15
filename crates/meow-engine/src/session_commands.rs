@@ -219,6 +219,20 @@ impl EditorSession {
                 EditorCommand::ClearSearch => {
                     self.vim.last_search = None;
                 }
+                EditorCommand::SetTheme(theme_id) => {
+                    // The UI layer owns the theme; record the request so
+                    // EditorView can apply it (and persist it) after this update.
+                    outcome.theme_request = Some(theme_id);
+                }
+                EditorCommand::ConfigReload => {
+                    outcome.config_reload = true;
+                }
+                EditorCommand::ConfigOpenGlobal => {
+                    outcome.config_open_global = true;
+                }
+                EditorCommand::ConfigOpenLocal => {
+                    outcome.config_open_local = true;
+                }
                 EditorCommand::StatusMessage(msg) => {
                     self.workspace.set_status(msg);
                 }

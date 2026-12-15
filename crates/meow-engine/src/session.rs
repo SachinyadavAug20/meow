@@ -30,6 +30,14 @@ pub struct SessionOutcome {
     pub clipboard_write: Option<String>,
     /// Whether the view should redraw.
     pub needs_redraw: bool,
+    /// Theme id requested via `:theme` (empty string = open Theme Picker).
+    pub theme_request: Option<String>,
+    /// Reload global + workspace config from disk (`:config reload`).
+    pub config_reload: bool,
+    /// Open the global user config in a tab (`:config`).
+    pub config_open_global: bool,
+    /// Initialize + open the workspace config (`:meow init` / `:config local`).
+    pub config_open_local: bool,
 }
 
 impl EditorSession {

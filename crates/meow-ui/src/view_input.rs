@@ -1,6 +1,8 @@
+use crate::to_key_input;
 use crate::view::EditorView;
 use gpui::{ClipboardItem, Context, KeyDownEvent, Keystroke, Window};
 use meow_core::{KeyInput, Mode};
+use meow_engine::config::global_config_path;
 
 impl EditorView {
     /// Handle a key down on the editor canvas.
@@ -34,6 +36,47 @@ impl EditorView {
                 }
                 _ => {}
             }
+        }
+
+        // --- Theme Picker modal input (takes priority when open) ---
+        if self.theme_picker_open {
+            let key = to_key_input(event).map(|k| k.to_core_key());
+            if let Some(key) = key {
+                match key {
+                    KeyInput::Esc | KeyInput::Ctrl('[') => {
+                        self.theme_picker_cancel(cx);
+                        return;
+                    }
+                    KeyInput::Enter => {
+                        self.theme_picker_commit(cx);
+                        return;
+                    }
+                    KeyInput::Char('j') | KeyInput::Down => {
+                        self.theme_picker_move(1, cx);
+                        return;
+                    }
+                    KeyInput::Char('k') | KeyInput::Up => {
+                        self.theme_picker_move(-1, cx);
+                        return;
+                    }
+                    KeyInput::Char(c)
+                        if c.is_ascii_alphanumeric() || c == ' ' || c == '-' || c == '_' =>
+                    {
+                        self.theme_picker_filter.push(c);
+                        let filter = self.theme_picker_filter.clone();
+                        self.theme_picker_set_filter(filter, cx);
+                        return;
+                    }
+                    KeyInput::Backspace => {
+                        self.theme_picker_filter.pop();
+                        let filter = self.theme_picker_filter.clone();
+                        self.theme_picker_set_filter(filter, cx);
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+            return;
         }
 
         // --- Home Screen input context: intercept before vim engine ---
@@ -116,6 +159,26 @@ impl EditorView {
                 cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
                 self.last_clipboard_write = Some(text.clone());
             }
+
+            // --- Theme / config commands dispatched from `:theme` / `:config` ---
+            if let Some(theme_id) = &outcome.theme_request {
+                if theme_id.is_empty() {
+                    self.theme_picker_open(cx);
+                } else {
+                    self.theme_engine.switch(theme_id);
+                    self.theme = self.theme_engine.current_theme().clone();
+                }
+                cx.notify();
+            }
+            if outcome.config_reload {
+                self.reload_config(cx);
+            }
+            if outcome.config_open_global {
+                self.open_config_file(global_config_path(), cx);
+            }
+            if outcome.config_open_local {
+                self.init_workspace_config(cx);
+            }
             if let Some(buf) = self.session.workspace.active_buffer() {
                 let pos = buf.cursor_position();
                 self.sync_scroll(pos.line);
@@ -185,9 +248,9 @@ impl EditorView {
             return;
         }
         self.font_size = clamped;
-        // Re-derive cell height from font size (line height ~1.55×).
-        self.cell_h = (clamped * 1.55).round();
-        // Invalidate shaped-line cache so all lines re-shape at the new size.
+        // Re-derive cell height from font size × line height, then invalidate
+        // the shaped-line cache so all lines re-shape at the new size.
+        self.cell_h = (clamped * self.line_height).round();
         self.shaped_line_cache = crate::canvas_cache::ShapedLineCache::new();
         cx.notify();
     }

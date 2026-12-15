@@ -125,6 +125,66 @@ gutter, `border` gutter/code separator, `active_line` cursor-line highlight,
   `<Space>e` toggles).
 - `meow <dir>` or `meow` → `sidebar_open = true`.
 
+## Configuration ecosystem (`.meow/`)
+
+meow supports a `.meow/` directory in the workspace (like `.vscode/`), plus a
+global user config at `$XDG_CONFIG_HOME/meow/config.toml`. Resolution priority
+(highest wins):
+
+1. Runtime session changes (`:set`, `:theme`, `:theme <id>`).
+2. Workspace config: `<workspace>/.meow/config.toml`.
+3. Global user config: `~/.config/meow/config.toml`.
+4. Built-in opinionated defaults.
+
+Built-in defaults: `theme = "catppuccin-mocha"`, `dark_theme = "catppuccin-mocha"`,
+`light_theme = "github-light"`, `font_family = "JetBrainsMono Nerd Font"`,
+`font_size = 14.0` (clamped 10.0..=26.0), `line_height = 1.5` (clamped
+1.1..=2.2), `wrap = true`, `line_numbers = true`, `relative_line_numbers = true`,
+`minimap = true`, `tab_size = 4`, `expand_tab = true`, `ignore_case = false`,
+`smart_case = true`.
+
+### `.meow/` directory structure
+
+- `.meow/config.toml` — `[editor]`, `[font]`, `[theme]`, `[theme.overrides]`
+  (`accent`, `cursor`, `selection`), `[search]` (`exclude = [...]`).
+- `.meow/themes/*.toml` — custom theme palettes (full `ThemeDef` schema), loaded
+  alongside the 10 built-in themes.
+- `.meow/ignore` — gitignore-style extra patterns respected by the File
+  Explorer, Fuzzy Finder, and Live Grep.
+- `.meow/keymaps.toml` — foundation schema for custom leader/normal bindings
+  (`[[keymap]] mode = "normal" keys = "..." command = "..."`).
+
+### Config commands
+
+- `:theme` — open the live-preview Theme Picker modal.
+- `:theme <id>` — switch immediately (e.g. `:theme github-light`, `:theme auto`)
+  and persist to the user config.
+- `:config` — open `~/.config/meow/config.toml` in a tab (auto-creating a
+  commented starter if missing).
+- `:config reload` — reload global + workspace config live without restarting.
+- `:meow init` / `:config local` — create `<workspace>/.meow/config.toml` +
+  `.meow/ignore` with commented defaults and open the workspace config.
+
+## Built-in themes
+
+Ten curated themes (8 dark, 2 light). `catppuccin-mocha` is the initial default.
+
+| Id | Name | Kind | Accent |
+|---|---|---|---|
+| catppuccin-mocha | Catppuccin Mocha | Dark | `#89b4fa` |
+| one-dark-pro | One Dark Pro | Dark | `#61afef` |
+| dracula | Dracula | Dark | `#bd93f9` |
+| tokyo-night-storm | Tokyo Night Storm | Dark | `#7aa2f7` |
+| github-dark | GitHub Dark | Dark | `#58a6ff` |
+| nord | Nord | Dark | `#88c0d0` |
+| gruvbox-dark | Gruvbox Dark | Dark | `#fabd2f` |
+| rose-pine-moon | Rosé Pine Moon | Dark | `#c4a7e7` |
+| github-light | GitHub Light | Light | `#0969da` |
+| solarized-light | Solarized Light | Light | `#268bd2` |
+
+The `auto` theme id resolves to the system preference (dark → catppuccin-mocha,
+light → github-light), detected via `gsettings` or `GTK_THEME`.
+
 ## Future
 
 `meow-luna` panels should reuse these tokens (`theme.rs`) and the 4px/8px

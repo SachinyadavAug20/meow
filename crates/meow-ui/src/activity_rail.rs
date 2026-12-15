@@ -30,6 +30,7 @@ pub fn render_activity_rail(
 ) -> Div {
     div()
         .w(px(RAIL_WIDTH))
+        .h_full()
         .flex_shrink_0()
         .bg(Background::from(gpui::rgb(theme.bg_rail)))
         .border_r_1()

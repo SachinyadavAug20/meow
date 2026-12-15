@@ -1,6 +1,8 @@
+pub mod config;
 pub mod explorer;
 pub mod explorer_cmd;
 pub mod grep;
+pub mod ignore;
 pub mod session;
 pub mod session_commands;
 pub mod syntax;

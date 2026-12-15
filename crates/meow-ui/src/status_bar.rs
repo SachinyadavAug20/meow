@@ -39,7 +39,7 @@ pub fn render_status_bar(
         Language::PlainText => "Text",
     };
 
-    let file_color = Theme::file_dot_color(Path::new(filename));
+    let file_color = theme.file_dot_color(Path::new(filename));
     let dirty_dot = if dirty {
         div()
             .w(px(6.0))

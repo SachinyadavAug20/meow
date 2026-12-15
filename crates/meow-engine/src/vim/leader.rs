@@ -16,6 +16,9 @@ impl VimEngine {
             KeyInput::Char('g') => {
                 cmds.push(EditorCommand::SetMode(Mode::LiveGrep));
             }
+            KeyInput::Char('t') => {
+                self.pending = PendingKey::LeaderT;
+            }
             KeyInput::Char('w') => {
                 cmds.push(EditorCommand::SaveBuffer);
             }
@@ -63,6 +66,18 @@ impl VimEngine {
                 cmds.push(EditorCommand::SetMode(Mode::LiveGrep));
             }
             _ => {}
+        }
+        cmds
+    }
+
+    /// Second character of a `<Space>t` sequence: `h` opens the Theme Picker.
+    /// Any other key cancels the sequence.
+    pub(crate) fn leader_t_key(&mut self, key: &KeyInput) -> Vec<EditorCommand> {
+        let mut cmds: Vec<EditorCommand> = Vec::new();
+        self.pending = PendingKey::None;
+        if let KeyInput::Char('h') = key {
+            // Empty theme id opens the live-preview Theme Picker modal.
+            cmds.push(EditorCommand::SetTheme(String::new()));
         }
         cmds
     }

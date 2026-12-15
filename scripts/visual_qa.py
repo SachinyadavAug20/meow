@@ -6,14 +6,16 @@ each key UI state, captures *only* the meow window via ``grim``, and asserts:
 
 * the process starts quickly and stays responsive (clean ``SIGTERM`` exit),
 * zero panics on stderr,
-* the captured PNG is non-empty and not a solid blank color.
+* the captured PNG is non-empty and not a solid blank color,
+* no solid black void on the right side of home-screen screenshots.
+
+Screenshots are written to ``tmp_qa/`` (gitignored). Every run starts by
+deleting any stale PNGs so screenshots from prior commits can never survive.
 
 Intended to be run from the repository root::
 
     python3 scripts/visual_qa.py          # debug build
     python3 scripts/visual_qa.py --release
-
-Screenshots are written to ``tmp_qa/`` (gitignored).
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ import json
 import os
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import time
@@ -41,6 +44,8 @@ SCENARIOS = [
     ("05_fuzzy_finder", ["crates/meow-ui/src/view.rs"], "fuzzy", True),
     ("06_live_grep", ["crates/meow-ui/src/view.rs"], "grep", True),
     ("07_tutor", [".", ], "tutor", True),
+    ("08_theme_picker", [".", ], "theme_picker", True),
+    ("09_light_theme", ["crates/meow-ui/src/view.rs"], "light_theme", True),
 ]
 
 STARTUP_TIMEOUT_S = 4.0
@@ -48,9 +53,41 @@ FRAME_SETTLE_S = 3.0
 TERM_GRACE_S = 1.5
 HEADLESS_STARTUP_BUDGET_MS = 2000
 
+# Black-void guard: sample pixels along the rightmost 15% strip of home-screen
+# captures. Fail if more than this fraction are pure black.
+BLACK_VOID_MAX_FRACTION = 0.20
+BLACK_VOID_STRIP_FRACTION = 0.15
+
 
 def log(msg: str) -> None:
     print(f"[visual-qa] {msg}", flush=True)
+
+
+def clean_stale_screenshots() -> None:
+    """Delete every existing ``tmp_qa/*.png`` so stale frames can never survive."""
+    QA_DIR.mkdir(parents=True, exist_ok=True)
+    for stale in QA_DIR.glob("*.png"):
+        try:
+            stale.unlink()
+        except OSError:
+            pass
+
+
+def ensure_binary(release: bool) -> Path:
+    """Build the meow binary (debug unless --release) and return its path."""
+    bin_path = RELEASE_BIN if release else DEBUG_BIN
+    profile = "release" if release else "debug"
+    log(f"building meow ({profile}) ...")
+    subprocess.run(
+        ["cargo", "build", "-p", "meow-app"]
+        + (["--release"] if release else []),
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+    )
+    if not bin_path.exists():
+        raise SystemExit(f"expected binary not found after build: {bin_path}")
+    return bin_path
 
 
 def find_screenshot_tool() -> str | None:
@@ -97,18 +134,172 @@ def find_meow_window(pid: int, timeout_s: float = STARTUP_TIMEOUT_S) -> tuple[in
     return None
 
 
+def read_png_size(path: Path) -> tuple[int, int] | None:
+    """Return (width, height) from a PNG header using only stdlib."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    # First chunk after the 8-byte signature: length(4) + type(4) = IHDR.
+    if data[12:16] != b"IHDR":
+        return None
+    # IHDR width/height follow the type field at bytes 16..24.
+    width, height = struct.unpack(">II", data[16:24])
+    return width, height
+
+
+def _png_decode_rgb(path: Path) -> tuple[int, int, list[int]] | None:
+    """Decode a PNG to RGB pixels using only stdlib (zlib + struct).
+
+    Returns ``(width, height, pixels)`` where ``pixels`` is a flat
+    ``[r, g, b, r, g, b, ...]`` list, or ``None`` on any decode error.
+    Handles color types 2 (RGB) and 6 (RGBA); other color types are unsupported
+    (grim emits RGB or RGBA).
+    """
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    if len(data) < 8 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    import zlib
+
+    pos = 8
+    idat = b""
+    width = height = bit_depth = color_type = 0
+    while pos + 12 <= len(data):
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        ctype = data[pos + 4:pos + 8]
+        chunk = data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if ctype == b"IHDR":
+            width, height, bit_depth, color_type = struct.unpack(">IIBBB", chunk[:10])
+        elif ctype == b"IDAT":
+            idat += chunk
+        elif ctype == b"IEND":
+            break
+    if width == 0 or height == 0 or not idat:
+        return None
+    try:
+        raw = zlib.decompress(idat)
+    except zlib.error:
+        return None
+
+    if bit_depth != 8:
+        return None
+    if color_type not in (2, 6):
+        return None
+    channels = 3 if color_type == 2 else 4
+    bpp = channels
+
+    stride = width * bpp
+    out = bytearray(width * height * 3)
+    prev = bytearray(stride)
+    idx = 0
+    for row in range(height):
+        if idx >= len(raw):
+            return None
+        filter_type = raw[idx]
+        idx += 1
+        scanline = raw[idx:idx + stride]
+        idx += stride
+        if len(scanline) < stride:
+            return None
+        recon = bytearray(stride)
+        for x in range(stride):
+            a = recon[x - bpp] if x >= bpp else 0
+            b = prev[x]
+            if filter_type == 0:  # None
+                v = scanline[x]
+            elif filter_type == 1:  # Sub
+                v = (scanline[x] + a) & 0xFF
+            elif filter_type == 2:  # Up
+                v = (scanline[x] + b) & 0xFF
+            elif filter_type == 3:  # Average
+                v = (scanline[x] + ((a + b) // 2)) & 0xFF
+            elif filter_type == 4:  # Paeth
+                c = prev[x - bpp] if x >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                v = (scanline[x] + pr) & 0xFF
+            else:
+                return None
+            recon[x] = v
+        # Write RGB (drop alpha).
+        for x in range(0, stride, bpp):
+            o = (row * width + (x // bpp)) * 3
+            out[o] = recon[x]
+            out[o + 1] = recon[x + 1]
+            out[o + 2] = recon[x + 2]
+        prev = recon
+    return width, height, out
+
+
+def black_void_fraction(path: Path) -> float:
+    """Fraction of pixels in the rightmost 15% strip that are pure black.
+
+    Pure black = r < 8 and g < 8 and b < 8. Uses a pure-stdlib PNG decoder
+    (zlib + struct); falls back to PIL when available.
+    """
+    # PIL path (preferred when available).
+    try:
+        from PIL import Image  # type: ignore
+        with Image.open(path) as im:
+            im = im.convert("RGB")
+            w, h = im.size
+            strip_w = max(1, int(w * BLACK_VOID_STRIP_FRACTION))
+            x0 = w - strip_w
+            total = 0
+            black = 0
+            step = max(1, min(w, h) // 40)
+            for y in range(0, h, step):
+                for x in range(x0, w, step):
+                    r, g, b = im.getpixel((x, y))
+                    total += 1
+                    if r < 8 and g < 8 and b < 8:
+                        black += 1
+            return black / total if total else 0.0
+    except ImportError:
+        pass
+    except Exception:
+        return 0.0
+
+    # Pure stdlib fallback.
+    try:
+        decoded = _png_decode_rgb(path)
+    except Exception:
+        return 0.0
+    if decoded is None:
+        return 0.0
+    w, h, pixels = decoded
+    strip_w = max(1, int(w * BLACK_VOID_STRIP_FRACTION))
+    x0 = w - strip_w
+    total = 0
+    black = 0
+    step = max(1, min(w, h) // 40)
+    for y in range(0, h, step):
+        base = y * w * 3
+        for x in range(x0, w, step):
+            o = base + x * 3
+            r, g, b = pixels[o], pixels[o + 1], pixels[o + 2]
+            total += 1
+            if r < 8 and g < 8 and b < 8:
+                black += 1
+    return black / total if total else 0.0
+
+
 def is_solid_color(path: Path) -> bool:
     """True if the image appears to be a single solid color (blank)."""
     try:
         from PIL import Image  # type: ignore
     except ImportError:
-        # No PIL: fall back to a size heuristic — a real window capture is
-        # much larger than a trivial blank.
         return path.stat().st_size < 512
     try:
         with Image.open(path) as im:
             im = im.convert("RGB")
-            # Sample a grid of pixels; a real UI has variety.
             w, h = im.size
             step = max(1, min(w, h) // 8)
             first = im.getpixel((0, 0))
@@ -128,8 +319,8 @@ def run_scenario(
     capture: bool,
     release: bool,
     shot_tool: str | None,
+    bin_path: Path,
 ) -> dict:
-    bin_path = RELEASE_BIN if release else DEBUG_BIN
     cmd = [str(bin_path)] + args
     env = dict(os.environ)
     if qa_action:
@@ -148,7 +339,9 @@ def run_scenario(
     panic_detected = False
     responsive = False
     window_size = None
-    captured = False  # only True when grim actually wrote a fresh frame
+    captured = False
+    black_void_fraction_val = 0.0
+    black_void_ok = True
 
     if geometry is not None:
         x, y, w, h = geometry
@@ -197,10 +390,19 @@ def run_scenario(
 
     png_ok = False
     if capture and png_path is not None and captured and png_path.exists():
-        if png_path.stat().st_size > 0 and not is_solid_color(png_path):
+        size = read_png_size(png_path)
+        if size is None:
+            log(f"  {name}: PNG unreadable ({png_path.stat().st_size} bytes)")
+        elif png_path.stat().st_size > 0 and not is_solid_color(png_path):
             png_ok = True
         else:
             log(f"  {name}: PNG empty or solid color ({png_path.stat().st_size} bytes)")
+        # Black-void assertion on home-screen captures.
+        if name in ("01_home", "02_home_explorer") and png_ok:
+            black_void_fraction_val = black_void_fraction(png_path)
+            black_void_ok = black_void_fraction_val <= BLACK_VOID_MAX_FRACTION
+            if not black_void_ok:
+                log(f"  {name}: BLACK VOID DETECTED — {black_void_fraction_val:.0%} of right strip is pure black")
 
     return {
         "scenario": name,
@@ -211,12 +413,13 @@ def run_scenario(
         "png_ok": png_ok,
         "png_path": str(png_path) if png_path else None,
         "cmd": " ".join(cmd),
+        "black_void_ok": black_void_ok,
+        "black_void_fraction": black_void_fraction_val,
     }
 
 
-def headless_startup_check(release: bool) -> dict:
+def headless_startup_check(release: bool, bin_path: Path) -> dict:
     """Launch `meow Cargo.lock` and assert startup < 2s + clean exit."""
-    bin_path = RELEASE_BIN if release else DEBUG_BIN
     cmd = [str(bin_path), "Cargo.lock"]
     env = dict(os.environ)
     started = time.monotonic()
@@ -249,12 +452,15 @@ def headless_startup_check(release: bool) -> dict:
         "png_path": None,
         "cmd": " ".join(cmd),
         "ok": ok,
+        "black_void_ok": True,
+        "black_void_fraction": 0.0,
     }
 
 
 def main() -> int:
     release = "--release" in sys.argv
-    QA_DIR.mkdir(parents=True, exist_ok=True)
+    clean_stale_screenshots()
+    bin_path = ensure_binary(release)
 
     shot_tool = find_screenshot_tool()
     if shot_tool is None:
@@ -264,18 +470,18 @@ def main() -> int:
 
     results: list[dict] = []
     for name, cli_args, qa_action, capture in SCENARIOS:
-        results.append(run_scenario(name, cli_args, qa_action, capture, release, shot_tool))
+        results.append(run_scenario(name, cli_args, qa_action, capture, release, shot_tool, bin_path))
 
-    results.append(headless_startup_check(release))
+    results.append(headless_startup_check(release, bin_path))
 
     # Table.
-    header = f"{'scenario':<20} {'startup_ms':>10} {'window':>10} {'resp':>5} {'panic':>6} {'png':>5}  path"
+    header = f"{'scenario':<20} {'startup_ms':>10} {'window':>10} {'resp':>5} {'panic':>6} {'png':>5} {'void':>7}  path"
     print()
     print(header)
     print("-" * len(header))
     all_ok = True
     for r in results:
-        ok = r["responsive"] and not r["panic"] and (not r["png_path"] or r["png_ok"])
+        ok = r["responsive"] and not r["panic"] and (not r["png_path"] or r["png_ok"]) and r["black_void_ok"]
         if r["scenario"] == "headless_startup":
             ok = r["ok"]
         all_ok = all_ok and ok
@@ -285,7 +491,8 @@ def main() -> int:
             f"{str(r['window_size']):>10} "
             f"{str(r['responsive']):>5} "
             f"{str(r['panic']):>6} "
-            f"{str(r['png_ok']):>5}  {r['png_path'] or '-'}"
+            f"{str(r['png_ok']):>5} "
+            f"{str(r['black_void_ok']):>7}  {r['png_path'] or '-'}"
         )
     print()
 

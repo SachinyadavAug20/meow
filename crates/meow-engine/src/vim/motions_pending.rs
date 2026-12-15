@@ -187,6 +187,9 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
         PendingKey::LeaderB => {
             return None;
         }
+        PendingKey::LeaderT => {
+            return None;
+        }
         PendingKey::None => {}
     }
     None

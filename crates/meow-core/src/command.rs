@@ -108,6 +108,14 @@ pub enum EditorCommand {
     ToggleSidebar,
     /// Open the fuzzy file picker.
     OpenFilePicker,
+    /// Switch the editor theme by id (empty string opens the Theme Picker).
+    SetTheme(String),
+    /// Reload global + workspace config from disk.
+    ConfigReload,
+    /// Open the global user config (`~/.config/meow/config.toml`) in a tab.
+    ConfigOpenGlobal,
+    /// Initialize + open the workspace config (`<root>/.meow/config.toml`).
+    ConfigOpenLocal,
     /// Quit the application. If `force`, ignore dirty buffers.
     Quit { force: bool },
     /// Undo the last edit.

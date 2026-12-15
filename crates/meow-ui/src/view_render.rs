@@ -36,9 +36,11 @@ impl Render for EditorView {
         let effective_scroll_left = if wrap { 0 } else { scroll_left };
         let win_bounds = window.bounds();
         let win_w = win_bounds.size.width.to_f64() as f32;
-        let win_h = win_bounds.size.height.to_f64() as f32;
-        let (cell_w_measured, _cell_h) =
-            canvas_painting::measure_cell_metrics(window, win_w, win_h);
+        let (cell_w_measured, _cell_h) = canvas_painting::measure_cell_metrics(
+            window,
+            win_w,
+            win_bounds.size.height.to_f64() as f32,
+        );
         let gutter_w = canvas_painting::LINE_NUMBER_WIDTH;
         let sidebar_w = if self.session.workspace.sidebar_open {
             crate::sidebar::SIDEBAR_WIDTH + 6.0
@@ -72,7 +74,6 @@ impl Render for EditorView {
         let visual_rows =
             canvas_row::build_visual_rows(&highlighted, wrap, max_cols, effective_scroll_left);
         let font = gpui::font(theme.code_font.clone());
-        let font_size = gpui::px(canvas_painting::FONT_SIZE);
         let mut shaped_lines: Vec<ShapedLine> = Vec::with_capacity(visual_rows.len());
         for row in visual_rows.iter() {
             let mut runs: Vec<gpui::TextRun> = Vec::new();
@@ -118,7 +119,7 @@ impl Render for EditorView {
                 row.end_char,
                 &row.text,
                 &runs,
-                font_size,
+                gpui::px(canvas_painting::FONT_SIZE),
             ));
         }
         let tabs = tab_bar::render_tab_bar(
@@ -127,22 +128,17 @@ impl Render for EditorView {
             &theme,
             cx,
         );
-        let dirty_mark = if s.dirty { " [+]" } else { "" };
         let mut status_text = format!(
-            "{dirty_mark} {} | Ln {}, Col {} | {}",
+            "{} {} | Ln {}, Col {} | {}",
+            if s.dirty { " [+]" } else { "" },
             s.title,
             s.cursor_pos.line + 1,
             s.cursor_pos.col + 1,
             s.language_str
         );
         let search_pattern = match self.session.vim.mode {
-            meow_core::Mode::Search { .. } => {
-                if self.session.vim.search_buf.is_empty() {
-                    None
-                } else {
-                    Some(self.session.vim.search_buf.as_str())
-                }
-            }
+            meow_core::Mode::Search { .. } => (!self.session.vim.search_buf.is_empty())
+                .then_some(self.session.vim.search_buf.as_str()),
             _ => self
                 .session
                 .vim
@@ -150,8 +146,6 @@ impl Render for EditorView {
                 .as_ref()
                 .map(|(p, _)| p.as_str()),
         };
-        // Compute minimap line signatures from the active buffer for the
-        // code-bar minimap.
         let line_sigs: Vec<(f32, Option<u32>)> = self
             .get_buffer()
             .map(|buf| {
@@ -237,7 +231,7 @@ impl Render for EditorView {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::handle_mouse_up))
             .relative()
             .size_full()
-            .bg(Background::from(gpui::rgb(theme.bg_canvas_frame)))
+            .bg(Background::from(gpui::rgb(theme.bg_app)))
             .p(px(6.0))
             .gap(px(6.0))
             .flex()
@@ -288,6 +282,16 @@ impl Render for EditorView {
                     &theme,
                     cx,
                     self.is_grep_searching,
+                )
+            } else {
+                div()
+            })
+            .child(if self.theme_picker_open {
+                crate::theme::render_theme_picker(
+                    &self.theme_engine,
+                    cx,
+                    self.theme_picker_selected,
+                    &self.theme_picker_filter,
                 )
             } else {
                 div()

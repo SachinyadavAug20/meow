@@ -144,7 +144,7 @@ impl EditorCanvas {
                         gpui::point(px(x_start), px(row_y)),
                         gpui::size(px(x_end - x_start), px(cell_h)),
                     ),
-                    theme.selection,
+                    theme.bg_selection,
                 );
             }
         }

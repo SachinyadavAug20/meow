@@ -1,4 +1,8 @@
-use crate::{canvas_cache::ShapedLineCache, syntax_cache::SyntaxCache, theme::Theme};
+use crate::{
+    canvas_cache::ShapedLineCache,
+    syntax_cache::SyntaxCache,
+    theme::{Theme, ThemeEngine},
+};
 use gpui::{App, Context, FocusHandle, Focusable, Window};
 use meow_core::{Buffer, BufferId, Position};
 use meow_engine::{EditorSession, workspace::Workspace};
@@ -72,6 +76,8 @@ impl SearchMatchCache {
 pub struct EditorView {
     pub(crate) session: EditorSession,
     pub(crate) theme: Theme,
+    /// Theme engine driving the active theme, live preview, and overrides.
+    pub(crate) theme_engine: ThemeEngine,
     pub(crate) focus_handle: FocusHandle,
     pub(crate) focused: bool,
     pub(crate) cell_w: f32,
@@ -96,6 +102,12 @@ pub struct EditorView {
     /// generation at spawn time and abort if it has changed by the time results
     /// return, preventing stale results from overwriting a newer query.
     pub(crate) grep_generation: u64,
+    /// Dynamic line-height multiplier (default 1.5, clamped 1.1..=2.2).
+    pub(crate) line_height: f32,
+    /// Theme picker modal state.
+    pub(crate) theme_picker_open: bool,
+    pub(crate) theme_picker_selected: usize,
+    pub(crate) theme_picker_filter: String,
     /// Dynamic font size in px (default 14.0, clamped 10.0..=26.0). Changing
     /// this re-derives `cell_h` and invalidates `shaped_line_cache` so zoom is
     /// crisp and instantaneous.
@@ -123,9 +135,17 @@ impl EditorView {
     pub fn new(workspace: Workspace, theme: Theme, cx: &mut Context<Self>) -> Self {
         let focus_handle = cx.focus_handle();
         cx.activate(true);
+        // Capture the code font before `theme` is moved into the struct so the
+        // theme engine can mirror it.
+        let code_font = theme.code_font.clone();
         let mut view = Self {
             session: EditorSession::new(workspace),
             theme,
+            theme_engine: {
+                let mut engine = ThemeEngine::new();
+                engine.set_code_font(code_font);
+                engine
+            },
             focus_handle,
             focused: false,
             cell_w: 8.0,
@@ -137,6 +157,10 @@ impl EditorView {
             last_clipboard_write: None,
             search_match_cache: SearchMatchCache::new(),
             grep_generation: 0,
+            line_height: 1.5,
+            theme_picker_open: false,
+            theme_picker_selected: 0,
+            theme_picker_filter: String::new(),
             font_size: 14.0,
             mouse_drag_start: None,
             last_click_time: None,

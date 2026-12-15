@@ -1,3 +1,4 @@
+use crate::ignore::IgnoreFilter;
 use crate::workspace_index::WorkspaceIndex;
 use meow_core::{Buffer, BufferId, Language, Position};
 use std::path::{Path, PathBuf};
@@ -231,10 +232,11 @@ impl Workspace {
             Some(r) => r.clone(),
             None => return,
         };
-        self.file_tree = Self::scan_dir(&root);
+        let ignore = IgnoreFilter::load(&root.join(crate::config::MEOW_DIR).join("ignore"));
+        self.file_tree = Self::scan_dir(&root, &ignore);
         self.index = WorkspaceIndex::build_index(&root);
     }
-    fn scan_dir(dir: &Path) -> Vec<FileEntry> {
+    fn scan_dir(dir: &Path, ignore: &IgnoreFilter) -> Vec<FileEntry> {
         let mut entries: Vec<FileEntry> = Vec::new();
         let Ok(read_dir) = std::fs::read_dir(dir) else {
             return entries;
@@ -249,6 +251,8 @@ impl Workspace {
                     name_str.as_ref(),
                     ".git" | "target" | "node_modules" | ".DS_Store" | "tmp_qa"
                 )
+                // Skip `.meow/ignore`-listed paths (relative to workspace root).
+                && !ignore.is_ignored(&e.path())
             })
             .collect();
         items.sort_by(|a, b| {
@@ -264,7 +268,7 @@ impl Workspace {
             let path = item.path();
             let mut entry = FileEntry::new(path.clone());
             if entry.is_dir {
-                entry.children = Self::scan_dir(&path);
+                entry.children = Self::scan_dir(&path, ignore);
             }
             entries.push(entry);
         }

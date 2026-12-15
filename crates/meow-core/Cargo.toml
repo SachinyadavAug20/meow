@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 thiserror = { workspace = true }
 ropey = { workspace = true }
+serde = { workspace = true }
 
 [lib]
 path = "src/lib.rs"

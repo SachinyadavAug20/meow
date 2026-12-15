@@ -45,7 +45,9 @@ fn main() -> Result<()> {
         .run(move |cx: &mut App| {
             // Detect the best available coding font and apply it to the theme.
             let available_fonts = cx.text_system().all_font_names();
-            let mut theme = Theme::dark();
+            // Default theme is Catppuccin Mocha (first built-in preset); the
+            // Theme Picker / `:theme` can switch at runtime.
+            let mut theme = Theme::from_def(&meow_core::theme::all_presets()[0]);
             theme.code_font = Theme::detect_code_font(&available_fonts);
 
             let open_result = cx.open_window(

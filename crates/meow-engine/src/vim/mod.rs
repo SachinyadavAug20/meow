@@ -73,6 +73,8 @@ pub enum PendingKey {
     Leader,
     /// <Space>`f` waiting for a second char: `f` = fuzzy finder, `g` = live grep.
     LeaderF,
+    /// <Space>`t` waiting for a second char: `h` = open the Theme Picker.
+    LeaderT,
 }
 
 // ---------------------------------------------------------------------------
@@ -261,6 +263,7 @@ impl VimEngine {
             PendingKey::Leader => "<Space>".into(),
             PendingKey::LeaderF => "<Space>f".into(),
             PendingKey::LeaderB => "<Space>b".into(),
+            PendingKey::LeaderT => "<Space>th".into(),
         };
         Some(format!("{count}{key}"))
     }

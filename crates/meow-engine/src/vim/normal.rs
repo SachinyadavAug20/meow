@@ -37,6 +37,9 @@ impl VimEngine {
         if self.pending == PendingKey::LeaderB {
             return self.leader_b_key(key);
         }
+        if self.pending == PendingKey::LeaderT {
+            return self.leader_t_key(key);
+        }
         // Count accumulation.
         if let Some(count_cmds) = normal_count(self, key) {
             return count_cmds;
