@@ -27,6 +27,8 @@ pub mod view_config;
 #[cfg(feature = "gpui")]
 pub mod view_content;
 #[cfg(feature = "gpui")]
+pub mod view_explorer;
+#[cfg(feature = "gpui")]
 pub mod view_grep;
 #[cfg(feature = "gpui")]
 pub mod view_home;
@@ -38,6 +40,10 @@ pub mod view_mouse;
 pub mod view_palette;
 #[cfg(feature = "gpui")]
 pub mod view_qa;
+#[cfg(feature = "gpui")]
+pub mod view_scroll;
+#[cfg(feature = "gpui")]
+pub mod view_tasks;
 #[cfg(feature = "gpui")]
 pub mod view_theme;
 

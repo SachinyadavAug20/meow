@@ -1,6 +1,8 @@
 use crate::view::EditorView;
 use gpui::Context;
 use meow_core::Mode;
+use meow_engine::config::resolve_keymaps;
+
 use meow_engine::explorer::{ExplorerAction, FileExplorer};
 use meow_engine::grep::LiveGrep;
 use std::path::PathBuf;
@@ -224,5 +226,13 @@ impl EditorView {
             e.refresh();
             cx.notify();
         }
+    }
+
+    /// Load custom keymaps from `.meow/keymaps.toml` files.
+    pub(crate) fn load_keymaps(&mut self, cx: &mut Context<Self>) {
+        let root = self.session.workspace.root_dir.clone().unwrap_or_default();
+        let keymap_config = resolve_keymaps(&root);
+        self.custom_keymaps = keymap_config.keymaps;
+        cx.notify();
     }
 }

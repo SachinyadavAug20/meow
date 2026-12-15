@@ -16,13 +16,14 @@ pub mod position;
 pub mod scroll;
 pub mod syntax;
 pub mod theme;
+pub mod theme_vscode;
 pub mod undo;
 pub mod utf8;
 pub mod wrap;
 
 pub use buffer::Buffer;
 pub use command::{EditorCommand, MoveDirection};
-pub use config::{AppConfig, merge, resolve};
+pub use config::{AppConfig, Keymap, KeymapConfig, Task, TaskConfig, merge, resolve};
 pub use error::CoreError;
 pub use event::EditorEvent;
 pub use key_input::KeyInput;

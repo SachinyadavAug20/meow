@@ -5,6 +5,7 @@ pub mod explorer_tree;
 pub mod grep;
 pub mod ignore;
 pub mod palette;
+pub mod palette_cmds;
 pub mod session;
 pub mod session_commands;
 pub mod syntax;

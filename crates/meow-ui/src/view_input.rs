@@ -1,6 +1,6 @@
 use crate::to_key_input;
 use crate::view::EditorView;
-use gpui::{ClipboardItem, Context, KeyDownEvent, Keystroke, Window};
+use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::{KeyInput, Mode};
 use meow_engine::config::global_config_path;
 
@@ -10,6 +10,14 @@ impl EditorView {
     /// Routes input to the appropriate mode-specific handler. Font zoom
     /// (Ctrl+=/-/0) and Live Grep input are handled here before any other
     /// processing.
+    ///
+    /// Dispatch order (highest priority first):
+    ///  1. Focus establishment (always first, so keys are never lost)
+    ///  2. Global chords (font zoom, Ctrl+p, Ctrl+f, Ctrl+Tab, Alt+1..9, Ctrl+w/q)
+    ///  3. Active modal / overlay (Theme Picker, Command Palette — capture ALL keys)
+    ///  4. Active File Explorer (j/k/Enter/h/l/a/Esc/q)
+    ///  5. Home Screen (e/f/g/t/T/:/digits/<Space> leader) — BEFORE VimEngine!
+    ///  6. Editor buffer (VimEngine Normal/Insert/Visual/Command/Search)
     pub(crate) fn handle_key_down(
         &mut self,
         event: &KeyDownEvent,
@@ -19,7 +27,14 @@ impl EditorView {
         let keystroke = &event.keystroke;
         let ctrl = keystroke.modifiers.control;
 
-        // --- Font zoom: works in every input context ---
+        // --- Step 1: Establish focus first so keys are NEVER lost ---
+        if !self.focused {
+            window.focus(&self.focus_handle);
+            self.focused = true;
+        }
+
+        // --- Step 2: Global chords that work EVERYWHERE ---
+        // Font zoom.
         if ctrl {
             match keystroke.key.as_str() {
                 "=" | "plus" => {
@@ -38,17 +53,89 @@ impl EditorView {
             }
         }
 
-        // --- Theme Picker modal input (takes priority when open) ---
+        // Ctrl+p / Ctrl+Shift+p -> Command Palette.
+        if keystroke.key == "p" && ctrl {
+            self.palette_open(cx);
+            return;
+        }
+
+        // Ctrl+f -> toggle Explorer sidebar (1-press toggle).
+        if keystroke.key == "f" && ctrl {
+            self.toggle_sidebar(cx);
+            return;
+        }
+
+        // Ctrl+Tab / Ctrl+Shift+Tab -> next/prev tab.
+        if keystroke.key == "tab" && ctrl {
+            if keystroke.modifiers.shift {
+                self.session.workspace.prev_buffer();
+            } else {
+                self.session.workspace.next_buffer();
+            }
+            if let Some(buf) = self.session.workspace.active_buffer() {
+                let pos = buf.cursor_position();
+                self.sync_scroll(pos.line);
+                let canvas_w = window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
+                self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
+            }
+            cx.notify();
+            return;
+        }
+
+        // Alt+1..9 -> switch tab 1..9.
+        if keystroke.modifiers.alt
+            && let Some(key_char) = keystroke.key_char.as_deref()
+            && key_char.len() == 1
+            && key_char
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_digit() && c != '0')
+        {
+            let idx = key_char.chars().next().unwrap().to_digit(10).unwrap() as usize - 1;
+            if idx < self.session.workspace.buffers.len() {
+                self.session.workspace.active_buffer = idx;
+                self.session.workspace.home_screen = false;
+                if let Some(buf) = self.session.workspace.active_buffer() {
+                    let pos = buf.cursor_position();
+                    self.sync_scroll(pos.line);
+                    let canvas_w =
+                        window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
+                    self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
+                }
+            }
+            cx.notify();
+            return;
+        }
+
+        // Ctrl+w / Ctrl+q -> close tab / quit cleanly.
+        if ctrl {
+            match keystroke.key.as_str() {
+                "w" => {
+                    self.close_buffer(cx);
+                    return;
+                }
+                "q" => {
+                    cx.quit();
+                    return;
+                }
+                _ => {}
+            }
+        }
+
+        // --- Step 3: Active Modal / Overlay (captures ALL typing) ---
+        // Theme Picker modal input (takes priority when open).
         if self.theme_picker_open {
             let key = to_key_input(event).map(|k| k.to_core_key());
             if let Some(key) = key {
                 match key {
                     KeyInput::Esc | KeyInput::Ctrl('[') => {
                         self.theme_picker_cancel(cx);
+                        window.focus(&self.focus_handle);
                         return;
                     }
                     KeyInput::Enter => {
                         self.theme_picker_commit(cx);
+                        window.focus(&self.focus_handle);
                         return;
                     }
                     KeyInput::Char('j') | KeyInput::Down => {
@@ -79,54 +166,34 @@ impl EditorView {
             return;
         }
 
-        // --- Command Palette modal input (takes priority when open) ---
+        // Command Palette modal input (takes priority when open).
         if crate::view_palette::handle_palette_key(self, event, cx) {
+            window.focus(&self.focus_handle);
             return;
         }
 
-        // --- Home Screen input context: intercept before vim engine ---
+        // --- Step 4: Active File Explorer ---
+        if self.session.vim.mode == Mode::FileExplorer {
+            self.handle_explorer_key(keystroke, cx);
+            return;
+        }
+
+        // --- Step 5: Home Screen — MUST intercept BEFORE VimEngine! ---
         if self.session.workspace.home_screen {
             self.handle_home_key(keystroke, window, cx);
+            // Ensure focus is re-established on the root container so the
+            // next key event is never lost.
+            window.focus(&self.focus_handle);
             return;
         }
 
-        // Ensure focus is established on the editor area.
-        if !self.focused {
-            window.focus(&self.focus_handle);
-            self.focused = true;
-        }
-
-        // --- Live Grep: async debounced search — never block the UI thread on
-        // keystrokes. Handle all input here and do not forward to the vim engine.
+        // --- Step 6: Live Grep overlay (async debounced search) ---
         if self.session.vim.mode == Mode::LiveGrep {
             self.handle_live_grep_key(keystroke, window, cx);
             return;
         }
 
-        // --- Explorer toggle: Ctrl+f opens/focuses the sidebar with a single
-        // press (Mode::FileExplorer, j/k/Enter work immediately) or closes it
-        // when already open. Handled here so the behavior is identical whether
-        // triggered from Normal mode, Explorer mode, or the Home Screen.
-        if keystroke.key == "f"
-            && ctrl
-            && !matches!(
-                self.session.vim.mode,
-                Mode::FilePicker | Mode::LiveGrep | Mode::Command | Mode::Search { .. }
-            )
-        {
-            self.toggle_sidebar(cx);
-            return;
-        }
-
-        // `Ctrl+p` (and `Ctrl+Shift+p`): open the Command Palette from any mode.
-        if keystroke.key == "p" && ctrl {
-            self.palette_open(cx);
-            return;
-        }
-
-        // --- Clipboard sync: before a paste (`p`/`P` in Normal/Visual, or
-        // `Ctrl+v` in Insert), check the OS clipboard. If it differs from the
-        // last text meow wrote, use it as the external paste text.
+        // --- Clipboard sync: before a paste ---
         if self.should_read_clipboard_on_paste(keystroke)
             && let Some(item) = cx.read_from_clipboard()
             && let Some(text) = item.text()
@@ -156,19 +223,34 @@ impl EditorView {
             cx.notify();
         }
 
-        // --- Tab switching: Ctrl+Tab / Ctrl+Shift+Tab ---
-        if keystroke.key == "tab" && keystroke.modifiers.control {
-            if keystroke.modifiers.shift {
-                self.session.workspace.prev_buffer();
+        // --- Custom keymaps (.meow/keymaps.toml) ---
+        // Check custom bindings before dispatching to the vim engine.
+        let key_str = keystroke.key.as_str();
+        let key_char = keystroke.key_char.as_deref().unwrap_or(key_str);
+        let vim_mode = self.session.vim.mode;
+        let mode_str = match vim_mode {
+            Mode::Normal => "normal",
+            Mode::Insert => "insert",
+            Mode::Visual | Mode::VisualLine => "visual",
+            Mode::Replace => "replace",
+            Mode::Command => "command",
+            Mode::Search { .. } => "command",
+            Mode::FilePicker => "picker",
+            Mode::FileExplorer => "explorer",
+            Mode::LiveGrep => "grep",
+        };
+        let matched_command: Option<String> =
+            if !self.session.workspace.home_screen && !self.theme_picker_open && !self.palette_open
+            {
+                self.custom_keymaps
+                    .iter()
+                    .find(|km| km.mode == mode_str && (km.keys == key_str || km.keys == key_char))
+                    .map(|km| km.command.clone())
             } else {
-                self.session.workspace.next_buffer();
-            }
-            if let Some(buf) = self.session.workspace.active_buffer() {
-                let pos = buf.cursor_position();
-                self.sync_scroll(pos.line);
-                let canvas_w = window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
-                self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
-            }
+                None
+            };
+        if let Some(cmd) = matched_command {
+            self.execute_custom_command(&cmd, cx);
             cx.notify();
             return;
         }
@@ -214,82 +296,4 @@ impl EditorView {
         }
         cx.notify();
     }
-
-    /// Returns true if the key is a paste (`p`/`P`) in Normal or Visual mode,
-    /// which should check the OS clipboard for external content.
-    fn should_read_clipboard_on_paste(&self, keystroke: &Keystroke) -> bool {
-        let key = keystroke.key.as_str();
-        matches!(key, "p" | "P")
-            && matches!(
-                self.session.vim.mode,
-                Mode::Normal | Mode::Visual | Mode::VisualLine
-            )
-    }
-
-    pub(crate) fn handle_scroll_wheel(
-        &mut self,
-        event: &gpui::ScrollWheelEvent,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let delta = event.delta.pixel_delta(gpui::px(14.0));
-        let shift = event.modifiers.shift;
-
-        // Horizontal scroll (Shift + wheel, or x delta).
-        let dx = delta.x.to_f64();
-        if dx.abs() >= 1.0 || shift {
-            let cols = if dx.abs() >= 1.0 {
-                if dx > 0.0 { 3 } else { -3 }
-            } else if shift && delta.y.to_f64().abs() >= 1.0 {
-                if delta.y.to_f64() > 0.0 { 3 } else { -3 }
-            } else {
-                0
-            };
-            self.session.workspace.scroll_left = self
-                .session
-                .workspace
-                .scroll_left
-                .saturating_add_signed(cols);
-            cx.notify();
-            return;
-        }
-
-        // Vertical scroll.
-        if delta.y.to_f64().abs() < 1.0 {
-            return;
-        }
-        self.session.workspace.scroll_top = self
-            .session
-            .workspace
-            .scroll_top
-            .saturating_add_signed(if delta.y.to_f64() > 0.0 { 3 } else { -3 });
-        cx.notify();
-    }
-
-    /// Set the editor font size, clamped to [10.0, 26.0], re-deriving
-    /// `cell_h` and invalidating the shaped-line cache so zoom is crisp.
-    pub(crate) fn set_font_size(&mut self, new_size: f32, cx: &mut Context<Self>) {
-        let clamped = new_size.clamp(10.0, 26.0);
-        if (clamped - self.font_size).abs() < f32::EPSILON {
-            return;
-        }
-        self.font_size = clamped;
-        // Re-derive cell height from font size × line height, then invalidate
-        // the shaped-line cache so all lines re-shape at the new size.
-        self.cell_h = (clamped * self.line_height).round();
-        self.shaped_line_cache = crate::canvas_cache::ShapedLineCache::new();
-        cx.notify();
-    }
-}
-
-/// Collect all file paths under a file tree entry (recursive).
-pub(crate) fn collect_files(entry: &meow_engine::workspace::FileEntry) -> Vec<std::path::PathBuf> {
-    let mut out = Vec::new();
-    if !entry.is_dir {
-        out.push(entry.path.clone());
-    }
-    for child in &entry.children {
-        out.extend(collect_files(child));
-    }
-    out
 }

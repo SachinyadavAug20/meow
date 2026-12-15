@@ -7,6 +7,11 @@ use crate::view::EditorView;
 impl EditorView {
     /// Handle a key down on the Home Screen. These shortcuts work regardless of
     /// vim mode because the Home Screen is its own input context.
+    ///
+    /// On Linux/Wayland, shifted characters (e.g. `T`, `:`) can arrive either
+    /// as `keystroke.key == "t"` + `modifiers.shift == true` or as
+    /// `keystroke.key_char == Some("T")`. We check both so every Home Screen
+    /// key fires reliably.
     pub(crate) fn handle_home_key(
         &mut self,
         keystroke: &Keystroke,
@@ -14,9 +19,60 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         let key = keystroke.key.as_str();
+        let key_char = keystroke.key_char.as_deref().unwrap_or(key);
         let ctrl = keystroke.modifiers.control;
 
-        match key {
+        // Normalize: prefer the actual typed character (key_char) so Shift+t
+        // reads as "T" and Shift+; reads as ":" on Wayland/Linux.
+        let ch = key_char;
+
+        // --- `<Space>` leader sequences (work from Home too) ---
+        if self.session.workspace.space_leader_pending {
+            self.session.workspace.space_leader_pending = false;
+            match ch {
+                "f" => {
+                    self.session.workspace.home_screen = false;
+                    self.session.vim.mode = Mode::FilePicker;
+                    cx.notify();
+                    return;
+                }
+                "g" => {
+                    self.session.workspace.home_screen = false;
+                    self.session.vim.mode = Mode::LiveGrep;
+                    cx.notify();
+                    return;
+                }
+                "t" | "T" => {
+                    self.session.workspace.home_screen = false;
+                    self.session.workspace.toggle_sidebar();
+                    cx.notify();
+                    return;
+                }
+                "p" => {
+                    self.palette_open(cx);
+                    return;
+                }
+                "e" => {
+                    self.focused = false;
+                    self.session.workspace.home_screen = false;
+                    self.new_scratch(cx);
+                    self.session.vim.mode = Mode::Normal;
+                    cx.notify();
+                    return;
+                }
+                _ => {}
+            }
+            // Unknown leader sequence — fall through to normal handling.
+        }
+
+        // Single `<Space>` by itself opens the leader; the next key completes it.
+        if ch == " " && !ctrl {
+            self.session.workspace.space_leader_pending = true;
+            cx.notify();
+            return;
+        }
+
+        match ch {
             "e" | "n" => {
                 // New buffer, leave Home Screen, focus Editor in Normal mode.
                 self.focused = false;
@@ -44,10 +100,16 @@ impl EditorView {
                 self.session.vim.mode = Mode::FilePicker;
                 cx.notify();
             }
-            "g" if ctrl => {
-                // Ctrl+g = open live grep.
+            "g" => {
+                // g (or Ctrl+g) = open live grep.
                 self.session.workspace.home_screen = false;
                 self.session.vim.mode = Mode::LiveGrep;
+                cx.notify();
+            }
+            "t" => {
+                // t = toggle & focus File Explorer sidebar.
+                self.session.workspace.home_screen = false;
+                self.session.workspace.toggle_sidebar();
                 cx.notify();
             }
             "T" => {
@@ -121,7 +183,7 @@ impl EditorView {
             .workspace
             .file_tree
             .iter()
-            .flat_map(crate::view_input::collect_files)
+            .flat_map(crate::home_files::collect_files)
             .collect();
         files.sort();
         files.dedup();

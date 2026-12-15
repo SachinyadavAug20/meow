@@ -74,6 +74,7 @@ pub fn render_command_palette(
                 .flex_1()
                 .min_h_0()
                 .overflow_hidden()
+                .pb(px(8.0))
                 .flex()
                 .flex_col()
                 .children(render_command_groups(
@@ -111,7 +112,7 @@ fn render_command_groups(
         if let Some((_, items)) = groups.iter_mut().find(|(c, _)| *c == cmd.category) {
             items.push(*cmd);
         } else {
-            groups.push((cmd.category, vec![*cmd]));
+            groups.push((cmd.category.as_str(), vec![*cmd]));
         }
     }
 
@@ -151,9 +152,9 @@ fn render_command_row(
     is_sel: bool,
 ) -> Div {
     let state = command_state(cmd, workspace, engine);
-    let cmd_id = cmd.id;
+    let cmd_id = cmd.id.clone();
     let title = cmd.title.clone();
-    let shortcut = cmd.shortcut.map(|s| s.to_string());
+    let shortcut = cmd.shortcut.as_deref().map(|s| s.to_string());
     let mut row = div()
         .h(px(36.0))
         .px(px(14.0))
@@ -195,7 +196,7 @@ fn render_command_row(
 
     row.interactivity()
         .on_click(cx.listener(move |this, _, _, cx| {
-            this.palette_execute(cmd_id, cx);
+            this.palette_execute(&cmd_id, cx);
             cx.notify();
         }));
     row
@@ -214,7 +215,7 @@ fn command_state(
         }
         return None;
     }
-    match cmd.id {
+    match cmd.id.as_str() {
         "setting.soft-wrap" => Some(if workspace.wrap { "[ON]" } else { "[OFF]" }),
         "setting.line-numbers" => Some(if workspace.number { "[ON]" } else { "[OFF]" }),
         "setting.relative-line-numbers" => Some(if workspace.show_relative_numbers {

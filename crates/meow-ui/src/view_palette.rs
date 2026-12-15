@@ -1,3 +1,4 @@
+use crate::theme::ThemeOverrides;
 use crate::to_key_input;
 use crate::view::EditorView;
 use gpui::{Context, KeyDownEvent};
@@ -27,9 +28,9 @@ pub(crate) fn handle_palette_key(
                     .palette
                     .commands
                     .get(view.palette_selected)
-                    .map(|c| c.id)
-                    .unwrap_or("");
-                view.palette_execute(id, cx);
+                    .map(|c| c.id.clone())
+                    .unwrap_or_default();
+                view.palette_execute(&id, cx);
                 return true;
             }
             KeyInput::Char('j') | KeyInput::Down => {
@@ -107,6 +108,36 @@ impl EditorView {
         match id {
             "theme.select" => {
                 self.theme_picker_open(cx);
+            }
+            id if id.starts_with("theme.accent.") => {
+                let accent_name = id.strip_prefix("theme.accent.").unwrap();
+                let accent = match accent_name {
+                    "default" => None,
+                    "blue" => Some(0x0969da),
+                    "lavender" => Some(0x8250df),
+                    "mauve" => Some(0xc4a7e7),
+                    "green" => Some(0x1a7f37),
+                    "peach" => Some(0xe0af68),
+                    "pink" => Some(0xf7768e),
+                    "teal" => Some(0x2a9d8f),
+                    _ => None,
+                };
+                if let Some(a) = accent {
+                    self.theme_engine.apply_overrides(ThemeOverrides {
+                        accent: Some(a),
+                        cursor: None,
+                        selection: None,
+                    });
+                } else {
+                    // Default: clear override (revert to theme's built-in accent).
+                    self.theme_engine.apply_overrides(ThemeOverrides {
+                        accent: None,
+                        cursor: None,
+                        selection: None,
+                    });
+                }
+                self.theme = self.theme_engine.current_theme().clone();
+                cx.notify();
             }
             id if id.starts_with("theme.") => {
                 let theme_id = id.strip_prefix("theme.").unwrap();
@@ -200,6 +231,10 @@ impl EditorView {
                 }
                 self.session.vim.mode = Mode::Normal;
                 cx.notify();
+            }
+            id if id.starts_with("task.") => {
+                let task_name = id.strip_prefix("task.").unwrap();
+                self.execute_task(task_name, cx);
             }
             _ => {}
         }

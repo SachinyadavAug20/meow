@@ -161,6 +161,21 @@ impl ThemeEngine {
         }
     }
 
+    /// Load all VS Code `.json` themes from a directory, registering them in
+    /// `available` so they appear in the Theme Picker and Command Palette.
+    /// Returns the number of themes loaded.
+    pub fn load_vscode_themes_from_dir(&mut self, dir: &std::path::Path) -> usize {
+        let themes = meow_core::theme_vscode::load_vscode_themes_from_dir(dir);
+        let mut loaded = 0;
+        for def in themes {
+            if !self.available.iter().any(|t| t.id == def.id) {
+                self.available.push(def);
+                loaded += 1;
+            }
+        }
+        loaded
+    }
+
     /// Detect the system dark/light preference on Linux.
     ///
     /// Checks `gsettings get org.gnome.desktop.interface color-scheme` and the

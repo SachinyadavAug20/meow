@@ -54,6 +54,10 @@ pub struct Workspace {
     pub status_message: Option<String>,
     /// When true, the Home Screen is shown instead of an editor buffer.
     pub home_screen: bool,
+    /// `<Space>` leader was just pressed; the next key completes the sequence.
+    /// Used for `<Space>ff`, `<Space>fg`, `<Space>th`, `<Space>p`, `<Space>e`
+    /// from the Home Screen and Normal mode.
+    pub space_leader_pending: bool,
     pub highlighter: crate::syntax::Highlighter,
     /// Background file index for the fuzzy finder and live grep. Populated on a
     /// background thread once the workspace root is known; empty until ready.
@@ -79,6 +83,7 @@ impl Workspace {
             git_branch: None,
             status_message: None,
             home_screen: false,
+            space_leader_pending: false,
             highlighter: crate::syntax::Highlighter::new(),
             index: WorkspaceIndex::new(),
         }

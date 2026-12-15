@@ -9,13 +9,19 @@
 //! meow-engine stays pure (no gpui); file I/O and path resolution live here.
 //! meow-ui applies the resolved config to the theme engine and editor.
 
-use meow_core::config::{AppConfig, merge};
+use meow_core::config::{AppConfig, KeymapConfig, TaskConfig, merge};
 use std::path::{Path, PathBuf};
 
 /// Directory name for per-workspace configuration (like `.vscode/`).
 pub const MEOW_DIR: &str = ".meow";
 /// Config file name.
 pub const CONFIG_FILE: &str = "config.toml";
+/// Tasks file name.
+pub const TASKS_FILE: &str = "tasks.toml";
+/// Keymaps file name.
+pub const KEYMAPS_FILE: &str = "keymaps.toml";
+/// Ignore file name.
+pub const IGNORE_FILE: &str = "ignore";
 
 /// Resolve the XDG config home, falling back to `~/.config`.
 pub fn xdg_config_home() -> PathBuf {
@@ -82,10 +88,86 @@ pub fn write_config(path: &Path, contents: &str) -> std::io::Result<()> {
     std::fs::write(path, contents)
 }
 
+/// Global tasks path: `$XDG_CONFIG_HOME/meow/tasks.toml`.
+pub fn global_tasks_path() -> PathBuf {
+    xdg_config_home().join("meow").join(TASKS_FILE)
+}
+
+/// Workspace tasks path: `<root>/.meow/tasks.toml`.
+pub fn workspace_tasks_path(root: &Path) -> PathBuf {
+    root.join(MEOW_DIR).join(TASKS_FILE)
+}
+
+/// Global keymaps path: `$XDG_CONFIG_HOME/meow/keymaps.toml`.
+pub fn global_keymaps_path() -> PathBuf {
+    xdg_config_home().join("meow").join(KEYMAPS_FILE)
+}
+
+/// Workspace keymaps path: `<root>/.meow/keymaps.toml`.
+pub fn workspace_keymaps_path(root: &Path) -> PathBuf {
+    root.join(MEOW_DIR).join(KEYMAPS_FILE)
+}
+
+/// Load tasks from a `tasks.toml` file, falling back to empty if absent or
+/// malformed (never panics).
+pub fn load_tasks(path: &Path) -> TaskConfig {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|contents| toml::from_str::<TaskConfig>(&contents).ok())
+        .unwrap_or_default()
+}
+
+/// Load and merge tasks from global + workspace `tasks.toml` files.
+pub fn resolve_tasks(root: &Path) -> TaskConfig {
+    let global = load_tasks(&global_tasks_path());
+    let workspace = load_tasks(&workspace_tasks_path(root));
+    TaskConfig::merge(&global, &workspace)
+}
+
+/// Load keymaps from a `keymaps.toml` file, falling back to empty if absent or
+/// malformed (never panics).
+pub fn load_keymaps(path: &Path) -> KeymapConfig {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|contents| toml::from_str::<KeymapConfig>(&contents).ok())
+        .unwrap_or_default()
+}
+
+/// Load and merge keymaps from global + workspace `keymaps.toml` files.
+pub fn resolve_keymaps(root: &Path) -> KeymapConfig {
+    let global = load_keymaps(&global_keymaps_path());
+    let workspace = load_keymaps(&workspace_keymaps_path(root));
+    KeymapConfig::merge(&global, &workspace)
+}
+
 /// Resolve the user's home directory without the `dirs` crate.
 fn dirs_home() -> PathBuf {
     std::env::var("HOME")
         .ok()
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Returns `true` if `path` lives inside the meow config ecosystem:
+/// `~/.config/meow/` (global) or `<root>/.meow/` (workspace).
+pub fn is_meow_config_path(path: &Path, root_dir: Option<&Path>) -> bool {
+    // Global config dir: ~/.config/meow/
+    if let Some(global_dir) = global_config_path().parent()
+        && let Ok(canonical) = path.canonicalize()
+        && let Ok(global_canonical) = global_dir.canonicalize()
+        && canonical.starts_with(&global_canonical)
+    {
+        return true;
+    }
+    // Workspace config dir: <root>/.meow/
+    if let Some(root) = root_dir {
+        let meow_dir = root.join(MEOW_DIR);
+        if let Ok(canonical) = path.canonicalize()
+            && let Ok(meow_canonical) = meow_dir.canonicalize()
+            && canonical.starts_with(&meow_canonical)
+        {
+            return true;
+        }
+    }
+    false
 }

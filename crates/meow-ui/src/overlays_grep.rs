@@ -198,7 +198,9 @@ pub fn render_grep(
                                         });
                                     if is_match {
                                         el = el
-                                            .bg(Background::from(gpui::rgb(theme.search_current)));
+                                            .bg(theme.accent_soft())
+                                            .border_l(px(2.0))
+                                            .border_color(gpui::rgb(theme.accent));
                                     }
                                     out.push(el);
                                 }

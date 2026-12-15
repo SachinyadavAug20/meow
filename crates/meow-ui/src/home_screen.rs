@@ -45,22 +45,22 @@ pub fn render_home_screen(
         .py(px(14.0))
         .gap(px(12.0))
         .child(
-            // Emblem tile: 64×64 dark rounded square with the cat logo.
+            // Emblem tile: 64×64 dark rounded square with the geometric cat logo.
             div()
                 .w(px(64.0))
                 .h(px(64.0))
                 .rounded(px(16.0))
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                 .border_1()
-                .border_color(gpui::rgb(theme.border_focus))
+                .border_color(gpui::rgb(theme.border_active))
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(crate::icons::cat_logo(36.0)),
+                .child(crate::icons::cat_logo(56.0)),
         )
         .child(
             div()
-                .text_size(px(22.0))
+                .text_size(px(26.0))
                 .text_color(gpui::rgb(theme.foreground))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child("meow"),
@@ -69,7 +69,7 @@ pub fn render_home_screen(
             div()
                 .text_size(px(12.0))
                 .text_color(gpui::rgb(theme.fg_muted))
-                .child("Native Rust + GPUI  •  9 lives, 0 Electron."),
+                .child("Native Rust + GPUI  •  Fast, Minimal, Modal"),
         )
         .child(
             div()

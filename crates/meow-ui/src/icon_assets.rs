@@ -116,8 +116,8 @@ impl AssetSource for MeowAssets {
                 "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"7\" cy=\"6\" r=\"2\"/><circle cx=\"17\" cy=\"6\" r=\"2\"/><circle cx=\"12\" cy=\"18\" r=\"2\"/>"
             )),
             "icons/cat_logo.svg" => Some(svg!(
-                "0 0 24 24",
-                "<path d=\"M3 12c0-3.3 2.7-6 6-6s6 2.7 6 6-2.7 6-6 6-6-2.7-6-6ZM8 9c-0.5 0-1 0.5-1 1s0.5 1 1 1 1-0.5 1-1-0.5-1-1-1ZM16 9c-0.5 0-1 0.5-1 1s0.5 1 1 1 1-0.5 1-1-0.5-1-1-1Z\"/><path d=\"M6 6L12 2L18 6M12 14L8 18L16 18\"/>"
+                "0 0 64 64",
+                "<path d=\"M12 10 L24 20 C27 18.8 37 18.8 40 20 L52 10 L54 34 C54 47 44 54 32 54 C20 54 10 47 10 34 Z\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M21 31 L27 34.5 L21 38\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M43 31 L37 34.5 L43 38\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M29.5 42 L34.5 42 L32 45 Z\" fill=\"currentColor\"/>"
             )),
             "icons/book_open.svg" => Some(svg!(
                 "0 0 24 24",

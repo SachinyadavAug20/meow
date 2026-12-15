@@ -121,12 +121,20 @@ pub fn render_status_bar(
                 .child(
                     div()
                         .text_color(gpui::rgb(theme.gutter_fg))
-                        .child(format!("Ln {}, Col {}", line, col)),
+                        .child(if line_count == 0 {
+                            "Home".to_string()
+                        } else {
+                            format!("Ln {}, Col {}", line, col)
+                        }),
                 )
                 .child(
                     div()
                         .text_color(gpui::rgb(theme.gutter_fg))
-                        .child(format!("{scroll_pct}%")),
+                        .child(if line_count == 0 {
+                            "".to_string()
+                        } else {
+                            format!("{scroll_pct}%")
+                        }),
                 )
                 .child(div().child("UTF-8"))
                 .child(if (font_size - 14.0).abs() > f32::EPSILON {

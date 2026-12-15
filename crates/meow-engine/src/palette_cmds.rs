@@ -1,0 +1,169 @@
+/// Built-in command definitions for the Command Palette.
+///
+/// Each entry is `(id, title, category, shortcut)`.
+pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
+    // --- Theme ---
+    (
+        "theme.select",
+        "Theme: Select Color Theme...",
+        "Theme",
+        None,
+    ),
+    (
+        "theme.catppuccin-mocha",
+        "Theme: Catppuccin Mocha",
+        "Theme",
+        None,
+    ),
+    ("theme.one-dark-pro", "Theme: One Dark Pro", "Theme", None),
+    ("theme.dracula", "Theme: Dracula", "Theme", None),
+    (
+        "theme.tokyo-night-storm",
+        "Theme: Tokyo Night Storm",
+        "Theme",
+        None,
+    ),
+    ("theme.github-dark", "Theme: GitHub Dark", "Theme", None),
+    ("theme.nord", "Theme: Nord", "Theme", None),
+    ("theme.gruvbox-dark", "Theme: Gruvbox Dark", "Theme", None),
+    (
+        "theme.rose-pine-moon",
+        "Theme: Rosé Pine Moon",
+        "Theme",
+        None,
+    ),
+    ("theme.github-light", "Theme: GitHub Light", "Theme", None),
+    (
+        "theme.solarized-light",
+        "Theme: Solarized Light",
+        "Theme",
+        None,
+    ),
+    ("theme.auto", "Theme: Auto (Follow System)", "Theme", None),
+    // --- Accent color overrides ---
+    (
+        "theme.accent.default",
+        "Theme: Accent — Default",
+        "Theme",
+        None,
+    ),
+    ("theme.accent.blue", "Theme: Accent — Blue", "Theme", None),
+    (
+        "theme.accent.lavender",
+        "Theme: Accent — Lavender",
+        "Theme",
+        None,
+    ),
+    ("theme.accent.mauve", "Theme: Accent — Mauve", "Theme", None),
+    ("theme.accent.green", "Theme: Accent — Green", "Theme", None),
+    ("theme.accent.peach", "Theme: Accent — Peach", "Theme", None),
+    ("theme.accent.pink", "Theme: Accent — Pink", "Theme", None),
+    ("theme.accent.teal", "Theme: Accent — Teal", "Theme", None),
+    // --- Settings (live toggles) ---
+    (
+        "setting.soft-wrap",
+        "Settings: Toggle Soft Wrap",
+        "Settings",
+        None,
+    ),
+    (
+        "setting.line-numbers",
+        "Settings: Toggle Line Numbers",
+        "Settings",
+        None,
+    ),
+    (
+        "setting.relative-line-numbers",
+        "Settings: Toggle Relative Line Numbers",
+        "Settings",
+        None,
+    ),
+    (
+        "setting.minimap",
+        "Settings: Toggle Minimap",
+        "Settings",
+        None,
+    ),
+    (
+        "setting.ignore-case",
+        "Settings: Toggle Ignore Case",
+        "Settings",
+        None,
+    ),
+    (
+        "setting.font-increase",
+        "Settings: Font Size Increase",
+        "Settings",
+        Some("Ctrl+="),
+    ),
+    (
+        "setting.font-decrease",
+        "Settings: Font Size Decrease",
+        "Settings",
+        Some("Ctrl+-"),
+    ),
+    (
+        "setting.font-reset",
+        "Settings: Font Size Reset",
+        "Settings",
+        Some("Ctrl+0"),
+    ),
+    // --- Config (`.meow/` ecosystem) ---
+    (
+        "config.open-global",
+        "Config: Open Global Config",
+        "Config",
+        None,
+    ),
+    (
+        "config.init-workspace",
+        "Config: Init Workspace .meow/config.toml",
+        "Config",
+        None,
+    ),
+    (
+        "config.reload",
+        "Config: Reload Configuration",
+        "Config",
+        None,
+    ),
+    // --- Navigation & Workspace ---
+    (
+        "file.find-files",
+        "File: Find Files",
+        "Navigation",
+        Some("<Space>ff"),
+    ),
+    (
+        "search.live-grep",
+        "Search: Live Grep",
+        "Navigation",
+        Some("<Space>fg"),
+    ),
+    (
+        "explorer.toggle",
+        "Explorer: Toggle & Reveal Active File",
+        "Navigation",
+        Some("Ctrl+f"),
+    ),
+    (
+        "explorer.collapse-all",
+        "Explorer: Collapse All Folders",
+        "Navigation",
+        None,
+    ),
+    ("buffer.new-file", "Buffer: New File", "Navigation", None),
+    (
+        "buffer.close-tab",
+        "Buffer: Close Current Tab",
+        "Navigation",
+        None,
+    ),
+    ("help.tutor", "Help: Open Neovim Tutor", "Navigation", None),
+    (
+        "help.quick-reference",
+        "Help: Open Quick Reference (:help)",
+        "Navigation",
+        None,
+    ),
+];

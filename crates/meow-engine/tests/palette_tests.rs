@@ -4,7 +4,7 @@ use meow_engine::palette::PaletteRegistry;
 fn palette_has_built_in_commands() {
     let registry = PaletteRegistry::all();
     assert!(!registry.commands.is_empty());
-    let ids: Vec<&str> = registry.commands.iter().map(|c| c.id).collect();
+    let ids: Vec<&str> = registry.commands.iter().map(|c| c.id.as_str()).collect();
     assert!(ids.contains(&"theme.select"));
     assert!(ids.contains(&"explorer.toggle"));
     assert!(ids.contains(&"setting.soft-wrap"));

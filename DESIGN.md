@@ -149,10 +149,19 @@ Built-in defaults: `theme = "catppuccin-mocha"`, `dark_theme = "catppuccin-mocha
   (`accent`, `cursor`, `selection`), `[search]` (`exclude = [...]`).
 - `.meow/themes/*.toml` — custom theme palettes (full `ThemeDef` schema), loaded
   alongside the 10 built-in themes.
+- `.meow/themes/*.json` — VS Code `.json` color themes, auto-converted to
+  `ThemeDef` and registered alongside built-ins and TOML themes.
+- `.meow/tasks.toml` — project task runner (like `.vscode/tasks.json`).
+  `[[task]] name = "..." command = "..." description = "..."`. Tasks surface
+  automatically in `Ctrl+P` under the `TASK` category and can be run with
+  `:task <name>`.
 - `.meow/ignore` — gitignore-style extra patterns respected by the File
   Explorer, Fuzzy Finder, and Live Grep.
-- `.meow/keymaps.toml` — foundation schema for custom leader/normal bindings
-  (`[[keymap]] mode = "normal" keys = "..." command = "..."`).
+- `.meow/keymaps.toml` — custom key bindings
+  (`[[keymap]] mode = "normal" keys = "..." command = "..."`). Loaded into the
+  active key dispatcher; supported commands include `w`, `theme`, `config`,
+  `find_files`, `live_grep`, `toggle_explorer`, `command_palette`, `quit`,
+  `help.tutor`, `buffer.new-file`, `buffer.close-tab`.
 
 ### Config commands
 
@@ -163,7 +172,30 @@ Built-in defaults: `theme = "catppuccin-mocha"`, `dark_theme = "catppuccin-mocha
   commented starter if missing).
 - `:config reload` — reload global + workspace config live without restarting.
 - `:meow init` / `:config local` — create `<workspace>/.meow/config.toml` +
-  `.meow/ignore` with commented defaults and open the workspace config.
+  `.meow/tasks.toml` (auto-detecting project type), `.meow/ignore`, and
+  `.meow/keymaps.toml` with commented defaults, then open the workspace config.
+
+### Live Auto-Reload
+
+Whenever the user saves (`:w` / `:w <path>`) a file inside
+`~/.config/meow/` or `<workspace>/.meow/` (`config.toml`, `themes/*.toml`,
+`themes/*.json`, `tasks.toml`, `keymaps.toml`, `ignore`), meow automatically
+triggers `reload_config()` and shows a `"Config reloaded"` status-bar message.
+
+### VS Code `.json` Theme Import
+
+meow can import standard VS Code color theme `.json` files from
+`~/.config/meow/themes/*.json` and `<workspace>/.meow/themes/*.json`. The
+importer strips `//` line comments and trailing commas, parses with `serde_json`,
+and maps VS Code `colors` (`editor.background`, `editor.foreground`,
+`sideBar.background`, `focusBorder`, `editorCursor.foreground`, etc.) and
+`tokenColors` scopes (`comment`, `keyword`, `string`, `entity.name.function`,
+`entity.name.type`, `constant.numeric`, `variable`) into `ThemeDef`. Dark vs
+light is auto-detected from the `type` field or background luminance.
+
+Imported themes appear automatically in `:theme` and `Ctrl+P` with live preview
+and color swatches, alongside the 10 built-in themes and any `.toml` custom
+themes.
 
 ## Built-in themes
 

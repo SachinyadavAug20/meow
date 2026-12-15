@@ -226,19 +226,28 @@ pub fn render_file_picker(
                         }))
                         .child(file_icon(&entry.path, 14.0))
                         .child(div().flex_1().child(rel.clone()))
-                        .child(
+                        .child({
+                            let parent_rel = entry
+                                .path
+                                .parent()
+                                .and_then(|p| p.to_str())
+                                .unwrap_or("")
+                                .to_string();
+                            let root_str = root_dir.to_str().unwrap_or("");
+                            let parent_rel = if !root_str.is_empty() {
+                                parent_rel
+                                    .strip_prefix(root_str)
+                                    .unwrap_or(&parent_rel)
+                                    .trim_start_matches('/')
+                                    .to_string()
+                            } else {
+                                parent_rel
+                            };
                             div()
                                 .text_size(px(11.0))
                                 .text_color(gpui::rgb(theme.gutter_fg))
-                                .child(
-                                    entry
-                                        .path
-                                        .parent()
-                                        .and_then(|p| p.to_str())
-                                        .unwrap_or("")
-                                        .to_string(),
-                                ),
-                        );
+                                .child(parent_rel)
+                        });
                     let click_handler =
                         cx.listener(move |this: &mut EditorView, _event, _window, mut_cx| {
                             this.open_file(path.clone(), mut_cx);

@@ -129,6 +129,10 @@ pub struct EditorView {
     pub(crate) palette_filter: String,
     /// Built-in Command Palette command registry.
     pub(crate) palette: PaletteRegistry,
+    /// Loaded task definitions from `.meow/tasks.toml` files.
+    pub(crate) tasks: Vec<meow_core::Task>,
+    /// Loaded custom keymaps from `.meow/keymaps.toml` files.
+    pub(crate) custom_keymaps: Vec<meow_core::Keymap>,
 }
 
 impl Focusable for EditorView {
@@ -176,11 +180,21 @@ impl EditorView {
             palette_selected: 0,
             palette_filter: String::new(),
             palette: PaletteRegistry::default(),
+            tasks: Vec::new(),
+            custom_keymaps: Vec::new(),
         };
         // Deterministic visual-QA trigger: only active when MEOW_QA_ACTION is
         // set (zero overhead in normal usage). Lets the QA harness reach every
         // UI state without flaky OS keyboard injection.
         view.apply_qa_action(cx);
+
+        // Load tasks from .meow/tasks.toml files and register them in the
+        // Command Palette.
+        view.load_tasks(cx);
+
+        // Load custom keymaps from .meow/keymaps.toml files.
+        view.load_keymaps(cx);
+
         view
     }
 

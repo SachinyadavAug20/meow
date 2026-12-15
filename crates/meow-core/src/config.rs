@@ -196,3 +196,52 @@ pub fn resolve<T: Clone>(overlay: Option<&T>, base: Option<&T>, default: T) -> T
         .or_else(|| base.cloned())
         .unwrap_or(default)
 }
+
+/// A single task defined in a `tasks.toml` file.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Task {
+    pub name: String,
+    pub command: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+/// Collection of tasks loaded from `tasks.toml` files.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct TaskConfig {
+    #[serde(default, rename = "task")]
+    pub tasks: Vec<Task>,
+}
+
+impl TaskConfig {
+    /// Merge `overlay` onto `base` (tasks are appended, not replaced).
+    pub fn merge(base: &TaskConfig, overlay: &TaskConfig) -> TaskConfig {
+        let mut tasks = base.tasks.clone();
+        tasks.extend(overlay.tasks.clone());
+        TaskConfig { tasks }
+    }
+}
+
+/// A single custom keymap entry from `keymaps.toml`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Keymap {
+    pub mode: String,
+    pub keys: String,
+    pub command: String,
+}
+
+/// Collection of custom keymaps loaded from `keymaps.toml` files.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct KeymapConfig {
+    #[serde(default, rename = "keymap")]
+    pub keymaps: Vec<Keymap>,
+}
+
+impl KeymapConfig {
+    /// Merge `overlay` onto `base` (keymaps are appended, not replaced).
+    pub fn merge(base: &KeymapConfig, overlay: &KeymapConfig) -> KeymapConfig {
+        let mut keymaps = base.keymaps.clone();
+        keymaps.extend(overlay.keymaps.clone());
+        KeymapConfig { keymaps }
+    }
+}
