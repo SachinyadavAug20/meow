@@ -2,7 +2,7 @@ use gpui::{
     Background, Context, InteractiveElement, IntoElement, ParentElement, Render, ShapedLine,
     Styled, Window, div, px,
 };
-use meow_core::{Mode, TokenKind, utf8::clamp_char_boundary};
+use meow_core::{BufferId, Language, Mode, Position, TokenKind, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
 
 use crate::{
@@ -10,42 +10,24 @@ use crate::{
     view::EditorView, view_layout,
 };
 
+struct BufferSnapshot {
+    title: String,
+    language_str: String,
+    cursor_pos: Position,
+    dirty: bool,
+    buffer_id: BufferId,
+    revision: usize,
+    language: Language,
+    line_count: usize,
+    visible_texts: Vec<(usize, String)>,
+}
+
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.focused {
             window.focus(&self.focus_handle);
             self.focused = true;
         }
-
-        let b = self.get_buffer(); // Option<&Buffer> — no unwrap, works when None
-
-        // Buffer-dependent data (only when a buffer is active).
-        let buffer_data = b.map(|buf| {
-            (
-                buf.title().to_string(),
-                match buf.language {
-                    meow_core::Language::Rust => "Rust",
-                    meow_core::Language::Toml => "TOML",
-                    meow_core::Language::TypeScript => "TypeScript",
-                    meow_core::Language::JavaScript => "JavaScript",
-                    meow_core::Language::Python => "Python",
-                    meow_core::Language::Go => "Go",
-                    meow_core::Language::Json => "JSON",
-                    meow_core::Language::Markdown => "Markdown",
-                    meow_core::Language::PlainText => "Text",
-                }
-                .to_string(),
-                buf.cursor_position(),
-                buf.dirty,
-                buf.id,
-                buf.revision,
-                buf.language,
-                buf.line_count(),
-                (0..buf.line_count())
-                    .map(|i| buf.line_str(i).unwrap_or_default())
-                    .collect::<Vec<_>>(),
-            )
-        });
 
         let mode_label = self.session.vim.mode_label().to_string();
         let mode_color = self.theme.mode_color(self.session.vim.mode);
@@ -61,43 +43,59 @@ impl Render for EditorView {
             .as_deref()
             .unwrap_or("");
 
-        // Main panel: editor UI when a buffer is active, Home Screen otherwise.
-        let main_panel = match buffer_data {
-            Some((
-                buf_title,
-                language_str,
-                cursor_pos,
-                dirty,
-                buffer_id,
-                revision,
-                language,
+        // Copy out buffer data under a temporary borrow; owned snapshot frees `self` for mutable cache borrows.
+        let snapshot = self.get_buffer().map(|buf| {
+            let scroll_top = self.session.workspace.scroll_top;
+            let line_count = buf.line_count();
+            let visible_texts: Vec<(usize, String)> = (0..self.screen_rows)
+                .map(|i| scroll_top + i)
+                .take_while(|&row| row < line_count)
+                .map(|row| (row, buf.line_str(row).unwrap_or_default()))
+                .collect();
+            BufferSnapshot {
+                title: buf.title().to_string(),
+                language_str: match buf.language {
+                    meow_core::Language::Rust => "Rust",
+                    meow_core::Language::Toml => "TOML",
+                    meow_core::Language::TypeScript => "TypeScript",
+                    meow_core::Language::JavaScript => "JavaScript",
+                    meow_core::Language::Python => "Python",
+                    meow_core::Language::Go => "Go",
+                    meow_core::Language::Json => "JSON",
+                    meow_core::Language::Markdown => "Markdown",
+                    meow_core::Language::PlainText => "Text",
+                }
+                .to_string(),
+                cursor_pos: buf.cursor_position(),
+                dirty: buf.dirty,
+                buffer_id: buf.id,
+                revision: buf.revision,
+                language: buf.language,
                 line_count,
-                line_texts,
-            )) => {
+                visible_texts,
+            }
+        });
+        let main_panel = match snapshot {
+            Some(s) => {
                 let highlighter = Highlighter::default();
-                let all_lines = self.syntax_cache.get_or_rebuild(
-                    buffer_id,
-                    revision,
-                    language,
-                    &line_texts,
-                    &highlighter,
-                );
-                let visible_lines: Vec<(usize, String, Vec<meow_core::HighlightSpan>)> = (0..self
-                    .screen_rows)
-                    .map(|i| self.session.workspace.scroll_top + i)
-                    .take_while(|&row| row < line_count)
-                    .map(|row| {
-                        let (text, spans) = &all_lines[row];
-                        (row, text.clone(), spans.clone())
+                let scroll_left = self.session.workspace.scroll_left;
+                // Highlight only the visible viewport lines via the cache.
+                let visible_lines: Vec<(usize, String, Vec<meow_core::HighlightSpan>)> = s
+                    .visible_texts
+                    .iter()
+                    .map(|(row, text)| {
+                        let spans = self.syntax_cache.get_or_highlight_line(
+                            s.buffer_id,
+                            s.revision,
+                            s.language,
+                            *row,
+                            text,
+                            &highlighter,
+                        );
+                        (*row, text.clone(), spans)
                     })
                     .collect();
-                self.shaped_line_cache.sync(
-                    buffer_id,
-                    revision,
-                    self.session.workspace.scroll_left,
-                    cursor_pos.line,
-                );
-                let font = gpui::font("FiraCode Nerd Font");
+                let font = gpui::font(theme.code_font.clone());
                 let font_size = gpui::px(canvas_painting::FONT_SIZE);
                 let mut shaped_lines: Vec<ShapedLine> = Vec::with_capacity(visible_lines.len());
                 for (row, line_text, spans) in &visible_lines {
@@ -135,14 +133,17 @@ impl Render for EditorView {
                             false,
                         ));
                     }
-                    let row_text: String = line_text
-                        .chars()
-                        .skip(self.session.workspace.scroll_left)
-                        .collect();
-                    shaped_lines.push(
-                        self.shaped_line_cache
-                            .get_or_shape(window, *row, &row_text, &runs, &font, font_size),
-                    );
+                    let row_text: String = line_text.chars().skip(scroll_left).collect();
+                    shaped_lines.push(self.shaped_line_cache.get_or_shape(
+                        window,
+                        s.buffer_id,
+                        s.revision,
+                        scroll_left,
+                        *row,
+                        &row_text,
+                        &runs,
+                        font_size,
+                    ));
                 }
                 let tabs = tab_bar::render_tab_bar(
                     &self.session.workspace.buffers,
@@ -150,13 +151,13 @@ impl Render for EditorView {
                     &theme,
                     cx,
                 );
-                let dirty_mark = if dirty { " [+]" } else { "" };
+                let dirty_mark = if s.dirty { " [+]" } else { "" };
                 let mut status_text = format!(
                     "{dirty_mark} {} | Ln {}, Col {} | {}",
-                    buf_title,
-                    cursor_pos.line + 1,
-                    cursor_pos.col + 1,
-                    language_str
+                    s.title,
+                    s.cursor_pos.line + 1,
+                    s.cursor_pos.col + 1,
+                    s.language_str
                 );
                 let search_pattern = match self.session.vim.mode {
                     meow_core::Mode::Search { .. } => {
@@ -173,25 +174,54 @@ impl Render for EditorView {
                         .as_ref()
                         .map(|(p, _)| p.as_str()),
                 };
-                let search_pattern_str = search_pattern.unwrap_or("");
-                let search_info = view_layout::search_match_info(
-                    &line_texts,
-                    line_count,
-                    search_pattern_str,
-                    cursor_pos,
-                );
-                status_text.push_str(&search_info.unwrap_or_default());
+                // Zero-cost search match count: skip when no pattern.
+                let search_info = match search_pattern {
+                    Some(pattern) if !pattern.is_empty() => {
+                        let cached = self
+                            .search_match_cache
+                            .get(
+                                s.buffer_id,
+                                s.revision,
+                                pattern,
+                                s.cursor_pos.line,
+                                s.cursor_pos.col,
+                            )
+                            .map(|info| info.to_string());
+                        match cached {
+                            Some(info) => info,
+                            None => {
+                                let info = view_layout::search_match_info(
+                                    self.get_buffer().unwrap(),
+                                    s.line_count,
+                                    pattern,
+                                    s.cursor_pos,
+                                );
+                                self.search_match_cache.set(
+                                    s.buffer_id,
+                                    s.revision,
+                                    pattern.to_string(),
+                                    s.cursor_pos.line,
+                                    s.cursor_pos.col,
+                                    info.clone(),
+                                );
+                                info.unwrap_or_default()
+                            }
+                        }
+                    }
+                    _ => String::new(),
+                };
+                status_text.push_str(&search_info);
                 view_layout::main_panel(
                     &self.session.workspace,
                     &theme,
                     cx,
                     tabs,
                     visible_lines,
-                    cursor_pos,
+                    s.cursor_pos,
                     self.session.selection,
                     self.session.vim.mode,
                     cursor_visible,
-                    line_count,
+                    s.line_count,
                     self.cell_h,
                     self.screen_rows,
                     shaped_lines,
@@ -206,7 +236,6 @@ impl Render for EditorView {
             None => view_layout::home_panel(&self.session.workspace, &theme, cx),
         };
 
-        // Outer frame: unified floating 3-panel shell (always rendered).
         div()
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::handle_key_down))
@@ -227,7 +256,6 @@ impl Render for EditorView {
                 view_layout::explorer_panel(
                     &self.session.workspace,
                     self.session.explorer.as_ref(),
-                    self.session.vim.mode,
                     &theme,
                     cx,
                 )

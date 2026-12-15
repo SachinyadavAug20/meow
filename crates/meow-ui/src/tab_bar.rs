@@ -2,13 +2,13 @@ use gpui::{
     Background, Context, Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px,
 };
 
-use crate::icons::file_icon;
+use crate::icons::{close_icon, file_icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
 use meow_core::{Buffer, KeyInput, Mode};
 
-pub const TAB_BAR_HEIGHT: f32 = 36.0;
+pub const TAB_BAR_HEIGHT: f32 = 32.0;
 pub const TAB_CLOSE_SIZE: f32 = 18.0;
 
 /// Style a single buffer tab (no click handling).
@@ -20,7 +20,7 @@ pub fn render_tab(
     theme: &Theme,
 ) -> Div {
     let mut tab = div()
-        .px(px(12.0))
+        .px(px(10.0))
         .h(px(TAB_BAR_HEIGHT))
         .flex()
         .items_center()
@@ -35,12 +35,14 @@ pub fn render_tab(
             .border_t_2()
             .border_color(gpui::rgb(theme.accent));
     } else {
-        tab = tab.text_color(gpui::rgb(theme.tab_inactive_text));
+        tab = tab
+            .text_color(gpui::rgb(theme.tab_inactive_text))
+            .hover(|s| s.bg(Background::from(gpui::rgb(0x25293e))));
     }
 
-    // Custom SVG file icon.
+    // Crisp 15px SVG file icon.
     if let Some(p) = path {
-        tab = tab.child(file_icon(p, 13.0));
+        tab = tab.child(file_icon(p, 15.0));
     }
 
     tab = tab.child(label.to_string());
@@ -120,8 +122,7 @@ pub fn render_tab_bar(
             .justify_center()
             .cursor_pointer()
             .rounded(gpui::px(4.0))
-            .child("×")
-            .text_size(px(12.0))
+            .child(close_icon(14.0))
             .text_color(gpui::rgb(theme.tab_inactive_text))
             .hover(|s| {
                 s.bg(Background::from(gpui::rgb(theme.bg_elevated)))

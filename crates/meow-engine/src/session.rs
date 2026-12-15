@@ -34,11 +34,14 @@ pub struct SessionOutcome {
 
 impl EditorSession {
     pub fn new(workspace: Workspace) -> Self {
+        // Eagerly initialize the file explorer whenever a workspace root exists
+        // so the sidebar is never left with `explorer: None` while open.
+        let explorer = workspace.root_dir.as_deref().map(FileExplorer::new);
         Self {
             selection: Selection::caret(Position::origin()),
             workspace,
             vim: VimEngine::new(),
-            explorer: None,
+            explorer,
             grep: None,
         }
     }

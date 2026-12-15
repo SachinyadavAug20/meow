@@ -1,6 +1,8 @@
 use meow_core::{Buffer, BufferId, Language, Position};
 use std::path::{Path, PathBuf};
 
+use crate::workspace_index::WorkspaceIndex;
+
 /// A file/directory entry in the workspace file tree.
 #[derive(Debug, Clone)]
 pub struct FileEntry {
@@ -46,6 +48,9 @@ pub struct Workspace {
     /// When true, the Home Screen is shown instead of an editor buffer.
     pub home_screen: bool,
     pub highlighter: crate::syntax::Highlighter,
+    /// Background file index for the fuzzy finder and live grep. Populated on a
+    /// background thread once the workspace root is known; empty until ready.
+    pub index: WorkspaceIndex,
 }
 
 impl Workspace {
@@ -62,6 +67,7 @@ impl Workspace {
             status_message: None,
             home_screen: false,
             highlighter: crate::syntax::Highlighter::new(),
+            index: WorkspaceIndex::new(),
         }
     }
 
@@ -221,6 +227,7 @@ impl Workspace {
             None => return,
         };
         self.file_tree = Self::scan_dir(&root);
+        self.index = WorkspaceIndex::build_index(&root);
     }
 
     fn scan_dir(dir: &Path) -> Vec<FileEntry> {

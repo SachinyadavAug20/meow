@@ -881,7 +881,9 @@ fn e2e_large_file_open_and_navigate() {
 
 /// Create a temp workspace with one open file and return (session, root_dir).
 fn workspace_with_file() -> (EditorSession, PathBuf) {
-    let root = std::env::temp_dir().join(format!("meow-e2e-rail-{}", std::process::id()));
+    static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!("meow-e2e-rail-file-{n}"));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();

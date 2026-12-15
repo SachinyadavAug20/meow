@@ -1,6 +1,7 @@
 use crate::view::EditorView;
 use gpui::Context;
 use meow_core::Mode;
+use meow_engine::explorer::FileExplorer;
 use meow_engine::grep::LiveGrep;
 use std::path::PathBuf;
 
@@ -39,6 +40,8 @@ impl EditorView {
         // the ShapedLineCache is invalidated automatically on the next render
         // because `sync` keys on `buffer_id`.
         self.session.workspace.scroll_top = 0;
+        // Always land in Normal mode focused on the editor after opening a file.
+        self.session.vim.mode = Mode::Normal;
         cx.notify();
     }
 
@@ -109,13 +112,25 @@ impl EditorView {
             .map(|g| g.query.clone())
             .unwrap_or_default();
         let root = self.session.workspace.root_dir.clone().unwrap_or_default();
+        // Use the workspace index's cached file list when ready so grep skips
+        // the redundant fs::read_dir directory walk and runs pure
+        // rayon::par_iter over indexed files.
+        let indexed_files = if self.session.workspace.index.is_ready() {
+            self.session.workspace.index.files()
+        } else {
+            Vec::new()
+        };
         cx.spawn(async move |this, cx| {
             let grep = cx
                 .background_executor()
                 .spawn(async move {
                     let mut grep = LiveGrep::new(&root);
                     grep.set_query(q);
-                    grep.search(); // blocking FS + CPU, off the UI thread
+                    if indexed_files.is_empty() {
+                        grep.search(); // blocking FS + CPU, off the UI thread
+                    } else {
+                        grep.search_files(indexed_files);
+                    }
                     grep
                 })
                 .await;
@@ -135,20 +150,30 @@ impl EditorView {
         // Keep the Home Screen visible when toggling from the Home Screen;
         // the main panel shows the home screen whenever active_buffer() is None.
         self.session.workspace.toggle_sidebar();
+        // Eagerly initialize the explorer when the sidebar is opened so clicks
+        // work immediately without needing `Ctrl+f`.
+        if self.session.workspace.sidebar_open
+            && self.session.explorer.is_none()
+            && let Some(root) = self.session.workspace.root_dir.as_deref()
+        {
+            self.session.explorer = Some(FileExplorer::new(root));
+        }
         cx.notify();
     }
 
     /// Select explorer item `idx` (clamped).
-    pub(crate) fn explorer_select(&mut self, idx: usize) {
+    pub(crate) fn explorer_select(&mut self, idx: usize, cx: &mut Context<Self>) {
         if let Some(e) = &mut self.session.explorer {
             e.selected = idx.min(e.items.len().saturating_sub(1));
+            cx.notify();
         }
     }
 
     /// Toggle the selected explorer directory.
-    pub(crate) fn explorer_toggle_dir(&mut self) {
+    pub(crate) fn explorer_toggle_dir(&mut self, cx: &mut Context<Self>) {
         if let Some(e) = &mut self.session.explorer {
             e.toggle_dir();
+            cx.notify();
         }
     }
 }

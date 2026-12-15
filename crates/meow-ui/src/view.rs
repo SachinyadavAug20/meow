@@ -1,50 +1,71 @@
-use crate::{canvas_cache::ShapedLineCache, theme::Theme};
+use crate::{canvas_cache::ShapedLineCache, syntax_cache::SyntaxCache, theme::Theme};
 use gpui::{App, Context, FocusHandle, Focusable};
 use meow_core::{Buffer, BufferId, Mode, Position, Selection};
 use meow_engine::{EditorSession, grep::LiveGrep, workspace::Workspace};
 
-/// Cache of syntax-highlighted lines for the active buffer.
+/// Cache of the search match count annotation `[current/total]`.
 ///
-/// Keyed by (buffer_id, revision) so unchanged lines are never re-tokenized
-/// during cursor moves, scrolling, or window repaints.
-pub(crate) struct SyntaxCache {
+/// Keyed by `(buffer_id, revision, pattern, cursor_line, cursor_col)` so
+/// rendering during an active search never re-scans the whole file unless one
+/// of those changes.
+pub(crate) struct SearchMatchCache {
     buffer_id: BufferId,
     revision: usize,
-    /// Per-line (text, spans) for every line in the buffer.
-    lines: Vec<(String, Vec<meow_core::HighlightSpan>)>,
+    pattern: String,
+    cursor_line: usize,
+    cursor_col: usize,
+    info: Option<String>,
 }
 
-impl SyntaxCache {
-    fn new() -> Self {
+impl SearchMatchCache {
+    pub(crate) fn new() -> Self {
         Self {
             buffer_id: BufferId(0),
             revision: 0,
-            lines: Vec::new(),
+            pattern: String::new(),
+            cursor_line: 0,
+            cursor_col: 0,
+            info: None,
         }
     }
 
-    /// Returns the cached highlighted lines, rebuilding if the buffer changed.
-    /// `line_texts` must contain the text of every line (index = line number).
-    pub(crate) fn get_or_rebuild(
+    /// Returns the cached annotation if the key matches, otherwise `None`.
+    pub(crate) fn get(
+        &self,
+        buffer_id: BufferId,
+        revision: usize,
+        pattern: &str,
+        cursor_line: usize,
+        cursor_col: usize,
+    ) -> Option<&str> {
+        if self.buffer_id == buffer_id
+            && self.revision == revision
+            && self.pattern == pattern
+            && self.cursor_line == cursor_line
+            && self.cursor_col == cursor_col
+        {
+            self.info.as_deref()
+        } else {
+            None
+        }
+    }
+
+    /// Store the computed annotation for the current key.
+    pub(crate) fn set(
         &mut self,
         buffer_id: BufferId,
         revision: usize,
-        language: meow_core::Language,
-        line_texts: &[String],
-        highlighter: &meow_engine::syntax::Highlighter,
-    ) -> &[(String, Vec<meow_core::HighlightSpan>)] {
-        if self.buffer_id != buffer_id || self.revision != revision {
-            self.buffer_id = buffer_id;
-            self.revision = revision;
-            self.lines = line_texts
-                .iter()
-                .map(|line_str| {
-                    let spans = highlighter.highlight_line(language, line_str);
-                    (line_str.clone(), spans)
-                })
-                .collect();
-        }
-        &self.lines
+        pattern: String,
+        cursor_line: usize,
+        cursor_col: usize,
+        info: Option<String>,
+    ) {
+        self.buffer_id = buffer_id;
+        self.revision = revision;
+        self.pattern = pattern;
+        self.cursor_line = cursor_line;
+        self.cursor_col = cursor_col;
+        self.info = info;
     }
 }
 
@@ -57,13 +78,19 @@ pub struct EditorView {
     pub(crate) cell_h: f32,
     pub(crate) screen_rows: usize,
     pub(crate) canvas_origin_x: f32,
-    /// Syntax highlight cache to avoid re-tokenizing unchanged lines.
+    /// Multi-buffer syntax highlight cache: only visible lines are tokenized,
+    /// and each buffer's cache persists across renders so tab switches are
+    /// zero full-file tokenization.
     pub(crate) syntax_cache: SyntaxCache,
     /// Shaped-line cache to avoid re-shaping unchanged visible lines.
     pub(crate) shaped_line_cache: ShapedLineCache,
     /// Last text written to the OS clipboard, used to avoid redundant writes
     /// and to detect when the external clipboard has newer content.
     pub(crate) last_clipboard_write: Option<String>,
+    /// Cache of the search match count annotation `[current/total]`, keyed by
+    /// (buffer_id, revision, pattern, cursor_line, cursor_col) so rendering
+    /// during an active search never re-scans the whole file needlessly.
+    pub(crate) search_match_cache: SearchMatchCache,
 }
 
 impl Focusable for EditorView {
@@ -88,6 +115,7 @@ impl EditorView {
             syntax_cache: SyntaxCache::new(),
             shaped_line_cache: ShapedLineCache::new(),
             last_clipboard_write: None,
+            search_match_cache: SearchMatchCache::new(),
         };
         // Deterministic visual-QA trigger: only active when MEOW_QA_ACTION is
         // set (zero overhead in normal usage). Lets the QA harness reach every

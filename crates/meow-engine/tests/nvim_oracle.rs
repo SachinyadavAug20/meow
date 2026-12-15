@@ -105,7 +105,10 @@ fn run_nvim(init_text: &str, keys: &str) -> Option<(Vec<String>, (usize, usize))
         if let Some(rest) = ln.strip_prefix("CURSOR ") {
             let parts: Vec<&str> = rest.split_whitespace().collect();
             if parts.len() == 2 {
-                cursor = (parts[0].parse().unwrap_or(0), parts[1].parse().unwrap_or(0));
+                // nvim reports a 1-based line; meow uses 0-based positions.
+                // Normalize so the oracle comparison is apples-to-apples.
+                let nvim_line = parts[0].parse::<usize>().unwrap_or(0);
+                cursor = (nvim_line.saturating_sub(1), parts[1].parse().unwrap_or(0));
             }
         }
     }

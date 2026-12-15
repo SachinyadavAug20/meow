@@ -53,15 +53,20 @@ impl LiveGrep {
 
     /// Run the search against the filesystem in parallel across all CPU cores.
     pub fn search(&mut self) {
+        let files = collect_candidate_files(&self.root_dir);
+        self.search_files(files);
+    }
+
+    /// Search a pre-collected file list (e.g. from `WorkspaceIndex`), skipping
+    /// the redundant `fs::read_dir` directory walk. Runs pure `rayon::par_iter`
+    /// over the indexed files.
+    pub fn search_files(&mut self, files: Vec<PathBuf>) {
         self.matches.clear();
         if self.query.is_empty() {
             return;
         }
         let case_sensitive = smart_case(&self.query);
         let query = self.query.clone();
-
-        // Collect candidate file paths first (skipping ignored dirs/binaries).
-        let files: Vec<PathBuf> = collect_candidate_files(&self.root_dir);
 
         // Scan each file in parallel across all CPU cores.
         let mut results: Vec<GrepMatch> = files

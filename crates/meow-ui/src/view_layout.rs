@@ -2,7 +2,7 @@ use gpui::{
     Background, Context, Div, InteractiveElement, MouseButton, ParentElement, ShapedLine, Styled,
     Window, div, px,
 };
-use meow_core::{Mode, Position};
+use meow_core::{Buffer, Mode, Position};
 use meow_engine::explorer::FileExplorer;
 use meow_engine::workspace::Workspace;
 use meow_engine::workspace_search::{find_from, smart_case};
@@ -26,7 +26,6 @@ pub fn rail_active(mode: &Mode) -> Option<activity_rail::RailDest> {
 pub fn explorer_panel(
     workspace: &Workspace,
     explorer: Option<&FileExplorer>,
-    mode: Mode,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Div {
@@ -41,9 +40,7 @@ pub fn explorer_panel(
         .flex()
         .flex_col()
         .min_h_0()
-        .child(sidebar::render_sidebar(
-            workspace, explorer, mode, theme, cx,
-        ))
+        .child(sidebar::render_sidebar(workspace, explorer, theme, cx))
 }
 
 /// Main workspace floating panel: tabs + breadcrumb + canvas + status bar.
@@ -70,6 +67,7 @@ pub fn main_panel(
     window: &mut Window,
 ) -> Div {
     div()
+        .flex()
         .flex_1()
         .flex_col()
         .min_w_0()
@@ -134,8 +132,12 @@ pub fn main_panel(
 
 /// Compute the search match count annotation `[current/total]` for the status
 /// bar. Returns `None` when there are no matches.
+///
+/// Scans the buffer line-by-line via `buf.line_str(i)` instead of cloning the
+/// whole file into a `Vec<String>`, so an active search never pays a
+/// full-file allocation on every render frame.
 pub fn search_match_info(
-    line_texts: &[String],
+    buf: &Buffer,
     line_count: usize,
     pattern: &str,
     cursor: Position,
@@ -149,9 +151,10 @@ pub fn search_match_info(
     let pat_len = pattern.chars().count();
     let mut total = 0usize;
     let mut current_idx = 0usize;
-    for (line, line_str) in line_texts.iter().enumerate().take(line_count) {
+    for line in 0..line_count {
+        let line_str = buf.line_str(line).unwrap_or_default();
         let mut start = 0;
-        while let Some(col) = find_from(line_str, pattern, start, case_sensitive) {
+        while let Some(col) = find_from(&line_str, pattern, start, case_sensitive) {
             total += 1;
             let end = col + pat_len;
             if current_idx == 0 && line == cursor.line && cursor.col >= col && cursor.col < end {
@@ -175,6 +178,7 @@ pub fn search_match_info(
 /// bottom so the 3-panel shell stays consistent whether or not a buffer is open.
 pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorView>) -> Div {
     div()
+        .flex()
         .flex_1()
         .flex_col()
         .min_w_0()

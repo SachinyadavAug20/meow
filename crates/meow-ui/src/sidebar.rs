@@ -3,11 +3,10 @@ use gpui::{
     StatefulInteractiveElement, Styled, div, px,
 };
 
-use crate::icons::file_icon;
+use crate::icons::{IconKind, file_icon, icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
-use meow_core::Mode;
 use meow_engine::explorer::{ExplorerItem, FileExplorer};
 use meow_engine::workspace::{FileEntry, Workspace};
 
@@ -65,12 +64,6 @@ fn row_base(
     theme: &Theme,
 ) -> Div {
     let is_dir = item.is_dir;
-    // Crisp chevron markers (universal, non-tofu glyphs).
-    let marker = if is_dir {
-        if item.expanded { "▾" } else { "▸" }
-    } else {
-        ""
-    };
     let color = if is_active {
         theme.row_active
     } else if is_dir {
@@ -104,16 +97,25 @@ fn row_base(
         );
     }
 
-    // Folder chevron or file SVG icon.
+    // Folder icon (open when expanded) + chevron, or file SVG icon.
     if is_dir {
-        el = el.child(marker).child(
-            div()
-                .font_weight(FontWeight::MEDIUM)
-                .child(item.name.clone()),
-        );
+        let folder_kind = if item.expanded {
+            IconKind::FolderOpen
+        } else {
+            IconKind::Folder
+        };
+        let marker = if item.expanded { "▾" } else { "▸" };
+        el = el
+            .child(icon(folder_kind, 15.0, theme.row_folder))
+            .child(marker)
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(item.name.clone()),
+            );
     } else {
         el = el
-            .child(file_icon(&item.path, 11.0))
+            .child(file_icon(&item.path, 15.0))
             .child(item.name.clone());
     }
 
@@ -128,18 +130,16 @@ fn row_base(
 /// Render the flattened explorer item list with indentation, expand/collapse
 /// markers, selection highlighting, and active-file bolding.
 ///
-/// `is_explorer` (derived from `mode`) gates folder toggling and row
-/// selection: outside `Mode::FileExplorer` the tree is read-only, though
-/// clicking a file still opens it.
+/// Every row is always clickable regardless of the current vim mode: clicking
+/// a folder selects + expands/collapses it immediately, and clicking a file
+/// opens it in the editor. `cx.notify()` is always invoked so the UI refreshes.
 pub fn render_explorer_items(
     items: &[ExplorerItem],
     selected: usize,
     active_path: Option<&std::path::Path>,
-    mode: Mode,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Vec<Stateful<Div>> {
-    let is_explorer = matches!(mode, Mode::FileExplorer);
     if items.is_empty() {
         return vec![
             div()
@@ -156,18 +156,16 @@ pub fn render_explorer_items(
         .iter()
         .enumerate()
         .map(|(i, item)| {
-            let is_sel = is_explorer && i == selected;
+            let is_sel = i == selected;
             let is_active = active_path.map(|p| item.path == p).unwrap_or(false);
             let mut el = row_base(item, is_sel, is_active, item.depth, theme).id(("tree-row", i));
             let path = item.path.clone();
             let is_dir = item.is_dir;
             el.interactivity()
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.explorer_select(i);
                     if is_dir {
-                        if is_explorer {
-                            this.explorer_toggle_dir();
-                        }
+                        this.explorer_select(i, cx);
+                        this.explorer_toggle_dir(cx);
                     } else {
                         this.open_file(path.clone(), cx);
                     }
@@ -185,7 +183,6 @@ pub fn render_explorer_items(
 pub fn render_sidebar(
     workspace: &Workspace,
     explorer: Option<&FileExplorer>,
-    mode: Mode,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Div {
@@ -216,7 +213,6 @@ pub fn render_sidebar(
                     &items,
                     selected,
                     active_path,
-                    mode,
                     theme,
                     cx,
                 )),

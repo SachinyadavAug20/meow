@@ -1,5 +1,6 @@
 use gpui::{
-    Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, Window, div, px,
+    Div, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
 use meow_engine::workspace::Workspace;
 
@@ -30,14 +31,20 @@ pub fn render_home_screen(
     workspace: &Workspace,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
-) -> Div {
+) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
         .items_center()
-        .size_full()
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_editor)))
+        .flex_1()
+        .min_h_0()
+        .w_full()
+        .id("home-scroll")
+        .overflow_y_scroll()
+        .px(px(24.0))
         .py(px(20.0))
+        .gap(px(16.0))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_editor)))
         .child(
             // Emblem tile: 64×64 dark rounded square with the cat logo.
             div()
@@ -54,7 +61,6 @@ pub fn render_home_screen(
         )
         .child(
             div()
-                .mt(px(16.0))
                 .text_size(px(22.0))
                 .text_color(gpui::rgb(0xc0caf5))
                 .font_weight(FontWeight::SEMIBOLD)
@@ -62,14 +68,12 @@ pub fn render_home_screen(
         )
         .child(
             div()
-                .mt(px(6.0))
                 .text_size(px(12.0))
                 .text_color(gpui::rgb(0x565f89))
                 .child("Native Rust + GPUI  •  9 lives, 0 Electron."),
         )
         .child(
             div()
-                .mt(px(32.0))
                 .flex()
                 .flex_col()
                 .items_center()
@@ -78,9 +82,8 @@ pub fn render_home_screen(
         )
         .child(
             div()
-                .mt(px(32.0))
+                .w_full()
                 .max_w(px(520.0))
-                .w(px(520.0))
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
@@ -94,8 +97,6 @@ pub fn render_home_screen(
         )
         .child(
             div()
-                .mt(px(32.0))
-                .mb(px(40.0))
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(0x565f89))
                 .child("q to quit  •  <Space>ff files  •  <Space>fg grep  •  Ctrl+f tree"),

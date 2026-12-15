@@ -58,7 +58,7 @@ pub fn render_grep(
                 .bg(Background::from(gpui::rgb(theme.sidebar_bg)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border))
-                .rounded(gpui::px(6.0))
+                .rounded(gpui::px(12.0))
                 .flex()
                 .flex_col()
                 .child(

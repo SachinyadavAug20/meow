@@ -44,6 +44,8 @@ pub mod sidebar;
 #[cfg(feature = "gpui")]
 pub mod status_bar;
 #[cfg(feature = "gpui")]
+pub mod syntax_cache;
+#[cfg(feature = "gpui")]
 pub mod tab_bar;
 #[cfg(feature = "gpui")]
 pub mod theme;
