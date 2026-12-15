@@ -43,6 +43,7 @@ pub fn find_from(
     }
 }
 
+#[allow(dead_code)]
 /// Find the last occurrence of `pattern` ending at or before `from_col`.
 fn find_before(
     line_str: &str,
@@ -73,12 +74,14 @@ fn find_before(
     last
 }
 
+#[allow(dead_code)]
 /// Find the next/previous match of `pattern` starting from `start`.
 pub(crate) fn find_next_match(
     buf: &Buffer,
     pattern: &str,
     mut start: Position,
     forward: bool,
+    case_override: Option<bool>,
 ) -> Option<Position> {
     if pattern.is_empty() {
         return None;
@@ -87,7 +90,7 @@ pub(crate) fn find_next_match(
     if line_count == 0 {
         return None;
     }
-    let case_sensitive = smart_case(pattern);
+    let case_sensitive = case_override.unwrap_or_else(|| smart_case(pattern));
     loop {
         let line_str = buf.line_str(start.line).unwrap_or_default();
         let found = if forward {
@@ -118,6 +121,7 @@ pub(crate) fn find_next_match(
     }
 }
 
+#[allow(dead_code)]
 /// The word under the cursor (alphanumeric + underscore), or `None`.
 pub(crate) fn word_under_cursor(buf: &Buffer, pos: Position) -> Option<String> {
     let line_str = buf.line_str(pos.line).unwrap_or_default();

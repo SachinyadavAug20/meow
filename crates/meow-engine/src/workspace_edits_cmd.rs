@@ -208,12 +208,16 @@ pub(crate) fn apply_toggle_comment(workspace: &mut Workspace) -> Option<Position
     Some(Position { line, col: pos.col })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_substitute(
     workspace: &mut Workspace,
     pattern: String,
     replacement: String,
     global: bool,
     whole_buffer: bool,
+    range_start: usize,
+    range_end: usize,
+    _confirm: bool,
 ) -> Option<Position> {
     let buf = workspace.active_buffer_mut()?;
     if whole_buffer {
@@ -226,6 +230,25 @@ pub(crate) fn apply_substitute(
         }
         if changed {
             buf.set_cursor_position(Position::origin());
+        }
+        Some(buf.cursor_position())
+    } else if range_start > 0 || range_end > 0 {
+        // Ranged substitute :'<,'>s/old/new/g — operate on [range_start, range_end].
+        let end = range_end.min(buf.line_count().saturating_sub(1));
+        if range_start > end {
+            return Some(buf.cursor_position());
+        }
+        let mut changed = false;
+        for line in range_start..=end {
+            if substitute_line(buf, line, &pattern, &replacement, global) {
+                changed = true;
+            }
+        }
+        if changed {
+            buf.set_cursor_position(Position {
+                line: range_start,
+                col: 0,
+            });
         }
         Some(buf.cursor_position())
     } else {

@@ -1,5 +1,7 @@
 use crate::vim::{Operator, VimEngine};
 use crate::workspace::Workspace;
+use crate::workspace_commands_cmd::apply_cmd_ext;
+use crate::workspace_commands_cmd2::apply_cmd_ext2;
 use crate::workspace_edits_cmd::{
     apply_motion_cmd, apply_substitute, apply_text_object, apply_toggle_comment,
 };
@@ -129,7 +131,19 @@ pub(crate) fn apply_edit(
             replacement,
             global,
             whole_buffer,
-        } => apply_substitute(workspace, pattern, replacement, global, whole_buffer),
+            range_start,
+            range_end,
+            confirm,
+        } => apply_substitute(
+            workspace,
+            pattern,
+            replacement,
+            global,
+            whole_buffer,
+            range_start,
+            range_end,
+            confirm,
+        ),
         EditorCommand::OpenLineBelow => apply_open_line_below(workspace),
         EditorCommand::OpenLineAbove => apply_open_line_above(workspace),
         EditorCommand::JoinLines { add_space } => apply_join_lines(workspace, add_space),
@@ -139,7 +153,8 @@ pub(crate) fn apply_edit(
         EditorCommand::DeleteChar { after } => apply_delete_char(workspace, vim, after),
         EditorCommand::ToggleCase => apply_toggle_case(workspace),
         EditorCommand::MatchBracket => apply_match_bracket(workspace),
-        _ => None,
+        _ => apply_cmd_ext(workspace, vim, selection, cmd.clone())
+            .or_else(|| apply_cmd_ext2(workspace, vim, selection, cmd)),
     }
 }
 

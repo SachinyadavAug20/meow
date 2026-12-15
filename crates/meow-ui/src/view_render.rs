@@ -1,22 +1,19 @@
+use crate::{
+    activity_rail, canvas_painting, canvas_row, canvas_text, minimap, overlays, overlays_grep,
+    tab_bar, view::EditorView, view_layout,
+};
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
     ShapedLine, Styled, Window, div, px,
 };
 use meow_core::{Mode, TokenKind, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
-
-use crate::{
-    activity_rail, canvas_painting, canvas_row, canvas_text, minimap, overlays, overlays_grep,
-    tab_bar, view::EditorView, view_layout,
-};
-
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.focused {
             window.focus(&self.focus_handle);
             self.focused = true;
         }
-
         let mode_label = self.session.vim.mode_label().to_string();
         let mode_color = self.theme.mode_color(self.session.vim.mode);
         let theme = self.theme.clone();
@@ -30,7 +27,6 @@ impl Render for EditorView {
             .status_message
             .as_deref()
             .unwrap_or("");
-
         let Some(s) = self.snapshot(window) else {
             return view_layout::home_panel(&self.session.workspace, &theme, cx);
         };
@@ -44,16 +40,17 @@ impl Render for EditorView {
         let (cell_w_measured, _cell_h) =
             canvas_painting::measure_cell_metrics(window, win_w, win_h);
         let gutter_w = canvas_painting::LINE_NUMBER_WIDTH;
-        let left_pad = canvas_painting::LEFT_PAD;
-        let rail_w = 44.0 + 6.0; // activity rail + gap
         let sidebar_w = if self.session.workspace.sidebar_open {
             crate::sidebar::SIDEBAR_WIDTH + 6.0
         } else {
             0.0
         };
-        let text_width = (win_w - rail_w - sidebar_w - gutter_w - left_pad - 12.0).max(40.0);
+        let show_minimap = win_w > 960.0 && self.session.workspace.minimap;
+        let minimap_w = if show_minimap { 56.0 } else { 0.0 };
+        let avail_w =
+            (win_w - 12.0 - 44.0 - 6.0 - sidebar_w - minimap_w - gutter_w - 24.0).max(40.0);
         let max_cols = if wrap {
-            ((text_width / cell_w_measured).floor() as usize).max(20)
+            ((avail_w / cell_w_measured).floor() as usize).max(20)
         } else {
             0
         };
@@ -74,11 +71,10 @@ impl Render for EditorView {
             .collect();
         let visual_rows =
             canvas_row::build_visual_rows(&highlighted, wrap, max_cols, effective_scroll_left);
-
         let font = gpui::font(theme.code_font.clone());
         let font_size = gpui::px(canvas_painting::FONT_SIZE);
         let mut shaped_lines: Vec<ShapedLine> = Vec::with_capacity(visual_rows.len());
-        for (i, row) in visual_rows.iter().enumerate() {
+        for row in visual_rows.iter() {
             let mut runs: Vec<gpui::TextRun> = Vec::new();
             let mut last_end = 0;
             for span in &row.spans {
@@ -117,8 +113,9 @@ impl Render for EditorView {
                 window,
                 s.buffer_id,
                 s.revision,
-                effective_scroll_left,
-                i,
+                row.logical_line,
+                row.start_char,
+                row.end_char,
                 &row.text,
                 &runs,
                 font_size,
@@ -166,7 +163,6 @@ impl Render for EditorView {
                 )
             })
             .unwrap_or_default();
-
         let search_info = match search_pattern {
             Some(pattern) if !pattern.is_empty() => {
                 let cached = self
@@ -232,7 +228,6 @@ impl Render for EditorView {
             window,
             &line_sigs,
         );
-
         div()
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::handle_key_down))
@@ -240,6 +235,7 @@ impl Render for EditorView {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::handle_mouse_down))
             .on_mouse_move(cx.listener(Self::handle_mouse_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::handle_mouse_up))
+            .relative()
             .size_full()
             .bg(Background::from(gpui::rgb(theme.bg_canvas_frame)))
             .p(px(6.0))

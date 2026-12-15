@@ -1,8 +1,7 @@
-use crate::explorer::ExplorerItem;
 use crate::vim::VimEngine;
-use crate::workspace::{FileEntry, Workspace};
+use crate::workspace::Workspace;
 use crate::workspace_edits::apply_edit;
-use crate::workspace_search::{find_next_match, word_under_cursor};
+use crate::workspace_search::find_next_match;
 use meow_core::{Buffer, EditorCommand, Mode, Position, Selection};
 use std::path::Path;
 
@@ -96,66 +95,32 @@ impl Workspace {
                 self.toggle_sidebar();
                 None
             }
-            EditorCommand::Undo => {
-                let buf = self.active_buffer_mut()?;
-                buf.undo()
-            }
-            EditorCommand::Redo => {
-                let buf = self.active_buffer_mut()?;
-                buf.redo()
-            }
-            EditorCommand::LineUndo => {
-                let buf = self.active_buffer_mut()?;
-                buf.line_undo()
-            }
-            EditorCommand::StatusMessage(msg) => {
-                self.set_status(msg);
-                None
-            }
-            EditorCommand::FileInfo => {
-                let buf = self.active_buffer()?;
-                let line_count = buf.line_count();
-                let title = buf.title();
-                let modified = if buf.dirty { " [Modified]" } else { "" };
-                self.set_status(format!(
-                    "\"{}\" {} lines{}{}/{}",
-                    title, line_count, modified, line_count, line_count
-                ));
-                None
-            }
             EditorCommand::SetRelativeNumbers(enabled) => {
                 self.set_relative_numbers(enabled);
                 None
             }
-            EditorCommand::FindNext { forward } => {
-                let buf = self.active_buffer_mut()?;
-                let pattern = if matches!(vim.mode, Mode::Search { .. }) {
-                    vim.search_buf.as_str()
-                } else {
-                    vim.last_search
-                        .as_ref()
-                        .map(|(p, _)| p.as_str())
-                        .unwrap_or("")
-                };
-                if pattern.is_empty() {
-                    return None;
+            EditorCommand::SetWrap(enabled) => {
+                self.wrap = enabled;
+                None
+            }
+            EditorCommand::ToggleWrap => {
+                self.wrap = !self.wrap;
+                None
+            }
+            EditorCommand::SetMinimap(enabled) => {
+                self.minimap = enabled;
+                None
+            }
+            EditorCommand::Undo => {
+                if let Some(b) = self.active_buffer_mut() {
+                    b.undo();
                 }
-                let pos = buf.cursor_position();
-                let new_pos = find_next_match(buf, pattern, pos, forward)?;
-                buf.set_cursor_position(new_pos);
-                Some(new_pos)
+                None
             }
-            EditorCommand::SearchWord { forward } => {
-                let buf = self.active_buffer_mut()?;
-                let pos = buf.cursor_position();
-                let word = word_under_cursor(buf, pos)?;
-                vim.last_search = Some((word.clone(), forward));
-                let new_pos = find_next_match(buf, &word, pos, forward)?;
-                buf.set_cursor_position(new_pos);
-                Some(new_pos)
-            }
-            EditorCommand::ClearSearch => {
-                vim.last_search = None;
+            EditorCommand::Redo => {
+                if let Some(b) = self.active_buffer_mut() {
+                    b.redo();
+                }
                 None
             }
             EditorCommand::SetMode(mode) => {
@@ -175,10 +140,24 @@ impl Workspace {
                 }
                 None
             }
-            EditorCommand::SetSelection(_)
-            | EditorCommand::SwapSelection
-            | EditorCommand::OpenFilePicker
-            | EditorCommand::Quit { .. } => None,
+            EditorCommand::LineUndo => {
+                if let Some(b) = self.active_buffer_mut() {
+                    b.line_undo();
+                }
+                None
+            }
+            EditorCommand::FileInfo => {
+                if let Some(buf) = self.active_buffer() {
+                    let line_count = buf.line_count();
+                    let title = buf.title();
+                    let modified = if buf.dirty { " [Modified]" } else { "" };
+                    self.set_status(format!(
+                        "\"{}\" {} lines{}{}/{}",
+                        title, line_count, modified, line_count, line_count
+                    ));
+                }
+                None
+            }
             EditorCommand::MoveCursor(dir, count) => {
                 let buf = self.active_buffer_mut()?;
                 let mut pos = buf.cursor_position();
@@ -187,6 +166,9 @@ impl Workspace {
                 }
                 buf.set_cursor_position(pos);
                 let sel = if matches!(vim.mode, Mode::Visual | Mode::VisualLine) {
+                    let start = selection.anchor.line.min(pos.line);
+                    let end = selection.anchor.line.max(pos.line);
+                    vim.visual_range = Some((start, end));
                     Selection::new(selection.anchor, pos)
                 } else {
                     Selection::caret(pos)
@@ -204,6 +186,35 @@ impl Workspace {
                 };
                 *selection = sel;
                 Some(pos)
+            }
+            EditorCommand::FindNext { forward } => {
+                let buf = self.active_buffer_mut()?;
+                let pattern = if matches!(vim.mode, Mode::Search { .. }) {
+                    vim.search_buf.as_str()
+                } else {
+                    vim.last_search
+                        .as_ref()
+                        .map(|(p, _)| p.as_str())
+                        .unwrap_or("")
+                };
+                if pattern.is_empty() {
+                    return None;
+                }
+                let pos = buf.cursor_position();
+                let case_override = if matches!(vim.mode, Mode::Search { .. }) {
+                    vim.search_force_ic
+                } else {
+                    None
+                };
+                let new_pos = find_next_match(buf, pattern, pos, forward, case_override)?;
+                buf.set_cursor_position(new_pos);
+                let sel = if matches!(vim.mode, Mode::Visual | Mode::VisualLine) {
+                    Selection::new(selection.anchor, new_pos)
+                } else {
+                    Selection::caret(new_pos)
+                };
+                *selection = sel;
+                Some(new_pos)
             }
             _ => apply_edit(self, vim, selection, cmd),
         }
@@ -272,28 +283,6 @@ impl Workspace {
                 self.active_buffer
             }
             Err(_) => self.active_buffer,
-        }
-    }
-}
-
-/// Flatten a recursive `FileEntry` tree into depth-first `ExplorerItem`s.
-pub fn flatten_file_tree(entries: &[FileEntry]) -> Vec<ExplorerItem> {
-    let mut items = Vec::new();
-    flatten_entry(entries, 0, &mut items);
-    items
-}
-
-fn flatten_entry(entries: &[FileEntry], depth: usize, out: &mut Vec<ExplorerItem>) {
-    for entry in entries {
-        out.push(ExplorerItem {
-            path: entry.path.clone(),
-            name: entry.name.clone(),
-            is_dir: entry.is_dir,
-            depth,
-            expanded: false,
-        });
-        if entry.is_dir {
-            flatten_entry(&entry.children, depth + 1, out);
         }
     }
 }

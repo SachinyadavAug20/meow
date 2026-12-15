@@ -242,7 +242,7 @@ pub fn render_sidebar(
     let items: Vec<ExplorerItem> = if let Some(explorer) = explorer {
         explorer.items.clone()
     } else {
-        meow_engine::workspace_commands::flatten_file_tree(&workspace.file_tree)
+        meow_engine::workspace_tree::flatten_file_tree(&workspace.file_tree)
     };
     let selected = explorer.map(|e| e.selected).unwrap_or(0);
 

@@ -37,6 +37,16 @@ impl VimEngine {
             }
             KeyInput::Char(c) => {
                 self.search_buf.push(*c);
+                // Handle \c / \C case override at the end of the search buffer.
+                if self.search_buf.ends_with("\\c") {
+                    self.search_force_ic = Some(true);
+                    self.search_buf.truncate(self.search_buf.len() - 2);
+                } else if self.search_buf.ends_with("\\C") {
+                    self.search_force_ic = Some(false);
+                    self.search_buf.truncate(self.search_buf.len() - 2);
+                } else {
+                    self.search_force_ic = None;
+                }
                 // Preview the nearest match live as the user types.
                 if !self.search_buf.is_empty() {
                     cmds.push(EditorCommand::FindNext { forward });

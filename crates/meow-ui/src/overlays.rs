@@ -1,5 +1,6 @@
 use gpui::{
-    Background, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled, div, px,
+    Background, Div, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement,
+    Styled, div, px,
 };
 use meow_core::Mode;
 use meow_engine::{
@@ -12,8 +13,9 @@ use crate::theme::Theme;
 use crate::view::EditorView;
 
 /// A full-window dimmed backdrop that wraps centered overlay cards
-/// (fuzzy finder, live grep).
-pub fn modal_backdrop(_cx: &mut gpui::Context<EditorView>, card: Div) -> impl IntoElement {
+/// (fuzzy finder, live grep). Clicking the backdrop (not the card) closes
+/// the overlay by returning to Normal mode.
+pub fn modal_backdrop(cx: &mut gpui::Context<EditorView>, card: Div) -> impl IntoElement {
     div()
         .id("modal-backdrop")
         .absolute()
@@ -27,7 +29,16 @@ pub fn modal_backdrop(_cx: &mut gpui::Context<EditorView>, card: Div) -> impl In
         .flex()
         .items_center()
         .justify_center()
-        .child(card)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                this.session.vim.mode = Mode::Normal;
+                cx.notify();
+            }),
+        )
+        .child(card.on_mouse_down(MouseButton::Left, |_, _, cx| {
+            cx.stop_propagation();
+        }))
 }
 
 /// Render the command input bar (`:`). A flow element meant to be placed just
@@ -118,8 +129,14 @@ pub fn render_file_picker(
     let matches = fuzzy_match(&vim.command_buf, &workspace.file_tree);
     let match_count = matches.len();
 
+    let root_dir = workspace
+        .root_dir
+        .as_deref()
+        .unwrap_or(std::path::Path::new(""));
+
     let card = div()
         .w(px(580.0))
+        .max_w(gpui::relative(0.85))
         .h(px(340.0))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
@@ -165,6 +182,12 @@ pub fn render_file_picker(
                 .children(matches.into_iter().enumerate().take(14).map(|(i, entry)| {
                     let path = entry.path.clone();
                     let is_dir = entry.is_dir;
+                    let is_sel = i == vim.file_picker_selected;
+                    let rel = path
+                        .strip_prefix(root_dir)
+                        .ok()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .unwrap_or_else(|| path.to_string_lossy().to_string());
                     let mut row = div()
                         .id(("file-picker-row", i))
                         .px(px(12.0))
@@ -175,13 +198,26 @@ pub fn render_file_picker(
                         .cursor_pointer()
                         .rounded(gpui::px(6.0))
                         .text_size(px(13.0))
-                        .text_color(gpui::rgb(if is_dir {
+                        .bg(if is_sel {
+                            Background::from(gpui::rgb(0x262c47))
+                        } else {
+                            Background::from(gpui::rgb(0x00000000))
+                        })
+                        .border_l(if is_sel { px(2.0) } else { px(0.0) })
+                        .border_color(if is_sel {
+                            gpui::rgb(0x7aa2f7)
+                        } else {
+                            gpui::rgb(0x00000000)
+                        })
+                        .text_color(gpui::rgb(if is_sel {
+                            theme.foreground
+                        } else if is_dir {
                             theme.row_folder
                         } else {
                             theme.row_file
                         }))
                         .child(file_icon(&entry.path, 14.0))
-                        .child(div().flex_1().child(entry.name.clone()))
+                        .child(div().flex_1().child(rel.clone()))
                         .child(
                             div()
                                 .text_size(px(11.0))

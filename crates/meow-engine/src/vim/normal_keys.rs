@@ -168,6 +168,12 @@ pub(crate) fn normal_misc_keys(
                 });
             }
         }
+        KeyInput::Char('R') => {
+            engine.operator = None;
+            engine.count = None;
+            engine.mode = Mode::Replace;
+            cmds.push(EditorCommand::SetMode(Mode::Replace));
+        }
         KeyInput::Char('q') => {
             engine.operator = None;
             engine.count = None;
@@ -189,6 +195,11 @@ pub(crate) fn normal_misc_keys(
             engine.count = None;
             engine.pending = PendingKey::MacroPlay;
             return Some(Vec::new());
+        }
+        KeyInput::F(1) => {
+            engine.operator = None;
+            engine.count = None;
+            cmds.push(EditorCommand::Help);
         }
         KeyInput::Char('m') => {
             engine.operator = None;

@@ -122,6 +122,21 @@ pub struct VimEngine {
     pub jumplist: JumpList,
     pub command_buf: String,
     pub search_buf: String,
+    pub file_picker_selected: usize,
+    /// Visual line range `(start, end)` remembered when `:` is pressed in
+    /// Visual/VisualLine mode, used for `:'<,'>` ex-commands.
+    pub visual_range: Option<(usize, usize)>,
+    /// Replace-mode state: original text from cursor at session start.
+    pub replace_original: String,
+    /// Replace-mode cursor offset within `replace_original`.
+    pub replace_pos: usize,
+    /// Command-line completion matches (ex-commands and file paths).
+    pub completion_matches: Vec<String>,
+    /// Index into `completion_matches` for Tab cycling.
+    pub completion_idx: usize,
+    /// Search case override from `\c` (force insensitive) / `\C` (force
+    /// sensitive) in the search buffer. `None` = use smart_case.
+    pub search_force_ic: Option<bool>,
     pub last_search: Option<(String, bool)>, // (pattern, forward)
     /// Cursor position when search mode was entered, for `<Esc>` restore.
     pub search_origin: Position,
@@ -164,6 +179,13 @@ impl VimEngine {
             jumplist: JumpList::default(),
             command_buf: String::new(),
             search_buf: String::new(),
+            file_picker_selected: 0,
+            visual_range: None,
+            replace_original: String::new(),
+            replace_pos: 0,
+            completion_matches: Vec::new(),
+            completion_idx: 0,
+            search_force_ic: None,
             last_search: None,
             search_origin: Position::origin(),
             last_find: None,

@@ -43,7 +43,9 @@ pub fn render_grep(
 
     let card = div()
         .w(px(860.0))
-        .h(px(520.0))
+        .max_w(gpui::relative(0.90))
+        .h(px(500.0))
+        .max_h(gpui::relative(0.82))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_focus))

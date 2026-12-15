@@ -101,6 +101,9 @@ impl EditorView {
         let mut buf = meow_core::Buffer::empty();
         buf.display_title = Some("Tutor".to_string());
         buf.insert_str(meow_core::Position::origin(), NVIM_TUTOR_TEXT);
+        // insert_str leaves the cursor at end of text; reset to line 1, col 1
+        // so the tutor opens at the very top instead of the last line.
+        buf.set_cursor_position(meow_core::Position { line: 0, col: 0 });
         buf.dirty = false;
         self.session.workspace.buffers.push(buf);
         self.session.workspace.active_buffer = self.session.workspace.buffers.len() - 1;

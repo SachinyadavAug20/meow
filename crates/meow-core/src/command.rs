@@ -61,14 +61,29 @@ pub enum EditorCommand {
     SetMark(char),
     /// Jump to a mark (`` `<a-z> ``).
     JumpToMark(char),
-    /// Substitute `:s/old/new/` / `:%s/old/new/g`. `whole_buffer` = `%` range,
-    /// `global` = replace all occurrences on the line(s).
+    /// Substitute `:s/old/new/` / `:%s/old/new/g` / `:'<,'>s/old/new/g`.
+    /// `whole_buffer` = `%` range, `global` = replace all occurrences on the line(s).
+    /// `range_start`/`range_end` = visual line range (inclusive) for `:'<,'>`.
+    /// `confirm` = prompt `(y/n/a/q)` for each match (`c` flag).
     Substitute {
         pattern: String,
         replacement: String,
         global: bool,
         whole_buffer: bool,
+        range_start: usize,
+        range_end: usize,
+        confirm: bool,
     },
+    /// Read a file and insert its lines below the cursor (`:r <file>`).
+    ReadFile(PathBuf),
+    /// Read shell command output and insert lines below the cursor (`:r !<cmd>`).
+    ReadShell(String),
+    /// Execute a shell command and display output (`:!<cmd>`).
+    Shell(String),
+    /// Set/unset a boolean editor option (`:set ic`, `:set noic`, `:set invwrap`).
+    SetOption(String, bool),
+    /// Open the help buffer (`:help` / `<F1>`).
+    Help,
     /// Set the selection directly.
     SetSelection(crate::Selection),
     /// Swap the selection anchor and head (visual-mode `o`).
@@ -156,6 +171,16 @@ pub enum EditorCommand {
     /// Jump to the matching bracket (`%`). Scans forward on the current line
     /// for the first bracket when the cursor is not on one.
     MatchBracket,
+    /// Write selected lines to a file (`:'<,'>w <file>`).
+    WriteRange {
+        start_line: usize,
+        end_line: usize,
+        path: PathBuf,
+    },
+    /// Delete selected lines (`:'<,'>d`).
+    DeleteRange { start_line: usize, end_line: usize },
+    /// Yank selected lines (`:'<,'>y`).
+    YankRange { start_line: usize, end_line: usize },
 }
 
 /// Direction for cursor movement.

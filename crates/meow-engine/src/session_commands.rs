@@ -103,6 +103,11 @@ impl EditorSession {
                     let was_explorer = self.vim.mode == Mode::FileExplorer;
                     let was_visual = matches!(self.vim.mode, Mode::Visual | Mode::VisualLine);
                     self.vim.mode = mode;
+                    if matches!(mode, Mode::Search { .. })
+                        && let Some(buf) = self.workspace.active_buffer()
+                    {
+                        self.vim.search_origin = buf.cursor_position();
+                    }
                     // Group an entire insert-mode session into a single undo step.
                     if !was_input
                         && matches!(mode, Mode::Insert)
@@ -146,6 +151,18 @@ impl EditorSession {
                         Mode::Normal if self.grep.is_some() => {
                             self.grep = None;
                         }
+                        Mode::Replace => {
+                            // Begin a Replace session: save the original text from
+                            // the cursor to end of line so <BS> can restore it.
+                            if let Some(buf) = self.workspace.active_buffer_mut() {
+                                let pos = buf.cursor_position();
+                                let line_str = buf.line_str(pos.line).unwrap_or_default();
+                                let rest = line_str.get(pos.col..).unwrap_or("");
+                                self.vim.replace_original = rest.to_string();
+                                self.vim.replace_pos = 0;
+                                buf.begin_insert_session();
+                            }
+                        }
                         _ => {}
                     }
                     if matches!(mode, Mode::Search { .. }) {
@@ -159,6 +176,7 @@ impl EditorSession {
                         if let Some(buf) = self.workspace.active_buffer() {
                             let pos = buf.cursor_position();
                             self.selection = Selection::caret(pos);
+                            self.vim.visual_range = Some((pos.line, pos.line));
                         }
                     } else if mode == Mode::VisualLine {
                         // Select the whole current line (linewise).
@@ -181,6 +199,7 @@ impl EditorSession {
                                     col: end_col,
                                 },
                             );
+                            self.vim.visual_range = Some((pos.line, end_line));
                         }
                     } else if mode == Mode::Normal {
                         // Clear the visual selection when leaving Visual/VisualLine.
@@ -196,6 +215,9 @@ impl EditorSession {
                             self.workspace.clamp_cursor_to_normal();
                         }
                     }
+                }
+                EditorCommand::ClearSearch => {
+                    self.vim.last_search = None;
                 }
                 EditorCommand::StatusMessage(msg) => {
                     self.workspace.set_status(msg);

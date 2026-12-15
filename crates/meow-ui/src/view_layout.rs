@@ -196,8 +196,8 @@ pub fn search_match_info(
 /// bottom so the 3-panel shell stays consistent whether or not a buffer is open.
 pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorView>) -> Div {
     div()
+        .size_full()
         .flex()
-        .flex_1()
         .flex_col()
         .min_w_0()
         .min_h_0()
@@ -206,7 +206,12 @@ pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorV
         .border_color(gpui::rgb(theme.border_subtle))
         .rounded(gpui::px(10.0))
         .overflow_hidden()
-        .child(home_screen::render_home_screen(workspace, theme, cx))
+        .child({
+            let home = home_screen::render_home_screen(workspace, theme, cx);
+            // Ensure the home screen content stretches to fill the full width
+            // next to the rail, eliminating any black void on the right.
+            div().size_full().flex_1().flex_col().min_w_0().child(home)
+        })
         .child(status_bar::render_status_bar(
             "NORMAL",
             theme.mode_normal,

@@ -34,6 +34,16 @@ impl VimEngine {
                 cmds.push(EditorCommand::SetMode(Mode::VisualLine));
                 self.mode = Mode::VisualLine;
             }
+            KeyInput::Char(':') => {
+                // Enter command mode with the visual range pre-populated.
+                // `visual_range` is tracked on `VimEngine` and updated on every
+                // visual movement (see `workspace_commands.rs`).
+                if let Some((_start, _end)) = self.visual_range {
+                    self.command_buf = "'<,'>".to_string();
+                }
+                cmds.push(EditorCommand::SetMode(Mode::Command));
+                self.mode = Mode::Command;
+            }
             KeyInput::Char('d') | KeyInput::Char('x') => {
                 // Remember whether we were in Visual-line mode so `DeleteSelection`
                 // can delete whole lines linewise after `self.mode` is reset.

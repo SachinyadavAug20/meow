@@ -7,6 +7,8 @@ pub mod syntax;
 pub mod vim;
 pub mod workspace;
 pub mod workspace_commands;
+pub mod workspace_commands_cmd;
+pub mod workspace_commands_cmd2;
 pub mod workspace_edits;
 pub mod workspace_edits_cmd;
 pub mod workspace_find_cmd;
@@ -16,6 +18,7 @@ pub mod workspace_line_ops;
 pub mod workspace_line_put;
 pub mod workspace_number;
 pub mod workspace_search;
+pub mod workspace_tree;
 
 pub use session::{EditorSession, SessionOutcome};
 pub use vim::VimEngine;

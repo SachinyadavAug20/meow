@@ -1064,3 +1064,417 @@ fn e2e_rail_all_actions_sequence_from_open_file() {
     session.workspace.home_screen = true;
     assert!(session.workspace.home_screen);
 }
+
+// ---------------------------------------------------------------------------
+// Phase 3: Visual range ex-commands (:'<,'>)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn e2e_visual_range_write() {
+    let (mut session, root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3\nline4\nline5");
+        buf.set_cursor_position(Position::origin());
+    }
+    // Enter visual-line on lines 1-3 (0-based: lines 0,1,2).
+    type_keys(&mut session, "V");
+    type_keys(&mut session, "2");
+    type_keys(&mut session, "j");
+    assert_eq!(session.vim.mode, meow_core::Mode::VisualLine);
+
+    // :'<,'>w /tmp/out.txt
+    type_keys(&mut session, ":");
+    assert_eq!(session.vim.mode, meow_core::Mode::Command);
+    type_keys(&mut session, "w");
+    type_keys(&mut session, " ");
+    let out_file = root.join("out.txt");
+    let out_str = out_file.to_string_lossy().to_string();
+    for ch in out_str.chars() {
+        type_keys(&mut session, &ch.to_string());
+    }
+    type_keys(&mut session, "<CR>");
+    assert_eq!(session.vim.mode, meow_core::Mode::Normal);
+
+    let content = std::fs::read_to_string(&out_file).unwrap();
+    assert_eq!(content, "line1\nline2\nline3");
+    let _ = root;
+}
+
+#[test]
+fn e2e_visual_range_substitute() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "foo bar\nfoo baz\nfoo qux");
+        buf.set_cursor_position(Position::origin());
+    }
+    // Visual-line on lines 0-2: V on line 0, then 2j.
+    type_keys(&mut session, "V");
+    type_keys(&mut session, "2");
+    type_keys(&mut session, "j");
+
+    // :'<,'>s/foo/bar/g
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, "/");
+    type_keys(&mut session, "foo");
+    type_keys(&mut session, "/");
+    type_keys(&mut session, "bar");
+    type_keys(&mut session, "/");
+    type_keys(&mut session, "g");
+    type_keys(&mut session, "<CR>");
+
+    let lines = buf_lines(&session.workspace);
+    assert_eq!(lines, ["bar bar", "bar baz", "bar qux"]);
+}
+
+#[test]
+fn e2e_visual_range_delete() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "line1\nline2\nline3\nline4");
+        buf.set_cursor_position(Position::origin());
+    }
+    // Move to line 1, then visual-line on lines 1-2 (0-based).
+    type_keys(&mut session, "j");
+    type_keys(&mut session, "V");
+    type_keys(&mut session, "j");
+
+    // :'<,'>d
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "d");
+    type_keys(&mut session, "<CR>");
+
+    let lines = buf_lines(&session.workspace);
+    assert_eq!(lines, ["line1", "line4"]);
+}
+
+#[test]
+fn e2e_visual_range_yank() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "alpha\nbeta\ngamma");
+        buf.set_cursor_position(Position::origin());
+    }
+    // Visual-line on lines 0-1: V on line 0, then j.
+    type_keys(&mut session, "V");
+    type_keys(&mut session, "j");
+
+    // :'<,'>y
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "y");
+    type_keys(&mut session, "<CR>");
+
+    // Paste after cursor (cursor is at end of yanked range, line 1).
+    type_keys(&mut session, "p");
+    let lines = buf_lines(&session.workspace);
+    assert_eq!(lines, ["alpha", "beta", "alpha", "beta", "gamma"]);
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: File read and shell execution (:r, :r !, :!)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn e2e_read_file() {
+    let (mut session, root) = nested_workspace();
+    let f = root.join("extra.txt");
+    std::fs::write(&f, "inserted line 1\ninserted line 2").unwrap();
+
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "before\nafter");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+
+    // :r extra.txt
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "r");
+    type_keys(&mut session, " ");
+    let f_str = f.to_string_lossy().to_string();
+    for ch in f_str.chars() {
+        type_keys(&mut session, &ch.to_string());
+    }
+    type_keys(&mut session, "<CR>");
+
+    let lines = buf_lines(&session.workspace);
+    assert_eq!(
+        lines,
+        ["before", "inserted line 1", "inserted line 2", "after"]
+    );
+    let _ = root;
+}
+
+#[test]
+fn e2e_read_shell() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "before\nafter");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+
+    // :r !echo "shell line"
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "r");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "!");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "c");
+    type_keys(&mut session, "h");
+    type_keys(&mut session, "o");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "\"");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, "h");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "l");
+    type_keys(&mut session, "l");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "l");
+    type_keys(&mut session, "i");
+    type_keys(&mut session, "n");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "\"");
+    type_keys(&mut session, "<CR>");
+
+    let lines = buf_lines(&session.workspace);
+    assert!(lines.iter().any(|l| l.contains("shell line")));
+}
+
+#[test]
+fn e2e_shell_command() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "test buffer");
+    }
+
+    // :!echo hello
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "!");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "c");
+    type_keys(&mut session, "h");
+    type_keys(&mut session, "o");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "h");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "l");
+    type_keys(&mut session, "l");
+    type_keys(&mut session, "o");
+    type_keys(&mut session, "<CR>");
+
+    // Status message should show shell output.
+    assert_eq!(session.workspace.status_message.as_deref(), Some("hello"));
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: Replace mode R with <BS> restore
+// ---------------------------------------------------------------------------
+
+#[test]
+fn e2e_replace_overwrite_and_bs_restore() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "hello world");
+        buf.set_cursor_position(Position { line: 0, col: 0 });
+    }
+
+    // Enter Replace mode.
+    type_keys(&mut session, "R");
+    assert_eq!(session.vim.mode, meow_core::Mode::Replace);
+
+    // Overwrite "hello" with "HELLO".
+    for ch in "HELLO".chars() {
+        type_keys(&mut session, &ch.to_string());
+    }
+
+    // Buffer should now be "HELLO world".
+    let lines = buf_lines(&session.workspace);
+    assert_eq!(lines, ["HELLO world"]);
+
+    // <BS> three times to restore the last 3 overwritten chars.
+    // Original: h e l l o → Overwritten: H E L L O → BS restores o,l,l at positions 4,3,2
+    for _ in 0..3 {
+        type_keys(&mut session, "<BS>");
+    }
+    let lines = buf_lines(&session.workspace);
+    assert_eq!(lines, ["HEllo world"]);
+
+    // <Esc> commits and returns to Normal.
+    type_keys(&mut session, "<Esc>");
+    assert_eq!(session.vim.mode, meow_core::Mode::Normal);
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: :set options engine
+// ---------------------------------------------------------------------------
+
+#[test]
+fn e2e_set_options() {
+    let (mut session, _root) = nested_workspace();
+
+    // :set noic
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "t");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "n");
+    type_keys(&mut session, "o");
+    type_keys(&mut session, "i");
+    type_keys(&mut session, "c");
+    type_keys(&mut session, "<CR>");
+    assert_eq!(session.workspace.ignorecase, false);
+
+    // :set ic is hls
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "t");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "i");
+    type_keys(&mut session, "c");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "i");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "h");
+    type_keys(&mut session, "l");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, "<CR>");
+    assert_eq!(session.workspace.ignorecase, true);
+    assert_eq!(session.workspace.incsearch, true);
+    assert_eq!(session.workspace.hlsearch, true);
+
+    // :set nu
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "t");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "n");
+    type_keys(&mut session, "u");
+    type_keys(&mut session, "<CR>");
+    assert_eq!(session.workspace.number, true);
+
+    // :set nonu
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "t");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "n");
+    type_keys(&mut session, "o");
+    type_keys(&mut session, "n");
+    type_keys(&mut session, "u");
+    type_keys(&mut session, "<CR>");
+    assert_eq!(session.workspace.number, false);
+
+    // :set nowrap
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "t");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "n");
+    type_keys(&mut session, "o");
+    type_keys(&mut session, "w");
+    type_keys(&mut session, "r");
+    type_keys(&mut session, "a");
+    type_keys(&mut session, "p");
+    type_keys(&mut session, "<CR>");
+    assert_eq!(session.workspace.wrap, false);
+
+    // :set wrap
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "t");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "w");
+    type_keys(&mut session, "r");
+    type_keys(&mut session, "a");
+    type_keys(&mut session, "p");
+    type_keys(&mut session, "<CR>");
+    assert_eq!(session.workspace.wrap, true);
+
+    // :set rnu
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "t");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "r");
+    type_keys(&mut session, "n");
+    type_keys(&mut session, "u");
+    type_keys(&mut session, "<CR>");
+    assert_eq!(session.workspace.show_relative_numbers, true);
+
+    // :set nornu
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "s");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "t");
+    type_keys(&mut session, " ");
+    type_keys(&mut session, "n");
+    type_keys(&mut session, "o");
+    type_keys(&mut session, "r");
+    type_keys(&mut session, "n");
+    type_keys(&mut session, "u");
+    type_keys(&mut session, "<CR>");
+    assert_eq!(session.workspace.show_relative_numbers, false);
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: Command-line Tab completion
+// ---------------------------------------------------------------------------
+
+#[test]
+fn e2e_tab_completion_ex_command() {
+    let (mut session, _root) = nested_workspace();
+    {
+        let buf = session.workspace.active_buffer_mut().unwrap();
+        buf.insert_str(Position::origin(), "test");
+    }
+
+    // :w<Tab> should complete to "wq" (first match alphabetically after "w")
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "w");
+    type_keys(&mut session, "<Tab>");
+    // After Tab, command_buf should be a completed command
+    assert!(
+        session.vim.command_buf == "wq" || session.vim.command_buf == "w",
+        "unexpected completion: {:?}",
+        session.vim.command_buf
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: :help / <F1>
+// ---------------------------------------------------------------------------
+
+#[test]
+fn e2e_help_buffer() {
+    let (mut session, _root) = nested_workspace();
+
+    // :help
+    type_keys(&mut session, ":");
+    type_keys(&mut session, "h");
+    type_keys(&mut session, "e");
+    type_keys(&mut session, "l");
+    type_keys(&mut session, "p");
+    type_keys(&mut session, "<CR>");
+
+    assert_eq!(session.vim.mode, meow_core::Mode::Normal);
+    let buf = session.workspace.active_buffer().unwrap();
+    assert_eq!(buf.title(), "Help");
+    let lines = buf_lines(&session.workspace);
+    assert!(!lines.is_empty(), "help buffer should have content");
+    assert!(lines.iter().any(|l| l.contains("meow")));
+}

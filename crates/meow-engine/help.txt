@@ -1,0 +1,86 @@
+meow — Neovim-style editor help
+================================
+
+KEY BINDINGS
+------------
+Normal mode:
+  h/j/k/l        Move left/down/up/right
+  w/b/e          Word forward/back/end
+  0/^            Line start / first non-blank
+  $/g_           Line end / last non-blank
+  gg/G           Document start / end
+  Ctrl-d/u       Half page down/up
+  Ctrl-f/b       Full page down/up
+  i/a/I/A        Insert (before/after/line start/line end)
+  o/O            Open line below/above
+  v/V            Visual (charwise/linewise)
+  :              Command mode
+  /?             Search forward/backward
+  n/N            Next/previous search match
+  * / #          Search word under cursor
+  R              Replace mode
+  r<c>           Replace char under cursor
+  ~              Toggle case
+  yy/dd/cc       Yank/delete/change line
+  yw/dw/cw       Yank/delete/change word
+  p/P            Put after/before
+  x/X            Delete char after/before
+  J              Join lines
+  u/Ctrl-r       Undo/redo
+  .              Repeat last change
+  %              Jump to matching bracket
+  ma/`a          Set/jump to mark 'a'
+  Ctrl-o/i       Jump back/forward
+  gt/gT          Next/previous tab
+  Alt-1..4       Switch to tab 1..4
+  Ctrl-w         Close tab
+  Ctrl-f         Explorer sidebar
+  Ctrl-g         Live grep
+  Space f/f      Fuzzy file finder
+  Space e        Explorer
+  Space g        Live grep
+  Space T        Tutor
+  q              Quit
+
+Visual mode:
+  o              Swap anchor and head
+  d/x            Delete selection
+  y              Yank selection
+  c              Delete selection, enter Insert
+  >/<            Indent/outdent
+  :              Command mode with '' range
+
+Command mode (:):
+  :w             Save buffer
+  :w <file>      Save as file
+  :q             Quit
+  :q!            Force quit
+  :wq / :x       Save and quit
+  :e <file>      Open file
+  :bn / :bp      Next/previous buffer
+  :bd            Close buffer
+  :r <file>      Read file below cursor
+  :r !<cmd>      Read shell output below cursor
+  :!<cmd>        Execute shell command
+  :help / :help  Show this help
+  :noh           Clear search highlight
+  :set <opt>     Set option (ic, is, hls, nu, rnu, wrap, minimap)
+  :set no<opt>   Unset option
+  :set inv<opt>  Toggle option
+  :'<,'>w <f>    Write visual lines to file
+  :'<,'>s/o/n/g  Substitute in visual lines
+  :'<,'>d        Delete visual lines
+  :'<,'>y        Yank visual lines
+  <Tab>          Complete command / file path
+  <S-Tab>        Previous completion
+  <C-d>          Show completions
+
+OPTIONS
+-------
+  ic / ignorecase   Case-insensitive search
+  is / incsearch    Incremental search
+  hls / hlsearch    Highlight search matches
+  nu / number       Show line numbers
+  rnu / relativenumber  Show relative line numbers
+  wrap              Soft line wrapping
+  minimap           Code-bar minimap
