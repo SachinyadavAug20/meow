@@ -13,7 +13,8 @@ pub struct EditorView {
     pub(crate) theme: Theme,
     /// Theme engine driving the active theme, live preview, and overrides.
     pub(crate) theme_engine: ThemeEngine,
-    pub(crate) focus_handle: FocusHandle,
+    /// Focus handle for binding keyboard input to this view on Wayland.
+    pub focus_handle: FocusHandle,
     pub(crate) focused: bool,
     pub(crate) cell_w: f32,
     pub(crate) cell_h: f32,
@@ -79,7 +80,12 @@ impl Focusable for EditorView {
 }
 
 impl EditorView {
-    pub fn new(workspace: Workspace, theme: Theme, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        workspace: Workspace,
+        theme: Theme,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let focus_handle = cx.focus_handle();
         cx.activate(true);
         // Capture the code font before `theme` is moved into the struct so the
@@ -135,6 +141,11 @@ impl EditorView {
             // Record the opened file in the MRU list.
             view.state_store.record_file_open(path);
         }
+        // Load saved config (theme, fonts, editor options) from
+        // ~/.config/meow/config.toml + <workspace>/.meow/config.toml so it
+        // applies automatically on launch. This runs before the QA action so
+        // that MEOW_QA_ACTION=light_theme can still override deterministically.
+        view.reload_config(cx);
         // Deterministic visual-QA trigger: only active when MEOW_QA_ACTION is
         // set (zero overhead in normal usage). Lets the QA harness reach every
         // UI state without flaky OS keyboard injection.
@@ -146,6 +157,19 @@ impl EditorView {
 
         // Load custom keymaps from .meow/keymaps.toml files.
         view.load_keymaps(cx);
+
+        // Immediate focus so Home Screen keys work on Wayland/Hyprland without
+        // an initial click, plus the activation observer below handles
+        // re-focus whenever the window is (re)activated by the compositor.
+        window.focus(&view.focus_handle);
+        cx.observe_window_activation(window, |this, window, cx| {
+            if window.is_window_active() {
+                window.focus(&this.focus_handle);
+                this.focused = true;
+                cx.notify();
+            }
+        })
+        .detach();
 
         view
     }

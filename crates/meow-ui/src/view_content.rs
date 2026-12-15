@@ -89,7 +89,7 @@ impl EditorView {
                             runs.push(canvas_text::make_run(
                                 &row.text[start..end],
                                 &font,
-                                Highlighter::color_for(span.kind),
+                                theme.syntax_color(span.kind),
                                 span.kind == TokenKind::Comment,
                                 false,
                             ));
@@ -114,7 +114,7 @@ impl EditorView {
                         row.end_char,
                         &row.text,
                         &runs,
-                        gpui::px(canvas_painting::FONT_SIZE),
+                        gpui::px(self.font_size),
                     ));
                 }
                 let tabs = tab_bar::render_tab_bar(

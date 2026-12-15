@@ -9,7 +9,10 @@ use gpui::{
 use meow_core::Mode;
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if !self.focused {
+        // Re-bind keyboard focus whenever the window is active but the view
+        // doesn't have focus (Wayland/Hyprland can lose focus after window
+        // activation, so we check every render instead of a one-shot boolean).
+        if !self.focus_handle.is_focused(window) && window.is_window_active() {
             window.focus(&self.focus_handle);
             self.focused = true;
         }

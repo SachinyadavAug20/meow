@@ -6,7 +6,9 @@ use crate::theme::Theme;
 use crate::theme::ThemeEngine;
 use crate::tokens::{SPACE_LG, SPACE_XS};
 use crate::view::EditorView;
-use gpui::{Context, Div, FontWeight, InteractiveElement, ParentElement, Styled, div, px};
+use gpui::{
+    Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, div, px,
+};
 use meow_engine::palette::PaletteRegistry;
 use meow_engine::workspace::Workspace;
 
@@ -133,12 +135,14 @@ fn render_command_row(
         );
     }
 
-    row.interactivity()
-        .on_click(cx.listener(move |this, _, _, cx| {
+    row.on_mouse_down(
+        MouseButton::Left,
+        cx.listener(move |this, _, _, cx| {
             this.palette_execute(&cmd_id, cx);
             cx.notify();
-        }));
-    row
+            cx.stop_propagation();
+        }),
+    )
 }
 
 /// Live state indicator for toggle/theme commands.

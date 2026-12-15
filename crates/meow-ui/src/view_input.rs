@@ -4,6 +4,16 @@ use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::{KeyInput, Mode};
 use meow_engine::config::global_config_path;
 
+/// Sync vertical/horizontal scroll to the active buffer's cursor position.
+fn sync_cursor_view(view: &mut EditorView, window: &mut Window) {
+    if let Some(buf) = view.session.workspace.active_buffer() {
+        let pos = buf.cursor_position();
+        view.sync_scroll(pos.line);
+        let canvas_w = window.bounds().size.width.to_f64() as f32 - view.canvas_origin_x;
+        view.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
+    }
+}
+
 impl EditorView {
     /// Handle a key down on the editor canvas.
     ///
@@ -72,12 +82,7 @@ impl EditorView {
             } else {
                 self.session.workspace.next_buffer();
             }
-            if let Some(buf) = self.session.workspace.active_buffer() {
-                let pos = buf.cursor_position();
-                self.sync_scroll(pos.line);
-                let canvas_w = window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
-                self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
-            }
+            sync_cursor_view(self, window);
             cx.notify();
             return;
         }
@@ -95,13 +100,7 @@ impl EditorView {
             if idx < self.session.workspace.buffers.len() {
                 self.session.workspace.active_buffer = idx;
                 self.session.workspace.home_screen = false;
-                if let Some(buf) = self.session.workspace.active_buffer() {
-                    let pos = buf.cursor_position();
-                    self.sync_scroll(pos.line);
-                    let canvas_w =
-                        window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
-                    self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
-                }
+                sync_cursor_view(self, window);
             }
             cx.notify();
             return;
@@ -115,6 +114,16 @@ impl EditorView {
                     return;
                 }
                 "q" => {
+                    // Never silently discard unsaved work. If any buffer is
+                    // dirty, refuse to quit and show a clear message.
+                    if let Some(dirty_buf) = self.session.workspace.buffers.iter().find(|b| b.dirty)
+                    {
+                        self.session.workspace.set_status(format!(
+                            "Unsaved changes in {} — save with :w or force quit with :qa!",
+                            dirty_buf.title()
+                        ));
+                        return;
+                    }
                     cx.quit();
                     return;
                 }
@@ -214,12 +223,7 @@ impl EditorView {
                     cx.quit();
                 }
             }
-            if let Some(buf) = self.session.workspace.active_buffer() {
-                let pos = buf.cursor_position();
-                self.sync_scroll(pos.line);
-                let canvas_w = window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
-                self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
-            }
+            sync_cursor_view(self, window);
             cx.notify();
         }
 
@@ -287,12 +291,7 @@ impl EditorView {
             if outcome.config_open_local {
                 self.init_workspace_config(cx);
             }
-            if let Some(buf) = self.session.workspace.active_buffer() {
-                let pos = buf.cursor_position();
-                self.sync_scroll(pos.line);
-                let canvas_w = window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
-                self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
-            }
+            sync_cursor_view(self, window);
         }
         cx.notify();
     }

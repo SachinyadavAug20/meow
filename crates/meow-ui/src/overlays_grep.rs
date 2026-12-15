@@ -1,4 +1,6 @@
-use gpui::{Background, Div, FontWeight, InteractiveElement, ParentElement, Styled, div, px};
+use gpui::{
+    Background, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, div, px,
+};
 use meow_engine::{grep::GrepMatch, workspace::Workspace};
 
 use crate::icons::file_icon;
@@ -83,11 +85,13 @@ pub fn render_grep(
         let path = m.path.clone();
         let line = m.line_num;
         let col = m.col;
-        el.interactivity()
-            .on_click(cx.listener(move |this, _, _, cx| {
+        el.id(("grep-row", i)).on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, cx| {
                 this.open_file_at(path.clone(), line, col, cx);
-            }));
-        el
+                cx.stop_propagation();
+            }),
+        )
     });
 
     let card = modal_card(theme, true)

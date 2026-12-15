@@ -51,6 +51,10 @@ impl EditorView {
     }
 
     /// Open `path` and place the cursor at `(line, col)`.
+    ///
+    /// Also leaves the Home Screen, enters Normal mode, syncs the scroll to the
+    /// target line, and reveals the file in the explorer — so clicking a grep
+    /// match jumps straight to the exact line and closes the modal.
     pub(crate) fn open_file_at(
         &mut self,
         path: PathBuf,
@@ -64,6 +68,10 @@ impl EditorView {
         if let Some(b) = self.session.workspace.active_buffer_mut() {
             b.set_cursor_position(meow_core::Position { line, col });
         }
+        self.session.workspace.home_screen = false;
+        self.session.vim.mode = Mode::Normal;
+        self.sync_scroll(line);
+        self.reveal_active_file_if_explorer();
         cx.notify();
     }
 
@@ -158,27 +166,60 @@ impl EditorView {
 
     /// Toggle the explorer sidebar.
     ///
-    /// Single-press behavior: when closed, opens the sidebar and immediately
-    /// focuses it (`Mode::FileExplorer`) so `j`/`k`/`Enter` work right away,
-    /// and auto-reveals the active file. When open, closes the sidebar and
-    /// returns to `Mode::Normal`.
+    /// Intuitive 3-state behavior:
+    ///  1. Sidebar closed (`!sidebar_open`): open it, initialize `FileExplorer`
+    ///     if needed, set `Mode::FileExplorer`, and reveal the active file.
+    ///  2. Sidebar open but user is in a file or on the Home Screen
+    ///     (`sidebar_open && vim.mode != Mode::FileExplorer`): keep the sidebar
+    ///     open, switch focus to `Mode::FileExplorer`, and reveal the active
+    ///     file.
+    ///  3. Sidebar open and already focused
+    ///     (`sidebar_open && vim.mode == Mode::FileExplorer`): close the sidebar
+    ///     and return to `Mode::Normal`.
     pub(crate) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
-        let opening = !self.session.workspace.sidebar_open;
-        self.session.workspace.toggle_sidebar();
-        if opening {
-            // Eagerly initialize the explorer so navigation works immediately.
-            if let Some(root) = self.session.workspace.root_dir.as_deref()
-                && self.session.explorer.is_none()
-            {
-                self.session.explorer = Some(FileExplorer::new(root));
+        let sidebar_open = self.session.workspace.sidebar_open;
+        let already_focused = self.session.vim.mode == Mode::FileExplorer;
+
+        let (_new_open, new_mode) = Self::sidebar_transition(sidebar_open, self.session.vim.mode);
+
+        match (sidebar_open, already_focused) {
+            // State 1 — closed: open, init explorer, focus it, reveal active file.
+            (false, _) => {
+                self.session.workspace.toggle_sidebar();
+                if let Some(root) = self.session.workspace.root_dir.as_deref()
+                    && self.session.explorer.is_none()
+                {
+                    self.session.explorer = Some(FileExplorer::new(root));
+                }
+                self.session.vim.mode = new_mode;
+                self.reveal_active_file_if_explorer();
             }
-            self.session.vim.mode = Mode::FileExplorer;
-            self.reveal_active_file_if_explorer();
-        } else if self.session.vim.mode == Mode::FileExplorer {
-            // Closing: return focus to the editor.
-            self.session.vim.mode = Mode::Normal;
+            // State 2 — open but focused elsewhere: switch to explorer, reveal.
+            (true, false) => {
+                self.session.vim.mode = new_mode;
+                self.reveal_active_file_if_explorer();
+            }
+            // State 3 — open and already focused: close sidebar, back to Normal.
+            (true, true) => {
+                self.session.workspace.toggle_sidebar();
+                self.session.vim.mode = new_mode;
+            }
         }
         cx.notify();
+    }
+
+    /// Pure 3-state sidebar transition. Returns `(new_sidebar_open, new_mode)`.
+    ///
+    ///  - Closed → open + FileExplorer
+    ///  - Open + not focused → stay open + FileExplorer
+    ///  - Open + focused → closed + Normal
+    fn sidebar_transition(sidebar_open: bool, vim_mode: Mode) -> (bool, Mode) {
+        let already_focused = vim_mode == Mode::FileExplorer;
+        match (sidebar_open, already_focused) {
+            (false, _) => (true, Mode::FileExplorer),
+            (true, false) => (true, Mode::FileExplorer),
+            (true, true) => (false, Mode::Normal),
+        }
     }
 
     /// Reveal the active buffer's file in the explorer when the sidebar is open
@@ -238,5 +279,22 @@ impl EditorView {
         let keymap_config = resolve_keymaps(&root);
         self.custom_keymaps = keymap_config.keymaps;
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use meow_core::Mode;
+
+    #[test]
+    fn sidebar_transition_closed_opens_and_focuses_explorer() {
+        let (open, mode) = EditorView::sidebar_transition(false, Mode::Normal);
+        assert!(open, "sidebar should open when closed");
+        assert_eq!(
+            mode,
+            Mode::FileExplorer,
+            "mode should switch to FileExplorer"
+        );
     }
 }

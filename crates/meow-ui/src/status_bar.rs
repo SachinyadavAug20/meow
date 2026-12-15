@@ -73,14 +73,8 @@ pub fn render_status_bar(
         .child(git_branch_pill(git_branch, theme));
 
     if is_home {
-        // Home screen: separator + [Home] + [Theme Name].
+        // Home screen: [Home] + [Theme Name].
         left = left
-            .child(
-                div()
-                    .text_size(px(11.0))
-                    .text_color(gpui::rgb(theme.fg_muted))
-                    .child("…"),
-            )
             .child(home_pill("Home", theme))
             .child(theme_pill(theme_name, theme, cx));
     } else {

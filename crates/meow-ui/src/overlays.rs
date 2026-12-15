@@ -138,13 +138,13 @@ pub fn render_file_picker(
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
 ) -> Div {
-    let matches = fuzzy_match(&vim.command_buf, &workspace.file_tree);
-    let match_count = matches.len();
-
     let root_dir = workspace
         .root_dir
         .as_deref()
         .unwrap_or(std::path::Path::new(""));
+
+    let matches = fuzzy_match(&vim.command_buf, root_dir, &workspace.file_tree);
+    let match_count = matches.len();
 
     let rows = matches.into_iter().enumerate().take(14).map(|(i, entry)| {
         let path = entry.path.clone();
@@ -179,7 +179,8 @@ pub fn render_file_picker(
         } else {
             theme.row_file
         };
-        let mut row = modal_row(theme, is_sel)
+        let row = modal_row(theme, is_sel)
+            .id(("picker-row", i))
             .text_color(gpui::rgb(text_color))
             .child(file_icon(&entry.path, 14.0))
             .child(div().flex_1().child(rel.clone()))
@@ -190,19 +191,21 @@ pub fn render_file_picker(
                     .child(parent_rel),
             );
 
-        if is_sel {
-            row = row
-                .text_color(gpui::rgb(theme.foreground))
+        let row = if is_sel {
+            row.text_color(gpui::rgb(theme.foreground))
                 .border_l(px(2.0))
-                .border_color(gpui::rgb(theme.accent));
-        }
+                .border_color(gpui::rgb(theme.accent))
+        } else {
+            row
+        };
 
-        let click_handler = cx.listener(move |this: &mut EditorView, _event, _window, mut_cx| {
-            this.open_file(path.clone(), mut_cx);
-            mut_cx.stop_propagation();
-        });
-        row.interactivity().on_click(click_handler);
-        row
+        row.on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this: &mut EditorView, _event, _window, mut_cx| {
+                this.open_file(path.clone(), mut_cx);
+                mut_cx.stop_propagation();
+            }),
+        )
     });
 
     let card = modal_card(theme, false)
@@ -226,15 +229,69 @@ pub fn render_file_picker(
     })
 }
 
-/// Simple fuzzy filter: case-insensitive substring match over file paths.
-fn fuzzy_match(query: &str, tree: &[FileEntry]) -> Vec<FileEntry> {
+/// Simple fuzzy filter: case-insensitive substring match over workspace-relative
+/// file paths (so typing `ui/view` finds `crates/meow-ui/src/view.rs`).
+fn fuzzy_match(query: &str, root_dir: &std::path::Path, tree: &[FileEntry]) -> Vec<FileEntry> {
     let mut matches: Vec<FileEntry> = Vec::new();
     let q = query.to_lowercase();
     for entry in tree {
-        if q.is_empty() || entry.name.to_lowercase().contains(&q) {
+        let rel = entry
+            .path
+            .strip_prefix(root_dir)
+            .ok()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| entry.path.to_string_lossy().to_string());
+        if q.is_empty() || rel.to_lowercase().contains(&q) {
             matches.push(entry.clone());
         }
-        matches.extend(fuzzy_match(query, &entry.children));
+        matches.extend(fuzzy_match(query, root_dir, &entry.children));
     }
     matches
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use meow_engine::workspace::FileEntry;
+
+    fn entry(path: &str, is_dir: bool) -> FileEntry {
+        FileEntry {
+            path: std::path::PathBuf::from(path),
+            name: std::path::Path::new(path)
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .to_string(),
+            is_dir,
+            open: false,
+            children: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn fuzzy_match_matches_workspace_relative_path() {
+        let root = std::path::Path::new("/workspace");
+        let tree = vec![entry("/workspace/crates/meow-ui/src/view.rs", false)];
+        let matches = fuzzy_match("meow-ui/src", root, &tree);
+        assert_eq!(matches.len(), 1, "should match relative path meow-ui/src");
+    }
+
+    #[test]
+    fn fuzzy_match_does_not_match_on_filename_alone_when_path_differs() {
+        let root = std::path::Path::new("/workspace");
+        let tree = vec![entry("/workspace/other/view.rs", false)];
+        let matches = fuzzy_match("meow-ui/src", root, &tree);
+        assert_eq!(matches.len(), 0, "should not match non-relative query");
+    }
+
+    #[test]
+    fn fuzzy_match_empty_query_matches_all() {
+        let root = std::path::Path::new("/workspace");
+        let tree = vec![
+            entry("/workspace/a.rs", false),
+            entry("/workspace/b.rs", false),
+        ];
+        let matches = fuzzy_match("", root, &tree);
+        assert_eq!(matches.len(), 2, "empty query matches all");
+    }
 }

@@ -63,7 +63,7 @@ fn main() -> Result<()> {
                     }),
                     ..Default::default()
                 },
-                move |_window, cx| cx.new(|cx| EditorView::new(workspace, theme, cx)),
+                move |window, cx| cx.new(|cx| EditorView::new(workspace, theme, window, cx)),
             );
 
             if open_result.is_err() {

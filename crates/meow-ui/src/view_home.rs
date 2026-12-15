@@ -1,6 +1,7 @@
 use gpui::{Context, Keystroke, Window};
 use meow_core::Mode;
 use meow_engine::NVIM_TUTOR_TEXT;
+use std::path::PathBuf;
 
 use crate::view::EditorView;
 
@@ -83,34 +84,29 @@ impl EditorView {
             }
             "f" => {
                 if ctrl {
-                    // Ctrl+f = open explorer sidebar.
+                    // Ctrl+f = toggle Explorer sidebar (3-state behavior).
                     self.session.workspace.home_screen = false;
-                    self.session.workspace.toggle_sidebar();
-                    cx.notify();
+                    self.toggle_sidebar(cx);
                 } else {
                     // Open fuzzy file picker.
                     self.session.workspace.home_screen = false;
-                    self.session.vim.mode = Mode::FilePicker;
-                    cx.notify();
+                    self.open_file_picker(cx);
                 }
             }
             "p" if ctrl => {
                 // Ctrl+p = open fuzzy file picker.
                 self.session.workspace.home_screen = false;
-                self.session.vim.mode = Mode::FilePicker;
-                cx.notify();
+                self.open_file_picker(cx);
             }
             "g" => {
                 // g (or Ctrl+g) = open live grep.
                 self.session.workspace.home_screen = false;
-                self.session.vim.mode = Mode::LiveGrep;
-                cx.notify();
+                self.open_live_grep(cx);
             }
             "t" => {
                 // t = toggle & focus File Explorer sidebar.
                 self.session.workspace.home_screen = false;
-                self.session.workspace.toggle_sidebar();
-                cx.notify();
+                self.toggle_sidebar(cx);
             }
             "T" => {
                 // Built-in interactive tutor buffer.
@@ -175,21 +171,29 @@ impl EditorView {
         cx.notify();
     }
 
-    /// Open an MRU/project file by index (0-based into workspace file list).
+    /// Open an MRU/project file by index (0-based into the combined file list).
+    ///
+    /// Ordering matches the Home Screen card: MRU recent files from
+    /// `state_store` first, then workspace files. Delegates to `open_file`.
     pub(crate) fn open_mru_file(&mut self, idx: usize, cx: &mut Context<Self>) {
-        // Collect project files from the file tree.
-        let mut files: Vec<_> = self
+        // MRU recent files (newest first) from session state.
+        let mut files: Vec<PathBuf> = self.state_store.recent_files().to_vec();
+        // Then workspace files not already in the MRU list.
+        let workspace_files: Vec<_> = self
             .session
             .workspace
             .file_tree
             .iter()
             .flat_map(crate::home_files::collect_files)
             .collect();
-        files.sort();
-        files.dedup();
+        for f in workspace_files {
+            if !files.contains(&f) {
+                files.push(f);
+            }
+        }
         if let Some(path) = files.get(idx).cloned() {
-            self.session.workspace.open_file(&path);
-            cx.notify();
+            self.session.workspace.home_screen = false;
+            self.open_file(path, cx);
         }
     }
 }

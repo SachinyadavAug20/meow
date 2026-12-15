@@ -113,7 +113,7 @@ pub fn main_panel(
                     show_relative: workspace.show_relative_numbers,
                     theme: theme.clone(),
                     search_pattern: search_pattern.map(|s| s.to_string()),
-                    font: gpui::font("FiraCode Nerd Font"),
+                    font: gpui::font(theme.code_font.clone()),
                 }));
             editor_area.interactivity().on_mouse_down(
                 MouseButton::Left,

@@ -32,8 +32,27 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 QA_DIR = REPO_ROOT / "tmp_qa"
+DOCS_DIR = REPO_ROOT / "docs" / "screenshots"
 DEBUG_BIN = REPO_ROOT / "target" / "debug" / "meow"
 RELEASE_BIN = REPO_ROOT / "target" / "release" / "meow"
+
+# Mapping of QA scenario names to docs screenshot filenames.
+SCREENSHOT_SYNC_MAP = {
+    "01_home": "home.png",
+    "03_editor_rust": "editor_dark.png",
+    "09_light_theme": "editor_light.png",
+    "06_live_grep": "live_grep.png",
+    "08_theme_picker": "theme_picker.png",
+    "10_command_palette": "command_palette.png",
+}
+
+# SVG source for the geometric cat logo (embedded in icon_assets.rs).
+CAT_LOGO_SVG = """<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\">
+<path d=\"M12 10 L24 20 C27 18.8 37 18.8 40 20 L52 10 L54 34 C54 47 44 54 32 54 C20 54 10 47 10 34 Z\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\" stroke=\"currentColor\"/>
+<path d=\"M21 31 L27 34.5 L21 38\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" stroke=\"currentColor\"/>
+<path d=\"M43 31 L37 34.5 L43 38\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" stroke=\"currentColor\"/>
+<path d=\"M29.5 42 L34.5 42 L32 45 Z\" fill=\"currentColor\"/>
+</svg>"""
 
 # scenario: (name, cli args, MEOW_QA_ACTION, capture screenshot)
 SCENARIOS = [
@@ -567,6 +586,7 @@ def headless_startup_check(release: bool, bin_path: Path) -> dict:
 
 def main() -> int:
     release = "--release" in sys.argv
+    sync_docs = "--sync-docs" in sys.argv
     clean_stale_screenshots()
     bin_path = ensure_binary(release)
 
@@ -619,7 +639,34 @@ def main() -> int:
         log("ONE OR MORE SCENARIOS FAILED — see table above.")
         return 1
     log("all scenarios passed")
+
+    # --- Sync verified screenshots to docs/screenshots/ ---
+    if sync_docs:
+        sync_screenshots_to_docs()
+        export_cat_logo()
+
     return 0
+
+
+def sync_screenshots_to_docs() -> None:
+    """Copy freshly verified screenshots from ``tmp_qa/`` to ``docs/screenshots/``."""
+    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    for qa_name, docs_name in SCREENSHOT_SYNC_MAP.items():
+        src = QA_DIR / f"{qa_name}.png"
+        dst = DOCS_DIR / docs_name
+        if src.exists():
+            dst.write_bytes(src.read_bytes())
+            log(f"synced {qa_name}.png -> docs/screenshots/{docs_name}")
+        else:
+            log(f"WARNING: {qa_name}.png not found, skipping sync")
+
+
+def export_cat_logo() -> None:
+    """Export the geometric cat logo to docs/screenshots/logo.svg."""
+    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    dst = DOCS_DIR / "logo.svg"
+    dst.write_text(CAT_LOGO_SVG)
+    log(f"exported cat logo -> docs/screenshots/logo.svg")
 
 
 if __name__ == "__main__":

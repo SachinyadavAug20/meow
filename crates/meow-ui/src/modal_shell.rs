@@ -113,7 +113,11 @@ pub fn result_count_badge(theme: &Theme, count: usize, label: &str) -> Div {
 
 /// List container for modal rows: fills remaining height, vertical scroll,
 /// clips rows so the footer is never overlapped.
-pub fn modal_list(children: impl IntoIterator<Item = Div>) -> Div {
+pub fn modal_list<I>(children: I) -> Div
+where
+    I: IntoIterator,
+    I::Item: gpui::IntoElement,
+{
     div()
         .flex_1()
         .min_h_0()
