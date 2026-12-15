@@ -47,11 +47,18 @@ SCREENSHOT_SYNC_MAP = {
 }
 
 # SVG source for the geometric cat logo (embedded in icon_assets.rs).
-CAT_LOGO_SVG = """<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\">
-<path d=\"M12 10 L24 20 C27 18.8 37 18.8 40 20 L52 10 L54 34 C54 47 44 54 32 54 C20 54 10 47 10 34 Z\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\" stroke=\"currentColor\"/>
-<path d=\"M21 31 L27 34.5 L21 38\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" stroke=\"currentColor\"/>
-<path d=\"M43 31 L37 34.5 L43 38\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" stroke=\"currentColor\"/>
-<path d=\"M29.5 42 L34.5 42 L32 45 Z\" fill=\"currentColor\"/>
+# High-contrast, self-contained badge: dark slate frame + Catppuccin Blue
+# (#89b4fa) cat silhouette with chevron eyes, legible on GitHub Dark and Light.
+CAT_LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80" aria-label="meow logo">
+  <rect x="2" y="2" width="76" height="76" rx="18" fill="#1e1e2e" stroke="#45475a" stroke-width="2"/>
+  <g fill="#89b4fa">
+    <path d="M23 31 L31 40 C32 39 37 39 38 40 L46 31 L50 46 C50 58 44 63 36 63 C28 63 22 58 22 46 Z"/>
+    <path d="M31 42 L36 46.5 L31 51"/>
+    <path d="M46 42 L41 46.5 L46 51"/>
+    <path d="M35 48 L38 51 L35 54"/>
+    <path d="M45 48 L42 51 L45 54"/>
+    <path d="M39 57 L43 57 L41 59 Z"/>
+  </g>
 </svg>"""
 
 # scenario: (name, cli args, MEOW_QA_ACTION, capture screenshot)

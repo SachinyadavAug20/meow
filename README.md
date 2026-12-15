@@ -1,42 +1,40 @@
-<p align="center">
-  <img src="docs/screenshots/logo.svg" width="84" alt="meow logo" />
-  <br />
+<div align="center">
+  <img src="docs/screenshots/logo.svg" width="80" alt="meow logo" />
   <h1>meow</h1>
-  <b>Minimal, native GPU-accelerated modal code editor in pure Rust.</b>
-  <br />
-  <i>120 FPS GPUI · Native Neovim Parity · 10 Curated Themes + VS Code Import · Zero Electron</i>
-  <br />
-  <br />
-  <a><img src="https://img.shields.io/badge/Rust-1.87+-8A2BE2?style=for-the-badge&logo=rust" alt="Rust"/></a>
-  <a><img src="https://img.shields.io/badge/GPUI-0.2-blue?style=for-the-badge" alt="GPUI"/></a>
-  <a><img src="https://img.shields.io/badge/Neovim%20Oracle-63%2F63-brightgreen?style=for-the-badge" alt="Neovim Oracle"/></a>
-  <a><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/></a>
-  <br />
-  <b>4-CRATE CLEAN ARCHITECTURE · MODAL EDITING · LAZY .MEOW/ ECOSYSTEM</b>
-  <br />
-  <br />
-  <a>Overview</a> ·
-  <a>Screenshots</a> ·
-  <a>Features</a> ·
-  <a>Keybindings</a> ·
-  <a>Configuration</a> ·
-  <a>Architecture</a>
-</p>
+  <b>Minimal, GPU-accelerated modal code editor in pure Rust.</b>
+  <i>120 FPS GPUI · Native Neovim Parity · 10 Themes + VS Code Import · Zero Electron</i>
+  <p align="center">
+    <a><img src="https://img.shields.io/badge/Rust-1.87+-8A2BE2?style=for-the-badge&logo=rust" alt="Rust"/></a>
+    <a><img src="https://img.shields.io/badge/GPUI-0.2-blue?style=for-the-badge" alt="GPUI"/></a>
+    <a><img src="https://img.shields.io/badge/Neovim%20Oracle-63%2F63-brightgreen?style=for-the-badge" alt="Neovim Oracle"/></a>
+    <a><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/></a>
+  </p>
+  <p align="center">
+    <a href="#overview">Overview</a> ·
+    <a href="#screenshots">Screenshots</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#quick-start">Quick Start</a> ·
+    <a href="#keybindings">Keybindings</a> ·
+    <a href="#configuration">Configuration</a> ·
+    <a href="CONTRIBUTING.md">Contributing</a> ·
+    <a href="LICENSE">License</a>
+  </p>
+</div>
 
 ---
 
 ## Overview
 
-**meow** is a minimal, zero-bloat, native GUI text editor written in pure Rust using [GPUI](https://gpui.rs) for GPU-accelerated rendering. It provides full Neovim-modal fidelity (verified against a `nvim --headless` oracle covering all 63 parity cases) with sub-second startup, zero Electron, and a strict four-crate modular architecture.
+**meow** is a minimal, zero-bloat, native GUI text editor written in pure Rust using [GPUI](https://gpui.rs) for GPU-accelerated rendering. It delivers full Neovim-modal fidelity (verified against a `nvim --headless` oracle covering all 63 parity cases) with a 127 ms cold start, zero Electron, and a strict four-crate modular architecture.
 
-Designed as a daily-driver editor for developers who want a distraction-free, keyboard-first experience: a floating 3-panel shell (activity rail, file explorer, main canvas), soft line wrap, minimap, async multicore live grep, fuzzy finder, and 10 curated themes including VS Code `.json` theme import. Configuration lives in a lazy `.meow/` workspace directory (like `.vscode/`) plus a global XDG config — zero repository pollution.
+Designed as a daily-driver editor for developers who want a distraction-free, keyboard-first experience: a floating 3-panel shell (activity rail, file explorer, main canvas), soft line wrap, minimap, async multicore live grep, fuzzy finder, and 10 curated themes including VS Code `.json` theme import. Configuration lives in a lazy `.meow/` workspace directory (like `.vscode/`) plus a global XDG config — zero repository pollution. An upcoming `meow-luna` AI plugin architecture will reuse the same design tokens and 4px/8px spacing grid.
 
 ---
 
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/editor_dark.png" width="460" alt="Editor — Catppuccin Mocha" />
+  <img src="docs/screenshots/editor_dark.png" width="700" alt="Editor — Catppuccin Mocha" />
 </p>
 
 <table>
@@ -66,7 +64,7 @@ Screenshots are auto-regenerated on every visual QA run via `python3 scripts/vis
 
 ---
 
-## Key Features
+## Features
 
 | Feature | Description |
 |---------|-------------|
@@ -124,6 +122,12 @@ cargo build --release -p meow-app
 ./target/release/meow
 ```
 
+### Prerequisites
+
+- Rust toolchain (1.87+): <https://rustup.rs/>
+- Wayland or X11 system libraries on Linux
+- A Nerd Font (recommended): JetBrainsMono Nerd Font, Fira Code Nerd Font, or similar
+
 ### Refresh Screenshots
 
 ```bash
@@ -132,7 +136,7 @@ python3 scripts/visual_qa.py --sync-docs
 
 ---
 
-## Essential Keybindings
+## Keybindings
 
 | Context | Key | Action |
 |---------|-----|--------|
@@ -208,49 +212,14 @@ light_theme = "github-light"
 exclude = [".git", "target", "node_modules"]
 ```
 
-The `.meow/` directory is created only on explicit user action (`:meow init` / `:config local` / `Ctrl+P → "Config: Init Workspace"`). Opening a workspace never auto-creates it.
+The `.meow/` directory is created only on explicit user action (`:meow init` / `:config local` / `Ctrl+P → "Config: Init Workspace"`). Opening a workspace never auto-creates it. Personal session state (MRU files, last workspace) lives in XDG state at `~/.local/state/meow/state.toml`, never inside the repo.
 
 ---
 
-## Architecture & Quality Gates
+## Project Documentation & Community
 
-meow follows strict Clean Architecture boundaries with four crates:
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Architecture & UML diagrams, contributor standards, and the verification workflow.
+- [DESIGN.md](DESIGN.md) — Design system, color tokens, spacing grid, and component specs.
+- [LICENSE](LICENSE) — MIT License.
 
-```
-crates/meow-core   - Pure domain types & traits (zero gpui/nvim deps)
-crates/meow-engine - Vim engine, workspace, syntax highlighting adapter
-crates/meow-ui     - GPUI frontend (canvas, sidebar, overlays, theme)
-crates/meow-app    - Thin binary: window wiring, dependency injection
-```
-
-Dependency rule: every dependency points inward only (`meow-app` → `meow-ui` → `meow-engine` → `meow-core`; `meow-core` has zero `gpui`).
-
-### Quality gates
-
-All must pass with zero warnings before any change is committed:
-
-```bash
-./scripts/qa.sh
-```
-
-1. `cargo fmt --check`
-2. `cargo clippy --workspace -- -D warnings`
-3. `cargo test --workspace` (unit tests, Vim Tutor E2E, feature E2E, 2,000-step invariant fuzzer, 63/63 nvim oracle)
-4. `cargo build -p meow-app`
-5. LOC audit: every `.rs` file under `crates/*/src/` ≤ 300 LOC
-
-Visual QA:
-
-```bash
-python3 scripts/visual_qa.py --sync-docs
-```
-
-### Roadmap
-
-Step 2 (`meow-luna`): provider-agnostic AI agent plugin panel, reusing the same design tokens and 4px/8px spacing grid so the suite reads as one product.
-
----
-
-## License
-
-MIT
+Released under the [MIT License](LICENSE).
