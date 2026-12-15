@@ -42,8 +42,25 @@ impl Render for EditorView {
         self.screen_rows = ((viewport_h / self.cell_h).ceil() as usize).max(1) + 1;
 
         let win_w = win_bounds.size.width.to_f64() as f32;
-        let (cell_w_measured, _cell_h) =
-            canvas_painting::measure_cell_metrics(window, win_w, win_h);
+        // Cache cell metrics keyed by (font_size_bits, code_font,
+        // line_height_bits). Cursor-movement frames (`j`/`k`/`h`/`l`, scroll)
+        // change none of these, so they hit the cache and skip repeated font
+        // shaping/measurement.
+        let font_size_bits = self.font_size.to_bits();
+        let line_height_bits = self.line_height.to_bits();
+        let key = (
+            font_size_bits,
+            self.theme.code_font.clone(),
+            line_height_bits,
+        );
+        let cell_w_measured = match &self.cell_metrics_cache {
+            Some((cached_key, (w, _))) if cached_key == &key => *w,
+            _ => {
+                let (w, h) = canvas_painting::measure_cell_metrics(window, win_w, win_h);
+                self.cell_metrics_cache = Some((key.clone(), (w, h)));
+                w
+            }
+        };
         let main_panel_content = self.editor_or_home_content(
             window,
             cx,

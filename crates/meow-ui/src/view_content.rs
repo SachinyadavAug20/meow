@@ -141,17 +141,25 @@ impl EditorView {
                         .as_ref()
                         .map(|(p, _)| p.as_str()),
                 };
-                let line_sigs: Vec<(f32, Option<u32>)> = self
-                    .get_buffer()
-                    .map(|buf| {
-                        minimap::compute_line_sigs(
-                            s.line_count,
-                            buf,
-                            &self.session.workspace.highlighter,
-                            s.language,
-                        )
-                    })
-                    .unwrap_or_default();
+                let line_sigs: &[(f32, Option<u32>)] =
+                    match self.minimap_cache.sigs_for(s.buffer_id, s.revision) {
+                        Some(sigs) => sigs,
+                        None => {
+                            let buf = self
+                                .get_buffer()
+                                .expect("active buffer for minimap signatures");
+                            let sigs = minimap::compute_line_sigs(
+                                s.line_count,
+                                buf,
+                                &self.session.workspace.highlighter,
+                                s.language,
+                            );
+                            self.minimap_cache.set_sigs(s.buffer_id, s.revision, sigs);
+                            self.minimap_cache
+                                .sigs_for(s.buffer_id, s.revision)
+                                .expect("just stored minimap signatures")
+                        }
+                    };
                 let search_info = match search_pattern {
                     Some(pattern) if !pattern.is_empty() => {
                         let cached = self
@@ -222,7 +230,7 @@ impl EditorView {
                     mode_color,
                     search_pattern,
                     window,
-                    &line_sigs,
+                    line_sigs,
                     theme_name,
                 )
             }

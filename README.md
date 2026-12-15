@@ -84,14 +84,34 @@ Screenshots are auto-regenerated on every visual QA run via `python3 scripts/vis
 
 ## Quick Start & Installation
 
-### Build
+### Install
+
+```bash
+cargo install --path crates/meow-app --locked
+```
+
+This builds the release binary and installs it to `~/.cargo/bin/meow`. Make sure
+`~/.cargo/bin` is on your `$PATH`, then launch from anywhere:
+
+```bash
+# Open a file
+meow path/to/file.txt
+
+# Open a workspace (shows file explorer sidebar)
+meow .
+
+# Home Screen (no args)
+meow
+```
+
+### Build from source (without installing)
 
 ```bash
 cd project
 cargo build --release -p meow-app
 ```
 
-### Run
+### Run (from source)
 
 ```bash
 # Open a file

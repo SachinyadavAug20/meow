@@ -1,5 +1,6 @@
 use crate::{
     canvas_cache::ShapedLineCache,
+    minimap::MinimapCache,
     search_match_cache::SearchMatchCache,
     syntax_cache::SyntaxCache,
     theme::{Theme, ThemeEngine},
@@ -33,6 +34,18 @@ pub struct EditorView {
     /// (buffer_id, revision, pattern, cursor_line, cursor_col) so rendering
     /// during an active search never re-scans the whole file needlessly.
     pub(crate) search_match_cache: SearchMatchCache,
+    /// Single-entry cache of minimap line signatures, keyed by
+    /// `(buffer_id, revision)`. Cursor-movement frames hit the cache and skip
+    /// re-tokenization entirely.
+    pub(crate) minimap_cache: MinimapCache,
+    /// Cache of `(cell_w, cell_h)` from `measure_cell_metrics`, keyed by
+    /// `(font_size_bits, code_font, line_height_bits)`. Cursor-movement frames
+    /// skip repeated font shaping/measurement.
+    #[expect(
+        clippy::type_complexity,
+        reason = "inline cache key/value tuple; kept inline to stay under the 300 LOC cap"
+    )]
+    pub(crate) cell_metrics_cache: Option<((u32, String, u32), (f32, f32))>,
     /// Monotonic generation counter for live-grep searches. Incremented on
     /// every keystroke in `Mode::LiveGrep`; async search tasks capture the
     /// generation at spawn time and abort if it has changed by the time results
@@ -109,6 +122,8 @@ impl EditorView {
             shaped_line_cache: ShapedLineCache::new(),
             last_clipboard_write: None,
             search_match_cache: SearchMatchCache::new(),
+            minimap_cache: MinimapCache::default(),
+            cell_metrics_cache: None,
             grep_generation: 0,
             line_height: 1.5,
             theme_picker_open: false,
