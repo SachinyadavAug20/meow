@@ -59,12 +59,19 @@ pub fn main_panel(
     cell_h: f32,
     screen_rows: usize,
     shaped_lines: Vec<ShapedLine>,
-    status_text: &str,
+    filename: &str,
+    dirty: bool,
+    search_info: &str,
+    line: usize,
+    col: usize,
+    language: meow_core::Language,
+    font_size: f32,
     status_msg: &str,
     mode_label: &str,
     mode_color: u32,
     search_pattern: Option<&str>,
     window: &mut Window,
+    line_sigs: &[(f32, Option<u32>)],
 ) -> Div {
     div()
         .flex()
@@ -114,6 +121,7 @@ pub fn main_panel(
                     workspace.scroll_top,
                     screen_rows,
                     cell_h,
+                    line_sigs,
                     theme,
                     cx,
                 );
@@ -124,8 +132,14 @@ pub fn main_panel(
         .child(status_bar::render_status_bar(
             mode_label,
             mode_color,
-            status_text,
+            filename,
+            dirty,
             status_msg,
+            search_info,
+            line,
+            col,
+            language,
+            font_size,
             theme,
         ))
 }
@@ -193,7 +207,13 @@ pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorV
             "NORMAL",
             theme.mode_normal,
             "",
+            false,
             status_msg_empty(),
+            "",
+            0,
+            0,
+            meow_core::Language::PlainText,
+            14.0,
             theme,
         ))
 }

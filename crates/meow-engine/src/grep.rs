@@ -20,10 +20,11 @@ pub struct GrepMatch {
 /// Live project grep state.
 ///
 /// Recursively searches UTF-8 text files under `root_dir`, skipping `.git`,
-/// `target`, `node_modules`, `.DS_Store`, binary files, and files larger than
-/// 2 MB. Matching is case-insensitive by default (smart-case: a query
-/// containing an uppercase letter is case-sensitive). Results are capped at
-/// 500 matches, sorted deterministically by path + line.
+/// `target`, `node_modules`, `.DS_Store`, lockfiles, binary files, and files
+/// larger than 512 KB. Matching is case-insensitive by default (smart-case: a
+/// query containing an uppercase letter is case-sensitive). Emits at most one
+/// match per matching line (the first match column). Results are capped at 200
+/// matches, sorted deterministically by path + line.
 ///
 /// File discovery and per-file scanning run in parallel across all CPU cores
 /// via `rayon`, so grepping huge repositories finishes in single-digit
@@ -152,7 +153,9 @@ fn walk_dir(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Scan a single file for matches. Returns a Vec of matches (may be empty).
+/// Scan a single file for matches. Returns at most one match per matching
+/// line (the first match column), so a line with many occurrences doesn't
+/// dominate the result list.
 fn scan_file(path: &Path, query: &str, case_sensitive: bool) -> Option<Vec<GrepMatch>> {
     let text = std::fs::read_to_string(path).ok()?;
     // Heuristic: skip files with NUL bytes (likely binary).
@@ -163,49 +166,50 @@ fn scan_file(path: &Path, query: &str, case_sensitive: bool) -> Option<Vec<GrepM
     let needle_lc = query.to_lowercase();
     for (line_num, line) in text.split('\n').enumerate() {
         let sanitized = line.trim_end_matches(['\r']);
-        if case_sensitive {
-            let mut start = 0;
-            while let Some(pos) = sanitized[start..].find(query) {
-                let abs = start + pos;
-                let end = abs + query.chars().count();
-                let col = sanitized[..abs].chars().count();
-                matches.push(GrepMatch {
-                    path: path.to_path_buf(),
-                    line_num,
-                    col,
-                    line: sanitized.to_string(),
-                    match_range: (abs, end),
-                });
-                start = end;
+        if sanitized.is_empty() {
+            continue;
+        }
+        // Find the first match on this line only (one match per line).
+        let (abs, end) = if case_sensitive {
+            match sanitized.find(query) {
+                Some(pos) => (pos, pos + query.len()),
+                None => continue,
             }
         } else {
             let line_lc = sanitized.to_lowercase();
-            let mut start = 0;
-            while let Some(pos) = line_lc[start..].find(needle_lc.as_str()) {
-                let abs = start + pos;
-                let end = abs + query.chars().count();
-                let col = sanitized[..abs].chars().count();
-                matches.push(GrepMatch {
-                    path: path.to_path_buf(),
-                    line_num,
-                    col,
-                    line: sanitized.to_string(),
-                    match_range: (abs, end),
-                });
-                start = end;
+            match line_lc.find(&needle_lc) {
+                Some(pos) => (pos, pos + query.len()),
+                None => continue,
             }
-        }
+        };
+        let col = sanitized[..abs].chars().count();
+        matches.push(GrepMatch {
+            path: path.to_path_buf(),
+            line_num,
+            col,
+            line: sanitized.to_string(),
+            match_range: (abs, end),
+        });
     }
     Some(matches)
 }
 
 /// Maximum matches to return (keeps live search instant).
-const MAX_MATCHES: usize = 500;
+pub const MAX_MATCHES: usize = 200;
 /// Files larger than this are skipped.
-const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
+pub const MAX_FILE_BYTES: u64 = 512 * 1024;
 
 /// Names skipped when scanning directories.
-const IGNORED: &[&str] = &[".git", "target", "node_modules", ".DS_Store", "tmp_qa"];
+const IGNORED: &[&str] = &[
+    ".git",
+    "target",
+    "node_modules",
+    ".DS_Store",
+    "tmp_qa",
+    "Cargo.lock",
+    "package-lock.json",
+    "yarn.lock",
+];
 
 /// Smart-case: case-sensitive if the query contains an uppercase letter.
 fn smart_case(query: &str) -> bool {

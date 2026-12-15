@@ -1,6 +1,5 @@
 use gpui::{
-    Background, Corner, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled,
-    div, point, px,
+    Background, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled, div, px,
 };
 use meow_core::Mode;
 use meow_engine::{
@@ -11,6 +10,25 @@ use meow_engine::{
 use crate::icons::file_icon;
 use crate::theme::Theme;
 use crate::view::EditorView;
+
+/// A full-window dimmed backdrop that wraps centered overlay cards
+/// (fuzzy finder, live grep).
+pub fn modal_backdrop(_cx: &mut gpui::Context<EditorView>, card: Div) -> impl IntoElement {
+    div()
+        .id("modal-backdrop")
+        .absolute()
+        .inset_0()
+        .bg(Background::from(gpui::Rgba {
+            r: 0x08 as f32 / 255.0,
+            g: 0x0a as f32 / 255.0,
+            b: 0x10 as f32 / 255.0,
+            a: 0.80,
+        }))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(card)
+}
 
 /// Render the command input bar (`:`). A flow element meant to be placed just
 /// above the status bar.
@@ -87,79 +105,118 @@ fn render_cursor_block(theme: &Theme) -> impl IntoElement {
 }
 
 /// Centered fuzzy file picker modal, floated with the anchored element.
+///
+/// 580px wide card with dimmed backdrop, virtualized result list (14 rows),
+/// crisp file icons, and match count badge.
 pub fn render_file_picker(
-    window: &gpui::Window,
+    _window: &gpui::Window,
     vim: &VimEngine,
     workspace: &Workspace,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
 ) -> Div {
-    let bounds = window.bounds();
-    let cx0 = (bounds.size.width.to_f64() as f32 - 520.0) / 2.0;
-    let cy0 = (bounds.size.height.to_f64() as f32 - 240.0) / 2.0;
     let matches = fuzzy_match(&vim.command_buf, &workspace.file_tree);
+    let match_count = matches.len();
 
-    let picker = gpui::anchored()
-        .position(point(px(cx0), px(cy0)))
-        .anchor(Corner::TopLeft)
+    let card = div()
+        .w(px(580.0))
+        .h(px(340.0))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_focus))
+        .rounded(gpui::px(12.0))
+        .flex()
+        .flex_col()
         .child(
+            // Top input bar: 42px, magnifying glass + query + match count.
             div()
-                .w(px(520.0))
-                .h(px(240.0))
-                .bg(Background::from(gpui::rgb(theme.sidebar_bg)))
-                .border_1()
-                .border_color(gpui::rgb(theme.border))
-                .rounded(gpui::px(12.0))
+                .h(px(42.0))
                 .flex()
-                .flex_col()
+                .items_center()
+                .gap(px(10.0))
+                .px(px(14.0))
                 .child(
                     div()
-                        .h(px(26.0))
+                        .text_color(gpui::rgb(theme.mode_command))
+                        .font_weight(FontWeight::BOLD)
+                        .child(">"),
+                )
+                .child(
+                    div()
+                        .text_color(gpui::rgb(theme.foreground))
+                        .flex_1()
+                        .child(vim.command_buf.clone()),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.0))
+                        .text_color(gpui::rgb(theme.gutter_fg))
+                        .child(format!("{match_count} files")),
+                ),
+        )
+        .child(
+            // Virtualized result list: 14 rows, selected row highlighted.
+            div()
+                .flex_1()
+                .min_h_0()
+                .overflow_hidden()
+                .flex()
+                .flex_col()
+                .children(matches.into_iter().enumerate().take(14).map(|(i, entry)| {
+                    let path = entry.path.clone();
+                    let is_dir = entry.is_dir;
+                    let mut row = div()
+                        .id(("file-picker-row", i))
+                        .px(px(12.0))
+                        .py(px(3.0))
                         .flex()
                         .items_center()
-                        .pl(px(10.0))
+                        .gap(px(10.0))
+                        .cursor_pointer()
+                        .rounded(gpui::px(6.0))
+                        .text_size(px(13.0))
+                        .text_color(gpui::rgb(if is_dir {
+                            theme.row_folder
+                        } else {
+                            theme.row_file
+                        }))
+                        .child(file_icon(&entry.path, 14.0))
+                        .child(div().flex_1().child(entry.name.clone()))
                         .child(
                             div()
-                                .text_color(gpui::rgb(theme.mode_command))
-                                .font_weight(FontWeight::BOLD)
-                                .child(">"),
-                        )
-                        .child(
-                            div()
-                                .text_color(gpui::rgb(theme.foreground))
-                                .child(vim.command_buf.clone()),
-                        ),
-                )
-                .child(div().flex_1().min_h_0().overflow_hidden().children(
-                    matches.into_iter().enumerate().take(10).map(|(i, entry)| {
-                        let path = entry.path.clone();
-                        let mut row = div()
-                            .id(("file-picker-row", i))
-                            .px(px(10.0))
-                            .py(px(2.0))
-                            .flex()
-                            .items_center()
-                            .gap(px(8.0))
-                            .cursor_pointer()
-                            .rounded(gpui::px(6.0))
-                            .text_color(gpui::rgb(if entry.is_dir {
-                                theme.row_folder
-                            } else {
-                                theme.row_file
-                            }))
-                            .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_elevated))))
-                            .child(file_icon(&entry.path, 12.0))
-                            .child(entry.name.clone());
-                        let click_handler =
-                            cx.listener(move |this: &mut EditorView, _event, _window, mut_cx| {
-                                this.open_file(path.clone(), mut_cx);
-                                mut_cx.stop_propagation();
-                            });
-                        row.interactivity().on_click(click_handler);
-                        row
-                    }),
-                )),
+                                .text_size(px(11.0))
+                                .text_color(gpui::rgb(theme.gutter_fg))
+                                .child(
+                                    entry
+                                        .path
+                                        .parent()
+                                        .and_then(|p| p.to_str())
+                                        .unwrap_or("")
+                                        .to_string(),
+                                ),
+                        );
+                    let click_handler =
+                        cx.listener(move |this: &mut EditorView, _event, _window, mut_cx| {
+                            this.open_file(path.clone(), mut_cx);
+                            mut_cx.stop_propagation();
+                        });
+                    row.interactivity().on_click(click_handler);
+                    row
+                })),
+        )
+        .child(
+            // Slim footer hint.
+            div()
+                .h(px(26.0))
+                .flex()
+                .items_center()
+                .px(px(14.0))
+                .text_size(px(11.0))
+                .text_color(gpui::rgb(theme.gutter_fg))
+                .child("↑↓ navigate  •  ↵ open  •  Esc close"),
         );
+
+    let picker = modal_backdrop(cx, card);
 
     div().child(picker)
 }

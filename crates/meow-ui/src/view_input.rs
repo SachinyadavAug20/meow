@@ -1,114 +1,13 @@
-use crate::tutor;
 use crate::view::EditorView;
-use crate::view::collect_files;
-use gpui::{ClipboardItem, Context, KeyDownEvent, Keystroke, MouseButton, Window};
+use gpui::{ClipboardItem, Context, KeyDownEvent, Keystroke, Window};
 use meow_core::{KeyInput, Mode};
 
 impl EditorView {
-    /// Handle a key down on the Home Screen. These shortcuts work regardless of
-    /// vim mode because the Home Screen is its own input context.
-    fn handle_home_key(
-        &mut self,
-        keystroke: &Keystroke,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let key = keystroke.key.as_str();
-        let ctrl = keystroke.modifiers.control;
-
-        match key {
-            "e" | "n" => {
-                // New buffer, leave Home Screen, focus Editor in Normal mode.
-                self.focused = false;
-                self.session.workspace.home_screen = false;
-                self.new_scratch(cx);
-                self.session.vim.mode = Mode::Normal;
-                cx.notify();
-            }
-            "f" => {
-                if ctrl {
-                    // Ctrl+f = open explorer sidebar.
-                    self.session.workspace.home_screen = false;
-                    self.session.workspace.toggle_sidebar();
-                    cx.notify();
-                } else {
-                    // Open fuzzy file picker.
-                    self.session.workspace.home_screen = false;
-                    self.session.vim.mode = Mode::FilePicker;
-                    cx.notify();
-                }
-            }
-            "p" if ctrl => {
-                // Ctrl+p = open fuzzy file picker.
-                self.session.workspace.home_screen = false;
-                self.session.vim.mode = Mode::FilePicker;
-                cx.notify();
-            }
-            "g" if ctrl => {
-                // Ctrl+g = open live grep.
-                self.session.workspace.home_screen = false;
-                self.session.vim.mode = Mode::LiveGrep;
-                cx.notify();
-            }
-            "T" => {
-                // Built-in interactive tutor buffer.
-                self.session.workspace.home_screen = false;
-                self.focused = false;
-                self.open_tutor_buffer(cx);
-                cx.notify();
-            }
-            ":" => {
-                // Open command bar.
-                self.session.workspace.home_screen = false;
-                self.session.vim.mode = Mode::Command;
-                cx.notify();
-            }
-            "q" => {
-                cx.quit();
-            }
-            key if key.len() == 1 && key.chars().next().is_some_and(|c| c.is_ascii_digit()) => {
-                // Open MRU/project file by index.
-                if let Some(idx) = key.chars().next().and_then(|c| c.to_digit(10)) {
-                    self.open_mru_file(idx as usize, cx);
-                }
-            }
-            _ => {}
-        }
-    }
-
-    /// Open a tutor buffer with Lessons 1–7 text in the Editor immediately.
-    pub(crate) fn open_tutor_buffer(&mut self, cx: &mut Context<Self>) {
-        self.session.workspace.home_screen = false;
-        self.focused = false;
-        let mut buf = meow_core::Buffer::empty();
-        buf.insert_str(meow_core::Position::origin(), &tutor::tutor_text());
-        buf.dirty = false;
-        self.session.workspace.buffers.push(buf);
-        self.session.workspace.active_buffer = self.session.workspace.buffers.len() - 1;
-        // Reset vertical scroll so the tutor starts at line 1.
-        self.session.workspace.scroll_top = 0;
-        self.session.vim.mode = Mode::Normal;
-        cx.notify();
-    }
-
-    /// Open an MRU/project file by index (0-based into workspace file list).
-    pub(crate) fn open_mru_file(&mut self, idx: usize, cx: &mut Context<Self>) {
-        // Collect project files from the file tree.
-        let mut files: Vec<_> = self
-            .session
-            .workspace
-            .file_tree
-            .iter()
-            .flat_map(collect_files)
-            .collect();
-        files.sort();
-        files.dedup();
-        if let Some(path) = files.get(idx).cloned() {
-            self.session.workspace.open_file(&path);
-            cx.notify();
-        }
-    }
-
+    /// Handle a key down on the editor canvas.
+    ///
+    /// Routes input to the appropriate mode-specific handler. Font zoom
+    /// (Ctrl+=/-/0) and Live Grep input are handled here before any other
+    /// processing.
     pub(crate) fn handle_key_down(
         &mut self,
         event: &KeyDownEvent,
@@ -116,6 +15,26 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         let keystroke = &event.keystroke;
+        let ctrl = keystroke.modifiers.control;
+
+        // --- Font zoom: works in every input context ---
+        if ctrl {
+            match keystroke.key.as_str() {
+                "=" | "plus" => {
+                    self.set_font_size(self.font_size + 1.0, cx);
+                    return;
+                }
+                "minus" => {
+                    self.set_font_size(self.font_size - 1.0, cx);
+                    return;
+                }
+                "0" => {
+                    self.set_font_size(14.0, cx);
+                    return;
+                }
+                _ => {}
+            }
+        }
 
         // --- Home Screen input context: intercept before vim engine ---
         if self.session.workspace.home_screen {
@@ -127,6 +46,13 @@ impl EditorView {
         if !self.focused {
             window.focus(&self.focus_handle);
             self.focused = true;
+        }
+
+        // --- Live Grep: async debounced search — never block the UI thread on
+        // keystrokes. Handle all input here and do not forward to the vim engine.
+        if self.session.vim.mode == Mode::LiveGrep {
+            self.handle_live_grep_key(keystroke, window, cx);
+            return;
         }
 
         // --- Clipboard sync: before a paste (`p`/`P` in Normal/Visual, or
@@ -251,35 +177,30 @@ impl EditorView {
         cx.notify();
     }
 
-    pub(crate) fn handle_mouse_down(
-        &mut self,
-        event: &gpui::MouseDownEvent,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if event.button != MouseButton::Left {
+    /// Set the editor font size, clamped to [10.0, 26.0], re-deriving
+    /// `cell_h` and invalidating the shaped-line cache so zoom is crisp.
+    pub(crate) fn set_font_size(&mut self, new_size: f32, cx: &mut Context<Self>) {
+        let clamped = new_size.clamp(10.0, 26.0);
+        if (clamped - self.font_size).abs() < f32::EPSILON {
             return;
         }
-        let canvas_x = event.position.x.to_f64() as f32 - self.canvas_origin_x;
-        if canvas_x < 0.0 {
-            return;
-        }
-        let canvas_y = event.position.y.to_f64() as f32 - crate::tab_bar::TAB_BAR_HEIGHT;
-        let line = (self.session.workspace.scroll_top as f32 + canvas_y / self.cell_h) as usize;
-        let col = if canvas_x <= crate::canvas_painting::LINE_NUMBER_WIDTH {
-            0
-        } else {
-            ((canvas_x - crate::canvas_painting::LINE_NUMBER_WIDTH) / self.cell_w) as usize
-        };
-        let Some(buf) = self.get_buffer() else {
-            return;
-        };
-        let pos = buf.clamp_pos(meow_core::Position { line, col }, true);
-        if let Some(b) = self.session.workspace.active_buffer_mut() {
-            b.set_cursor_position(pos);
-        }
-        self.session.selection = meow_core::Selection::caret(pos);
-        self.session.vim.mode = Mode::Normal;
+        self.font_size = clamped;
+        // Re-derive cell height from font size (line height ~1.55×).
+        self.cell_h = (clamped * 1.55).round();
+        // Invalidate shaped-line cache so all lines re-shape at the new size.
+        self.shaped_line_cache = crate::canvas_cache::ShapedLineCache::new();
         cx.notify();
     }
+}
+
+/// Collect all file paths under a file tree entry (recursive).
+pub(crate) fn collect_files(entry: &meow_engine::workspace::FileEntry) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    if !entry.is_dir {
+        out.push(entry.path.clone());
+    }
+    for child in &entry.children {
+        out.extend(collect_files(child));
+    }
+    out
 }

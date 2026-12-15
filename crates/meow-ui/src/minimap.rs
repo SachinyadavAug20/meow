@@ -16,8 +16,13 @@ const LINE_BAR_HEIGHT: f32 = 2.0;
 /// with a stride so even a 50,000-line file paints at most 250 bars (< 0.2ms).
 const MAX_MINIMAP_BARS: usize = 250;
 
-/// GPU-painted minimap: slim vertical strip showing one muted bar per buffer
-/// line plus a viewport slider showing the currently visible lines.
+/// Per-line minimap signature: ink density (0.0–1.0, fraction of non-whitespace
+/// chars) and an optional tint color derived from syntax.
+pub(crate) type LineSig = (f32, Option<u32>);
+
+/// GPU-painted minimap: slim vertical strip showing one bar per buffer line
+/// (width/opacity proportional to line ink, subtly syntax-tinted) plus a
+/// viewport slider showing the currently visible lines.
 ///
 /// Clicking or dragging on the minimap jumps `scroll_top` smoothly in real
 /// time.
@@ -26,10 +31,12 @@ pub fn render_minimap(
     scroll_top: usize,
     screen_rows: usize,
     cell_h: f32,
+    line_sigs: &[LineSig],
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> impl IntoElement {
     let theme = theme.clone();
+    let line_sigs_owned: Vec<LineSig> = line_sigs.to_vec();
 
     // Compute sampling stride so we never paint more than MAX_MINIMAP_BARS.
     let stride = if line_count > MAX_MINIMAP_BARS {
@@ -68,6 +75,24 @@ pub fn render_minimap(
                 },
             ),
         )
+        .on_mouse_move(cx.listener(
+            move |_this: &mut EditorView, event: &gpui::MouseMoveEvent, window, cx| {
+                let bounds = window.bounds();
+                let oy = bounds.origin.y.to_f64() as f32;
+                let ey = event.position.y.to_f64() as f32;
+                let rel = (ey - oy).max(0.0);
+                let bar_h = LINE_BAR_HEIGHT.max(cell_h * 0.15);
+                let total_h = (sampled_count as f32) * bar_h;
+                let new_scroll = if total_h > 0.0 {
+                    ((rel / total_h) * (sampled_count as f32)).round() as usize * stride
+                } else {
+                    0
+                };
+                _this.session.workspace.scroll_top =
+                    new_scroll.min(line_count.saturating_sub(screen_rows));
+                cx.notify();
+            },
+        ))
         .child(gpui::canvas(
             move |bounds, _window, _cx| {
                 (
@@ -77,31 +102,49 @@ pub fn render_minimap(
                     screen_rows,
                     cell_h,
                     theme.clone(),
+                    line_sigs_owned.clone(),
                     bounds.origin.y.to_f64() as f32,
                 )
             },
             move |bounds,
-                  (sampled_count, stride, scroll_top, screen_rows, cell_h, theme, origin_y),
+                  (
+                sampled_count,
+                stride,
+                scroll_top,
+                screen_rows,
+                cell_h,
+                theme,
+                line_sigs,
+                origin_y,
+            ),
                   window,
                   _cx| {
                 let h = bounds.size.height.to_f64() as f32;
                 let bar_h = LINE_BAR_HEIGHT.max(cell_h * 0.15);
                 let ox = bounds.origin.x.to_f64() as f32;
 
-                // One muted bar per sampled line.
+                // One bar per sampled line: width proportional to ink density,
+                // subtly syntax-tinted, at ~0.35 opacity.
                 for i in 0..sampled_count {
-                    let _line_idx = i * stride;
                     let y = origin_y + (i as f32) * bar_h;
                     if y + bar_h < origin_y || y > origin_y + h {
                         continue;
                     }
+                    let (ink, tint) = line_sigs.get(i).copied().unwrap_or((1.0, None));
+                    let bar_w = MINIMAP_WIDTH * 0.5 + MINIMAP_WIDTH * 0.5 * ink.clamp(0.0, 1.0);
+                    let color = tint.unwrap_or(theme.foreground);
+                    // Paint at ~35% alpha for subtlety.
+                    let c = color;
+                    let rgba = gpui::Rgba {
+                        r: ((c >> 16) & 0xff) as f32 / 255.0,
+                        g: ((c >> 8) & 0xff) as f32 / 255.0,
+                        b: (c & 0xff) as f32 / 255.0,
+                        a: 0.35,
+                    };
                     window.paint_quad(gpui::PaintQuad {
-                        bounds: Bounds::new(
-                            point(px(ox), px(y)),
-                            size(px(MINIMAP_WIDTH), px(bar_h)),
-                        ),
+                        bounds: Bounds::new(point(px(ox), px(y)), size(px(bar_w), px(bar_h))),
                         corner_radii: Corners::default(),
-                        background: Background::from(gpui::rgb(theme.foreground)),
+                        background: Background::from(rgba),
                         border_widths: Edges::default(),
                         border_color: Hsla::default(),
                         border_style: gpui::BorderStyle::default(),
@@ -127,4 +170,41 @@ pub fn render_minimap(
                 }
             },
         ))
+}
+
+/// Compute per-line ink density and optional tint color for the minimap.
+///
+/// Reads line texts from the active buffer, sampling up to `MAX_MINIMAP_BARS`
+/// lines. Ink density = fraction of non-whitespace characters on the line.
+/// Tint color comes from the first syntax highlight span on the line (if any).
+pub(crate) fn compute_line_sigs(
+    line_count: usize,
+    buffer: &meow_core::Buffer,
+    highlighter: &meow_engine::syntax::Highlighter,
+    language: meow_core::Language,
+) -> Vec<LineSig> {
+    let stride = if line_count > MAX_MINIMAP_BARS {
+        line_count / MAX_MINIMAP_BARS
+    } else {
+        1
+    };
+    let sampled_count = line_count.div_ceil(stride);
+    let mut sigs: Vec<LineSig> = Vec::with_capacity(sampled_count);
+    for i in 0..sampled_count {
+        let line_idx = i * stride;
+        let line_text = buffer.line_str(line_idx).unwrap_or_default();
+        let non_ws = line_text.chars().filter(|c| !c.is_whitespace()).count();
+        let ink = if line_text.is_empty() {
+            0.0
+        } else {
+            non_ws as f32 / line_text.chars().count() as f32
+        };
+        // Tint from the first syntax span on the line.
+        let spans = highlighter.highlight_line(language, &line_text);
+        let tint = spans
+            .first()
+            .map(|s| meow_engine::syntax::Highlighter::color_for(s.kind));
+        sigs.push((ink, tint));
+    }
+    sigs
 }

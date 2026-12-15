@@ -1,7 +1,7 @@
 use crate::{canvas_cache::ShapedLineCache, syntax_cache::SyntaxCache, theme::Theme};
-use gpui::{App, Context, FocusHandle, Focusable};
-use meow_core::{Buffer, BufferId, Mode, Position, Selection};
-use meow_engine::{EditorSession, grep::LiveGrep, workspace::Workspace};
+use gpui::{App, Context, FocusHandle, Focusable, Window};
+use meow_core::{Buffer, BufferId, Position};
+use meow_engine::{EditorSession, workspace::Workspace};
 
 /// Cache of the search match count annotation `[current/total]`.
 ///
@@ -91,6 +91,26 @@ pub struct EditorView {
     /// (buffer_id, revision, pattern, cursor_line, cursor_col) so rendering
     /// during an active search never re-scans the whole file needlessly.
     pub(crate) search_match_cache: SearchMatchCache,
+    /// Monotonic generation counter for live-grep searches. Incremented on
+    /// every keystroke in `Mode::LiveGrep`; async search tasks capture the
+    /// generation at spawn time and abort if it has changed by the time results
+    /// return, preventing stale results from overwriting a newer query.
+    pub(crate) grep_generation: u64,
+    /// Dynamic font size in px (default 14.0, clamped 10.0..=26.0). Changing
+    /// this re-derives `cell_h` and invalidates `shaped_line_cache` so zoom is
+    /// crisp and instantaneous.
+    pub(crate) font_size: f32,
+    /// Mouse drag state: anchor position of an in-progress drag-selection,
+    /// or `None` when no drag is active.
+    pub(crate) mouse_drag_start: Option<Position>,
+    /// Timestamp of the last left-click, used for double-click detection.
+    pub(crate) last_click_time: Option<std::time::Instant>,
+    /// Position of the last left-click (buffer column/line), used for
+    /// double-click word selection.
+    pub(crate) last_click_pos: Option<Position>,
+    /// `true` while a debounced live-grep search task is in flight, used to
+    /// show a "Searching…" indicator in the grep modal.
+    pub(crate) is_grep_searching: bool,
 }
 
 impl Focusable for EditorView {
@@ -116,107 +136,18 @@ impl EditorView {
             shaped_line_cache: ShapedLineCache::new(),
             last_clipboard_write: None,
             search_match_cache: SearchMatchCache::new(),
+            grep_generation: 0,
+            font_size: 14.0,
+            mouse_drag_start: None,
+            last_click_time: None,
+            last_click_pos: None,
+            is_grep_searching: false,
         };
         // Deterministic visual-QA trigger: only active when MEOW_QA_ACTION is
         // set (zero overhead in normal usage). Lets the QA harness reach every
         // UI state without flaky OS keyboard injection.
         view.apply_qa_action(cx);
         view
-    }
-
-    /// Apply a one-off QA action requested via the `MEOW_QA_ACTION` env var.
-    pub(crate) fn apply_qa_action(&mut self, cx: &mut Context<Self>) {
-        let Ok(action) = std::env::var("MEOW_QA_ACTION") else {
-            return;
-        };
-        match action.as_str() {
-            "explorer" => {
-                self.session.workspace.toggle_sidebar();
-            }
-            "fuzzy" => {
-                self.session.workspace.home_screen = false;
-                self.session.vim.mode = Mode::FilePicker;
-            }
-            "grep" => {
-                self.session.workspace.home_screen = false;
-                self.session.vim.mode = Mode::LiveGrep;
-                if self.session.grep.is_none() {
-                    let root_dir = self
-                        .session
-                        .workspace
-                        .root_dir
-                        .as_deref()
-                        .unwrap_or(std::path::Path::new(""));
-                    self.session.grep = Some(LiveGrep::new(root_dir));
-                }
-                // Pre-fill the query and kick off the search off the UI thread so
-                // the window appears immediately instead of freezing initialization.
-                if let Some(g) = self.session.grep.as_mut() {
-                    g.set_query("fn ".to_string());
-                }
-                let query = self
-                    .session
-                    .grep
-                    .as_ref()
-                    .map(|g| g.query.clone())
-                    .unwrap_or_default();
-                let root_dir = self.session.workspace.root_dir.clone().unwrap_or_default();
-                cx.spawn(async move |this, cx| {
-                    let grep = cx
-                        .background_executor()
-                        .spawn(async move {
-                            let mut grep = LiveGrep::new(&root_dir);
-                            grep.set_query(query);
-                            grep.search(); // blocking FS + CPU, off the UI thread
-                            grep
-                        })
-                        .await;
-                    if let Some(view) = this.upgrade() {
-                        view.update(cx, |view, cx| {
-                            view.session.grep = Some(grep);
-                            cx.notify();
-                        })
-                        .ok();
-                    }
-                })
-                .detach();
-            }
-            "tutor" => {
-                self.open_tutor_buffer(cx);
-            }
-            "visual_line" => {
-                self.session.vim.mode = Mode::VisualLine;
-                if let Some(buf) = self.session.workspace.active_buffer() {
-                    let pos = buf.cursor_position();
-                    let start = Position {
-                        line: pos.line,
-                        col: 0,
-                    };
-                    let end_line = (pos.line + 6).min(buf.line_count().saturating_sub(1));
-                    let end_col = if end_line < buf.line_count() {
-                        0
-                    } else {
-                        buf.line_len(end_line).unwrap_or(0)
-                    };
-                    self.session.selection = Selection::new(
-                        start,
-                        Position {
-                            line: end_line,
-                            col: end_col,
-                        },
-                    );
-                    if let Some(b) = self.session.workspace.active_buffer_mut() {
-                        b.set_cursor_position(Position {
-                            line: end_line,
-                            col: end_col,
-                        });
-                    }
-                    self.sync_scroll(end_line);
-                }
-            }
-            _ => {}
-        }
-        cx.notify();
     }
 
     pub(crate) fn get_buffer(&self) -> Option<&Buffer> {
@@ -263,16 +194,54 @@ impl EditorView {
         // Don't scroll past the end of the line.
         *scroll_left = (*scroll_left).min(line_len);
     }
+
+    /// Capture a snapshot of the active buffer's visible viewport for rendering.
+    ///
+    /// Copies out buffer data under a temporary borrow; the owned snapshot frees
+    /// `self` for mutable cache borrows during rendering.
+    pub(crate) fn snapshot(&self, _window: &mut Window) -> Option<BufferSnapshot> {
+        let buf = self.get_buffer()?;
+        let scroll_top = self.session.workspace.scroll_top;
+        let line_count = buf.line_count();
+        let visible_texts: Vec<(usize, String)> = (0..self.screen_rows)
+            .map(|i| scroll_top + i)
+            .take_while(|&row| row < line_count)
+            .map(|row| (row, buf.line_str(row).unwrap_or_default()))
+            .collect();
+        Some(BufferSnapshot {
+            title: buf.title().to_string(),
+            language_str: match buf.language {
+                meow_core::Language::Rust => "Rust",
+                meow_core::Language::Toml => "TOML",
+                meow_core::Language::TypeScript => "TypeScript",
+                meow_core::Language::JavaScript => "JavaScript",
+                meow_core::Language::Python => "Python",
+                meow_core::Language::Go => "Go",
+                meow_core::Language::Json => "JSON",
+                meow_core::Language::Markdown => "Markdown",
+                meow_core::Language::PlainText => "Text",
+            }
+            .to_string(),
+            cursor_pos: buf.cursor_position(),
+            dirty: buf.dirty,
+            buffer_id: buf.id,
+            revision: buf.revision,
+            language: buf.language,
+            line_count,
+            visible_texts,
+        })
+    }
 }
 
-/// Collect all file paths under a file tree entry (recursive).
-pub(crate) fn collect_files(entry: &meow_engine::workspace::FileEntry) -> Vec<std::path::PathBuf> {
-    let mut out = Vec::new();
-    if !entry.is_dir {
-        out.push(entry.path.clone());
-    }
-    for child in &entry.children {
-        out.extend(collect_files(child));
-    }
-    out
+/// Snapshot of the active buffer's visible viewport, captured for rendering.
+pub(crate) struct BufferSnapshot {
+    pub title: String,
+    pub language_str: String,
+    pub cursor_pos: meow_core::Position,
+    pub dirty: bool,
+    pub buffer_id: meow_core::BufferId,
+    pub revision: usize,
+    pub language: meow_core::Language,
+    pub line_count: usize,
+    pub visible_texts: Vec<(usize, String)>,
 }

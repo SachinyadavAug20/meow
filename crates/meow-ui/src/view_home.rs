@@ -1,0 +1,110 @@
+use gpui::{Context, Keystroke, Window};
+use meow_core::Mode;
+
+use crate::view::EditorView;
+
+impl EditorView {
+    /// Handle a key down on the Home Screen. These shortcuts work regardless of
+    /// vim mode because the Home Screen is its own input context.
+    pub(crate) fn handle_home_key(
+        &mut self,
+        keystroke: &Keystroke,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let key = keystroke.key.as_str();
+        let ctrl = keystroke.modifiers.control;
+
+        match key {
+            "e" | "n" => {
+                // New buffer, leave Home Screen, focus Editor in Normal mode.
+                self.focused = false;
+                self.session.workspace.home_screen = false;
+                self.new_scratch(cx);
+                self.session.vim.mode = Mode::Normal;
+                cx.notify();
+            }
+            "f" => {
+                if ctrl {
+                    // Ctrl+f = open explorer sidebar.
+                    self.session.workspace.home_screen = false;
+                    self.session.workspace.toggle_sidebar();
+                    cx.notify();
+                } else {
+                    // Open fuzzy file picker.
+                    self.session.workspace.home_screen = false;
+                    self.session.vim.mode = Mode::FilePicker;
+                    cx.notify();
+                }
+            }
+            "p" if ctrl => {
+                // Ctrl+p = open fuzzy file picker.
+                self.session.workspace.home_screen = false;
+                self.session.vim.mode = Mode::FilePicker;
+                cx.notify();
+            }
+            "g" if ctrl => {
+                // Ctrl+g = open live grep.
+                self.session.workspace.home_screen = false;
+                self.session.vim.mode = Mode::LiveGrep;
+                cx.notify();
+            }
+            "T" => {
+                // Built-in interactive tutor buffer.
+                self.session.workspace.home_screen = false;
+                self.focused = false;
+                self.open_tutor_buffer(cx);
+                cx.notify();
+            }
+            ":" => {
+                // Open command bar.
+                self.session.workspace.home_screen = false;
+                self.session.vim.mode = Mode::Command;
+                cx.notify();
+            }
+            "q" => {
+                cx.quit();
+            }
+            key if key.len() == 1 && key.chars().next().is_some_and(|c| c.is_ascii_digit()) => {
+                // Open MRU/project file by index.
+                if let Some(idx) = key.chars().next().and_then(|c| c.to_digit(10)) {
+                    self.open_mru_file(idx as usize, cx);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Open a tutor buffer with Lessons 1–7 text in the Editor immediately.
+    pub(crate) fn open_tutor_buffer(&mut self, cx: &mut Context<Self>) {
+        self.session.workspace.home_screen = false;
+        self.focused = false;
+        let mut buf = meow_core::Buffer::empty();
+        buf.insert_str(meow_core::Position::origin(), &crate::tutor::tutor_text());
+        buf.dirty = false;
+        self.session.workspace.buffers.push(buf);
+        self.session.workspace.active_buffer = self.session.workspace.buffers.len() - 1;
+        // Reset vertical scroll so the tutor starts at line 1.
+        self.session.workspace.scroll_top = 0;
+        self.session.vim.mode = Mode::Normal;
+        cx.notify();
+    }
+
+    /// Open an MRU/project file by index (0-based into workspace file list).
+    pub(crate) fn open_mru_file(&mut self, idx: usize, cx: &mut Context<Self>) {
+        // Collect project files from the file tree.
+        let mut files: Vec<_> = self
+            .session
+            .workspace
+            .file_tree
+            .iter()
+            .flat_map(crate::view_input::collect_files)
+            .collect();
+        files.sort();
+        files.dedup();
+        if let Some(path) = files.get(idx).cloned() {
+            self.session.workspace.open_file(&path);
+            cx.notify();
+        }
+    }
+}

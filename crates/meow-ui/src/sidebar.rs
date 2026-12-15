@@ -106,8 +106,8 @@ fn row_base(
         };
         let marker = if item.expanded { "▾" } else { "▸" };
         el = el
-            .child(icon(folder_kind, 15.0, theme.row_folder))
             .child(marker)
+            .child(icon(folder_kind, 15.0, theme.row_folder))
             .child(
                 div()
                     .font_weight(FontWeight::MEDIUM)
@@ -126,8 +126,6 @@ fn row_base(
     }
     el
 }
-
-/// Render the flattened explorer item list with indentation, expand/collapse
 /// markers, selection highlighting, and active-file bolding.
 ///
 /// Every row is always clickable regardless of the current vim mode: clicking
@@ -218,7 +216,11 @@ pub fn render_sidebar(
                 )),
         )
         .child(if let Some(explorer) = explorer {
-            render_explorer_prompt(explorer, theme)
+            if explorer.prompt.is_some() {
+                render_explorer_prompt(explorer, theme)
+            } else {
+                div()
+            }
         } else {
             div()
         })

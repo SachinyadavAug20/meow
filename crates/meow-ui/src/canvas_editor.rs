@@ -2,10 +2,12 @@ use gpui::{Bounds, Pixels, ShapedLine, Window, px};
 
 use meow_core::{Mode, Position, Selection};
 
+use crate::canvas_brackets::paint_matching_brackets;
 use crate::canvas_painting::{
     LEFT_PAD, LINE_NUMBER_WIDTH, TOP_PAD, paint_cursor, paint_line_number, paint_quad,
-    paint_row_owned, paint_search_highlights,
+    paint_row_owned,
 };
+use crate::canvas_search::paint_search_highlights;
 use crate::theme::Theme;
 
 /// Paint the text area for one frame.
@@ -131,6 +133,21 @@ impl EditorCanvas {
                 theme,
             );
         }
+
+        // Matching bracket highlight.
+        paint_matching_brackets(
+            window,
+            cursor_pos,
+            vim_mode,
+            visible_lines,
+            code_x,
+            cell_w,
+            cell_h,
+            origin_y,
+            scroll_top,
+            h,
+            theme,
+        );
 
         // Gutter line numbers.
         let visible_rows = ((h / cell_h).max(1.0)) as usize;

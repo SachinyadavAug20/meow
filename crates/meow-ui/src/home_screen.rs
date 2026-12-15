@@ -42,8 +42,8 @@ pub fn render_home_screen(
         .id("home-scroll")
         .overflow_y_scroll()
         .px(px(24.0))
-        .py(px(20.0))
-        .gap(px(16.0))
+        .py(px(14.0))
+        .gap(px(12.0))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_editor)))
         .child(
             // Emblem tile: 64×64 dark rounded square with the cat logo.

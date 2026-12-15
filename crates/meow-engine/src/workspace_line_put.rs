@@ -1,6 +1,6 @@
 use crate::vim::VimEngine;
 use crate::workspace::Workspace;
-use meow_core::Position;
+use meow_core::{Buffer, Position};
 
 /// Column of the first non-whitespace character of `s`, or `s.len()` if blank.
 fn first_non_blank(s: &str) -> usize {
@@ -9,7 +9,95 @@ fn first_non_blank(s: &str) -> usize {
         .unwrap_or(s.len())
 }
 
-/// `p` / `P`: put register text with exact linewise / charwise semantics.
+/// Find the matching bracket position for the cursor on `buf` at `pos`.
+///
+/// Returns `Some((line, col))` of the matching partner, or `None` if no match
+/// is found. Does not mutate the buffer. Brackets: `()`, `[]`, `{}`, `<>`.
+pub(crate) fn find_matching_bracket(buf: &Buffer, pos: Position) -> Option<Position> {
+    let line = pos.line;
+    let line_str = buf.line_str(line).unwrap_or_default();
+    let chars: Vec<char> = line_str.chars().collect();
+    let n = chars.len();
+    let col = pos.col.min(n);
+
+    fn is_opener(c: char) -> bool {
+        matches!(c, '(' | '[' | '{' | '<')
+    }
+    fn is_closer(c: char) -> bool {
+        matches!(c, ')' | ']' | '}' | '>')
+    }
+    fn match_of(c: char) -> Option<char> {
+        match c {
+            '(' => Some(')'),
+            '[' => Some(']'),
+            '{' => Some('}'),
+            '<' => Some('>'),
+            ')' => Some('('),
+            ']' => Some('['),
+            '}' => Some('{'),
+            '>' => Some('<'),
+            _ => None,
+        }
+    }
+
+    // Determine the starting bracket: the one under the cursor.
+    if col >= n {
+        return None;
+    }
+    let start_char = chars[col];
+    if !is_opener(start_char) && !is_closer(start_char) {
+        return None;
+    }
+
+    let target = match_of(start_char)?;
+    let forward = is_opener(start_char);
+
+    if forward {
+        let mut depth: isize = 1;
+        let mut i = col + 1;
+        while i < n {
+            if chars[i] == start_char {
+                depth += 1;
+            } else if chars[i] == target {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(Position { line, col: i });
+                }
+            }
+            i += 1;
+        }
+    } else {
+        let mut depth: isize = 1;
+        let mut i = col.saturating_sub(1);
+        loop {
+            if i >= col {
+                break;
+            }
+            if chars[i] == start_char {
+                depth += 1;
+            } else if chars[i] == target {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(Position { line, col: i });
+                }
+            }
+            if i == 0 {
+                break;
+            }
+            i -= 1;
+        }
+    }
+    None
+}
+
+/// `%`: jump to the matching bracket.
+pub(crate) fn apply_match_bracket(workspace: &mut Workspace) -> Option<Position> {
+    let buf = workspace.active_buffer_mut()?;
+    let pos = buf.cursor_position();
+    let matched = find_matching_bracket(buf, pos)?;
+    buf.set_cursor_position(matched);
+    Some(buf.cursor_position())
+}
 pub(crate) fn apply_put(
     workspace: &mut Workspace,
     vim: &mut VimEngine,
@@ -123,95 +211,6 @@ pub(crate) fn apply_delete_char(
     buf.set_cursor_position(Position {
         line: pos.line,
         col: new_col,
-    });
-    Some(buf.cursor_position())
-}
-
-/// `%`: jump to the matching bracket.
-pub(crate) fn apply_match_bracket(workspace: &mut Workspace) -> Option<Position> {
-    let buf = workspace.active_buffer_mut()?;
-    let pos = buf.cursor_position();
-    let line = pos.line;
-    let line_str = buf.line_str(line).unwrap_or_default();
-    let chars: Vec<char> = line_str.chars().collect();
-    let n = chars.len();
-    let col = pos.col.min(n);
-
-    fn is_opener(c: char) -> bool {
-        matches!(c, '(' | '[' | '{' | '<')
-    }
-    fn is_closer(c: char) -> bool {
-        matches!(c, ')' | ']' | '}' | '>')
-    }
-    fn match_of(c: char) -> Option<char> {
-        match c {
-            '(' => Some(')'),
-            '[' => Some(']'),
-            '{' => Some('}'),
-            '<' => Some('>'),
-            ')' => Some('('),
-            ']' => Some('['),
-            '}' => Some('{'),
-            '>' => Some('<'),
-            _ => None,
-        }
-    }
-
-    // Determine the starting bracket: the one under the cursor, or the first
-    // bracket scanning forward on the current line.
-    let (start_col, start_char) = if col < n && (is_opener(chars[col]) || is_closer(chars[col])) {
-        (col, chars[col])
-    } else {
-        let idx = chars.iter().position(|c| is_opener(*c) || is_closer(*c))?;
-        (idx, chars[idx])
-    };
-
-    let target = match_of(start_char)?;
-    let forward = is_opener(start_char);
-
-    let mut found = None;
-    if forward {
-        let mut depth = 1isize;
-        let mut i = start_col + 1;
-        while i < n {
-            if chars[i] == start_char {
-                depth += 1;
-            } else if chars[i] == target {
-                depth -= 1;
-                if depth == 0 {
-                    found = Some(i);
-                    break;
-                }
-            }
-            i += 1;
-        }
-    } else {
-        let mut depth = 1isize;
-        let mut i = start_col.saturating_sub(1);
-        loop {
-            if i >= n || i >= start_col {
-                break;
-            }
-            if chars[i] == start_char {
-                depth += 1;
-            } else if chars[i] == target {
-                depth -= 1;
-                if depth == 0 {
-                    found = Some(i);
-                    break;
-                }
-            }
-            if i == 0 {
-                break;
-            }
-            i -= 1;
-        }
-    }
-
-    let match_col = found?;
-    buf.set_cursor_position(Position {
-        line,
-        col: match_col,
     });
     Some(buf.cursor_position())
 }

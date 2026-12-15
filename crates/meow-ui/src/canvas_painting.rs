@@ -1,11 +1,8 @@
 use gpui::px;
-use gpui::{
-    App, Background, BorderStyle, Bounds, Corners, Edges, Hsla, Pixels, Window, point, size,
-};
+use gpui::{App, Background, BorderStyle, Bounds, Corners, Edges, Hsla, Pixels, Window};
 
 use meow_core::{HighlightSpan, Mode, Position, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
-use meow_engine::workspace_search::{find_from, smart_case};
 
 use crate::canvas_text::{make_run, sanitize_for_shape};
 use crate::theme::Theme;
@@ -17,6 +14,8 @@ pub const TOP_PAD: f32 = 8.0;
 /// Left padding before column 0 so text never touches the gutter edge.
 pub const LEFT_PAD: f32 = 10.0;
 
+/// Indent guide color: ultra-subtle vertical lines at 4-column stops.
+/// (Uses `theme.indent_guide` at paint time.)
 /// Paint a filled quad.
 pub fn paint_quad(window: &mut Window, bounds: Bounds<Pixels>, color: u32) {
     let quad = gpui::PaintQuad {
@@ -103,7 +102,7 @@ pub fn paint_row_owned(
     spans: &[HighlightSpan],
     origin_x: f32,
     y: f32,
-    _cell_w: f32,
+    cell_w: f32,
     cell_h: f32,
     font: &gpui::Font,
     scroll_left: usize,
@@ -151,54 +150,19 @@ pub fn paint_row_owned(
             cx,
         );
     }
-}
 
-/// Paint search-match highlights for every visible occurrence of `pattern` on
-/// each visible line. The occurrence under the cursor is painted with the
-/// accent color; all others use `theme.search_match`.
-#[allow(clippy::too_many_arguments)]
-pub fn paint_search_highlights(
-    window: &mut Window,
-    visible_lines: &[(usize, String, Vec<HighlightSpan>)],
-    cursor_pos: Position,
-    search_pattern: &str,
-    code_x: f32,
-    cell_w: f32,
-    cell_h: f32,
-    origin_y: f32,
-    scroll_top: usize,
-    h: f32,
-    theme: &Theme,
-) {
-    const TOP_PAD: f32 = 8.0;
-    let case_sensitive = smart_case(search_pattern);
-    let pat_len = search_pattern.chars().count();
-    for (row, line_text, _) in visible_lines.iter() {
-        let row_y = origin_y + TOP_PAD + (*row as f32 - scroll_top as f32) * cell_h;
-        if row_y < origin_y || row_y >= origin_y + h {
-            continue;
-        }
-        let mut start = 0;
-        while let Some(col) = find_from(line_text, search_pattern, start, case_sensitive) {
-            let end = col + pat_len;
-            let is_current =
-                *row == cursor_pos.line && cursor_pos.col >= col && cursor_pos.col < end;
-            let color = if is_current {
-                theme.search_current
-            } else {
-                theme.search_match
-            };
-            paint_quad(
-                window,
-                Bounds::new(
-                    point(px(code_x + col as f32 * cell_w), px(row_y)),
-                    size(px((end - col) as f32 * cell_w), px(cell_h)),
-                ),
-                color,
-            );
-            start = end;
-        }
-    }
+    // Indent guides: subtle 1px vertical lines at every 4-column stop inside
+    // leading whitespace (skipped on column 0).
+    crate::canvas_indent::paint_indent_guides(
+        window,
+        line_text,
+        origin_x,
+        y,
+        cell_h,
+        cell_w,
+        scroll_left,
+        theme,
+    );
 }
 
 /// Paint the text cursor for the given Vim mode.
