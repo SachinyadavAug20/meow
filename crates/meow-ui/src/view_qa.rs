@@ -133,6 +133,14 @@ impl EditorView {
                 let path = std::path::PathBuf::from("tests/fixtures/sample.bin");
                 self.open_file(path, cx);
             }
+            "luna_dock" => {
+                // Open a source file so there's editor context, then open the
+                // Luna AI dock so it can be visually verified.
+                self.session.workspace.home_screen = false;
+                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
+                self.open_file(path, cx);
+                self.luna_open = true;
+            }
             _ => {}
         }
         cx.notify();

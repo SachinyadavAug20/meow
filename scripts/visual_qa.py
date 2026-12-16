@@ -48,6 +48,7 @@ SCREENSHOT_SYNC_MAP = {
     "11_markdown_preview": "markdown_preview.png",
     "12_image_preview": "image_preview.png",
     "13_binary_preview": "binary_preview.png",
+    "14_luna_dock": "luna_dock.png",
 }
 
 # SVG source for the icon-only app logo (embedded in icon_assets.rs and
@@ -92,6 +93,7 @@ SCENARIOS = [
     ("11_markdown_preview", ["README.md"], "markdown_preview", True),
     ("12_image_preview", ["docs/screenshots/logo.svg"], "image_preview", True),
     ("13_binary_preview", ["crates/meow-ui/src/theme/colors.rs"], "binary_preview", True),
+    ("14_luna_dock", [".", ], "luna_dock", True),
 ]
 
 STARTUP_TIMEOUT_S = 5.0
