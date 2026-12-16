@@ -40,6 +40,8 @@ pub mod view_config;
 #[cfg(feature = "gpui")]
 pub mod view_content;
 #[cfg(feature = "gpui")]
+pub mod view_editing;
+#[cfg(feature = "gpui")]
 pub mod view_explorer;
 #[cfg(feature = "gpui")]
 pub mod view_grep;

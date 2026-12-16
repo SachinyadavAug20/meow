@@ -1,17 +1,6 @@
-use crate::{to_key_input, view::EditorView, view_bottom_panel};
+use crate::{to_key_input, view::EditorView, view_bottom_panel, view_editing};
 use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::{KeyInput, Mode};
-use meow_engine::config::global_config_path;
-
-/// Sync vertical/horizontal scroll to the active buffer's cursor position.
-fn sync_cursor_view(view: &mut EditorView, window: &mut Window) {
-    if let Some(buf) = view.session.workspace.active_buffer() {
-        let pos = buf.cursor_position();
-        view.sync_scroll(pos.line);
-        let canvas_w = window.bounds().size.width.to_f64() as f32 - view.canvas_origin_x;
-        view.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
-    }
-}
 impl EditorView {
     /// Handle a key down on the editor canvas.
     ///
@@ -103,7 +92,7 @@ impl EditorView {
             } else {
                 self.session.workspace.next_buffer();
             }
-            sync_cursor_view(self, window);
+            view_editing::sync_cursor_view(self, window);
             cx.notify();
             return;
         }
@@ -120,7 +109,7 @@ impl EditorView {
             if idx < self.session.workspace.buffers.len() {
                 self.session.workspace.active_buffer = idx;
                 self.session.workspace.home_screen = false;
-                sync_cursor_view(self, window);
+                view_editing::sync_cursor_view(self, window);
             }
             cx.notify();
             return;
@@ -158,6 +147,10 @@ impl EditorView {
                 }
                 _ => {}
             }
+        }
+        // Editing keys (Ctrl+Z/C/X/A/D, Alt+Up/Down, Shift+Alt+Down).
+        if self.handle_editing_keys(keystroke, cx) {
+            return;
         }
         // --- Step 3: Active Modal / Overlay (captures ALL typing) ---
         // Theme Picker modal input (takes priority when open).
@@ -250,7 +243,7 @@ impl EditorView {
                     cx.quit();
                 }
             }
-            sync_cursor_view(self, window);
+            view_editing::sync_cursor_view(self, window);
             cx.notify();
         }
         // --- Custom keymaps (.meow/keymaps.toml) ---
@@ -283,7 +276,7 @@ impl EditorView {
                 self.reload_config(cx);
             }
             if outcome.config_open_global {
-                self.open_config_file(global_config_path(), cx);
+                self.open_config_file(meow_engine::config::global_config_path(), cx);
             }
             if outcome.config_open_local {
                 self.init_workspace_config(cx);
@@ -292,7 +285,7 @@ impl EditorView {
             if outcome.saved {
                 self.refresh_git_status(cx);
             }
-            sync_cursor_view(self, window);
+            view_editing::sync_cursor_view(self, window);
         }
         cx.notify();
     }

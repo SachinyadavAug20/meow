@@ -1,10 +1,10 @@
-//! Additional EditorView methods — kept separate so `view_actions.rs` stays
-//! under the 300 LOC cap.
+//! View action helpers: search, preview state, sidebar, tasks, keymaps, and
+//! editing operations (line comments, select all, copy/cut).
+use gpui::{Context, Window};
+use meow_core::{Language, Mode, PreviewMode, buffer_kind::BufferKind};
 
 use crate::preview::PreviewState;
 use crate::view::EditorView;
-use gpui::{Context, Window};
-use meow_core::{Language, Mode, PreviewMode, buffer_kind::BufferKind};
 
 impl EditorView {
     /// Jump to line `n` (1-based) in the active buffer, leaving the Home
@@ -101,8 +101,6 @@ impl EditorView {
     /// Show a transient toast notification that auto-dismisses after ~2.5s.
     pub(crate) fn show_toast(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
         let id = self.toast_manager.show(message.into(), 2500);
-        // Auto-dismiss after 2.5s using a GPUI background timer with a
-        // WeakEntity guard so it can never panic if the view is dropped.
         let entity = cx.entity();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -127,9 +125,7 @@ impl EditorView {
         cx.notify();
     }
 
-    /// Sync `preview_state` to the active buffer's `BufferKind`/`PreviewMode`:
-    /// install it for non-text buffers; for text buffers mirror the buffer's
-    /// own `preview_mode`.
+    /// Sync `preview_state` to the active buffer's `BufferKind`/`PreviewMode`.
     pub(crate) fn sync_preview_state(&mut self, cx: &mut Context<Self>) {
         let buf = self.session.workspace.active_buffer();
         let kind = buf.map(|b| b.kind).unwrap_or(BufferKind::Text);
@@ -207,10 +203,6 @@ impl EditorView {
     pub(crate) fn pdf_next_page(&mut self, _cx: &mut Context<Self>) {}
 
     /// Pure 3-state sidebar transition. Returns `(new_sidebar_open, new_mode)`.
-    ///
-    ///  - Closed → open + FileExplorer
-    ///  - Open + not focused → stay open + FileExplorer
-    ///  - Open + focused → closed + Normal
     pub(crate) fn sidebar_transition(sidebar_open: bool, vim_mode: Mode) -> (bool, Mode) {
         let already_focused = vim_mode == Mode::FileExplorer;
         match (sidebar_open, already_focused) {
@@ -243,7 +235,6 @@ impl EditorView {
             (head, anchor)
         };
 
-        // Check if all selected lines are already commented.
         let mut all_commented = true;
         for line in start..=end {
             let line_str = buf.line_str(line).unwrap_or_default();
@@ -259,7 +250,6 @@ impl EditorView {
             let trimmed = line_str.trim_start();
             let indent = line_str.len() - trimmed.len();
             let new_line = if all_commented {
-                // Strip one leading comment char + optional space.
                 let rest = trimmed.strip_prefix(comment).unwrap_or(trimmed);
                 let rest = rest.strip_prefix(' ').unwrap_or(rest);
                 format!("{}{}", " ".repeat(indent), rest)
@@ -276,6 +266,30 @@ impl EditorView {
                 buf.replace_range(start_char, end_char, &new_line);
             }
         }
+        cx.notify();
+    }
+
+    /// Select all text in the active buffer (Ctrl+A in Normal mode).
+    pub(crate) fn select_all(&mut self, cx: &mut Context<Self>) {
+        let Some(buf) = self.session.workspace.active_buffer() else {
+            return;
+        };
+        let last_line = buf.line_count().saturating_sub(1);
+        let last_col = buf.line_len(last_line).unwrap_or(0);
+        self.session.selection = meow_core::Selection::new(
+            meow_core::Position { line: 0, col: 0 },
+            meow_core::Position {
+                line: last_line,
+                col: last_col,
+            },
+        );
+        if let Some(b) = self.session.workspace.active_buffer_mut() {
+            b.set_cursor_position(meow_core::Position {
+                line: last_line,
+                col: last_col,
+            });
+        }
+        self.session.vim.mode = Mode::Visual;
         cx.notify();
     }
 }
