@@ -1,5 +1,4 @@
 use gpui::{Background, Context, Div, InteractiveElement, ParentElement, Styled, div, px};
-use meow_core::PreviewMode;
 
 use crate::{theme::Theme, view::EditorView};
 
@@ -81,9 +80,4 @@ pub(crate) fn format_size(bytes: u64) -> String {
     } else {
         format!("{:.1} {}", size, UNITS[idx])
     }
-}
-
-/// Whether the given preview mode shows the rendered (non-code) view.
-pub(crate) fn show_preview(mode: PreviewMode) -> bool {
-    mode == PreviewMode::Preview || mode == PreviewMode::Split
 }

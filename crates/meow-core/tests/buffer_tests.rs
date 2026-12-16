@@ -65,3 +65,27 @@ fn text_between_returns_document_order() {
         "bcd"
     );
 }
+
+#[test]
+fn svg_buffer_loads_xml_source_and_is_editable() {
+    use meow_core::buffer_kind::BufferKind;
+    let dir = std::env::temp_dir();
+    let path = dir.join(format!("meow_test_svg_{}.svg", std::process::id()));
+    std::fs::write(
+        &path,
+        r#"<svg width="100" height="100"><circle cx="50" cy="50" r="40"/></svg>"#,
+    )
+    .expect("write svg");
+    let buf = Buffer::from_file(&path).expect("read svg");
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(buf.kind, BufferKind::Svg);
+    assert!(BufferKind::Svg.is_editable());
+    assert!(
+        buf.len_chars() > 0,
+        "SVG XML source should be loaded into the rope"
+    );
+    assert_eq!(
+        buf.line_str(0).as_deref(),
+        Some(r#"<svg width="100" height="100"><circle cx="50" cy="50" r="40"/></svg>"#)
+    );
+}

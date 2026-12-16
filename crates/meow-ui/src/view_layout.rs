@@ -64,6 +64,7 @@ pub fn main_panel(
     language: meow_core::Language,
     mode_label: &str,
     mode_color: u32,
+    preview_meta: Option<&str>,
 ) -> Div {
     div()
         .flex()
@@ -91,6 +92,7 @@ pub fn main_panel(
             col,
             line_count,
             language,
+            preview_meta,
             theme,
             cx,
         ))
@@ -177,6 +179,7 @@ pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorV
                 0,
                 0,
                 meow_core::Language::PlainText,
+                None,
                 theme,
                 cx,
             )

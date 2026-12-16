@@ -49,7 +49,7 @@ impl BufferKind {
     pub fn is_editable(self) -> bool {
         matches!(
             self,
-            BufferKind::Text | BufferKind::Markdown | BufferKind::Mermaid
+            BufferKind::Text | BufferKind::Markdown | BufferKind::Mermaid | BufferKind::Svg
         )
     }
 
@@ -174,8 +174,8 @@ mod tests {
         assert!(BufferKind::Text.is_editable());
         assert!(BufferKind::Markdown.is_editable());
         assert!(BufferKind::Mermaid.is_editable());
+        assert!(BufferKind::Svg.is_editable());
         assert!(!BufferKind::Image.is_editable());
-        assert!(!BufferKind::Svg.is_editable());
         assert!(!BufferKind::Pdf.is_editable());
         assert!(!BufferKind::Binary.is_editable());
     }

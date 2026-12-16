@@ -3,11 +3,11 @@ use std::path::Path;
 use gpui::{
     Background, Context, Div, FontWeight, ParentElement, Styled, StyledImage, Window, div, px,
 };
-use meow_core::{PreviewMode, buffer_kind::BufferKind};
+use meow_core::buffer_kind::BufferKind;
 
 use crate::{
     icons::file_icon,
-    preview::image_helpers::{format_size, icon_button, pill_button, show_preview},
+    preview::image_helpers::{format_size, icon_button, pill_button},
     preview::{BgMode, PreviewState, preview_toolbar_height},
     theme::Theme,
     view::EditorView,
@@ -102,12 +102,12 @@ pub fn render_image_view(
     };
 
     let viewport = div()
+        .flex_1()
+        .min_h_0()
         .flex()
         .flex_col()
         .items_center()
         .justify_center()
-        .flex_1()
-        .min_h_0()
         .bg(Background::from(bg))
         .overflow_hidden()
         .child(image);
@@ -145,12 +145,6 @@ fn render_toolbar(
     file_size: &str,
     path: &Path,
 ) -> Div {
-    let is_svg = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.eq_ignore_ascii_case("svg"))
-        .unwrap_or(false);
-
     let mut bar = div()
         .h(px(preview_toolbar_height()))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
@@ -185,34 +179,11 @@ fn render_toolbar(
 
     bar = bar.child(div().flex_1());
 
-    // Right group: zoom controls, bg toggle, [Code | Preview] for SVG.
+    // Right group: zoom controls (- | 100% | + | Fit) and background toggle
+    // (Checker | Dark | Light). The breadcrumb bar owns the [Code | Preview |
+    // Split] pill, so it is not shown here for any buffer type.
     bar = bar.child(render_zoom_group(view, cx, theme, state));
     bar = bar.child(render_bg_toggle(view, cx, theme, state));
-
-    if is_svg {
-        bar = bar.child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(4.0))
-                .child(pill_button(
-                    view,
-                    cx,
-                    theme,
-                    "Code",
-                    state.mode == PreviewMode::Code,
-                    move |v, cx| v.set_preview_mode(PreviewMode::Code, cx),
-                ))
-                .child(pill_button(
-                    view,
-                    cx,
-                    theme,
-                    "Preview",
-                    show_preview(state.mode),
-                    move |v, cx| v.cycle_preview_mode(cx),
-                )),
-        );
-    }
 
     bar
 }

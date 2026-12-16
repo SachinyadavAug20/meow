@@ -93,3 +93,84 @@ const PREVIEW_TOOLBAR_H: f32 = 36.0;
 pub fn preview_toolbar_height() -> f32 {
     PREVIEW_TOOLBAR_H
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_state_defaults() {
+        let s = PreviewState::new(BufferKind::Image);
+        assert_eq!(s.kind, BufferKind::Image);
+        assert_eq!(s.mode, PreviewMode::Code);
+        assert_eq!(s.zoom, 1.0);
+        assert!(s.fit);
+        assert_eq!(s.bg, BgMode::Checker);
+        assert_eq!(s.zoom_percent(), 100);
+    }
+
+    #[test]
+    fn preview_state_zoom_toggles_off_fit() {
+        let mut s = PreviewState::new(BufferKind::Svg);
+        assert!(s.fit);
+        s.zoom_in();
+        assert!(!s.fit);
+        s.zoom_out();
+        assert!(!s.fit);
+        s.zoom_reset();
+        assert!(!s.fit);
+    }
+
+    #[test]
+    fn preview_state_zoom_clamps() {
+        let mut s = PreviewState::new(BufferKind::Image);
+        s.zoom = 10.0;
+        s.clamp_zoom();
+        assert_eq!(s.zoom, 4.0);
+        s.zoom = 0.01;
+        s.clamp_zoom();
+        assert_eq!(s.zoom, 0.25);
+    }
+
+    #[test]
+    fn preview_state_zoom_percent_reflects_zoom() {
+        let mut s = PreviewState::new(BufferKind::Image);
+        assert_eq!(s.zoom_percent(), 100);
+        s.zoom = 2.5;
+        assert_eq!(s.zoom_percent(), 250);
+    }
+
+    #[test]
+    fn preview_state_cycle_bg() {
+        let mut s = PreviewState::new(BufferKind::Image);
+        assert_eq!(s.bg, BgMode::Checker);
+        s.cycle_bg();
+        assert_eq!(s.bg, BgMode::Dark);
+        s.cycle_bg();
+        assert_eq!(s.bg, BgMode::Light);
+        s.cycle_bg();
+        assert_eq!(s.bg, BgMode::Checker);
+    }
+
+    #[test]
+    fn preview_state_cycle_mode_covers_all_three() {
+        let mut s = PreviewState::new(BufferKind::Markdown);
+        assert_eq!(s.mode, PreviewMode::Code);
+        s.cycle_mode();
+        assert_eq!(s.mode, PreviewMode::Preview);
+        s.cycle_mode();
+        assert_eq!(s.mode, PreviewMode::Split);
+        s.cycle_mode();
+        assert_eq!(s.mode, PreviewMode::Code);
+    }
+
+    #[test]
+    fn preview_state_fit_toggle() {
+        let mut s = PreviewState::new(BufferKind::Pdf);
+        assert!(s.fit);
+        s.fit = !s.fit;
+        assert!(!s.fit);
+        s.fit = !s.fit;
+        assert!(s.fit);
+    }
+}

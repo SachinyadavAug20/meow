@@ -1,6 +1,8 @@
-use crate::{canvas_painting, tab_bar, view::EditorView, view_layout};
+use crate::{
+    canvas_painting, preview::image_helpers::format_size, tab_bar, view::EditorView, view_layout,
+};
 use gpui::{Background, Context, Div, ParentElement, Styled, Window, div, px};
-use meow_core::buffer_kind::PreviewMode;
+use meow_core::buffer_kind::{BufferKind, PreviewMode};
 
 impl EditorView {
     /// Build the main-panel content: the editor canvas when a buffer is active,
@@ -48,8 +50,59 @@ impl EditorView {
         match self.snapshot(window) {
             Some(s) => {
                 // Content area: code canvas or a rich preview.
-                let content: Div = if !s.kind.is_editable() {
-                    // Image / Svg / Pdf / Binary — dedicated preview view.
+                let content: Div = if s.kind == BufferKind::Image {
+                    // Raster images: dedicated preview only — never the text
+                    // editor canvas.
+                    self.render_preview_content(window, cx, theme, &s)
+                } else if s.kind == BufferKind::Svg {
+                    // SVG: Code → editable XML canvas; Split → source left +
+                    // rendered preview right; Preview → rendered image only.
+                    match s.preview_mode {
+                        PreviewMode::Preview => {
+                            self.render_preview_content(window, cx, theme, &s).flex_1()
+                        }
+                        PreviewMode::Split => {
+                            let canvas = self.render_editor_canvas(
+                                window,
+                                cx,
+                                theme,
+                                &s,
+                                cursor_visible,
+                                effective_scroll_left,
+                                max_cols,
+                                false,
+                            );
+                            let preview = self
+                                .render_preview_content(window, cx, theme, &s)
+                                .flex_1()
+                                .min_w_0();
+                            div()
+                                .flex()
+                                .flex_row()
+                                .flex_1()
+                                .min_h_0()
+                                .child(canvas.flex_1().min_w_0())
+                                .child(
+                                    div()
+                                        .w(px(1.0))
+                                        .bg(Background::from(gpui::rgb(theme.border_subtle)))
+                                        .flex_shrink_0(),
+                                )
+                                .child(preview)
+                        }
+                        PreviewMode::Code => self.render_editor_canvas(
+                            window,
+                            cx,
+                            theme,
+                            &s,
+                            cursor_visible,
+                            effective_scroll_left,
+                            max_cols,
+                            false,
+                        ),
+                    }
+                } else if !s.kind.is_editable() {
+                    // Pdf / Binary — dedicated preview view.
                     self.render_preview_content(window, cx, theme, &s)
                 } else if s.preview_mode != PreviewMode::Code {
                     // Markdown / Mermaid in Preview or Split mode.
@@ -99,6 +152,48 @@ impl EditorView {
                     )
                 };
 
+                // Status-bar metadata for non-text preview buffers (replaces
+                // the Ln/Col • UTF-8 • WRAP • Language line).
+                let preview_meta: Option<String> = match s.kind {
+                    BufferKind::Image | BufferKind::Pdf | BufferKind::Binary => {
+                        let path = self
+                            .session
+                            .workspace
+                            .active_buffer()
+                            .and_then(|b| b.path.as_deref())
+                            .unwrap_or(std::path::Path::new(""));
+                        let size = std::fs::metadata(path)
+                            .ok()
+                            .map(|m| format_size(m.len()))
+                            .unwrap_or_else(|| "--".to_string());
+                        let label = match s.kind {
+                            BufferKind::Pdf => "PDF".to_string(),
+                            BufferKind::Binary => "Binary".to_string(),
+                            BufferKind::Image => path
+                                .extension()
+                                .and_then(|e| e.to_str())
+                                .map(|e| e.to_uppercase())
+                                .unwrap_or("IMAGE".to_string()),
+                            _ => String::new(),
+                        };
+                        let zoom = self
+                            .preview_state
+                            .as_ref()
+                            .map(|st| st.zoom_percent())
+                            .unwrap_or(100);
+                        Some(format!("{} • {} • {}%", label, size, zoom))
+                    }
+                    BufferKind::Svg if s.preview_mode != PreviewMode::Code => {
+                        let zoom = self
+                            .preview_state
+                            .as_ref()
+                            .map(|st| st.zoom_percent())
+                            .unwrap_or(100);
+                        Some(format!("SVG • {}%", zoom))
+                    }
+                    _ => None,
+                };
+
                 let tabs = tab_bar::render_tab_bar(
                     &self.session.workspace.buffers,
                     self.session.workspace.active_buffer,
@@ -120,6 +215,7 @@ impl EditorView {
                     s.language,
                     mode_label,
                     mode_color,
+                    preview_meta.as_deref(),
                 )
             }
             None => view_layout::home_panel(&self.session.workspace, theme, cx),

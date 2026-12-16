@@ -69,15 +69,17 @@ impl Buffer {
     /// Create a buffer from a file path, reading its contents.
     ///
     /// Classification happens by extension *first* (via [`BufferKind::from_path`]
-    ///), so image/SVG/PDF/binary files never undergo UTF-8 decoding. Text,
-    /// Markdown, and Mermaid files are read as UTF-8 and demoted to `Binary`
-    /// if they contain NUL bytes or invalid UTF-8.
+    ///), so image/PDF/binary files never undergo UTF-8 decoding. Text, Markdown,
+    /// Mermaid, and SVG files are read as UTF-8 and demoted to `Binary` if they
+    /// contain NUL bytes or invalid UTF-8.
     pub fn from_file(path: &std::path::Path) -> Result<Self, std::io::Error> {
         let kind = BufferKind::from_path(path);
 
         // Non-text kinds: never attempt UTF-8 decode — they keep an empty rope
         // and are rendered by dedicated preview components in `meow-ui`.
-        if !kind.is_editable() {
+        // SVG is the exception: it is loaded as text so its XML source can be
+        // edited in Code mode and shown side-by-side in Split mode.
+        if !kind.is_editable() && kind != BufferKind::Svg {
             return Ok(Self {
                 id: BufferId::next(),
                 path: Some(path.to_path_buf()),
@@ -99,7 +101,9 @@ impl Buffer {
             });
         }
 
-        // Text / Markdown / Mermaid: read as UTF-8, demote to Binary on failure.
+        // Text / Markdown / Mermaid / SVG: read as UTF-8, demote to Binary on
+        // failure. SVG keeps its XML source in the rope so Code mode can render
+        // it as an editable canvas and Split mode can show source + preview.
         let bytes = std::fs::read(path)?;
         if String::from_utf8(bytes.clone()).is_err() {
             return Ok(Self {

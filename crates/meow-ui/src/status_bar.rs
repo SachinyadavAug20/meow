@@ -32,6 +32,7 @@ pub fn render_status_bar(
     col: usize,
     line_count: usize,
     language: Language,
+    preview_meta: Option<&str>,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Div {
@@ -93,30 +94,43 @@ pub fn render_status_bar(
     }
 
     // Right side: `Ln X, Col Y` • `UTF-8` • `WRAP` (clickable) • `Language`.
-    let wrap_tag = wrap_tag(wrap, theme, cx);
-    let right = div()
-        .flex()
-        .items_center()
-        .gap(px(8.0))
-        .text_size(px(11.0))
-        .text_color(gpui::rgb(theme.gutter_fg))
-        .child(if line_count > 0 {
-            div().child(format!("Ln {}, Col {}", line, col))
-        } else {
+    // For non-text preview buffers (Image / SVG / PDF / Binary) this is
+    // replaced by clean metadata (e.g. `PNG • 316.3 KB • 100%`).
+    let right = match preview_meta {
+        Some(meta) => div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .text_size(px(11.0))
+            .text_color(gpui::rgb(theme.gutter_fg))
+            .child(meta.to_string()),
+        None => {
+            let wrap_tag = wrap_tag(wrap, theme, cx);
             div()
-        })
-        .child(div().text_color(gpui::rgb(theme.gutter_fg)).child("UTF-8"))
-        .child(wrap_tag)
-        .child(
-            div()
-                .px(px(6.0))
-                .py(px(1.0))
-                .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-                .text_color(gpui::rgb(theme.foreground))
-                .text_size(px(10.0))
-                .rounded(gpui::px(4.0))
-                .child(language_str.to_string()),
-        );
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .text_size(px(11.0))
+                .text_color(gpui::rgb(theme.gutter_fg))
+                .child(if line_count > 0 {
+                    div().child(format!("Ln {}, Col {}", line, col))
+                } else {
+                    div()
+                })
+                .child(div().text_color(gpui::rgb(theme.gutter_fg)).child("UTF-8"))
+                .child(wrap_tag)
+                .child(
+                    div()
+                        .px(px(6.0))
+                        .py(px(1.0))
+                        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
+                        .text_color(gpui::rgb(theme.foreground))
+                        .text_size(px(10.0))
+                        .rounded(gpui::px(4.0))
+                        .child(language_str.to_string()),
+                )
+        }
+    };
 
     div()
         .h(px(STATUS_BAR_HEIGHT))

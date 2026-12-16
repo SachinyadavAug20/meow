@@ -3,8 +3,7 @@ use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Stateful,
     Styled, div, px,
 };
-use meow_core::Language;
-use meow_core::buffer_kind::PreviewMode;
+use meow_core::buffer_kind::{BufferKind, PreviewMode};
 
 use crate::icons::file_icon;
 use crate::theme::Theme;
@@ -115,18 +114,16 @@ pub fn render_breadcrumb(
         }
     }
 
-    // Preview toggle pill for Markdown / SVG buffers ([Code | Preview | Split]).
-    // Right-aligned on the breadcrumb bar via `justify_between()` so it never
-    // collides with the filename.
+    // Preview toggle pill for Markdown / Mermaid / SVG buffers ([Code |
+    // Preview | Split]). The breadcrumb bar is the *only* place that shows this
+    // pill; raster image buffers show only the zoom/bg toolbar instead.
     let show_preview = workspace
         .active_buffer()
         .map(|b| {
-            matches!(b.language, Language::Markdown)
-                || b.path
-                    .as_deref()
-                    .and_then(|p| p.extension().and_then(|e| e.to_str()))
-                    .map(|e| e.eq_ignore_ascii_case("svg"))
-                    .unwrap_or(false)
+            matches!(
+                b.kind,
+                BufferKind::Markdown | BufferKind::Mermaid | BufferKind::Svg
+            )
         })
         .unwrap_or(false);
     let mode = workspace
