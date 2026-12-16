@@ -73,6 +73,12 @@ impl EditorView {
             }
             return;
         }
+        // Ctrl+Shift+V -> toggle preview mode (Code | Preview | Split) for the
+        // active Markdown / SVG buffer.
+        if keystroke.key == "v" && ctrl && keystroke.modifiers.shift {
+            self.cycle_preview_mode(cx);
+            return;
+        }
         // Ctrl+g -> Go to Line (opens Quick Open pre-filled with `:`).
         if keystroke.key == "g" && ctrl {
             self.session.workspace.home_screen = false;

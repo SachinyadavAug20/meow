@@ -1,6 +1,8 @@
 use crate::{
+    activity_rail,
     canvas_cache::ShapedLineCache,
     minimap::MinimapCache,
+    preview::PreviewState,
     search_match_cache::SearchMatchCache,
     syntax_cache::SyntaxCache,
     theme::{Theme, ThemeEngine},
@@ -13,7 +15,6 @@ pub struct EditorView {
     pub(crate) theme: Theme,
     /// Theme engine driving the active theme, live preview, and overrides.
     pub(crate) theme_engine: ThemeEngine,
-    /// Focus handle for binding keyboard input to this view on Wayland.
     pub focus_handle: FocusHandle,
     pub(crate) focused: bool,
     pub(crate) cell_w: f32,
@@ -87,6 +88,12 @@ pub struct EditorView {
     pub(crate) git_status: meow_engine::git_status::GitStatus,
     /// Transient toast notifications (auto-dismissing).
     pub(crate) toast_manager: crate::toast::ToastManager,
+    /// Preview state for the active buffer (image / PDF / binary) and preview
+    /// mode for text buffers (Markdown / SVG Code | Preview | Split).
+    pub(crate) preview_state: Option<PreviewState>,
+    /// Which activity-rail button is currently hovered, used to show its
+    /// tooltip pill outside the 44px rail (never permanently visible).
+    pub(crate) hovered_rail: Option<activity_rail::RailDest>,
 }
 impl Focusable for EditorView {
     fn focus_handle(&self, _cx: &App) -> FocusHandle {
@@ -144,6 +151,8 @@ impl EditorView {
             state_store: meow_engine::state_store::StateStore::load(),
             git_status: meow_engine::git_status::GitStatus::default(),
             toast_manager: crate::toast::ToastManager::default(),
+            preview_state: None,
+            hovered_rail: None,
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.as_deref() {
@@ -268,6 +277,8 @@ impl EditorView {
             buffer_id: buf.id,
             revision: buf.revision,
             language: buf.language,
+            kind: buf.kind,
+            preview_mode: buf.preview_mode,
             line_count,
             visible_texts,
         })
@@ -282,6 +293,8 @@ pub(crate) struct BufferSnapshot {
     pub buffer_id: meow_core::BufferId,
     pub revision: usize,
     pub language: meow_core::Language,
+    pub kind: meow_core::buffer_kind::BufferKind,
+    pub preview_mode: meow_core::buffer_kind::PreviewMode,
     pub line_count: usize,
     pub visible_texts: Vec<(usize, String)>,
 }

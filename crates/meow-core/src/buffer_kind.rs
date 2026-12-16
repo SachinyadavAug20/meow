@@ -79,3 +79,58 @@ impl PreviewMode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn buffer_kind_from_path_images() {
+        for ext in [
+            "png", "jpg", "jpeg", "webp", "gif", "bmp", "ico", "tiff", "avif",
+        ] {
+            let s = format!("file.{ext}");
+            let path = std::path::Path::new(&s);
+            assert_eq!(BufferKind::from_path(path), BufferKind::Image, "ext {ext}");
+        }
+    }
+
+    #[test]
+    fn buffer_kind_from_path_pdf() {
+        assert_eq!(
+            BufferKind::from_path(std::path::Path::new("doc.pdf")),
+            BufferKind::Pdf
+        );
+    }
+
+    #[test]
+    fn buffer_kind_from_path_binary() {
+        for ext in ["wasm", "zip", "so", "o", "exe", "bin", "dll"] {
+            let s = format!("file.{ext}");
+            let path = std::path::Path::new(&s);
+            assert_eq!(BufferKind::from_path(path), BufferKind::Binary, "ext {ext}");
+        }
+    }
+
+    #[test]
+    fn buffer_kind_from_path_text_defaults() {
+        for ext in ["md", "markdown", "rs", "txt", "mmd", "mermaid", "svg"] {
+            let s = format!("file.{ext}");
+            let path = std::path::Path::new(&s);
+            assert_eq!(BufferKind::from_path(path), BufferKind::Text, "ext {ext}");
+        }
+    }
+
+    #[test]
+    fn buffer_kind_demotes_non_utf8_to_binary() {
+        let path = std::path::Path::new("file.bin");
+        assert_eq!(BufferKind::from_path(path), BufferKind::Binary);
+    }
+
+    #[test]
+    fn preview_mode_labels() {
+        assert_eq!(PreviewMode::Code.label(), "Code");
+        assert_eq!(PreviewMode::Preview.label(), "Preview");
+        assert_eq!(PreviewMode::Split.label(), "Split");
+    }
+}

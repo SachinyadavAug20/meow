@@ -18,12 +18,11 @@ pub mod minimap;
 #[cfg(feature = "gpui")]
 pub mod overlays_find;
 #[cfg(feature = "gpui")]
+pub mod preview;
+#[cfg(feature = "gpui")]
 pub mod toast;
 #[cfg(feature = "gpui")]
 pub mod tutor;
-#[cfg(feature = "gpui")]
-pub mod view_layout;
-
 #[cfg(feature = "gpui")]
 pub mod view;
 #[cfg(feature = "gpui")]
@@ -44,6 +43,8 @@ pub mod view_home;
 pub mod view_input;
 #[cfg(feature = "gpui")]
 pub mod view_input_extra;
+#[cfg(feature = "gpui")]
+pub mod view_layout;
 #[cfg(feature = "gpui")]
 pub mod view_mouse;
 #[cfg(feature = "gpui")]

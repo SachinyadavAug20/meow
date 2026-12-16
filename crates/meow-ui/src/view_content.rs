@@ -2,7 +2,11 @@ use crate::{
     canvas_painting, canvas_row, canvas_text, minimap, tab_bar, view::EditorView, view_layout,
 };
 use gpui::{Context, Div, ShapedLine, Window};
-use meow_core::{TokenKind, utf8::clamp_char_boundary};
+use meow_core::{
+    TokenKind,
+    buffer_kind::{BufferKind, PreviewMode},
+    utf8::clamp_char_boundary,
+};
 use meow_engine::syntax::Highlighter;
 
 impl EditorView {
@@ -43,6 +47,16 @@ impl EditorView {
 
         match self.snapshot(window) {
             Some(s) => {
+                // Non-text buffers (image / PDF / binary) render a dedicated
+                // preview view instead of the text canvas.
+                if s.kind != BufferKind::Text {
+                    return self.render_preview_content(window, cx, theme, &s);
+                }
+                // Text buffers in Preview/Split mode render a rich preview
+                // (Markdown / SVG) instead of raw text.
+                if s.preview_mode != PreviewMode::Code {
+                    return self.render_text_preview(window, cx, theme, &s);
+                }
                 let highlighter = Highlighter::default();
                 let scroll_left = self.session.workspace.scroll_left;
                 let wrap = self.session.workspace.wrap;

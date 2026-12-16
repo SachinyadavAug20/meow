@@ -25,6 +25,7 @@ pub enum RailDest {
 /// Render the slim left activity icon rail (44px wide).
 pub fn render_activity_rail(
     active: Option<RailDest>,
+    hovered_rail: Option<RailDest>,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Div {
@@ -55,6 +56,7 @@ pub fn render_activity_rail(
                     "Explorer",
                     folder_icon("files", RAIL_ICON_SIZE),
                     active == Some(RailDest::Explorer),
+                    hovered_rail == Some(RailDest::Explorer),
                 ))
                 .child(rail_button(
                     cx,
@@ -64,6 +66,7 @@ pub fn render_activity_rail(
                     "Grep",
                     search_icon(RAIL_ICON_SIZE),
                     active == Some(RailDest::LiveGrep),
+                    hovered_rail == Some(RailDest::LiveGrep),
                 ))
                 .child(rail_button(
                     cx,
@@ -73,6 +76,7 @@ pub fn render_activity_rail(
                     "Files",
                     chevron_right(RAIL_ICON_SIZE),
                     active == Some(RailDest::FileFinder),
+                    hovered_rail == Some(RailDest::FileFinder),
                 ))
                 .child(rail_button(
                     cx,
@@ -82,6 +86,7 @@ pub fn render_activity_rail(
                     "Tutor",
                     book_open_icon(RAIL_ICON_SIZE),
                     active == Some(RailDest::Tutor),
+                    hovered_rail == Some(RailDest::Tutor),
                 )),
         )
         .child(render_rail_spacer())
@@ -158,7 +163,9 @@ fn render_rail_theme_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl
 }
 
 /// A single rail icon button: centered 18px icon with hover/active states.
-/// Shows a small label beside the icon when hovered.
+/// Shows a floating tooltip pill to the right of the rail ONLY while hovered,
+/// so it never clutters or clips inside the 44px rail.
+#[allow(clippy::too_many_arguments)]
 fn rail_button(
     cx: &mut Context<EditorView>,
     theme: &Theme,
@@ -167,6 +174,7 @@ fn rail_button(
     label: &'static str,
     icon: impl gpui::IntoElement,
     active: bool,
+    hovered: bool,
 ) -> impl IntoElement {
     let mut btn = div()
         .id(id)
@@ -182,22 +190,24 @@ fn rail_button(
         .child(icon)
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_elevated))));
 
-    // Small tooltip label to the right of the button, shown on hover.
-    btn = btn.child(
-        div()
-            .absolute()
-            .left(px(38.0))
-            .top(px(8.0))
-            .px(px(5.0))
-            .py(px(1.5))
-            .bg(Background::from(gpui::rgb(theme.bg_panel)))
-            .border_1()
-            .border_color(gpui::rgb(theme.border_active))
-            .rounded(gpui::px(4.0))
-            .text_size(px(10.0))
-            .text_color(gpui::rgb(theme.fg_secondary))
-            .child(label.to_string()),
-    );
+    // Tooltip pill, rendered only while this button is hovered.
+    if hovered {
+        btn = btn.child(
+            div()
+                .absolute()
+                .left(px(38.0))
+                .top(px(8.0))
+                .px(px(5.0))
+                .py(px(1.5))
+                .bg(Background::from(gpui::rgb(theme.bg_panel)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_active))
+                .rounded(gpui::px(4.0))
+                .text_size(px(10.0))
+                .text_color(gpui::rgb(theme.fg_secondary))
+                .child(label.to_string()),
+        );
+    }
 
     if active {
         btn = btn
@@ -231,5 +241,15 @@ fn rail_button(
     };
     btn.interactivity()
         .on_mouse_down(MouseButton::Left, cx.listener(handler));
+    // Track hover state so the tooltip pill appears only on hover.
+    btn.interactivity()
+        .on_hover(cx.listener(move |this, hovered, _, cx| {
+            if *hovered {
+                this.hovered_rail = Some(dest);
+            } else if this.hovered_rail == Some(dest) {
+                this.hovered_rail = None;
+            }
+            cx.notify();
+        }));
     btn
 }

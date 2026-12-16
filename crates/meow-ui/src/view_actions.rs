@@ -12,6 +12,7 @@ impl EditorView {
         if idx < self.session.workspace.buffers.len() {
             self.session.workspace.switch_buffer(idx);
             self.reveal_active_file_if_explorer();
+            self.sync_preview_state(cx);
             cx.notify();
         }
     }
@@ -32,6 +33,7 @@ impl EditorView {
             return;
         }
         self.session.workspace.close_active_buffer();
+        self.sync_preview_state(cx);
         cx.notify();
     }
 
@@ -47,6 +49,7 @@ impl EditorView {
         // Always land in Normal mode focused on the editor after opening a file.
         self.session.vim.mode = Mode::Normal;
         self.reveal_active_file_if_explorer();
+        self.sync_preview_state(cx);
         cx.notify();
     }
 
@@ -72,6 +75,7 @@ impl EditorView {
         self.session.vim.mode = Mode::Normal;
         self.sync_scroll(line);
         self.reveal_active_file_if_explorer();
+        self.sync_preview_state(cx);
         cx.notify();
     }
 
@@ -206,20 +210,6 @@ impl EditorView {
             }
         }
         cx.notify();
-    }
-
-    /// Pure 3-state sidebar transition. Returns `(new_sidebar_open, new_mode)`.
-    ///
-    ///  - Closed → open + FileExplorer
-    ///  - Open + not focused → stay open + FileExplorer
-    ///  - Open + focused → closed + Normal
-    fn sidebar_transition(sidebar_open: bool, vim_mode: Mode) -> (bool, Mode) {
-        let already_focused = vim_mode == Mode::FileExplorer;
-        match (sidebar_open, already_focused) {
-            (false, _) => (true, Mode::FileExplorer),
-            (true, false) => (true, Mode::FileExplorer),
-            (true, true) => (false, Mode::Normal),
-        }
     }
 
     /// Reveal the active buffer's file in the explorer when the sidebar is open

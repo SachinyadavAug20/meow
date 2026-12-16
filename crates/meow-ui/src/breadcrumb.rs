@@ -1,7 +1,10 @@
+use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled,
     div, px,
 };
+use meow_core::Language;
+use meow_core::buffer_kind::PreviewMode;
 
 use crate::icons::file_icon;
 use crate::theme::Theme;
@@ -112,5 +115,89 @@ pub fn render_breadcrumb(
         }
     }
 
+    // Preview toggle pill for Markdown / SVG buffers ([Code | Preview | Split]).
+    let show_preview = workspace
+        .active_buffer()
+        .map(|b| {
+            matches!(b.language, Language::Markdown)
+                || b.path
+                    .as_deref()
+                    .and_then(|p| p.extension().and_then(|e| e.to_str()))
+                    .map(|e| e.eq_ignore_ascii_case("svg"))
+                    .unwrap_or(false)
+        })
+        .unwrap_or(false);
+    if show_preview {
+        let mode = workspace
+            .active_buffer()
+            .map(|b| b.preview_mode)
+            .unwrap_or(PreviewMode::Code);
+        bar = bar.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.0))
+                .child(preview_pill(
+                    cx,
+                    theme,
+                    "Code",
+                    mode == PreviewMode::Code,
+                    |v, cx| {
+                        v.set_preview_mode(PreviewMode::Code, cx);
+                    },
+                ))
+                .child(preview_pill(
+                    cx,
+                    theme,
+                    "Preview",
+                    mode == PreviewMode::Preview,
+                    |v, cx| v.cycle_preview_mode(cx),
+                ))
+                .child(preview_pill(
+                    cx,
+                    theme,
+                    "Split",
+                    mode == PreviewMode::Split,
+                    |v, cx| v.cycle_preview_mode(cx),
+                )),
+        );
+    }
+
     bar.child(div().flex_1()).flex_shrink_0()
+}
+
+fn preview_pill<F>(
+    cx: &mut Context<EditorView>,
+    theme: &Theme,
+    label: &str,
+    active: bool,
+    on_click: F,
+) -> Div
+where
+    F: Fn(&mut EditorView, &mut Context<EditorView>) + 'static,
+{
+    let label = label.to_string();
+    let mut btn = div()
+        .px(px(8.0))
+        .py(px(4.0))
+        .rounded(gpui::px(6.0))
+        .text_xs()
+        .cursor_pointer()
+        .child(label.clone())
+        .text_color(if active {
+            gpui::rgb(theme.background)
+        } else {
+            gpui::rgb(theme.fg_secondary)
+        })
+        .when(active, |this| {
+            this.bg(Background::from(gpui::rgb(theme.accent)))
+        })
+        .when(!active, |this| {
+            this.hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
+        });
+    btn.interactivity()
+        .on_click(cx.listener(move |this, _, _, cx| {
+            on_click(this, cx);
+        }));
+    btn
 }

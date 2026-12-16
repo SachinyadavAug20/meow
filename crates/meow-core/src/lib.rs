@@ -11,6 +11,8 @@ pub mod error;
 pub mod event;
 pub mod key_input;
 pub mod language;
+pub mod markdown;
+pub mod markdown_inline;
 pub mod mode;
 pub mod plugin;
 pub mod position;
@@ -30,6 +32,7 @@ pub use error::CoreError;
 pub use event::EditorEvent;
 pub use key_input::KeyInput;
 pub use language::Language;
+pub use markdown::{MarkdownBlock, MarkdownDoc, MarkdownSpan, parse_markdown};
 pub use mode::{CursorShape, Mode};
 pub use plugin::Plugin;
 pub use position::{BufferId, Position, Selection};
@@ -37,3 +40,6 @@ pub use scroll::compute_scroll_top;
 pub use syntax::{HighlightSpan, NativeHighlighter, SyntaxHighlighter, TokenKind};
 pub use theme::{ThemeDef, ThemeKind, all_presets};
 pub use undo::EditRecord;
+
+#[cfg(test)]
+mod markdown_tests;

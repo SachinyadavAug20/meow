@@ -131,6 +131,7 @@ impl Render for EditorView {
             .min_h_0()
             .child(activity_rail::render_activity_rail(
                 view_layout::rail_active(&self.session.vim.mode),
+                self.hovered_rail,
                 &theme,
                 cx,
             ))
