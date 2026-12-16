@@ -5,6 +5,7 @@ pub mod explorer_tree;
 pub mod git_status;
 pub mod grep;
 pub mod ignore;
+pub mod luna;
 pub mod palette;
 pub mod palette_cmds;
 pub mod session;

@@ -1,5 +1,5 @@
 use crate::{
-    activity_rail, canvas_painting, find_widget, overlays, overlays_find, overlays_grep,
+    activity_rail, canvas_painting, find_widget, luna, overlays, overlays_find, overlays_grep,
     status_bar, tab_bar, view::EditorView, view_bottom_panel, view_layout,
 };
 use gpui::{
@@ -143,7 +143,8 @@ impl Render for EditorView {
                     } else {
                         div()
                     })
-                    .child(main_panel_content),
+                    .child(main_panel_content)
+                    .child(luna::render_luna_dock(self, cx, &theme)),
             )
             // Bottom console/tasks drawer (Ctrl+j to toggle).
             .child(view_bottom_panel::render_bottom_panel(

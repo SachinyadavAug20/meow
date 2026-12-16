@@ -11,6 +11,7 @@ pub mod error;
 pub mod event;
 pub mod key_input;
 pub mod language;
+pub mod luna;
 pub mod markdown;
 pub mod markdown_blocks;
 pub mod markdown_inline;

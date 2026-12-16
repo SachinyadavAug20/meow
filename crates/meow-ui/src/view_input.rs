@@ -1,4 +1,4 @@
-use crate::{to_key_input, view::EditorView, view_bottom_panel, view_editing};
+use crate::{luna, to_key_input, view::EditorView, view_bottom_panel, view_editing};
 use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::{KeyInput, Mode};
 impl EditorView {
@@ -28,6 +28,11 @@ impl EditorView {
             window.focus(&self.focus_handle);
             self.focused = true;
         }
+        // Luna input takeover while the dock is open.
+        if self.luna_open {
+            luna::composer::handle_luna_input(self, event, cx);
+            return;
+        }
         // --- Step 2: Global chords that work EVERYWHERE ---
         // Font zoom.
         if ctrl {
@@ -47,9 +52,7 @@ impl EditorView {
                 _ => {}
             }
         }
-        // Ctrl+p -> Quick Open (fuzzy file finder). Typing `>` switches to the
-        // Command Palette; typing `:N` jumps to line N. Ctrl+Shift+p opens the
-        // Command Palette directly.
+        // Ctrl+p -> Quick Open (`>` switches, `:N` jumps to line N).
         if keystroke.key == "p" && ctrl {
             if keystroke.modifiers.shift {
                 self.palette_open(cx);
@@ -61,8 +64,7 @@ impl EditorView {
             }
             return;
         }
-        // Ctrl+Shift+V -> toggle preview mode (Code | Preview | Split) for the
-        // active Markdown / SVG buffer.
+        // Ctrl+Shift+V -> toggle preview mode for Markdown / SVG buffer.
         if keystroke.key == "v" && ctrl && keystroke.modifiers.shift {
             self.cycle_preview_mode(cx);
             return;
@@ -83,6 +85,12 @@ impl EditorView {
         // Ctrl+j -> toggle bottom console/tasks drawer.
         if keystroke.key == "j" && ctrl {
             view_bottom_panel::toggle_bottom_panel(self, cx);
+            return;
+        }
+        // Ctrl+l -> toggle the Luna AI dock.
+        if keystroke.key == "l" && ctrl {
+            luna::toggle_luna(self);
+            cx.notify();
             return;
         }
         // Ctrl+Tab / Ctrl+Shift+Tab -> next/prev tab.

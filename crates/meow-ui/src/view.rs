@@ -8,7 +8,9 @@ use crate::{
 };
 use gpui::{App, Context, FocusHandle, Focusable, Window};
 use meow_core::{Buffer, Position};
-use meow_engine::{EditorSession, palette::PaletteRegistry, workspace::Workspace};
+use meow_engine::{
+    EditorSession, luna::LunaEngine, palette::PaletteRegistry, workspace::Workspace,
+};
 pub struct EditorView {
     pub(crate) session: EditorSession,
     pub(crate) theme: Theme,
@@ -94,6 +96,14 @@ pub struct EditorView {
     pub(crate) hovered_rail: Option<activity_rail::RailDest>,
     /// Whether the bottom console/tasks drawer is open.
     pub(crate) bottom_panel_open: bool,
+    /// `meow-luna` AI assistant engine (streaming chat, diff proposals).
+    pub(crate) luna: LunaEngine,
+    /// Whether the right-side Luna dock is open (`Ctrl+L` / rail icon).
+    pub(crate) luna_open: bool,
+    /// Current Luna composer input text.
+    pub(crate) luna_input: String,
+    /// Files attached as context pills (`@file` mentions).
+    pub(crate) luna_context: Vec<meow_core::luna::ContextPill>,
 }
 impl Focusable for EditorView {
     fn focus_handle(&self, _cx: &App) -> FocusHandle {
@@ -154,6 +164,10 @@ impl EditorView {
             markdown_cache: crate::markdown_cache::MarkdownCache::new(),
             hovered_rail: None,
             bottom_panel_open: false,
+            luna: LunaEngine::new(),
+            luna_open: false,
+            luna_input: String::new(),
+            luna_context: Vec::new(),
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.as_deref() {

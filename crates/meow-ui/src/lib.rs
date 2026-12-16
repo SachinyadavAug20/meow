@@ -14,6 +14,8 @@ pub mod icon_assets;
 pub mod icons;
 pub mod keymap;
 #[cfg(feature = "gpui")]
+pub mod luna;
+#[cfg(feature = "gpui")]
 pub mod markdown_cache;
 #[cfg(feature = "gpui")]
 pub mod minimap;
