@@ -29,7 +29,7 @@ impl EditorView {
             .cloned()
             .expect("preview state for non-text buffer");
         match s.kind {
-            BufferKind::Image => {
+            BufferKind::Image | BufferKind::Svg => {
                 preview::image::render_image_view(self, window, cx, theme, &path, &state)
             }
             BufferKind::Pdf => {
@@ -38,7 +38,7 @@ impl EditorView {
             BufferKind::Binary => {
                 preview::binary::render_binary_view(self, cx, theme, &path, &state)
             }
-            BufferKind::Text => unreachable!(),
+            BufferKind::Text | BufferKind::Markdown | BufferKind::Mermaid => unreachable!(),
         }
     }
 
@@ -65,6 +65,24 @@ impl EditorView {
         if ext == "svg" {
             let state = self.preview_state.as_ref().cloned().expect("preview state");
             return preview::image::render_image_view(self, window, cx, theme, &path, &state);
+        }
+        if ext == "mmd" || ext == "mermaid" {
+            let buf = self
+                .session
+                .workspace
+                .active_buffer()
+                .expect("active buffer");
+            let src = buf.rope.to_string();
+            return preview::mermaid::render_mermaid(
+                self,
+                window,
+                cx,
+                theme,
+                &src,
+                path.file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("diagram"),
+            );
         }
         let base_dir = path.parent();
         let buf = self

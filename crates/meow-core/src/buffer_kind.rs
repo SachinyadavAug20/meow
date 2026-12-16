@@ -2,23 +2,28 @@ use std::path::Path;
 
 /// The kind of content a buffer holds.
 ///
-/// Text buffers are backed by a `ropey::Rope` and edited like any other file.
-/// Image, Pdf, and Binary buffers are *not* editable: they keep their source
-/// path and are rendered by a dedicated preview component in `meow-ui`.
+/// Text and Markdown buffers are backed by a `ropey::Rope` and edited like any
+/// other file. Image, Svg, Pdf, Mermaid, and Binary buffers are *not* editable
+/// (except Mermaid which is editable text with a preview): they keep their
+/// source path and are rendered by a dedicated preview component in `meow-ui`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BufferKind {
     #[default]
     Text,
     Image,
+    Svg,
     Pdf,
+    Markdown,
+    Mermaid,
     Binary,
 }
 
 impl BufferKind {
-    /// Classify a file by extension. Image and PDF extensions map directly;
-    /// known binary extensions map to `Binary`; everything else defaults to
-    /// `Text` (the UTF-8 validity check in [`Buffer::from_file`] may demote a
-    /// "text" candidate to `Binary` if it fails to decode).
+    /// Classify a file by extension *first*, before any UTF-8 decoding.
+    ///
+    /// Image, SVG, PDF, Markdown, Mermaid, and known binary extensions map
+    /// directly. Everything else defaults to `Text` — [`Buffer::from_file`]
+    /// will demote it to `Binary` if the raw bytes are not valid UTF-8.
     pub fn from_path(path: &Path) -> Self {
         let ext = path
             .extension()
@@ -29,7 +34,10 @@ impl BufferKind {
             "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "ico" | "tiff" | "tif" | "avif" => {
                 BufferKind::Image
             }
+            "svg" => BufferKind::Svg,
             "pdf" => BufferKind::Pdf,
+            "md" | "markdown" | "mdx" => BufferKind::Markdown,
+            "mmd" | "mermaid" => BufferKind::Mermaid,
             "wasm" | "zip" | "so" | "o" | "exe" | "bin" | "dll" | "class" | "obj" | "a" | "lib" => {
                 BufferKind::Binary
             }
@@ -39,12 +47,15 @@ impl BufferKind {
 
     /// Whether this buffer's contents can be edited in the text canvas.
     pub fn is_editable(self) -> bool {
-        matches!(self, BufferKind::Text)
+        matches!(
+            self,
+            BufferKind::Text | BufferKind::Markdown | BufferKind::Mermaid
+        )
     }
 
     /// Whether this buffer renders as an embedded raster/vector image.
     pub fn is_image(self) -> bool {
-        matches!(self, BufferKind::Image)
+        matches!(self, BufferKind::Image | BufferKind::Svg)
     }
 
     /// The human-readable label shown in the tab and preview toolbar.
@@ -52,7 +63,10 @@ impl BufferKind {
         match self {
             BufferKind::Text => "Text",
             BufferKind::Image => "Image",
+            BufferKind::Svg => "SVG",
             BufferKind::Pdf => "PDF",
+            BufferKind::Markdown => "Markdown",
+            BufferKind::Mermaid => "Mermaid",
             BufferKind::Binary => "Binary",
         }
     }
@@ -114,11 +128,65 @@ mod tests {
 
     #[test]
     fn buffer_kind_from_path_text_defaults() {
-        for ext in ["md", "markdown", "rs", "txt", "mmd", "mermaid", "svg"] {
+        for ext in ["rs", "txt"] {
             let s = format!("file.{ext}");
             let path = std::path::Path::new(&s);
             assert_eq!(BufferKind::from_path(path), BufferKind::Text, "ext {ext}");
         }
+    }
+
+    #[test]
+    fn buffer_kind_from_path_svg() {
+        assert_eq!(
+            BufferKind::from_path(std::path::Path::new("file.svg")),
+            BufferKind::Svg
+        );
+    }
+
+    #[test]
+    fn buffer_kind_from_path_markdown() {
+        for ext in ["md", "markdown", "mdx"] {
+            let s = format!("file.{ext}");
+            let path = std::path::Path::new(&s);
+            assert_eq!(
+                BufferKind::from_path(path),
+                BufferKind::Markdown,
+                "ext {ext}"
+            );
+        }
+    }
+
+    #[test]
+    fn buffer_kind_from_path_mermaid() {
+        for ext in ["mmd", "mermaid"] {
+            let s = format!("file.{ext}");
+            let path = std::path::Path::new(&s);
+            assert_eq!(
+                BufferKind::from_path(path),
+                BufferKind::Mermaid,
+                "ext {ext}"
+            );
+        }
+    }
+
+    #[test]
+    fn buffer_kind_is_editable() {
+        assert!(BufferKind::Text.is_editable());
+        assert!(BufferKind::Markdown.is_editable());
+        assert!(BufferKind::Mermaid.is_editable());
+        assert!(!BufferKind::Image.is_editable());
+        assert!(!BufferKind::Svg.is_editable());
+        assert!(!BufferKind::Pdf.is_editable());
+        assert!(!BufferKind::Binary.is_editable());
+    }
+
+    #[test]
+    fn buffer_kind_is_image() {
+        assert!(BufferKind::Image.is_image());
+        assert!(BufferKind::Svg.is_image());
+        assert!(!BufferKind::Text.is_image());
+        assert!(!BufferKind::Pdf.is_image());
+        assert!(!BufferKind::Binary.is_image());
     }
 
     #[test]

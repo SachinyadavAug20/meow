@@ -30,6 +30,8 @@ where
     btn.interactivity()
         .on_click(cx.listener(move |this, _, _, cx| {
             on_click(this, cx);
+            cx.stop_propagation();
+            cx.notify();
         }));
     btn
 }
@@ -59,6 +61,8 @@ where
     btn.interactivity()
         .on_click(cx.listener(move |this, _, _, cx| {
             on_click(this, cx);
+            cx.stop_propagation();
+            cx.notify();
         }));
     btn
 }

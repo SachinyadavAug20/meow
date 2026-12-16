@@ -1,7 +1,7 @@
 /// Binary / unknown non-text file inspector card.
 ///
 /// Shows file size, detected format from magic bytes, and a hex + ASCII dump
-/// of the first 512 bytes, plus an "Open Anyway as Text" button.
+/// of the first 512 bytes, plus an "Open as Text" button.
 use std::path::Path;
 
 use gpui::{Background, Context, Div, InteractiveElement, ParentElement, Styled, div, px};
@@ -101,6 +101,8 @@ fn open_as_text_button(
     btn.interactivity()
         .on_click(cx.listener(move |this, _, _, cx| {
             this.open_file(path_buf.clone(), cx);
+            cx.stop_propagation();
+            cx.notify();
         }));
     btn
 }
@@ -140,35 +142,52 @@ fn detect_format(path: &Path) -> String {
 }
 
 /// Hex + ASCII dump of the first 512 bytes.
+///
+/// Each row: `00000000  XX XX XX XX XX XX XX XX  XX XX XX XX XX XX XX XX  ........`
+/// Uses `whitespace_nowrap()` so rows never wrap mid-byte, with fixed-width
+/// monospace columns and horizontal scroll for long files.
 fn hex_dump(path: &Path) -> Div {
-    let mut el = div().flex().flex_col().gap(px(2.0));
+    let mut el = div().flex().flex_col().gap(px(1.0)).whitespace_nowrap();
     let Ok(bytes) = std::fs::read(path) else {
         return el.child("Unable to read file");
     };
     let limit = bytes.len().min(512);
-    for chunk in bytes[..limit].chunks(16) {
-        el = el.child(hex_row(chunk));
+    for (chunk_idx, chunk) in bytes[..limit].chunks(16).enumerate() {
+        el = el.child(hex_row(chunk, chunk_idx * 16));
     }
     el
 }
 
-fn hex_row(bytes: &[u8]) -> Div {
+fn hex_row(bytes: &[u8], offset: usize) -> Div {
+    // Offset column: 8 hex digits, fixed width.
+    let _ = bytes[0]; // placeholder
+
     let mut row = div()
         .flex()
         .flex_row()
-        .gap(px(4.0))
+        .items_start()
+        .gap(px(6.0))
         .text_xs()
         .font_family("monospace".to_string())
-        .text_color(gpui::rgb(0x565f89));
+        .text_color(gpui::rgb(0x565f89))
+        .whitespace_nowrap();
+
+    // Offset: 8 hex digits.
+    row = row.child(div().w(px(44.0)).child(format!("{offset:08X}")));
+
+    // 16 hex bytes, split into two groups of 8 with a wider gap between.
     for (i, b) in bytes.iter().enumerate() {
-        row = row.child(div().w(px(16.0)).child(format!("{b:02X}")));
-        if i == 7 {
+        if i == 8 {
             row = row.child(div().w(px(8.0)));
         }
+        row = row.child(div().w(px(16.0)).child(format!("{b:02X}")));
     }
+    // Pad partial rows to keep column alignment.
     for _ in 0..(16 - bytes.len()) {
         row = row.child(div().w(px(16.0)).child(""));
     }
+
+    // ASCII column.
     let ascii: String = bytes
         .iter()
         .map(|b| {
@@ -179,7 +198,14 @@ fn hex_row(bytes: &[u8]) -> Div {
             }
         })
         .collect();
-    row.child(div().text_color(gpui::rgb(0xc0caf5)).child(ascii))
+    row = row.child(
+        div()
+            .w(px(80.0))
+            .text_color(gpui::rgb(0xc0caf5))
+            .child(ascii),
+    );
+
+    row
 }
 
 fn format_size(bytes: u64) -> String {

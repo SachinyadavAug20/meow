@@ -4,7 +4,13 @@ pub mod image_helpers;
 pub mod markdown;
 pub mod markdown_render;
 pub mod mermaid;
+pub mod mermaid_class;
+pub mod mermaid_flowchart;
 pub mod mermaid_parse;
+pub mod mermaid_parse_class;
+pub mod mermaid_parse_flowchart;
+pub mod mermaid_parse_sequence;
+pub mod mermaid_sequence;
 pub mod pdf;
 
 use meow_core::buffer_kind::{BufferKind, PreviewMode};

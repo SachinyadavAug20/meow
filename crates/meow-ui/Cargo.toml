@@ -8,6 +8,11 @@ meow-core = { path = "../meow-core" }
 meow-engine = { path = "../meow-engine" }
 gpui = { workspace = true, optional = true }
 toml = { workspace = true }
+# Image decoding: raster images decoded off the UI thread; SVG rasterized via
+# resvg/usvg into RGBA pixels for crisp RenderImage output.
+image = "0.25"
+resvg = "0.45"
+usvg = "0.45"
 
 [features]
 default = ["gpui"]

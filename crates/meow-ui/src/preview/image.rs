@@ -62,20 +62,16 @@ pub fn render_image_view(
             div().flex().items_center().justify_center().child(img)
         }
         _ => {
-            let svg = if state.fit {
-                gpui::svg()
-                    .path(path.to_string_lossy().to_string())
-                    .w_full()
-                    .h_full()
+            // SVG is rasterized to PNG by `MeowAssets` (via `resvg`/`tiny-skia`)
+            // so `gpui::img()` can decode it like any other raster image.
+            let img = if state.fit {
+                gpui::img(path.to_path_buf()).w_full().h_full()
             } else {
                 let w = px(320.0 * state.zoom);
                 let h = px(240.0 * state.zoom);
-                gpui::svg()
-                    .path(path.to_string_lossy().to_string())
-                    .w(w)
-                    .h(h)
+                gpui::img(path.to_path_buf()).w(w).h(h)
             };
-            div().flex().items_center().justify_center().child(svg)
+            div().flex().items_center().justify_center().child(img)
         }
     };
 

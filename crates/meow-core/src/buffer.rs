@@ -67,48 +67,70 @@ impl Buffer {
     }
 
     /// Create a buffer from a file path, reading its contents.
+    ///
+    /// Classification happens by extension *first* (via [`BufferKind::from_path`]
+    ///), so image/SVG/PDF/binary files never undergo UTF-8 decoding. Text,
+    /// Markdown, and Mermaid files are read as UTF-8 and demoted to `Binary`
+    /// if they contain NUL bytes or invalid UTF-8.
     pub fn from_file(path: &std::path::Path) -> Result<Self, std::io::Error> {
         let kind = BufferKind::from_path(path);
-        let mut language = Language::PlainText;
-        let rope = match kind {
-            BufferKind::Text => {
-                let bytes = std::fs::read(path)?;
-                // Demote to Binary when the file is not valid UTF-8 so it opens
-                // as a binary inspector instead of failing silently.
-                if String::from_utf8(bytes.clone()).is_err() {
-                    return Ok(Self {
-                        id: BufferId::next(),
-                        path: Some(path.to_path_buf()),
-                        language: Language::PlainText,
-                        kind: BufferKind::Binary,
-                        preview_mode: PreviewMode::Code,
-                        rope: Rope::new(),
-                        dirty: false,
-                        cursor: Position::origin(),
-                        display_title: None,
-                        revision: 0,
-                        undo_stack: UndoStack::default(),
-                        redo_stack: UndoStack::default(),
-                        insert_session: false,
-                        session_start: 0,
-                        session_inserted: String::new(),
-                        session_removed: String::new(),
-                        line_undo_original: None,
-                    });
-                }
-                let text = String::from_utf8(bytes).unwrap();
-                language = Language::from_path(path);
-                Rope::from_str(&text)
-            }
-            BufferKind::Image | BufferKind::Pdf | BufferKind::Binary => Rope::new(),
-        };
+
+        // Non-text kinds: never attempt UTF-8 decode — they keep an empty rope
+        // and are rendered by dedicated preview components in `meow-ui`.
+        if !kind.is_editable() {
+            return Ok(Self {
+                id: BufferId::next(),
+                path: Some(path.to_path_buf()),
+                language: Language::from_path(path),
+                kind,
+                preview_mode: PreviewMode::Code,
+                rope: Rope::new(),
+                dirty: false,
+                cursor: Position::origin(),
+                display_title: None,
+                revision: 0,
+                undo_stack: UndoStack::default(),
+                redo_stack: UndoStack::default(),
+                insert_session: false,
+                session_start: 0,
+                session_inserted: String::new(),
+                session_removed: String::new(),
+                line_undo_original: None,
+            });
+        }
+
+        // Text / Markdown / Mermaid: read as UTF-8, demote to Binary on failure.
+        let bytes = std::fs::read(path)?;
+        if String::from_utf8(bytes.clone()).is_err() {
+            return Ok(Self {
+                id: BufferId::next(),
+                path: Some(path.to_path_buf()),
+                language: Language::PlainText,
+                kind: BufferKind::Binary,
+                preview_mode: PreviewMode::Code,
+                rope: Rope::new(),
+                dirty: false,
+                cursor: Position::origin(),
+                display_title: None,
+                revision: 0,
+                undo_stack: UndoStack::default(),
+                redo_stack: UndoStack::default(),
+                insert_session: false,
+                session_start: 0,
+                session_inserted: String::new(),
+                session_removed: String::new(),
+                line_undo_original: None,
+            });
+        }
+        let text = String::from_utf8(bytes).unwrap();
+        let language = Language::from_path(path);
         Ok(Self {
             id: BufferId::next(),
             path: Some(path.to_path_buf()),
             language,
             kind,
             preview_mode: PreviewMode::Code,
-            rope,
+            rope: Rope::from_str(&text),
             dirty: false,
             cursor: Position::origin(),
             display_title: None,
