@@ -144,6 +144,8 @@ pub(crate) fn render_table_header(theme: &Theme, headers: &[String]) -> Div {
     for h in headers {
         el = el.child(
             div()
+                .flex_1()
+                .min_w_0()
                 .px(px(10.0))
                 .py(px(6.0))
                 .border_r_1()
@@ -167,6 +169,8 @@ pub(crate) fn render_table_row(theme: &Theme, row: &[String], index: usize) -> D
     for cell in row {
         el = el.child(
             div()
+                .flex_1()
+                .min_w_0()
                 .px(px(10.0))
                 .py(px(6.0))
                 .border_r_1()

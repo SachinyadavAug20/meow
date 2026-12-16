@@ -123,6 +123,9 @@ impl EditorView {
                 self.session.workspace.home_screen = false;
                 let path = std::path::PathBuf::from("docs/screenshots/logo.svg");
                 self.open_file(path, cx);
+                if let Some(buf) = self.session.workspace.active_buffer_mut() {
+                    buf.preview_mode = meow_core::buffer_kind::PreviewMode::Preview;
+                }
             }
             "binary_preview" => {
                 // Open a small binary fixture to test the binary hex inspector.

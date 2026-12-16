@@ -133,7 +133,7 @@ impl Buffer {
             path: Some(path.to_path_buf()),
             language,
             kind,
-            preview_mode: PreviewMode::Code,
+            preview_mode: kind.default_preview_mode(),
             rope: Rope::from_str(&text),
             dirty: false,
             cursor: Position::origin(),

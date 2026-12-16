@@ -2,7 +2,7 @@ use std::path::Path;
 
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, ParentElement, Styled, Window, div,
-    px,
+    px, relative,
 };
 use meow_core::MarkdownBlock;
 use meow_engine::syntax::Highlighter;
@@ -47,8 +47,9 @@ pub fn render_markdown_preview(
                 .flex()
                 .flex_col()
                 .gap(px(16.0))
-                .min_w(px(0.0))
+                .w_full()
                 .max_w(px(860.0))
+                .mx_auto()
                 .children(
                     doc.blocks.iter().enumerate().map(|(i, block)| {
                         render_block(view, window, cx, theme, block, base_dir, i)
@@ -97,7 +98,7 @@ fn render_block(
             .flex_col()
             .gap(px(6.0))
             .text_size(px(14.0))
-            .line_height(px(1.5))
+            .line_height(relative(1.5))
             .text_color(gpui::rgb(theme.fg_primary))
             .child(render_spans(theme, spans)),
         MarkdownBlock::CodeBlock { lang, code } => {
@@ -130,7 +131,7 @@ fn render_block(
                         div()
                             .font_family(theme.code_font.clone())
                             .text_size(px(12.0))
-                            .line_height(px(1.45))
+                            .line_height(relative(1.45))
                             .child(highlight_code(&highlighter, lang, code, theme)),
                     ),
                 );
@@ -205,7 +206,7 @@ fn render_block(
                         .flex_col()
                         .gap(px(4.0))
                         .text_size(px(13.0))
-                        .line_height(px(1.5))
+                        .line_height(relative(1.5))
                         .text_color(gpui::rgb(theme.fg_primary))
                         .child(render_spans(theme, &item.spans)),
                 );

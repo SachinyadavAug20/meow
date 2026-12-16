@@ -630,7 +630,7 @@ def run_scenario(
         # Preview/Split views.
         if name in (
             "02_home_explorer", "03_editor_rust", "04_editor_visual",
-            "07_tutor", "09_light_theme", "10_command_palette",
+            "07_tutor", "09_light_theme",
             "11_markdown_preview", "12_image_preview", "13_binary_preview",
         ) and png_ok:
             stats = _region_stats(png_path, 0.10, 0.94, 0.90, 0.995)

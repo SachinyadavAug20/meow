@@ -58,6 +58,18 @@ impl BufferKind {
         matches!(self, BufferKind::Image | BufferKind::Svg)
     }
 
+    /// Default preview mode when opening a file of this kind.
+    ///
+    /// Image and SVG buffers open directly into the rendered preview; all other
+    /// kinds open in the editable Code canvas (Code/Split/Preview can still be
+    /// cycled via the breadcrumb pill or Ctrl+Shift+V).
+    pub fn default_preview_mode(self) -> PreviewMode {
+        match self {
+            BufferKind::Image | BufferKind::Svg => PreviewMode::Preview,
+            _ => PreviewMode::Code,
+        }
+    }
+
     /// The human-readable label shown in the tab and preview toolbar.
     pub fn label(self) -> &'static str {
         match self {
