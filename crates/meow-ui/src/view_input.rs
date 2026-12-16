@@ -1,6 +1,4 @@
-use crate::to_key_input;
-use crate::view::EditorView;
-use crate::view_bottom_panel;
+use crate::{to_key_input, view::EditorView, view_bottom_panel};
 use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::{KeyInput, Mode};
 use meow_engine::config::global_config_path;
@@ -151,6 +149,11 @@ impl EditorView {
                 "t" if keystroke.modifiers.shift => {
                     // Ctrl+Shift+T -> reopen closed tab.
                     self.reopen_closed_tab(cx);
+                    return;
+                }
+                "/" => {
+                    // Ctrl+/ -> toggle line comment for the current line(s).
+                    self.toggle_line_comment(cx);
                     return;
                 }
                 _ => {}

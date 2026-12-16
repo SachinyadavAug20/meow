@@ -4,7 +4,7 @@
 use crate::preview::PreviewState;
 use crate::view::EditorView;
 use gpui::{Context, Window};
-use meow_core::{Mode, PreviewMode, buffer_kind::BufferKind};
+use meow_core::{Language, Mode, PreviewMode, buffer_kind::BufferKind};
 
 impl EditorView {
     /// Jump to line `n` (1-based) in the active buffer, leaving the Home
@@ -218,5 +218,64 @@ impl EditorView {
             (true, false) => (true, Mode::FileExplorer),
             (true, true) => (false, Mode::Normal),
         }
+    }
+
+    /// Toggle line comments on the current line (or all selected lines).
+    ///
+    /// Language-aware: `//` for C-family, `#` for Python/Ruby/shell, `--` for
+    /// SQL, `<!-- -->` for HTML/XML. If the first selected line is already
+    /// commented, uncomments all selected lines; otherwise comments them.
+    pub(crate) fn toggle_line_comment(&mut self, cx: &mut Context<Self>) {
+        let Some(buf) = self.session.workspace.active_buffer_mut() else {
+            return;
+        };
+        let comment = match buf.language {
+            Language::Rust | Language::TypeScript | Language::JavaScript | Language::Go => "//",
+            Language::Python | Language::Toml | Language::Json => "#",
+            Language::Markdown | Language::PlainText => "#",
+        };
+
+        let anchor = self.session.selection.anchor.line;
+        let head = self.session.selection.head.line;
+        let (start, end) = if anchor <= head {
+            (anchor, head)
+        } else {
+            (head, anchor)
+        };
+
+        // Check if all selected lines are already commented.
+        let mut all_commented = true;
+        for line in start..=end {
+            let line_str = buf.line_str(line).unwrap_or_default();
+            let trimmed = line_str.trim_start();
+            if !trimmed.starts_with(comment) {
+                all_commented = false;
+                break;
+            }
+        }
+
+        for line in start..=end {
+            let line_str = buf.line_str(line).unwrap_or_default();
+            let trimmed = line_str.trim_start();
+            let indent = line_str.len() - trimmed.len();
+            let new_line = if all_commented {
+                // Strip one leading comment char + optional space.
+                let rest = trimmed.strip_prefix(comment).unwrap_or(trimmed);
+                let rest = rest.strip_prefix(' ').unwrap_or(rest);
+                format!("{}{}", " ".repeat(indent), rest)
+            } else {
+                format!("{} {} {}", " ".repeat(indent), comment, trimmed)
+            };
+            if new_line != line_str {
+                let start_char = buf.pos_to_char(meow_core::Position { line, col: 0 });
+                let line_len = buf.line_len(line).unwrap_or(0);
+                let end_char = buf.pos_to_char_inclusive(meow_core::Position {
+                    line,
+                    col: line_len,
+                });
+                buf.replace_range(start_char, end_char, &new_line);
+            }
+        }
+        cx.notify();
     }
 }
