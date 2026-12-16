@@ -3,7 +3,6 @@ use crate::{
     canvas_cache::ShapedLineCache,
     minimap::MinimapCache,
     preview::PreviewState,
-    search_match_cache::SearchMatchCache,
     syntax_cache::SyntaxCache,
     theme::{Theme, ThemeEngine},
 };
@@ -30,10 +29,6 @@ pub struct EditorView {
     /// Last text written to the OS clipboard, used to avoid redundant writes
     /// and to detect when the external clipboard has newer content.
     pub(crate) last_clipboard_write: Option<String>,
-    /// Cache of the search match count annotation `[current/total]`, keyed by
-    /// (buffer_id, revision, pattern, cursor_line, cursor_col) so rendering
-    /// during an active search never re-scans the whole file needlessly.
-    pub(crate) search_match_cache: SearchMatchCache,
     /// Single-entry cache of minimap line signatures, keyed by
     /// `(buffer_id, revision)`. Cursor-movement frames hit the cache and skip
     /// re-tokenization entirely.
@@ -134,7 +129,6 @@ impl EditorView {
             syntax_cache: SyntaxCache::new(),
             shaped_line_cache: ShapedLineCache::new(),
             last_clipboard_write: None,
-            search_match_cache: SearchMatchCache::new(),
             minimap_cache: MinimapCache::default(),
             cell_metrics_cache: None,
             grep_generation: 0,
@@ -267,18 +261,6 @@ impl EditorView {
             .collect();
         Some(BufferSnapshot {
             title: buf.title().to_string(),
-            language_str: match buf.language {
-                meow_core::Language::Rust => "Rust",
-                meow_core::Language::Toml => "TOML",
-                meow_core::Language::TypeScript => "TypeScript",
-                meow_core::Language::JavaScript => "JavaScript",
-                meow_core::Language::Python => "Python",
-                meow_core::Language::Go => "Go",
-                meow_core::Language::Json => "JSON",
-                meow_core::Language::Markdown => "Markdown",
-                meow_core::Language::PlainText => "Text",
-            }
-            .to_string(),
             cursor_pos: buf.cursor_position(),
             dirty: buf.dirty,
             buffer_id: buf.id,

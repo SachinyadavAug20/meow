@@ -8,7 +8,7 @@ pub fn tutor_text() -> String {
     out.push_str(
         "===============================================================================\n",
     );
-    out.push_str("                           Neovim Tutor — Lessons 1–7\n");
+    out.push_str("                           Interactive Tutor — Lessons 1–7\n");
     out.push_str(
         "===============================================================================\n",
     );

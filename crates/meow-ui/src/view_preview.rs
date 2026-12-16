@@ -4,7 +4,7 @@
 
 use crate::preview;
 use crate::view::EditorView;
-use gpui::{Context, Div, Styled, Window};
+use gpui::{Context, Div, Window};
 use meow_core::buffer_kind::BufferKind;
 
 impl EditorView {
@@ -111,6 +111,5 @@ impl EditorView {
             &doc,
             base_dir,
         )
-        .flex_1()
     }
 }

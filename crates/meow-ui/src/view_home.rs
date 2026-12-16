@@ -139,7 +139,7 @@ impl EditorView {
         }
     }
 
-    /// Open a tutor buffer with the full Neovim Tutor text.
+    /// Open a tutor buffer with the full Interactive Tutor text.
     ///
     /// If a `Tutor` tab is already open, switches to it instead of creating a
     /// duplicate. The buffer is titled `"Tutor"` (not `"scratch"`).

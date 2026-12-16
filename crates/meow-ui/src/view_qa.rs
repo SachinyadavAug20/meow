@@ -110,8 +110,13 @@ impl EditorView {
                 }
             }
             "markdown_preview" => {
-                // Switch active buffer to Preview mode for Markdown/SVG.
+                // Switch active buffer to Preview mode for Markdown/SVG so the
+                // rich Markdown renderer (headings, tables, Mermaid) is shown
+                // instead of raw source.
                 self.session.workspace.home_screen = false;
+                if let Some(buf) = self.session.workspace.active_buffer_mut() {
+                    buf.preview_mode = meow_core::buffer_kind::PreviewMode::Preview;
+                }
             }
             "image_preview" => {
                 // Open logo.svg — the image viewer renders it natively.

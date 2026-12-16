@@ -23,14 +23,6 @@ impl Render for EditorView {
             self.session.vim.mode,
             Mode::Normal | Mode::Insert | Mode::Visual | Mode::VisualLine | Mode::Replace
         );
-        let status_msg: String = self
-            .session
-            .workspace
-            .status_message
-            .as_deref()
-            .unwrap_or("")
-            .to_string();
-
         // Compute `[current/total]` match info for the floating find widget
         // when a search is active.
         let find_match_info: Option<String> = match self.session.vim.mode {
@@ -107,7 +99,6 @@ impl Render for EditorView {
             &mode_label,
             mode_color,
             cursor_visible,
-            &status_msg,
         );
 
         // Root shell: top row (Activity Rail | optional File Explorer | Main Panel)

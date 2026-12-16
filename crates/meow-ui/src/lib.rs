@@ -36,6 +36,8 @@ pub mod view_actions_extra;
 #[cfg(feature = "gpui")]
 pub mod view_bottom_panel;
 #[cfg(feature = "gpui")]
+pub mod view_canvas;
+#[cfg(feature = "gpui")]
 pub mod view_config;
 #[cfg(feature = "gpui")]
 pub mod view_content;
@@ -95,8 +97,6 @@ pub mod overlays;
 pub mod overlays_grep;
 #[cfg(feature = "gpui")]
 pub mod overlays_palette;
-#[cfg(feature = "gpui")]
-pub mod search_match_cache;
 pub mod sidebar;
 #[cfg(feature = "gpui")]
 pub mod sidebar_rows;

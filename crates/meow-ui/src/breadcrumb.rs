@@ -1,7 +1,7 @@
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled,
-    div, px,
+    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Stateful,
+    Styled, div, px,
 };
 use meow_core::Language;
 use meow_core::buffer_kind::PreviewMode;
@@ -116,6 +116,8 @@ pub fn render_breadcrumb(
     }
 
     // Preview toggle pill for Markdown / SVG buffers ([Code | Preview | Split]).
+    // Right-aligned on the breadcrumb bar via `justify_between()` so it never
+    // collides with the filename.
     let show_preview = workspace
         .active_buffer()
         .map(|b| {
@@ -127,12 +129,12 @@ pub fn render_breadcrumb(
                     .unwrap_or(false)
         })
         .unwrap_or(false);
-    if show_preview {
-        let mode = workspace
-            .active_buffer()
-            .map(|b| b.preview_mode)
-            .unwrap_or(PreviewMode::Code);
-        bar = bar.child(
+    let mode = workspace
+        .active_buffer()
+        .map(|b| b.preview_mode)
+        .unwrap_or(PreviewMode::Code);
+    let mode_pill = if show_preview {
+        Some(
             div()
                 .flex()
                 .items_center()
@@ -140,6 +142,7 @@ pub fn render_breadcrumb(
                 .child(preview_pill(
                     cx,
                     theme,
+                    "breadcrumb-pill-code",
                     "Code",
                     mode == PreviewMode::Code,
                     |v, cx| {
@@ -149,6 +152,7 @@ pub fn render_breadcrumb(
                 .child(preview_pill(
                     cx,
                     theme,
+                    "breadcrumb-pill-preview",
                     "Preview",
                     mode == PreviewMode::Preview,
                     |v, cx| v.cycle_preview_mode(cx),
@@ -156,28 +160,47 @@ pub fn render_breadcrumb(
                 .child(preview_pill(
                     cx,
                     theme,
+                    "breadcrumb-pill-split",
                     "Split",
                     mode == PreviewMode::Split,
                     |v, cx| v.cycle_preview_mode(cx),
                 )),
-        );
-    }
+        )
+    } else {
+        None
+    };
 
-    bar.child(div().flex_1()).flex_shrink_0()
+    // `justify_between()`: path segments on the left, mode pill on the right.
+    div()
+        .h(px(24.0))
+        .bg(Background::from(gpui::rgb(theme.background)))
+        .border_b_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .flex()
+        .items_center()
+        .justify_between()
+        .pl(px(10.0))
+        .pr(px(6.0))
+        .text_xs()
+        .text_color(gpui::rgb(theme.gutter_fg))
+        .child(bar)
+        .child(mode_pill.unwrap_or_else(|| div()))
 }
 
 fn preview_pill<F>(
     cx: &mut Context<EditorView>,
     theme: &Theme,
+    id: &'static str,
     label: &str,
     active: bool,
     on_click: F,
-) -> Div
+) -> Stateful<Div>
 where
     F: Fn(&mut EditorView, &mut Context<EditorView>) + 'static,
 {
     let label = label.to_string();
     let mut btn = div()
+        .id(id)
         .px(px(8.0))
         .py(px(4.0))
         .rounded(gpui::px(6.0))
@@ -203,9 +226,13 @@ where
                         .border_color(gpui::rgb(theme.border_subtle))
                 })
         });
-    btn.interactivity()
-        .on_click(cx.listener(move |this, _, _, cx| {
-            on_click(this, cx);
-        }));
+    btn = btn.on_mouse_down(
+        MouseButton::Left,
+        cx.listener(move |this, _, _, mut_cx| {
+            on_click(this, mut_cx);
+            mut_cx.stop_propagation();
+            mut_cx.notify();
+        }),
+    );
     btn
 }

@@ -67,12 +67,6 @@ pub fn render_home_screen(
         )
         .child(
             div()
-                .text_size(px(12.0))
-                .text_color(gpui::rgb(theme.fg_muted))
-                .child("Native Rust + GPUI  •  Fast, Minimal, Modal"),
-        )
-        .child(
-            div()
                 .flex()
                 .flex_col()
                 .items_center()
@@ -165,7 +159,7 @@ fn action_pill_strip(cx: &mut gpui::Context<EditorView>, theme: &Theme) -> Div {
             "T",
             tutor_icon(14.0),
             "Tutor",
-            "Open the interactive Neovim Tutor",
+            "Open the interactive Tutor",
             |this, cx| {
                 this.open_tutor_buffer(cx);
             },

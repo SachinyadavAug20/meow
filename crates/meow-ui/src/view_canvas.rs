@@ -1,0 +1,153 @@
+use crate::{canvas, canvas_row, canvas_text, minimap, view::EditorView};
+use gpui::{
+    Context, Div, InteractiveElement, MouseButton, ParentElement, ShapedLine, Styled, Window, div,
+};
+use meow_core::{TokenKind, utf8::clamp_char_boundary};
+use meow_engine::syntax::Highlighter;
+
+impl EditorView {
+    /// Build the code editor canvas as a `flex_1` content block (Code mode, or
+    /// the left half of Split mode). Optionally appends the minimap on the
+    /// right edge.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn render_editor_canvas(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        theme: &crate::theme::Theme,
+        s: &crate::view::BufferSnapshot,
+        cursor_visible: bool,
+        scroll_left: usize,
+        max_cols: usize,
+        show_minimap: bool,
+    ) -> Div {
+        let highlighter = Highlighter::default();
+        let highlighted: Vec<(usize, String, Vec<meow_core::HighlightSpan>)> = s
+            .visible_texts
+            .iter()
+            .map(|(row, text)| {
+                let spans = self.syntax_cache.get_or_highlight_line(
+                    s.buffer_id,
+                    s.revision,
+                    s.language,
+                    *row,
+                    text,
+                    &highlighter,
+                );
+                (*row, text.clone(), spans)
+            })
+            .collect();
+        let visual_rows = canvas_row::build_visual_rows(
+            &highlighted,
+            self.session.workspace.wrap,
+            max_cols,
+            scroll_left,
+        );
+        let font = gpui::font(theme.code_font.clone());
+        let mut shaped_lines: Vec<ShapedLine> = Vec::with_capacity(visual_rows.len());
+        for row in visual_rows.iter() {
+            let mut runs: Vec<gpui::TextRun> = Vec::new();
+            let mut last_end = 0;
+            for span in &row.spans {
+                let start = clamp_char_boundary(&row.text, span.start_byte);
+                let end = clamp_char_boundary(&row.text, span.end_byte);
+                if start > last_end {
+                    runs.push(canvas_text::make_run(
+                        &row.text[last_end..start],
+                        &font,
+                        theme.foreground,
+                        false,
+                        false,
+                    ));
+                }
+                if end > start {
+                    runs.push(canvas_text::make_run(
+                        &row.text[start..end],
+                        &font,
+                        theme.syntax_color(span.kind),
+                        span.kind == TokenKind::Comment,
+                        false,
+                    ));
+                }
+                last_end = end;
+            }
+            if last_end < row.text.len() {
+                runs.push(canvas_text::make_run(
+                    &row.text[last_end..],
+                    &font,
+                    theme.foreground,
+                    false,
+                    false,
+                ));
+            }
+            shaped_lines.push(self.shaped_line_cache.get_or_shape(
+                window,
+                s.buffer_id,
+                s.revision,
+                row.logical_line,
+                row.start_char,
+                row.end_char,
+                &row.text,
+                &runs,
+                gpui::px(self.font_size),
+            ));
+        }
+        let mut editor_area =
+            div()
+                .flex()
+                .flex_row()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .child(canvas::render_canvas(canvas::CanvasProps {
+                    visible_lines: visual_rows,
+                    shaped_lines,
+                    cursor_pos: s.cursor_pos,
+                    selection: self.session.selection,
+                    scroll_top: self.session.workspace.scroll_top,
+                    vim_mode: self.session.vim.mode,
+                    cursor_visible,
+                    line_count: s.line_count,
+                    scroll_left,
+                    show_relative: self.session.workspace.show_relative_numbers,
+                    theme: theme.clone(),
+                    search_pattern: None,
+                    font,
+                }));
+        editor_area = editor_area.on_mouse_down(
+            MouseButton::Left,
+            cx.listener(EditorView::handle_mouse_down),
+        );
+        if show_minimap {
+            let line_sigs: &[(f32, Option<u32>)] =
+                match self.minimap_cache.sigs_for(s.buffer_id, s.revision) {
+                    Some(sigs) => sigs,
+                    None => {
+                        let buf = self
+                            .get_buffer()
+                            .expect("active buffer for minimap signatures");
+                        let sigs = minimap::compute_line_sigs(
+                            s.line_count,
+                            buf,
+                            &self.session.workspace.highlighter,
+                            s.language,
+                        );
+                        self.minimap_cache.set_sigs(s.buffer_id, s.revision, sigs);
+                        self.minimap_cache
+                            .sigs_for(s.buffer_id, s.revision)
+                            .expect("just stored minimap signatures")
+                    }
+                };
+            editor_area = editor_area.child(minimap::render_minimap(
+                s.line_count,
+                self.session.workspace.scroll_top,
+                self.screen_rows,
+                self.cell_h,
+                line_sigs,
+                theme,
+                cx,
+            ));
+        }
+        editor_area
+    }
+}

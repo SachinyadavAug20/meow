@@ -7,7 +7,6 @@ use meow_core::{BufferId, Language, Position};
 /// Snapshot of the active buffer's visible viewport, captured for rendering.
 pub(crate) struct BufferSnapshot {
     pub title: String,
-    pub language_str: String,
     pub cursor_pos: Position,
     pub dirty: bool,
     pub buffer_id: BufferId,
