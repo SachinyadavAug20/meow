@@ -34,6 +34,8 @@ pub mod view_actions;
 #[cfg(feature = "gpui")]
 pub mod view_actions_extra;
 #[cfg(feature = "gpui")]
+pub mod view_bottom_panel;
+#[cfg(feature = "gpui")]
 pub mod view_config;
 #[cfg(feature = "gpui")]
 pub mod view_content;

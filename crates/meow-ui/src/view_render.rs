@@ -1,6 +1,6 @@
 use crate::{
     activity_rail, canvas_painting, find_widget, overlays, overlays_find, overlays_grep,
-    status_bar, tab_bar, view::EditorView, view_layout,
+    status_bar, tab_bar, view::EditorView, view_bottom_panel, view_layout,
 };
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -110,10 +110,9 @@ impl Render for EditorView {
             &status_msg,
         );
 
-        // Root shell: Activity Rail | optional File Explorer | Main Panel.
-        // Modals (file picker, live grep, theme picker) are absolute-positioned
-        // backdrops rendered dead-center on top of everything, whether on the
-        // Home Screen or in an open file.
+        // Root shell: top row (Activity Rail | optional File Explorer | Main Panel)
+        // plus optional bottom console drawer. Modals are absolute-positioned
+        // backdrops rendered dead-center on top of everything.
         div()
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::handle_key_down))
@@ -127,26 +126,37 @@ impl Render for EditorView {
             .p(px(6.0))
             .gap(px(6.0))
             .flex()
-            .flex_row()
+            .flex_col()
             .min_h_0()
-            .child(activity_rail::render_activity_rail(
-                view_layout::rail_active(&self.session.vim.mode),
-                self.hovered_rail,
-                &theme,
-                cx,
-            ))
-            .child(if self.session.workspace.sidebar_open {
-                view_layout::explorer_panel(
-                    &self.session.workspace,
-                    self.session.explorer.as_ref(),
-                    &self.git_status,
-                    &theme,
-                    cx,
-                )
-            } else {
+            .child(
+                // Top row: rail | explorer | main panel.
                 div()
-            })
-            .child(main_panel_content)
+                    .flex()
+                    .flex_row()
+                    .min_h_0()
+                    .child(activity_rail::render_activity_rail(
+                        view_layout::rail_active(&self.session.vim.mode),
+                        self.hovered_rail,
+                        &theme,
+                        cx,
+                    ))
+                    .child(if self.session.workspace.sidebar_open {
+                        view_layout::explorer_panel(
+                            &self.session.workspace,
+                            self.session.explorer.as_ref(),
+                            &self.git_status,
+                            &theme,
+                            cx,
+                        )
+                    } else {
+                        div()
+                    })
+                    .child(main_panel_content),
+            )
+            // Bottom console/tasks drawer (Ctrl+j to toggle).
+            .child(view_bottom_panel::render_bottom_panel(
+                self, cx, &theme, window,
+            ))
             .child(if matches!(self.session.vim.mode, Mode::Command) {
                 overlays::render_command_bar(&self.session.vim, &theme)
             } else {

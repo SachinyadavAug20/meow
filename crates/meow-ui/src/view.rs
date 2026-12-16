@@ -97,6 +97,8 @@ pub struct EditorView {
     /// Which activity-rail button is currently hovered, used to show its
     /// tooltip pill outside the 44px rail (never permanently visible).
     pub(crate) hovered_rail: Option<activity_rail::RailDest>,
+    /// Whether the bottom console/tasks drawer is open.
+    pub(crate) bottom_panel_open: bool,
 }
 impl Focusable for EditorView {
     fn focus_handle(&self, _cx: &App) -> FocusHandle {
@@ -157,6 +159,7 @@ impl EditorView {
             preview_state: None,
             markdown_cache: crate::markdown_cache::MarkdownCache::new(),
             hovered_rail: None,
+            bottom_panel_open: false,
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.as_deref() {

@@ -1,5 +1,6 @@
 use crate::to_key_input;
 use crate::view::EditorView;
+use crate::view_bottom_panel;
 use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::{KeyInput, Mode};
 use meow_engine::config::global_config_path;
@@ -90,6 +91,11 @@ impl EditorView {
         // Ctrl+f -> toggle Explorer sidebar (1-press toggle).
         if keystroke.key == "f" && ctrl {
             self.toggle_sidebar(cx);
+            return;
+        }
+        // Ctrl+j -> toggle bottom console/tasks drawer.
+        if keystroke.key == "j" && ctrl {
+            view_bottom_panel::toggle_bottom_panel(self, cx);
             return;
         }
         // Ctrl+Tab / Ctrl+Shift+Tab -> next/prev tab.
