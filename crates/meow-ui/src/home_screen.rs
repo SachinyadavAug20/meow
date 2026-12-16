@@ -94,22 +94,21 @@ pub fn render_home_screen(
                 .child(recent_files_header(theme))
                 .child(crate::home_files::recent_files_card(workspace, cx, theme)),
         )
-        .child(
-            div()
-                .text_size(px(11.0))
-                .text_color(gpui::rgb(theme.fg_muted))
-                .child("q to quit  •  <Space>ff files  •  <Space>fg grep  •  Ctrl+f tree  •  Ctrl+P commands"),
-        )
+        // Breathing room above the status bar so the home content never
+        // collides with or clips behind it at 1280x720 (esp. with explorer open).
+        .child(div().h(px(24.0)).flex_1())
 }
 
 /// Single-row action pill strip: 5 compact horizontal action pills.
+/// Kept tight (6px gap) so all five fit on one line even with the Explorer
+/// sidebar open at 1280x720 — no awkward single-pill wrapping.
 fn action_pill_strip(cx: &mut gpui::Context<EditorView>, theme: &Theme) -> Div {
     div()
         .flex()
         .flex_row()
         .flex_wrap()
         .justify_center()
-        .gap(px(8.0))
+        .gap(px(6.0))
         .child(action_pill(
             cx,
             theme,
@@ -204,9 +203,9 @@ where
         .id(id)
         .flex()
         .items_center()
-        .gap(px(8.0))
-        .px(px(12.0))
-        .py(px(7.0))
+        .gap(px(6.0))
+        .px(px(10.0))
+        .py(px(6.0))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))

@@ -1,10 +1,9 @@
 //! Additional EditorView methods — kept separate so `view_actions.rs` stays
 //! under the 300 LOC cap.
 
-use crate::preview;
 use crate::preview::PreviewState;
 use crate::view::EditorView;
-use gpui::{Context, Div, Window};
+use gpui::{Context, Window};
 use meow_core::{Mode, PreviewMode, buffer_kind::BufferKind};
 
 impl EditorView {
@@ -219,82 +218,5 @@ impl EditorView {
             (true, false) => (true, Mode::FileExplorer),
             (true, true) => (false, Mode::Normal),
         }
-    }
-
-    /// Render a non-text buffer (image / PDF / binary) as a dedicated preview.
-    pub(crate) fn render_preview_content(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-        theme: &crate::theme::Theme,
-        s: &crate::view::BufferSnapshot,
-    ) -> Div {
-        let path = self
-            .session
-            .workspace
-            .active_buffer()
-            .and_then(|b| b.path.as_deref())
-            .unwrap_or(std::path::Path::new(""))
-            .to_path_buf();
-        let state = self
-            .preview_state
-            .as_ref()
-            .cloned()
-            .expect("preview state for non-text buffer");
-        match s.kind {
-            meow_core::buffer_kind::BufferKind::Image => {
-                preview::image::render_image_view(self, window, cx, theme, &path, &state)
-            }
-            meow_core::buffer_kind::BufferKind::Pdf => {
-                preview::pdf::render_pdf_view(self, window, cx, theme, &path, &state)
-            }
-            meow_core::buffer_kind::BufferKind::Binary => {
-                preview::binary::render_binary_view(self, cx, theme, &path, &state)
-            }
-            meow_core::buffer_kind::BufferKind::Text => unreachable!(),
-        }
-    }
-
-    /// Render a text buffer (Markdown / SVG) in rich preview mode.
-    pub(crate) fn render_text_preview(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-        theme: &crate::theme::Theme,
-        _s: &crate::view::BufferSnapshot,
-    ) -> Div {
-        let path = self
-            .session
-            .workspace
-            .active_buffer()
-            .and_then(|b| b.path.as_deref())
-            .unwrap_or(std::path::Path::new(""))
-            .to_path_buf();
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_lowercase();
-        if ext == "svg" {
-            let state = self.preview_state.as_ref().cloned().expect("preview state");
-            return preview::image::render_image_view(self, window, cx, theme, &path, &state);
-        }
-        let base_dir = path.parent();
-        let buf = self
-            .session
-            .workspace
-            .active_buffer()
-            .expect("active buffer");
-        let src = buf.rope.to_string();
-        let doc = meow_core::parse_markdown(&src);
-        preview::markdown::render_markdown_preview(
-            self,
-            window,
-            cx,
-            theme,
-            Some(path.as_path()),
-            &doc,
-            base_dir,
-        )
     }
 }

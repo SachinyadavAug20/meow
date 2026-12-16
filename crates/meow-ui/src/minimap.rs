@@ -3,8 +3,6 @@ use gpui::{
     MouseButton, ParentElement, Styled, div, point, px, size,
 };
 
-use meow_core::BufferId;
-
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -12,7 +10,7 @@ use crate::view::EditorView;
 pub const MINIMAP_WIDTH: f32 = 56.0;
 
 /// Height of each line bar on the minimap.
-const LINE_BAR_HEIGHT: f32 = 2.0;
+const LINE_BAR_HEIGHT: f32 = 3.0;
 
 /// Maximum number of bars painted on the minimap. Large files are sampled
 /// with a stride so even a 50,000-line file paints at most 250 bars (< 0.2ms).
@@ -126,22 +124,27 @@ pub fn render_minimap(
                 let ox = bounds.origin.x.to_f64() as f32;
 
                 // One bar per sampled line: width proportional to ink density,
-                // subtly syntax-tinted, at ~0.35 opacity.
+                // subtly syntax-tinted. Opacity is theme-aware: darker on dark
+                // themes (bars stand out against dark bg), lighter on light
+                // themes so they don't overwhelm.
+                let is_light = theme.background > 0xffffff / 2;
+                let base_alpha: f32 = if is_light { 0.45 } else { 0.65 };
                 for i in 0..sampled_count {
                     let y = origin_y + (i as f32) * bar_h;
                     if y + bar_h < origin_y || y > origin_y + h {
                         continue;
                     }
                     let (ink, tint) = line_sigs.get(i).copied().unwrap_or((1.0, None));
-                    let bar_w = MINIMAP_WIDTH * 0.5 + MINIMAP_WIDTH * 0.5 * ink.clamp(0.0, 1.0);
+                    let bar_w = MINIMAP_WIDTH * 0.35 + MINIMAP_WIDTH * 0.65 * ink.clamp(0.0, 1.0);
                     let color = tint.unwrap_or(theme.foreground);
-                    // Paint at ~55% alpha so bars are clearly visible.
+                    // Paint with theme-aware alpha so bars are clearly visible
+                    // in both dark and light themes.
                     let c = color;
                     let rgba = gpui::Rgba {
                         r: ((c >> 16) & 0xff) as f32 / 255.0,
                         g: ((c >> 8) & 0xff) as f32 / 255.0,
                         b: (c & 0xff) as f32 / 255.0,
-                        a: 0.55,
+                        a: base_alpha * ink.clamp(0.25, 1.0),
                     };
                     window.paint_quad(gpui::PaintQuad {
                         bounds: Bounds::new(point(px(ox), px(y)), size(px(bar_w), px(bar_h))),
@@ -154,17 +157,26 @@ pub fn render_minimap(
                 }
 
                 // Viewport slider box showing currently visible lines.
+                // Uses accent at ~55% alpha so it reads clearly against any
+                // surface without competing with the line bars.
                 if line_count > 0 {
                     let view_start = scroll_top as f32 * bar_h / stride as f32;
                     let view_end = ((scroll_top + screen_rows) as f32) * bar_h / stride as f32;
                     let view_h = (view_end - view_start).max(6.0);
+                    let c = theme.accent;
+                    let slider_rgba = gpui::Rgba {
+                        r: ((c >> 16) & 0xff) as f32 / 255.0,
+                        g: ((c >> 8) & 0xff) as f32 / 255.0,
+                        b: (c & 0xff) as f32 / 255.0,
+                        a: 0.55,
+                    };
                     window.paint_quad(gpui::PaintQuad {
                         bounds: Bounds::new(
                             point(px(ox), px(origin_y + view_start)),
                             size(px(MINIMAP_WIDTH), px(view_h)),
                         ),
                         corner_radii: Corners::all(px(2.0)),
-                        background: Background::from(theme.accent_soft()),
+                        background: Background::from(slider_rgba),
                         border_widths: Edges::default(),
                         border_color: Hsla::default(),
                         border_style: gpui::BorderStyle::default(),
@@ -212,82 +224,5 @@ pub(crate) fn compute_line_sigs(
 }
 
 /// Single-entry cache of minimap line signatures, keyed by `(buffer_id,
-/// revision)`.
-///
-/// Cursor-movement frames (`j`/`k`/`h`/`l`, scroll) do not change
-/// `buffer_id` or `revision`, so they hit the cache and return the stored
-/// signatures with zero allocations and zero tokenization. Invalidated only
-/// when the buffer switches or is edited (revision bump).
-#[derive(Default)]
-pub(crate) struct MinimapCache {
-    buffer_id: Option<BufferId>,
-    revision: usize,
-    sigs: Vec<LineSig>,
-}
-
-impl MinimapCache {
-    /// Returns the cached signatures if `(buffer_id, revision)` still matches,
-    /// otherwise `None`.
-    pub(crate) fn sigs_for(&self, buffer_id: BufferId, revision: usize) -> Option<&[LineSig]> {
-        if self.buffer_id == Some(buffer_id) && self.revision == revision {
-            Some(&self.sigs)
-        } else {
-            None
-        }
-    }
-
-    /// Store signatures for `(buffer_id, revision)`, replacing any prior entry.
-    pub(crate) fn set_sigs(&mut self, buffer_id: BufferId, revision: usize, sigs: Vec<LineSig>) {
-        self.buffer_id = Some(buffer_id);
-        self.revision = revision;
-        self.sigs = sigs;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn buf_with(lines: &[&str]) -> (BufferId, meow_core::Buffer) {
-        let id = BufferId::next();
-        let mut buf = meow_core::Buffer::empty();
-        buf.insert_str(meow_core::Position::origin(), &lines.join("\n"));
-        (id, buf)
-    }
-
-    #[test]
-    fn cache_returns_cached_when_unchanged() {
-        let (id, buf) = buf_with(&["fn foo() {}", "let x = 1;", ""]);
-        let hi = meow_engine::syntax::Highlighter::default();
-        let mut c = MinimapCache::default();
-        let sigs = compute_line_sigs(buf.line_count(), &buf, &hi, meow_core::Language::Rust);
-        c.set_sigs(id, buf.revision, sigs.clone());
-        assert_eq!(c.sigs_for(id, buf.revision).unwrap(), sigs.as_slice());
-    }
-
-    #[test]
-    fn cache_invalidates_on_revision_bump() {
-        let (id, mut buf) = buf_with(&["fn foo() {}", "let x = 1;"]);
-        let hi = meow_engine::syntax::Highlighter::default();
-        let mut c = MinimapCache::default();
-        let s1 = compute_line_sigs(buf.line_count(), &buf, &hi, meow_core::Language::Rust);
-        c.set_sigs(id, buf.revision, s1);
-        buf.revision += 1;
-        let s2 = compute_line_sigs(buf.line_count(), &buf, &hi, meow_core::Language::Rust);
-        c.set_sigs(id, buf.revision, s2.clone());
-        assert!(c.sigs_for(id, buf.revision - 1).is_none());
-        assert_eq!(c.sigs_for(id, buf.revision).unwrap(), s2.as_slice());
-    }
-
-    #[test]
-    fn cache_invalidates_on_buffer_switch() {
-        let (a, ba) = buf_with(&["line A"]);
-        let (b, bb) = buf_with(&["line B"]);
-        let hi = meow_engine::syntax::Highlighter::default();
-        let mut c = MinimapCache::default();
-        let sa = compute_line_sigs(ba.line_count(), &ba, &hi, meow_core::Language::Rust);
-        c.set_sigs(a, ba.revision, sa);
-        assert!(c.sigs_for(b, bb.revision).is_none());
-        assert!(c.sigs_for(a, ba.revision).is_some());
-    }
-}
+/// revision)`. Defined in [`crate::minimap_cache::MinimapCache`].
+pub(crate) use crate::minimap_cache::MinimapCache;

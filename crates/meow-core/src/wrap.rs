@@ -40,6 +40,8 @@ impl VisualRow {
 /// - Empty line → `vec![(0, 0)]` (a single empty segment).
 /// - `max_cols == 0` → the whole line as one segment `[(0, char_count)]`.
 /// - Splits only on safe UTF-8 char boundaries (never mid-character).
+/// - By default splits at hard character limits; use [`crate::wrap_words::wrap_line_words`]
+///   for word-boundary-aware soft wrap that avoids mid-word breaks.
 pub fn wrap_line(line: &str, max_cols: usize) -> Vec<(usize, usize)> {
     let char_count = line.chars().count();
     if char_count == 0 {

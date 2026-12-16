@@ -39,11 +39,15 @@ RELEASE_BIN = REPO_ROOT / "target" / "release" / "meow"
 # Mapping of QA scenario names to docs screenshot filenames.
 SCREENSHOT_SYNC_MAP = {
     "01_home": "home.png",
+    "02_home_explorer": "home_explorer.png",
     "03_editor_rust": "editor_dark.png",
     "09_light_theme": "editor_light.png",
     "06_live_grep": "live_grep.png",
     "08_theme_picker": "theme_picker.png",
     "10_command_palette": "command_palette.png",
+    "11_markdown_preview": "markdown_preview.png",
+    "12_image_preview": "image_preview.png",
+    "13_binary_preview": "binary_preview.png",
 }
 
 # SVG source for the geometric cat logo (embedded in icon_assets.rs).
@@ -73,6 +77,9 @@ SCENARIOS = [
     ("08_theme_picker", [".", ], "theme_picker", True),
     ("09_light_theme", ["crates/meow-ui/src/view.rs"], "light_theme", True),
     ("10_command_palette", [".", ], "command_palette", True),
+    ("11_markdown_preview", ["README.md"], "markdown_preview", True),
+    ("12_image_preview", ["docs/screenshots/logo.svg"], "image_preview", True),
+    ("13_binary_preview", ["crates/meow-ui/src/theme/colors.rs"], "binary_preview", True),
 ]
 
 STARTUP_TIMEOUT_S = 4.0
@@ -616,6 +623,54 @@ def run_scenario(
                     f"non-background (need >="
                     f" {HOME_CENTER_NONBG_MIN_FRACTION:.1%}) — home screen blank?"
                 )
+
+        # Assertion D: Markdown preview renders non-blank content — center
+        # region must differ from panel background.
+        if name == "11_markdown_preview" and png_ok:
+            stats = _region_stats(png_path, 0.20, 0.20, 0.80, 0.80)
+            if stats is None:
+                assertion_ok = False
+                assertion_msg = "Assertion D: could not sample markdown preview region"
+            else:
+                _mr, _mg, _mb, cmin, cmax = stats
+                if max(cmax - cmin, 0) < 25:
+                    assertion_ok = False
+                    assertion_msg = (
+                        "Assertion D: markdown preview center region is uniform "
+                        "background — preview not rendered?"
+                    )
+
+        # Assertion E: Image preview renders non-blank content — center
+        # region must differ from panel background.
+        if name == "12_image_preview" and png_ok:
+            stats = _region_stats(png_path, 0.20, 0.20, 0.80, 0.80)
+            if stats is None:
+                assertion_ok = False
+                assertion_msg = "Assertion E: could not sample image preview region"
+            else:
+                _mr, _mg, _mb, cmin, cmax = stats
+                if max(cmax - cmin, 0) < 25:
+                    assertion_ok = False
+                    assertion_msg = (
+                        "Assertion E: image preview center region is uniform "
+                        "background — image not rendered?"
+                    )
+
+        # Assertion F: Binary preview renders hex dump — center region must
+        # differ from panel background (proving the hex + ASCII dump painted).
+        if name == "13_binary_preview" and png_ok:
+            stats = _region_stats(png_path, 0.20, 0.20, 0.80, 0.80)
+            if stats is None:
+                assertion_ok = False
+                assertion_msg = "Assertion F: could not sample binary preview region"
+            else:
+                _mr, _mg, _mb, cmin, cmax = stats
+                if max(cmax - cmin, 0) < 25:
+                    assertion_ok = False
+                    assertion_msg = (
+                        "Assertion F: binary preview center region is uniform "
+                        "background — hex dump not rendered?"
+                    )
 
     return {
         "scenario": name,

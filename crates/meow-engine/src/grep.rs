@@ -1,4 +1,6 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use rayon::prelude::*;
 
@@ -29,11 +31,17 @@ pub struct GrepMatch {
 /// File discovery and per-file scanning run in parallel across all CPU cores
 /// via `rayon`, so grepping huge repositories finishes in single-digit
 /// milliseconds.
+///
+/// An `Arc<AtomicBool>` cancellation token allows the UI to abort in-flight
+/// searches when the user types a new query character.
 pub struct LiveGrep {
     pub root_dir: PathBuf,
     pub query: String,
     pub matches: Vec<GrepMatch>,
     pub selected: usize,
+    /// Cancellation token shared with the UI. When set, in-flight search work
+    /// is aborted as soon as possible.
+    pub cancelled: Arc<AtomicBool>,
 }
 
 impl LiveGrep {
@@ -43,6 +51,7 @@ impl LiveGrep {
             query: String::new(),
             matches: Vec::new(),
             selected: 0,
+            cancelled: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -50,6 +59,14 @@ impl LiveGrep {
         self.query = query;
         self.selected = 0;
         self.matches.clear();
+        self.cancelled.store(true, Ordering::Relaxed); // Abort any in-flight search.
+        self.cancelled = Arc::new(AtomicBool::new(false)); // Fresh token for the new search.
+    }
+
+    /// Signal that the in-flight search should abort. Safe to call from any
+    /// thread.
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::Relaxed);
     }
 
     /// Run the search against the filesystem in parallel across all CPU cores.
@@ -68,13 +85,25 @@ impl LiveGrep {
         }
         let case_sensitive = smart_case(&self.query);
         let query = self.query.clone();
+        let cancelled = self.cancelled.clone();
 
         // Scan each file in parallel across all CPU cores.
+        // Check the cancellation flag before publishing results; if cancelled,
+        // discard everything so stale results never overwrite a newer query.
         let mut results: Vec<GrepMatch> = files
             .par_iter()
-            .filter_map(|path| scan_file(path, &query, case_sensitive))
+            .filter_map(|path| {
+                if cancelled.load(Ordering::Relaxed) {
+                    return None;
+                }
+                scan_file(path, &query, case_sensitive)
+            })
             .flatten()
             .collect();
+
+        if cancelled.load(Ordering::Relaxed) {
+            return; // Aborted — don't publish stale partial results.
+        }
 
         // Sort deterministically by path then line number.
         results.sort_by(|a, b| {

@@ -91,6 +91,9 @@ pub struct EditorView {
     /// Preview state for the active buffer (image / PDF / binary) and preview
     /// mode for text buffers (Markdown / SVG Code | Preview | Split).
     pub(crate) preview_state: Option<PreviewState>,
+    /// Cached parsed Markdown documents, keyed by `(buffer_id, revision)`.
+    /// Avoids full-document re-parsing on every render frame.
+    pub(crate) markdown_cache: crate::markdown_cache::MarkdownCache,
     /// Which activity-rail button is currently hovered, used to show its
     /// tooltip pill outside the 44px rail (never permanently visible).
     pub(crate) hovered_rail: Option<activity_rail::RailDest>,
@@ -152,6 +155,7 @@ impl EditorView {
             git_status: meow_engine::git_status::GitStatus::default(),
             toast_manager: crate::toast::ToastManager::default(),
             preview_state: None,
+            markdown_cache: crate::markdown_cache::MarkdownCache::new(),
             hovered_rail: None,
         };
         // Record the workspace root in the XDG session state store.
@@ -284,17 +288,5 @@ impl EditorView {
         })
     }
 }
-/// Snapshot of the active buffer's visible viewport, captured for rendering.
-pub(crate) struct BufferSnapshot {
-    pub title: String,
-    pub language_str: String,
-    pub cursor_pos: meow_core::Position,
-    pub dirty: bool,
-    pub buffer_id: meow_core::BufferId,
-    pub revision: usize,
-    pub language: meow_core::Language,
-    pub kind: meow_core::buffer_kind::BufferKind,
-    pub preview_mode: meow_core::buffer_kind::PreviewMode,
-    pub line_count: usize,
-    pub visible_texts: Vec<(usize, String)>,
-}
+/// `BufferSnapshot` is defined in [`crate::view_snapshot::BufferSnapshot`].
+pub(crate) use crate::view_snapshot::BufferSnapshot;

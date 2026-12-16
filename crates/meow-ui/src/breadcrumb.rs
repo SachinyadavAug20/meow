@@ -56,7 +56,7 @@ pub fn render_breadcrumb(
         .h(px(24.0))
         .bg(Background::from(gpui::rgb(theme.background)))
         .border_b_1()
-        .border_color(gpui::rgb(theme.border))
+        .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .items_center()
         .pl(px(10.0))
@@ -190,10 +190,18 @@ where
             gpui::rgb(theme.fg_secondary)
         })
         .when(active, |this| {
+            // Active pill: solid accent fill with white text.
             this.bg(Background::from(gpui::rgb(theme.accent)))
         })
         .when(!active, |this| {
-            this.hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
+            // Inactive pill: subtle accent_soft tint + hairline border on hover.
+            this.bg(Background::from(gpui::rgb(theme.background)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .hover(|s| {
+                    s.bg(Background::from(theme.accent_soft()))
+                        .border_color(gpui::rgb(theme.border_subtle))
+                })
         });
     btn.interactivity()
         .on_click(cx.listener(move |this, _, _, cx| {

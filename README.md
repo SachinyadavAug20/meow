@@ -58,6 +58,16 @@ Designed as a daily-driver editor for developers who want a distraction-free, ke
     <td><img src="docs/screenshots/command_palette.png" width="220" alt="Command Palette"/></td>
     <td></td>
   </tr>
+  <tr>
+    <td><b>Markdown Preview</b></td>
+    <td><b>Image Preview</b></td>
+    <td><b>Binary Preview</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/markdown_preview.png" width="220" alt="Markdown Preview"/></td>
+    <td><img src="docs/screenshots/image_preview.png" width="220" alt="Image Preview"/></td>
+    <td><img src="docs/screenshots/binary_preview.png" width="220" alt="Binary Preview"/></td>
+  </tr>
 </table>
 
 Screenshots are auto-regenerated on every visual QA run via `python3 scripts/visual_qa.py --sync-docs`, so they always match the current build.

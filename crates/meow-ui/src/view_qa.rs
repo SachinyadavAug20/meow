@@ -109,6 +109,27 @@ impl EditorView {
                     self.sync_scroll(end_line);
                 }
             }
+            "markdown_preview" => {
+                // Open README.md and switch to Preview mode.
+                self.session.workspace.home_screen = false;
+                let path = std::path::PathBuf::from("README.md");
+                self.open_file(path, cx);
+                if let Some(buf) = self.session.workspace.active_buffer_mut() {
+                    buf.preview_mode = meow_core::buffer_kind::PreviewMode::Preview;
+                }
+            }
+            "image_preview" => {
+                // Open logo.svg — the image viewer renders it natively.
+                self.session.workspace.home_screen = false;
+                let path = std::path::PathBuf::from("docs/screenshots/logo.svg");
+                self.open_file(path, cx);
+            }
+            "binary_preview" => {
+                // Open the debug binary as a binary fixture.
+                self.session.workspace.home_screen = false;
+                let path = std::path::PathBuf::from("target/debug/meow");
+                self.open_file(path, cx);
+            }
             _ => {}
         }
         cx.notify();

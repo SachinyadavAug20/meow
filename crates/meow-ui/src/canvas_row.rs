@@ -1,5 +1,6 @@
 use meow_core::HighlightSpan;
 use meow_core::wrap;
+use meow_core::wrap_words::wrap_line_words;
 
 /// One visual (wrapped) row to paint: a segment of a logical line.
 #[derive(Clone, Debug)]
@@ -55,7 +56,7 @@ pub fn build_visual_rows(
     for (row, text, spans) in lines {
         let char_count = text.chars().count();
         let segments: Vec<(usize, usize)> = if wrap {
-            wrap::wrap_line(text, max_cols)
+            wrap_line_words(text, max_cols)
         } else if char_count > 0 && effective_scroll_left < char_count {
             vec![(effective_scroll_left, char_count)]
         } else {

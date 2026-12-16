@@ -14,7 +14,11 @@ pub mod icon_assets;
 pub mod icons;
 pub mod keymap;
 #[cfg(feature = "gpui")]
+pub mod markdown_cache;
+#[cfg(feature = "gpui")]
 pub mod minimap;
+#[cfg(feature = "gpui")]
+pub mod minimap_cache;
 #[cfg(feature = "gpui")]
 pub mod overlays_find;
 #[cfg(feature = "gpui")]
@@ -50,9 +54,13 @@ pub mod view_mouse;
 #[cfg(feature = "gpui")]
 pub mod view_palette;
 #[cfg(feature = "gpui")]
+pub mod view_preview;
+#[cfg(feature = "gpui")]
 pub mod view_qa;
 #[cfg(feature = "gpui")]
 pub mod view_scroll;
+#[cfg(feature = "gpui")]
+pub mod view_snapshot;
 #[cfg(feature = "gpui")]
 pub mod view_tasks;
 #[cfg(feature = "gpui")]

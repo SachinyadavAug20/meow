@@ -23,6 +23,7 @@ pub mod theme_vscode;
 pub mod undo;
 pub mod utf8;
 pub mod wrap;
+pub mod wrap_words;
 
 pub use buffer::Buffer;
 pub use buffer_kind::{BufferKind, PreviewMode};
