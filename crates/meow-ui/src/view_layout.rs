@@ -227,8 +227,6 @@ pub fn home_panel(
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .items_center()
-                .justify_center()
                 .child(home_screen::render_home_screen(workspace, theme, cx)),
         )
         .child(

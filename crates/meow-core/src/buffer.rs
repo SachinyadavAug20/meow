@@ -1,6 +1,10 @@
-use crate::{BufferId, MoveDirection, Position, language::Language, undo::UndoStack};
+use crate::{
+    BufferId, MoveDirection, Position,
+    buffer_kind::{BufferKind, PreviewMode},
+    language::Language,
+    undo::UndoStack,
+};
 use ropey::Rope;
-use std::io::BufReader;
 use std::path::PathBuf;
 
 /// A text buffer backed by `ropey::Rope`, with undo/redo history.
@@ -10,6 +14,8 @@ pub struct Buffer {
     pub id: BufferId,
     pub path: Option<PathBuf>,
     pub language: Language,
+    pub kind: BufferKind,
+    pub preview_mode: PreviewMode,
     pub rope: Rope,
     pub dirty: bool,
     pub cursor: Position,
@@ -43,6 +49,8 @@ impl Buffer {
             id: BufferId::next(),
             path: None,
             language: Language::PlainText,
+            kind: BufferKind::Text,
+            preview_mode: PreviewMode::Code,
             rope: Rope::new(),
             dirty: false,
             cursor: Position::origin(),
@@ -60,13 +68,46 @@ impl Buffer {
 
     /// Create a buffer from a file path, reading its contents.
     pub fn from_file(path: &std::path::Path) -> Result<Self, std::io::Error> {
-        let rope = Rope::from_reader(BufReader::new(std::fs::File::open(path)?))
-            .map_err(|e| std::io::Error::other(format!("rope error: {e}")))?;
-        let language = Language::from_path(path);
+        let kind = BufferKind::from_path(path);
+        let mut language = Language::PlainText;
+        let rope = match kind {
+            BufferKind::Text => {
+                let bytes = std::fs::read(path)?;
+                // Demote to Binary when the file is not valid UTF-8 so it opens
+                // as a binary inspector instead of failing silently.
+                if String::from_utf8(bytes.clone()).is_err() {
+                    return Ok(Self {
+                        id: BufferId::next(),
+                        path: Some(path.to_path_buf()),
+                        language: Language::PlainText,
+                        kind: BufferKind::Binary,
+                        preview_mode: PreviewMode::Code,
+                        rope: Rope::new(),
+                        dirty: false,
+                        cursor: Position::origin(),
+                        display_title: None,
+                        revision: 0,
+                        undo_stack: UndoStack::default(),
+                        redo_stack: UndoStack::default(),
+                        insert_session: false,
+                        session_start: 0,
+                        session_inserted: String::new(),
+                        session_removed: String::new(),
+                        line_undo_original: None,
+                    });
+                }
+                let text = String::from_utf8(bytes).unwrap();
+                language = Language::from_path(path);
+                Rope::from_str(&text)
+            }
+            BufferKind::Image | BufferKind::Pdf | BufferKind::Binary => Rope::new(),
+        };
         Ok(Self {
             id: BufferId::next(),
             path: Some(path.to_path_buf()),
             language,
+            kind,
+            preview_mode: PreviewMode::Code,
             rope,
             dirty: false,
             cursor: Position::origin(),

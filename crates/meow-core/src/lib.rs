@@ -2,6 +2,7 @@ pub mod buffer;
 pub mod buffer_cursor;
 pub mod buffer_edit;
 pub mod buffer_io;
+pub mod buffer_kind;
 pub mod buffer_session;
 pub mod buffer_word;
 pub mod command;
@@ -22,6 +23,7 @@ pub mod utf8;
 pub mod wrap;
 
 pub use buffer::Buffer;
+pub use buffer_kind::{BufferKind, PreviewMode};
 pub use command::{EditorCommand, MoveDirection};
 pub use config::{AppConfig, Keymap, KeymapConfig, Task, TaskConfig, merge, resolve};
 pub use error::CoreError;
