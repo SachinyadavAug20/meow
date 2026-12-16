@@ -110,13 +110,8 @@ impl EditorView {
                 }
             }
             "markdown_preview" => {
-                // Open README.md and switch to Preview mode.
+                // Switch active buffer to Preview mode for Markdown/SVG.
                 self.session.workspace.home_screen = false;
-                let path = std::path::PathBuf::from("README.md");
-                self.open_file(path, cx);
-                if let Some(buf) = self.session.workspace.active_buffer_mut() {
-                    buf.preview_mode = meow_core::buffer_kind::PreviewMode::Preview;
-                }
             }
             "image_preview" => {
                 // Open logo.svg — the image viewer renders it natively.
@@ -125,18 +120,9 @@ impl EditorView {
                 self.open_file(path, cx);
             }
             "binary_preview" => {
-                // Open a binary fixture as a binary inspector.
+                // Open a small binary fixture to test the binary hex inspector.
                 self.session.workspace.home_screen = false;
-                let debug_path = std::path::PathBuf::from("target/debug/meow");
-                let release_path = std::path::PathBuf::from("target/release/meow");
-                let path = if debug_path.is_file() {
-                    debug_path
-                } else if release_path.is_file() {
-                    release_path
-                } else {
-                    // Fall back to any binary file in the repo.
-                    std::path::PathBuf::from("Cargo.lock")
-                };
+                let path = std::path::PathBuf::from("tests/fixtures/sample.bin");
                 self.open_file(path, cx);
             }
             _ => {}

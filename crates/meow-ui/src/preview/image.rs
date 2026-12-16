@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use gpui::{Background, Context, Div, FontWeight, ParentElement, Styled, Window, div, px};
+use gpui::{
+    Background, Context, Div, FontWeight, ParentElement, Styled, StyledImage, Window, div, px,
+};
 use meow_core::{PreviewMode, buffer_kind::BufferKind};
 
 use crate::{
@@ -53,25 +55,49 @@ pub fn render_image_view(
     let image: Div = match state.kind {
         BufferKind::Image | BufferKind::Pdf => {
             let img = if state.fit {
-                gpui::img(path.to_path_buf()).w_full().h_full()
+                gpui::img(path.to_path_buf())
+                    .w_full()
+                    .h_full()
+                    .object_fit(gpui::ObjectFit::Cover)
             } else {
                 let w = px(320.0 * state.zoom);
                 let h = px(240.0 * state.zoom);
-                gpui::img(path.to_path_buf()).w(w).h(h)
+                gpui::img(path.to_path_buf())
+                    .w(w)
+                    .h(h)
+                    .object_fit(gpui::ObjectFit::Cover)
             };
-            div().flex().items_center().justify_center().child(img)
+            div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(img)
         }
         _ => {
             // SVG is rasterized to PNG by `MeowAssets` (via `resvg`/`tiny-skia`)
             // so `gpui::img()` can decode it like any other raster image.
             let img = if state.fit {
-                gpui::img(path.to_path_buf()).w_full().h_full()
+                gpui::img(path.to_path_buf())
+                    .w_full()
+                    .h_full()
+                    .object_fit(gpui::ObjectFit::Cover)
             } else {
                 let w = px(320.0 * state.zoom);
                 let h = px(240.0 * state.zoom);
-                gpui::img(path.to_path_buf()).w(w).h(h)
+                gpui::img(path.to_path_buf())
+                    .w(w)
+                    .h(h)
+                    .object_fit(gpui::ObjectFit::Cover)
             };
-            div().flex().items_center().justify_center().child(img)
+            div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(img)
         }
     };
 
@@ -100,6 +126,8 @@ pub fn render_image_view(
     div()
         .flex()
         .flex_col()
+        .flex_1()
+        .min_h_0()
         .h_full()
         .w_full()
         .child(toolbar)

@@ -624,6 +624,30 @@ def run_scenario(
                     f" {HOME_CENTER_NONBG_MIN_FRACTION:.1%}) — home screen blank?"
                 )
 
+        # Assertion G: status bar pinned at bottom — sample a thin strip near the
+        # bottom of the window and assert it differs from the panel background
+        # (proving the status bar is at the bottom, not mid-screen, and there's
+        # no bottom void). Skipped for image/binary/PDF previews which fill the
+        # entire window with their own content.
+        if name in (
+            "02_home_explorer", "03_editor_rust", "04_editor_visual",
+            "07_tutor", "09_light_theme", "10_command_palette",
+        ) and png_ok:
+            stats = _region_stats(png_path, 0.10, 0.90, 0.90, 0.96)
+            if stats is None:
+                assertion_ok = False
+                assertion_msg = "Assertion G: could not sample bottom status bar region"
+            else:
+                _mr, _mg, _mb, cmin, cmax = stats
+                # Status bar has text and varied colors; uniform background
+                # means it's missing or not at the bottom.
+                if max(cmax - cmin, 0) < 15:
+                    assertion_ok = False
+                    assertion_msg = (
+                        "Assertion G: bottom status bar region is uniform "
+                        "background — status bar not at bottom or bottom void?"
+                    )
+
         # Assertion D: Markdown preview renders non-blank content — center
         # region must differ from panel background.
         if name == "11_markdown_preview" and png_ok:

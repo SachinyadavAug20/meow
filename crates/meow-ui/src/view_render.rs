@@ -131,9 +131,10 @@ impl Render for EditorView {
             .child(
                 // Top row: rail | explorer | main panel.
                 div()
+                    .flex_1()
+                    .min_h_0()
                     .flex()
                     .flex_row()
-                    .min_h_0()
                     .child(activity_rail::render_activity_rail(
                         view_layout::rail_active(&self.session.vim.mode),
                         self.hovered_rail,

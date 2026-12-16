@@ -73,6 +73,7 @@ pub fn render_binary_view(
                 .min_h_0()
                 .overflow_hidden()
                 .bg(Background::from(gpui::rgb(0x0f0f0f)))
+                .justify_center()
                 .child(hex_dump(path)),
         )
 }
@@ -147,7 +148,13 @@ fn detect_format(path: &Path) -> String {
 /// Uses `whitespace_nowrap()` so rows never wrap mid-byte, with fixed-width
 /// monospace columns and horizontal scroll for long files.
 fn hex_dump(path: &Path) -> Div {
-    let mut el = div().flex().flex_col().gap(px(1.0)).whitespace_nowrap();
+    let mut el = div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(1.0))
+        .whitespace_nowrap();
     let Ok(bytes) = std::fs::read(path) else {
         return el.child("Unable to read file");
     };
@@ -166,28 +173,38 @@ fn hex_row(bytes: &[u8], offset: usize) -> Div {
         .flex()
         .flex_row()
         .items_start()
-        .gap(px(6.0))
+        .gap(px(12.0))
         .text_xs()
         .font_family("monospace".to_string())
         .text_color(gpui::rgb(0x565f89))
         .whitespace_nowrap();
 
-    // Offset: 8 hex digits.
-    row = row.child(div().w(px(44.0)).child(format!("{offset:08X}")));
+    // Offset: 8 hex digits, fixed width, no shrink.
+    row = row.child(
+        div()
+            .w(px(92.0))
+            .flex_shrink_0()
+            .child(format!("{offset:08X}")),
+    );
 
     // 16 hex bytes, split into two groups of 8 with a wider gap between.
-    for (i, b) in bytes.iter().enumerate() {
-        if i == 8 {
-            row = row.child(div().w(px(8.0)));
-        }
-        row = row.child(div().w(px(16.0)).child(format!("{b:02X}")));
-    }
-    // Pad partial rows to keep column alignment.
-    for _ in 0..(16 - bytes.len()) {
-        row = row.child(div().w(px(16.0)).child(""));
+    // Left group (bytes 0-7).
+    row = row.child(div().w(px(210.0)).flex_shrink_0().flex().items_start());
+    for (_, b) in bytes.iter().enumerate().take(8) {
+        row = row.child(div().w(px(16.0)).flex_shrink_0().child(format!("{b:02X}")));
     }
 
-    // ASCII column.
+    // Right group (bytes 8-15).
+    row = row.child(div().w(px(210.0)).flex_shrink_0().flex().items_start());
+    for (_, b) in bytes.iter().enumerate().skip(8).take(8) {
+        row = row.child(div().w(px(16.0)).flex_shrink_0().child(format!("{b:02X}")));
+    }
+    // Pad partial right group to keep column alignment.
+    for _ in (bytes.len().saturating_sub(8)).min(8)..8 {
+        row = row.child(div().w(px(16.0)).flex_shrink_0().child(""));
+    }
+
+    // ASCII column: flexible, minimum width to prevent collapse.
     let ascii: String = bytes
         .iter()
         .map(|b| {
@@ -200,7 +217,8 @@ fn hex_row(bytes: &[u8], offset: usize) -> Div {
         .collect();
     row = row.child(
         div()
-            .w(px(80.0))
+            .flex_1()
+            .min_w(px(140.0))
             .text_color(gpui::rgb(0xc0caf5))
             .child(ascii),
     );
