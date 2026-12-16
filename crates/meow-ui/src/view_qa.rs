@@ -125,9 +125,18 @@ impl EditorView {
                 self.open_file(path, cx);
             }
             "binary_preview" => {
-                // Open the debug binary as a binary fixture.
+                // Open a binary fixture as a binary inspector.
                 self.session.workspace.home_screen = false;
-                let path = std::path::PathBuf::from("target/debug/meow");
+                let debug_path = std::path::PathBuf::from("target/debug/meow");
+                let release_path = std::path::PathBuf::from("target/release/meow");
+                let path = if debug_path.is_file() {
+                    debug_path
+                } else if release_path.is_file() {
+                    release_path
+                } else {
+                    // Fall back to any binary file in the repo.
+                    std::path::PathBuf::from("Cargo.lock")
+                };
                 self.open_file(path, cx);
             }
             _ => {}

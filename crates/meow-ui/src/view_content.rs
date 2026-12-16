@@ -2,11 +2,7 @@ use crate::{
     canvas_painting, canvas_row, canvas_text, minimap, tab_bar, view::EditorView, view_layout,
 };
 use gpui::{Context, Div, ShapedLine, Window};
-use meow_core::{
-    TokenKind,
-    buffer_kind::{BufferKind, PreviewMode},
-    utf8::clamp_char_boundary,
-};
+use meow_core::{TokenKind, buffer_kind::PreviewMode, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
 
 impl EditorView {
@@ -47,13 +43,13 @@ impl EditorView {
 
         match self.snapshot(window) {
             Some(s) => {
-                // Non-text buffers (image / PDF / binary) render a dedicated
-                // preview view instead of the text canvas.
-                if s.kind != BufferKind::Text {
+                // Non-editable non-text buffers (Image / Svg / Pdf / Binary)
+                // render a dedicated preview view instead of the text canvas.
+                if !s.kind.is_editable() {
                     return self.render_preview_content(window, cx, theme, &s);
                 }
-                // Text buffers in Preview/Split mode render a rich preview
-                // (Markdown / SVG) instead of raw text.
+                // Editable text buffers (Text / Markdown / Mermaid) in
+                // Preview/Split mode render a rich preview instead of raw text.
                 if s.preview_mode != PreviewMode::Code {
                     return self.render_text_preview(window, cx, theme, &s);
                 }
