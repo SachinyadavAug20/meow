@@ -75,7 +75,6 @@ pub(crate) enum Diagram {
         classes: Vec<ClassDef>,
         relationships: Vec<ClassRel>,
     },
-    Unsupported,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,18 +86,25 @@ pub(crate) enum FlowDirection {
 }
 
 /// Parse Mermaid source into a `Diagram`.
-pub(crate) fn parse_mermaid(code: &str) -> Diagram {
+///
+/// Returns `Err(msg)` for unknown diagram headers or malformed input that
+/// cannot be parsed, instead of panicking or silently producing an empty
+/// diagram.
+pub(crate) fn parse_mermaid(code: &str) -> Result<Diagram, String> {
     let first_line = code.lines().next().unwrap_or("").trim();
     if first_line.starts_with("sequenceDiagram") {
-        return parse_sequence(code);
+        return Ok(parse_sequence(code));
     }
     if first_line.starts_with("classDiagram") {
-        return parse_class_diagram(code);
+        return Ok(parse_class_diagram(code));
     }
     if first_line.starts_with("flowchart") || first_line.starts_with("graph") {
-        return parse_flowchart(code);
+        return Ok(parse_flowchart(code));
     }
-    Diagram::Unsupported
+    Err(
+        "unsupported or missing Mermaid diagram header (expected `flowchart`, `graph`, `sequenceDiagram`, or `classDiagram`)"
+            .to_string(),
+    )
 }
 
 use crate::preview::mermaid_parse_class::parse_class_diagram;

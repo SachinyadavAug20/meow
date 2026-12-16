@@ -133,22 +133,6 @@ pub(crate) fn highlight_code(
     el
 }
 
-/// Placeholder indicating a mermaid block will render natively.
-pub(crate) fn mermaid_placeholder(theme: &Theme) -> Div {
-    div()
-        .h(px(120.0))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(6.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_xs()
-        .text_color(gpui::rgb(theme.fg_muted))
-        .child("Mermaid diagram — open a .mmd file for the native graph view")
-}
-
 pub(crate) fn render_table_header(theme: &Theme, headers: &[String]) -> Div {
     let mut el = div()
         .flex()
@@ -193,6 +177,10 @@ pub(crate) fn render_table_row(theme: &Theme, row: &[String], index: usize) -> D
     el
 }
 
+/// Render an image block. Remote (`http://`/`https://`) sources and missing or
+/// unreadable local files are never handed to `gpui::img()` (which would hang
+/// or OOM on a remote URL); instead a clean inline `[Image: alt]` chip is
+/// shown. Local files that exist are rendered natively.
 pub(crate) fn render_image_block(
     _view: &mut EditorView,
     _cx: &mut Context<EditorView>,
@@ -202,6 +190,15 @@ pub(crate) fn render_image_block(
     base_dir: Option<&Path>,
 ) -> Div {
     let resolved = resolve_image_path(src, base_dir);
+    let is_remote = src.starts_with("http://") || src.starts_with("https://");
+    let usable = !is_remote && resolved.exists();
+
+    let image_content: Div = if usable {
+        div().child(gpui::img(resolved).w(px(320.0)).h(px(240.0)))
+    } else {
+        image_fallback_chip(theme, alt, src)
+    };
+
     div()
         .flex()
         .flex_col()
@@ -215,9 +212,9 @@ pub(crate) fn render_image_block(
                 .rounded(gpui::px(6.0))
                 .overflow_hidden()
                 .bg(Background::from(gpui::rgb(theme.bg_panel)))
-                .child(gpui::img(resolved).w(px(320.0)).h(px(240.0))),
+                .child(image_content),
         )
-        .when(!alt.is_empty(), |this| {
+        .when(!alt.is_empty() && usable, |this| {
             this.child(
                 div()
                     .text_xs()
@@ -227,7 +224,32 @@ pub(crate) fn render_image_block(
         })
 }
 
+/// Fallback chip rendered in place of a remote or missing image.
+fn image_fallback_chip(theme: &Theme, alt: &str, src: &str) -> Div {
+    let label = if !alt.is_empty() {
+        alt.to_string()
+    } else {
+        format!("[Image: {src}]")
+    };
+    div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .w(px(320.0))
+        .h(px(240.0))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded(gpui::px(6.0))
+        .text_xs()
+        .text_color(gpui::rgb(theme.fg_muted))
+        .child(label)
+}
+
 /// Resolve a (possibly relative) image `src` against `base_dir`.
+///
+/// Returns the joined path when it exists on disk, otherwise the `src`
+/// unchanged (callers treat a non-existent `resolved` as "not usable").
 pub(crate) fn resolve_image_path(src: &str, base_dir: Option<&Path>) -> std::path::PathBuf {
     if std::path::Path::new(src).is_absolute() {
         return std::path::PathBuf::from(src);

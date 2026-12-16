@@ -3,6 +3,7 @@
 //! to stay under the 300 LOC cap.
 
 use crate::preview;
+use crate::preview::render_preview_error;
 use crate::view::EditorView;
 use gpui::{Context, Div, Window};
 use meow_core::buffer_kind::BufferKind;
@@ -27,7 +28,7 @@ impl EditorView {
             .preview_state
             .as_ref()
             .cloned()
-            .expect("preview state for non-text buffer");
+            .unwrap_or_else(|| preview::PreviewState::new(s.kind));
         match s.kind {
             BufferKind::Image | BufferKind::Svg => {
                 preview::image::render_image_view(self, window, cx, theme, &path, &state)
@@ -43,6 +44,9 @@ impl EditorView {
     }
 
     /// Render a text buffer (Markdown / SVG) in rich preview mode.
+    ///
+    /// Never panics: missing buffer/state falls back to an error card, and
+    /// `parse_markdown` errors render an error card instead of propagating.
     pub(crate) fn render_text_preview(
         &mut self,
         window: &mut Window,
@@ -63,15 +67,21 @@ impl EditorView {
             .unwrap_or("")
             .to_lowercase();
         if ext == "svg" {
-            let state = self.preview_state.as_ref().cloned().expect("preview state");
+            let state = self
+                .preview_state
+                .as_ref()
+                .cloned()
+                .unwrap_or_else(|| preview::PreviewState::new(BufferKind::Svg));
             return preview::image::render_image_view(self, window, cx, theme, &path, &state);
         }
         if ext == "mmd" || ext == "mermaid" {
-            let buf = self
-                .session
-                .workspace
-                .active_buffer()
-                .expect("active buffer");
+            let Some(buf) = self.session.workspace.active_buffer() else {
+                return render_preview_error(
+                    theme,
+                    "Mermaid preview unavailable",
+                    "no active buffer",
+                );
+            };
             let src = buf.rope.to_string();
             return preview::mermaid::render_mermaid(
                 self,
@@ -85,23 +95,24 @@ impl EditorView {
             );
         }
         let base_dir = path.parent();
-        let buf = self
-            .session
-            .workspace
-            .active_buffer()
-            .expect("active buffer");
+        let Some(buf) = self.session.workspace.active_buffer() else {
+            return render_preview_error(theme, "Markdown preview unavailable", "no active buffer");
+        };
         let src = buf.rope.to_string();
         // Cache the parsed MarkdownDoc by (buffer_id, revision) so cursor
         // movement, scrolling, and theme changes never re-parse the document.
-        let doc = self
-            .markdown_cache
-            .get(buf.id, buf.revision)
-            .cloned()
-            .unwrap_or_else(|| {
-                let doc = meow_core::parse_markdown(&src);
-                self.markdown_cache.set(buf.id, buf.revision, doc.clone());
-                doc
-            });
+        let doc = match self.markdown_cache.get(buf.id, buf.revision).cloned() {
+            Some(doc) => doc,
+            None => match meow_core::parse_markdown(&src) {
+                Ok(doc) => {
+                    self.markdown_cache.set(buf.id, buf.revision, doc.clone());
+                    doc
+                }
+                Err(err) => {
+                    return render_preview_error(theme, "Markdown preview unavailable", &err);
+                }
+            },
+        };
         preview::markdown::render_markdown_preview(
             self,
             window,

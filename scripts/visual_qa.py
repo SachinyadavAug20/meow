@@ -59,8 +59,6 @@ CAT_LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" wi
     <path d="M23 31 L31 40 C32 39 37 39 38 40 L46 31 L50 46 C50 58 44 63 36 63 C28 63 22 58 22 46 Z"/>
     <path d="M31 42 L36 46.5 L31 51" stroke="#1e1e2e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <path d="M46 42 L41 46.5 L46 51" stroke="#1e1e2e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <path d="M35 48 L38 51 L35 54" stroke="#1e1e2e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <path d="M45 48 L42 51 L45 54" stroke="#1e1e2e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <path d="M39 57 L43 57 L41 59 Z" stroke="#1e1e2e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   </g>
 </svg>"""
@@ -82,7 +80,7 @@ SCENARIOS = [
     ("13_binary_preview", ["crates/meow-ui/src/theme/colors.rs"], "binary_preview", True),
 ]
 
-STARTUP_TIMEOUT_S = 8.0
+STARTUP_TIMEOUT_S = 5.0
 FRAME_SETTLE_S = 3.0
 TERM_GRACE_S = 1.5
 HEADLESS_STARTUP_BUDGET_MS = 2000

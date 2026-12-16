@@ -137,21 +137,41 @@ pub(crate) fn parse_inline(text: &str) -> Vec<MarkdownSpan> {
             rest = &rest_after[ei + 2..];
             continue;
         }
-        // Italic *.
-        if let Some(rest_after) = rest.strip_prefix('*')
-            && let Some(ei) = rest_after[1..].find('*').map(|e| e + 1)
-        {
-            let inner = parse_inline(&rest_after[..ei]);
-            out.push(MarkdownSpan::Italic { spans: inner });
-            rest = &rest_after[ei + 1..];
-            continue;
+        // Italic *. Use the UTF-8 byte length of the leading `*` so we never
+        // slice at a non-character boundary, and require at least one character
+        // between the stars so `**` (bold) and a trailing lone `*` don't
+        // collapse into an empty italic span.
+        if let Some(rest_after) = rest.strip_prefix('*') {
+            let first_len = rest_after.chars().next().map(|c| c.len_utf8()).unwrap_or(0);
+            if let Some(ei) = rest_after[first_len..]
+                .find('*')
+                .map(|e| first_len + e)
+                .filter(|&ei| ei > first_len)
+            {
+                let inner = parse_inline(&rest_after[first_len..ei]);
+                out.push(MarkdownSpan::Italic { spans: inner });
+                rest = &rest_after[ei + 1..];
+                continue;
+            }
         }
-        // Literal text up to the next special char.
-        let special = rest.chars().position(|c| "[`*~".contains(c));
+        // Literal text up to the next special char. `find` returns a *byte*
+        // index (not a char index), so slicing is always on a char boundary.
+        let special = rest.find(|c| "[`*~".contains(c));
         match special {
             Some(n) => {
-                out.push(MarkdownSpan::Text(rest[..n].to_string()));
-                rest = &rest[n..];
+                if n > 0 {
+                    out.push(MarkdownSpan::Text(rest[..n].to_string()));
+                    rest = &rest[n..];
+                } else {
+                    // n == 0: the current char is a special char that did not
+                    // open a valid span (e.g. an unmatched `[`, `` ` ``, `*`,
+                    // `**`, or `~~`). Consume it as a single literal character
+                    // so `rest` strictly shrinks on every iteration — this is
+                    // what prevents an infinite loop on arbitrary input.
+                    let ch_len = rest.chars().next().map(|c| c.len_utf8()).unwrap_or(1);
+                    out.push(MarkdownSpan::Text(rest[..ch_len].to_string()));
+                    rest = &rest[ch_len..];
+                }
             }
             None => {
                 out.push(MarkdownSpan::Text(rest.to_string()));

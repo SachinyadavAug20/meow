@@ -9,9 +9,10 @@ use meow_engine::syntax::Highlighter;
 
 use crate::{
     preview::markdown_render::{
-        copy_button, highlight_code, mermaid_placeholder, render_image_block, render_spans,
-        render_table_header, render_table_row,
+        copy_button, highlight_code, render_image_block, render_spans, render_table_header,
+        render_table_row,
     },
+    preview::mermaid::render_mermaid,
     theme::Theme,
     view::EditorView,
 };
@@ -21,7 +22,7 @@ use crate::{
 /// `Theme` (works in all 10 Dark & Light themes).
 pub fn render_markdown_preview(
     view: &mut EditorView,
-    _window: &mut Window,
+    window: &mut Window,
     cx: &mut Context<EditorView>,
     theme: &Theme,
     _path: Option<&std::path::Path>,
@@ -49,10 +50,9 @@ pub fn render_markdown_preview(
                 .min_w(px(0.0))
                 .max_w(px(860.0))
                 .children(
-                    doc.blocks
-                        .iter()
-                        .enumerate()
-                        .map(|(i, block)| render_block(view, cx, theme, block, base_dir, i)),
+                    doc.blocks.iter().enumerate().map(|(i, block)| {
+                        render_block(view, window, cx, theme, block, base_dir, i)
+                    }),
                 ),
         )
 }
@@ -60,6 +60,7 @@ pub fn render_markdown_preview(
 /// Render a single block into a styled element.
 fn render_block(
     view: &mut EditorView,
+    window: &mut Window,
     cx: &mut Context<EditorView>,
     theme: &Theme,
     block: &MarkdownBlock,
@@ -134,7 +135,7 @@ fn render_block(
                     ),
                 );
             if lang == "mermaid" {
-                el = el.child(mermaid_placeholder(theme));
+                el = el.child(render_mermaid(view, window, cx, theme, code, "mermaid"));
             }
             el
         }
@@ -151,7 +152,7 @@ fn render_block(
                 blocks
                     .iter()
                     .enumerate()
-                    .map(|(i, b)| render_block(view, cx, theme, b, base_dir, i)),
+                    .map(|(i, b)| render_block(view, window, cx, theme, b, base_dir, i)),
             ),
         MarkdownBlock::List { ordered, items } => {
             let mut el = div().flex().flex_col().gap(px(4.0));
