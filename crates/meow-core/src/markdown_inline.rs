@@ -89,7 +89,7 @@ pub(crate) fn fence_prefix_len(line: &str) -> Option<usize> {
 }
 
 /// Inline span parser: bold, italic, code, strikethrough, links.
-pub(crate) fn parse_inline(text: &str) -> Vec<MarkdownSpan> {
+pub fn parse_inline(text: &str) -> Vec<MarkdownSpan> {
     let mut out: Vec<MarkdownSpan> = Vec::new();
     let mut rest = text;
     while !rest.is_empty() {

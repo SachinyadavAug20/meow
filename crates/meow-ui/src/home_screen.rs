@@ -45,25 +45,26 @@ pub fn render_home_screen(
         .py(px(20.0))
         .gap(px(12.0))
         .child(
-            // Emblem tile: 64×64 dark rounded square with the geometric cat logo.
+            // Brand mark: crisp cat-terminal (>_) icon, no badge tile — just
+            // the mark floating above the wordmark.
             div()
-                .w(px(64.0))
-                .h(px(64.0))
-                .rounded(px(16.0))
-                .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
-                .border_1()
-                .border_color(gpui::rgb(theme.border_active))
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(crate::icons::cat_logo(56.0)),
+                .child(crate::icons::cat_logo(48.0)),
         )
         .child(
             div()
-                .text_size(px(26.0))
+                .text_size(px(40.0))
                 .text_color(gpui::rgb(theme.foreground))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child("meow"),
+        )
+        .child(
+            div()
+                .text_size(px(13.0))
+                .text_color(gpui::rgb(theme.fg_muted))
+                .child("Code with intention."),
         )
         .child(
             div()

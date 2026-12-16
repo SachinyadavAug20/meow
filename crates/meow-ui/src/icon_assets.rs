@@ -159,8 +159,8 @@ fn inline_icon(path: &str) -> Option<String> {
             "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"7\" cy=\"6\" r=\"2\"/><circle cx=\"17\" cy=\"6\" r=\"2\"/><circle cx=\"12\" cy=\"18\" r=\"2\"/>"
         )),
         "icons/cat_logo.svg" => Some(svg!(
-            "0 0 64 64",
-            "<path d=\"M12 10 L24 20 C27 18.8 37 18.8 40 20 L52 10 L54 34 C54 47 44 54 32 54 C20 54 10 47 10 34 Z\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M21 31 L27 34.5 L21 38\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M43 31 L37 34.5 L43 38\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M29.5 42 L34.5 42 L32 45 Z\" fill=\"currentColor\"/>"
+            "0 0 140 130",
+            "<path d=\"M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z\" stroke=\"#A6F0C6\" stroke-width=\"6\" stroke-linejoin=\"round\" fill=\"none\"/><path d=\"M55 58 L72 73 L55 88\" stroke=\"#F1F4F8\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/><path d=\"M82 88 L101 58\" stroke=\"#A6F0C6\" stroke-width=\"6\" stroke-linecap=\"round\" fill=\"none\"/>"
         )),
         "icons/book_open.svg" => Some(svg!(
             "0 0 24 24",

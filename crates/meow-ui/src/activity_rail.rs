@@ -112,7 +112,7 @@ fn render_rail_logo(theme: &Theme, cx: &mut Context<EditorView>) -> impl IntoEle
                 cx.notify();
             }),
         )
-        .child(crate::icons::cat_logo(20.0))
+        .child(crate::icons::cat_logo(22.0))
 }
 
 /// Flex spacer that pushes bottom content down.

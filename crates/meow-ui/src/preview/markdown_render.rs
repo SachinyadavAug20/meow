@@ -4,7 +4,7 @@ use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, ParentElement, Styled, div, px,
 };
-use meow_core::{MarkdownSpan, utf8::clamp_char_boundary};
+use meow_core::{MarkdownSpan, markdown_inline::parse_inline, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
 
 use crate::{theme::Theme, view::EditorView};
@@ -175,7 +175,7 @@ pub(crate) fn render_table_row(theme: &Theme, row: &[String], index: usize) -> D
                 .py(px(6.0))
                 .border_r_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .child(cell.clone()),
+                .child(render_spans(theme, &parse_inline(cell))),
         );
     }
     el

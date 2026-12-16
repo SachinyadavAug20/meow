@@ -1,8 +1,9 @@
 <div align="center">
-  <img src="docs/screenshots/logo.svg" width="80" alt="meow logo" />
-  <h1>meow</h1>
-  <b>Minimal, GPU-accelerated modal code editor in pure Rust.</b>
-  <i>120 FPS GPUI · Native Neovim Parity · 10 Themes + VS Code Import · Zero Electron</i>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/meow-logo-light.svg" />
+    <img src="docs/screenshots/meow-logo.svg" width="340" alt="meow" />
+  </picture>
+  <p align="center"><b>Code with intention.</b></p>
   <p align="center">
     <a><img src="https://img.shields.io/badge/Rust-1.87+-8A2BE2?style=for-the-badge&logo=rust" alt="Rust"/></a>
     <a><img src="https://img.shields.io/badge/GPUI-0.2-blue?style=for-the-badge" alt="GPUI"/></a>

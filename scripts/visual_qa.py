@@ -50,17 +50,31 @@ SCREENSHOT_SYNC_MAP = {
     "13_binary_preview": "binary_preview.png",
 }
 
-# SVG source for the geometric cat logo (embedded in icon_assets.rs).
-# High-contrast, self-contained badge: dark slate frame + Catppuccin Blue
-# (#89b4fa) cat silhouette with chevron eyes, legible on GitHub Dark and Light.
-CAT_LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80" aria-label="meow logo">
-  <rect x="2" y="2" width="76" height="76" rx="18" fill="#1e1e2e" stroke="#45475a" stroke-width="1.6"/>
-  <g fill="#89b4fa">
-    <path d="M23 31 L31 40 C32 39 37 39 38 40 L46 31 L50 46 C50 58 44 63 36 63 C28 63 22 58 22 46 Z"/>
-    <path d="M31 42 L36 46.5 L31 51" stroke="#1e1e2e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <path d="M46 42 L41 46.5 L46 51" stroke="#1e1e2e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <path d="M39 57 L43 57 L41 59 Z" stroke="#1e1e2e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  </g>
+# SVG source for the icon-only app logo (embedded in icon_assets.rs and
+# exported to docs/screenshots/logo.svg by --sync-docs).
+# Brand spec: Midnight #171B24 badge, Mint #A6F0C6 cat-terminal mark, Off-white
+# #F1F4F8 terminal prompt. Self-contained, legible on both GitHub Dark and Light.
+CAT_LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" aria-label="meow app icon">
+  <rect x="2" y="2" width="136" height="136" rx="30" fill="#171B24" stroke="#2A3142" stroke-width="2"/>
+  <path d="M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z" stroke="#A6F0C6" stroke-width="6" stroke-linejoin="round" fill="none"/>
+  <path d="M55 58 L72 73 L55 88" stroke="#F1F4F8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M82 88 L101 58" stroke="#A6F0C6" stroke-width="6" stroke-linecap="round" fill="none"/>
+</svg>"""
+
+# Dark-mode primary lockup: cat-terminal mark + #F1F4F8 "meow" wordmark.
+MEOW_LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 130" aria-label="meow">
+  <path d="M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z" stroke="#A6F0C6" stroke-width="6" stroke-linejoin="round" fill="none"/>
+  <path d="M55 58 L72 73 L55 88" stroke="#F1F4F8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M82 88 L101 58" stroke="#A6F0C6" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <text x="176" y="82" font-family="Inter, system-ui, sans-serif" font-size="52" font-weight="700" fill="#F1F4F8" letter-spacing="-0.03em">meow</text>
+</svg>"""
+
+# Light-mode lockup: #171B24 cat outline & prompt, #10B981 cursor, #171B24 wordmark.
+MEOW_LOGO_LIGHT_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 130" aria-label="meow">
+  <path d="M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z" stroke="#171B24" stroke-width="6" stroke-linejoin="round" fill="none"/>
+  <path d="M55 58 L72 73 L55 88" stroke="#171B24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M82 88 L101 58" stroke="#10B981" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <text x="176" y="82" font-family="Inter, system-ui, sans-serif" font-size="52" font-weight="700" fill="#171B24" letter-spacing="-0.03em">meow</text>
 </svg>"""
 
 # scenario: (name, cli args, MEOW_QA_ACTION, capture screenshot)
@@ -831,11 +845,16 @@ def sync_screenshots_to_docs() -> None:
 
 
 def export_cat_logo() -> None:
-    """Export the geometric cat logo to docs/screenshots/logo.svg."""
+    """Export the brand SVG assets to docs/screenshots/.
+
+    Writes the authored logo.svg / meow-logo.svg / meow-logo-light.svg so
+    --sync-docs NEVER overwrites the new brand with the old blue cat.
+    """
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
-    dst = DOCS_DIR / "logo.svg"
-    dst.write_text(CAT_LOGO_SVG)
-    log(f"exported cat logo -> docs/screenshots/logo.svg")
+    (DOCS_DIR / "logo.svg").write_text(CAT_LOGO_SVG)
+    (DOCS_DIR / "meow-logo.svg").write_text(MEOW_LOGO_SVG)
+    (DOCS_DIR / "meow-logo-light.svg").write_text(MEOW_LOGO_LIGHT_SVG)
+    log("exported brand SVG assets -> docs/screenshots/{logo,meow-logo,meow-logo-light}.svg")
 
 
 if __name__ == "__main__":

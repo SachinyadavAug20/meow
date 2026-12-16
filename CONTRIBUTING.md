@@ -330,7 +330,12 @@ python3 scripts/visual_qa.py --sync-docs # capture + sync screenshots to docs/sc
 
 The harness launches `meow` under Hyprland/Wayland, captures each key UI state (Home, Editor, Live Grep, Theme Picker, Command Palette, etc.), asserts zero panics, responsiveness, non-blank PNGs, and no black voids. It then syncs verified screenshots to `docs/screenshots/`.
 
-The logo (`docs/screenshots/logo.svg`) is exported from `CAT_LOGO_SVG` in `scripts/visual_qa.py` — it is a high-contrast, self-contained badge (dark slate frame + Catppuccin Blue `#89b4fa` cat with chevron eyes) that renders on both GitHub Dark and Light. **Do not replace it with a `currentColor` SVG.**
+The brand logo (`docs/screenshots/logo.svg`, `meow-logo.svg`,
+`meow-logo-light.svg`) is exported from `scripts/visual_qa.py` via
+`export_cat_logo()` on `--sync-docs`. It uses the cat-terminal (`>_`) mark in
+Midnight `#171B24`, Mint `#A6F0C6`, and Off-white `#F1F4F8`, with dark- and
+light-mode lockups, so it stays crisp on both GitHub Dark and Light. The
+authored SVGs are never overwritten by screenshot captures.
 
 ## Adding a Test or Modal
 
