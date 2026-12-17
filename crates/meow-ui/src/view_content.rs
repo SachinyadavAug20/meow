@@ -112,7 +112,7 @@ impl EditorView {
                     // Markdown / Mermaid in Preview or Split mode.
                     let preview = self.render_text_preview(window, cx, theme, &s);
                     match s.preview_mode {
-                        PreviewMode::Preview => preview.flex_1(),
+                        PreviewMode::Preview => preview.flex_1().min_w_0(),
                         PreviewMode::Split => {
                             // 50/50 horizontal split: code editor (left) |
                             // rich Markdown/Mermaid preview (right).

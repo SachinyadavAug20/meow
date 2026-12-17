@@ -3,7 +3,7 @@ use gpui::{
     Window, div, px,
 };
 
-use crate::icons::{IconKind, book_open_icon, chevron_right, folder_icon, icon, search_icon};
+use crate::icons::{IconKind, book_open_icon, file_search_icon, folder_icon, icon, search_icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -74,7 +74,7 @@ pub fn render_activity_rail(
                     "rail-btn-finder",
                     RailDest::FileFinder,
                     "Files",
-                    chevron_right(RAIL_ICON_SIZE),
+                    file_search_icon(RAIL_ICON_SIZE),
                     active == Some(RailDest::FileFinder),
                     hovered_rail == Some(RailDest::FileFinder),
                 ))

@@ -164,6 +164,10 @@ pub fn close_icon(size: f32) -> impl IntoElement {
 pub fn search_icon(size: f32) -> impl IntoElement {
     icon(IconKind::Search, size, COLOR_DEFAULT_FILE)
 }
+
+pub fn file_search_icon(size: f32) -> impl IntoElement {
+    icon(IconKind::FileSearch, size, COLOR_DEFAULT_FILE)
+}
 pub fn cat_paw_icon(size: f32) -> impl IntoElement {
     icon(IconKind::CatPaw, size, COLOR_CAT)
 }

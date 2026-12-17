@@ -24,6 +24,8 @@ pub fn render_markdown_preview(
         .flex_col()
         .flex_1()
         .min_h_0()
+        .min_w_0()
+        .w_full()
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
@@ -31,22 +33,28 @@ pub fn render_markdown_preview(
         .overflow_hidden()
         .child(
             // Scrollable preview viewport so long documents (and wide tables)
-            // never get clipped at the right/bottom edge.
+            // never get clipped at the right/bottom edge. `min_w_0` lets the
+            // flex column shrink below its content so wrapped text stays inside
+            // the window instead of expanding to its intrinsic unwrapped width.
             div()
-                .id("md-preview")
+                .id("md-preview-scroll")
                 .overflow_y_scroll()
                 .flex_1()
                 .min_h_0()
+                .min_w_0()
+                .w_full()
+                .overflow_hidden()
+                .px(px(32.0))
+                .py(px(24.0))
                 .child(
                     div()
-                        .px(px(28.0))
-                        .py(px(20.0))
+                        .w_full()
+                        .min_w_0()
+                        .max_w(px(780.0))
+                        .mx_auto()
                         .flex()
                         .flex_col()
-                        .gap(px(4.0))
-                        .w_full()
-                        .max_w(px(820.0))
-                        .mx_auto()
+                        .gap(px(12.0))
                         .children(doc.blocks.iter().enumerate().map(|(i, block)| {
                             render_block(view, window, cx, theme, block, base_dir, i)
                         })),

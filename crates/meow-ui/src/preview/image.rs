@@ -2,16 +2,15 @@ use std::path::Path;
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    Background, Context, Div, FontWeight, ObjectFit, ParentElement, Styled, StyledImage, Window,
-    div, px,
+    Background, Bounds, Context, Div, FontWeight, ObjectFit, ParentElement, Pixels, Point, Size,
+    Styled, StyledImage, Window, canvas, div, fill, px,
 };
-use meow_core::buffer_kind::BufferKind;
 
 use crate::{
     icons::file_icon,
     preview::image_helpers::{
-        CHECKER_DARK, format_size, icon_button, natural_dimensions, pill_button,
-        render_checkerboard,
+        CHECKER_DARK, CHECKER_LIGHT, CHECKER_LIGHT_MODE, CHECKER_TILE, format_size, icon_button,
+        natural_dimensions, pill_button,
     },
     preview::{BgMode, PreviewState, preview_toolbar_height},
     theme::Theme,
@@ -25,9 +24,15 @@ use crate::{
 /// Images are **never cropped**: `ObjectFit::Contain` is used everywhere. In
 /// `Fit` mode the image scales to fill the viewport; in manual zoom mode the
 /// image is rendered at its natural size × zoom inside a scrollable viewport.
+///
+/// The transparency backdrop is painted by a `gpui::canvas` that is
+/// `.absolute().inset_0()` — zero layout impact, so it never shifts or pushes
+/// the actual `gpui::img` off screen. Tiles are low-contrast `16×16`
+/// (`#1A1E28` / `#202532`, VS Code/Figma dark-mode style), never the harsh
+/// `#0F1117`/`#F4F6F9`.
 pub fn render_image_view(
     view: &mut EditorView,
-    window: &mut Window,
+    _window: &mut Window,
     cx: &mut Context<EditorView>,
     theme: &Theme,
     path: &Path,
@@ -54,96 +59,66 @@ pub fn render_image_view(
         .unwrap_or_else(|| "--".to_string());
     let (nat_w, nat_h) = natural_dimensions(path).unwrap_or((320.0, 240.0));
 
-    // Viewport dimensions used to size the transparency checkerboard so it
-    // exactly fills the image stage (below the toolbar).
-    let win_bounds = window.bounds();
-    let view_w = win_bounds.size.width.to_f64() as f32;
-    let view_h = (win_bounds.size.height.to_f64() as f32 - preview_toolbar_height()).max(100.0);
-
-    // Background surface depends on the chosen inspect mode (crucial for
-    // transparent SVGs/PNGs).
-    let bg = match state.bg {
-        BgMode::Checker => gpui::rgb(CHECKER_DARK),
-        BgMode::Dark => gpui::rgb(0x0f0f0f),
-        BgMode::Light => gpui::rgb(0xf5f5f5),
+    // Background surface depends on the chosen inspect mode. For `Checker` the
+    // canvas paints the tile grid over this base color.
+    let stage_bg = match state.bg {
+        BgMode::Dark => gpui::rgb(0x12151C),
+        BgMode::Light => gpui::rgb(CHECKER_LIGHT_MODE), // #F1F5F9
+        BgMode::Checker => gpui::rgb(CHECKER_DARK),     // #1A1E28 base, tiled over
     };
 
-    let image: Div = match state.kind {
-        BufferKind::Image | BufferKind::Pdf => {
-            let img = if state.fit {
-                gpui::img(path.to_path_buf())
-                    .w_full()
-                    .h_full()
-                    .object_fit(ObjectFit::Contain)
-            } else {
-                let w = px(nat_w * state.zoom);
-                let h = px(nat_h * state.zoom);
-                gpui::img(path.to_path_buf())
-                    .w(w)
-                    .h(h)
-                    .object_fit(ObjectFit::Contain)
-            };
-            div()
-                .flex_1()
-                .min_h_0()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(img)
-        }
-        _ => {
-            // SVG is rasterized to PNG by `MeowAssets` (via `resvg`/`tiny-skia`)
-            // so `gpui::img()` can decode it like any other raster image.
-            let img = if state.fit {
-                gpui::img(path.to_path_buf())
-                    .w_full()
-                    .h_full()
-                    .object_fit(ObjectFit::Contain)
-            } else {
-                let w = px(nat_w * state.zoom);
-                let h = px(nat_h * state.zoom);
-                gpui::img(path.to_path_buf())
-                    .w(w)
-                    .h(h)
-                    .object_fit(ObjectFit::Contain)
-            };
-            div()
-                .flex_1()
-                .min_h_0()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(img)
-        }
+    // The image element itself: never cropped, `ObjectFit::Contain` everywhere.
+    let img = if state.fit {
+        gpui::img(path.to_path_buf())
+            .max_w_full()
+            .max_h_full()
+            .object_fit(ObjectFit::Contain)
+    } else {
+        let w = px(nat_w * state.zoom);
+        let h = px(nat_h * state.zoom);
+        gpui::img(path.to_path_buf())
+            .w(w)
+            .h(h)
+            .object_fit(ObjectFit::Contain)
     };
 
-    // Image stage: centered image with breathing-room padding so `Fit` mode
-    // never rams the image flush against the toolbar or status bar. A
-    // transparency checkerboard fills the stage behind the image when the
-    // Checker background is selected.
-    let stage = div()
-        .flex_1()
-        .min_h_0()
+    // Foreground image wrapper: centered image with breathing-room padding so
+    // `Fit` mode never rams the image flush against the toolbar or status bar.
+    // In manual zoom mode the image sits at natural size × zoom inside this
+    // scrollable wrapper.
+    let image_wrapper = div()
+        .relative()
+        .size_full()
         .flex()
-        .flex_col()
         .items_center()
         .justify_center()
-        .p(px(28.0))
-        .child(image);
-
-    let viewport = div()
-        .flex_1()
-        .min_h_0()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .bg(Background::from(bg))
+        .p(px(32.0))
         .overflow_hidden()
+        .child(img);
+
+    // Image stage: the viewport behind the image. A `gpui::canvas` painted
+    // `.absolute().inset_0()` draws the checkerboard tiles with zero layout
+    // impact (it never pushes or shifts the image).
+    let viewport = div()
+        .relative()
+        .flex_1()
+        .min_h_0()
+        .w_full()
+        .overflow_hidden()
+        .bg(Background::from(stage_bg))
         .when(state.bg == BgMode::Checker, |this| {
-            this.child(render_checkerboard(view_w, view_h))
+            this.child(
+                canvas(
+                    move |_bounds, _, _| {},
+                    move |bounds, _, window, _cx| {
+                        paint_checkerboard(window, bounds);
+                    },
+                )
+                .absolute()
+                .inset_0(),
+            )
         })
-        .child(stage);
+        .child(image_wrapper);
 
     let toolbar = render_toolbar(
         view,
@@ -167,6 +142,26 @@ pub fn render_image_view(
         .w_full()
         .child(toolbar)
         .child(viewport)
+}
+
+/// Paint the 16×16 transparency checkerboard tiles inside `bounds` using the
+/// low-level `window.paint_quad` API. Zero flex layout impact.
+fn paint_checkerboard(window: &mut Window, bounds: Bounds<Pixels>) {
+    let tile = px(CHECKER_TILE);
+    let width = bounds.size.width.to_f64() as f32;
+    let height = bounds.size.height.to_f64() as f32;
+    let cols = (width / CHECKER_TILE).ceil().max(1.0) as i32;
+    let rows = (height / CHECKER_TILE).ceil().max(1.0) as i32;
+    for r in 0..rows {
+        for c in 0..cols {
+            let light = (r + c) % 2 == 0;
+            let color = if light { CHECKER_LIGHT } else { CHECKER_DARK };
+            let x = c as f32 * CHECKER_TILE;
+            let y = r as f32 * CHECKER_TILE;
+            let tile_bounds = Bounds::new(Point::new(px(x), px(y)), Size::new(tile, tile));
+            window.paint_quad(fill(tile_bounds, Background::from(gpui::rgb(color))));
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

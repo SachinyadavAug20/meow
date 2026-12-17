@@ -3,36 +3,14 @@ use image::ImageReader;
 use std::path::Path;
 
 /// Checkerboard tile size (px) used to render transparency grids.
-pub(crate) const CHECKER_TILE: f32 = 20.0;
-/// Checkerboard dark tile color (`#0F1117`).
-pub(crate) const CHECKER_DARK: u32 = 0x0F1117;
-/// Checkerboard light tile color (`#F4F6F9`).
-pub(crate) const CHECKER_LIGHT: u32 = 0xF4F6F9;
-
-/// Render a checkerboard transparency grid that fills `view_w × view_h`, so
-/// transparent SVG/PNG areas clearly show their alpha. Dark = `#0F1117`,
-/// Light = `#F4F6F9`.
-pub(crate) fn render_checkerboard(view_w: f32, view_h: f32) -> Div {
-    let cols = (view_w / CHECKER_TILE).ceil().max(1.0) as usize;
-    let rows = (view_h / CHECKER_TILE).ceil().max(1.0) as usize;
-    let mut el = div().w(px(view_w)).h(px(view_h)).flex().flex_wrap();
-    for r in 0..rows {
-        for c in 0..cols {
-            let light = (r + c) % 2 == 0;
-            el = el.child(
-                div()
-                    .w(px(CHECKER_TILE))
-                    .h(px(CHECKER_TILE))
-                    .bg(Background::from(gpui::rgb(if light {
-                        CHECKER_LIGHT
-                    } else {
-                        CHECKER_DARK
-                    }))),
-            );
-        }
-    }
-    el
-}
+pub(crate) const CHECKER_TILE: f32 = 16.0;
+/// Checkerboard dark tile color (`#1A1E28`) — subtle, VS Code/Figma dark-mode
+/// style. Never the harsh `#0F1117`/`#F4F6F9` that blinded previews.
+pub(crate) const CHECKER_DARK: u32 = 0x1A1E28;
+/// Checkerboard light tile color (`#202532`).
+pub(crate) const CHECKER_LIGHT: u32 = 0x202532;
+/// Solid light background for the `Light` inspect mode (`#F1F5F9`).
+pub(crate) const CHECKER_LIGHT_MODE: u32 = 0xF1F5F9;
 
 use crate::{theme::Theme, view::EditorView};
 

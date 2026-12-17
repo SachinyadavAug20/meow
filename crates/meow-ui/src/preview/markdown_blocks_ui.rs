@@ -216,8 +216,7 @@ pub(crate) fn render_block(
             .w_full()
             .min_w_0()
             .h(px(1.0))
-            .bg(Background::from(gpui::rgb(theme.border_subtle)))
-            .mt(px(8.0))
-            .mb(px(8.0)),
+            .my(px(16.0))
+            .bg(Background::from(gpui::rgb(theme.border_subtle))),
     }
 }
