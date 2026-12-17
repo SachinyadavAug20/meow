@@ -103,11 +103,12 @@ pub fn query_text_div(theme: &Theme, query: &str, placeholder: &str) -> Div {
         .child(text)
 }
 
-/// Right-aligned muted result-count badge (e.g. "47 files").
-pub fn result_count_badge(theme: &Theme, count: usize, label: &str) -> Div {
+/// Right-aligned result-count badge (e.g. "47 files"). `text_color` lets a
+/// selected row render the count in `fg_primary` instead of dim `fg_muted`.
+pub fn result_count_badge(count: usize, label: &str, text_color: u32) -> Div {
     div()
         .text_size(px(11.0))
-        .text_color(gpui::rgb(theme.fg_muted))
+        .text_color(gpui::rgb(text_color))
         .child(format!("{count} {label}"))
 }
 

@@ -59,7 +59,8 @@ pub fn recent_files_card(
                         .and_then(|n| n.to_str())
                         .unwrap_or("file")
                         .to_string();
-                    let keycap = format!("[{}]", i + 1);
+                    // Quiet shortcut digit `1`..`8` (no clunky brackets).
+                    let keycap = format!("{}", i + 1);
                     let rel = path
                         .strip_prefix(
                             workspace
@@ -113,46 +114,59 @@ pub fn mru_row<F>(
 where
     F: Fn(&mut EditorView, &mut gpui::Context<EditorView>) + 'static,
 {
-    let mut row = div()
-        .h(px(30.0))
+    let mut left = div()
         .flex()
         .items_center()
         .gap(px(8.0))
-        .px(px(10.0))
-        .py(px(4.0))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(6.0))
-        .cursor_pointer()
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
+        .min_w_0()
+        .flex_1()
         .child(icon)
         .child(
             div()
                 .text_size(px(12.0))
                 .text_color(gpui::rgb(theme.foreground))
+                .min_w_0()
                 .child(label.to_string()),
         );
 
     // Parent directory (only for files inside a subdirectory), right-aligned.
+    // Never repeated for a root-level file (which would duplicate the name).
     if !parent_dir.is_empty() {
-        row = row.child(
+        left = left.child(
             div()
-                .flex_1()
                 .text_size(px(10.0))
                 .text_color(gpui::rgb(theme.fg_muted))
+                .min_w_0()
                 .child(parent_dir.to_string()),
         );
     }
 
-    // Quiet muted mono keycap on the right edge.
-    row = row.child(
-        div()
-            .text_size(px(10.0))
-            .text_color(gpui::rgb(theme.fg_muted))
-            .font_family(theme.code_font.clone())
-            .child(keycap.to_string()),
-    );
+    let mut row = div()
+        .w_full()
+        .flex()
+        .items_center()
+        .justify_between()
+        .px(px(12.0))
+        .h(px(34.0))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+        .rounded(gpui::px(6.0))
+        .cursor_pointer()
+        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
+        .child(left)
+        .child(
+            // Quiet muted mono shortcut badge on the right edge.
+            div()
+                .flex_shrink_0()
+                .ml(px(12.0))
+                .px(px(6.0))
+                .py(px(2.0))
+                .bg(gpui::Background::from(gpui::rgb(theme.bg_hover)))
+                .rounded(gpui::px(4.0))
+                .text_size(px(10.0))
+                .text_color(gpui::rgb(theme.fg_muted))
+                .font_family(theme.code_font.clone())
+                .child(keycap.to_string()),
+        );
 
     let handler = move |this: &mut EditorView,
                         _event: &gpui::MouseDownEvent,

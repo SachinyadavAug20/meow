@@ -53,7 +53,11 @@ pub fn render_theme_picker(
             .child(
                 div()
                     .text_size(px(11.0))
-                    .text_color(gpui::rgb(theme.fg_muted))
+                    .text_color(if is_sel {
+                        gpui::rgb(theme.fg_primary)
+                    } else {
+                        gpui::rgb(theme.fg_muted)
+                    })
                     .child(kind_pill),
             )
             .child(div().flex_1().child(def.name.clone()))
@@ -73,12 +77,16 @@ pub fn render_theme_picker(
                     })),
             )
             .child(result_count_badge(
-                theme,
                 i + 1,
                 if def.kind == ThemeKind::Dark {
                     "dark"
                 } else {
                     "light"
+                },
+                if is_sel {
+                    theme.fg_primary
+                } else {
+                    theme.fg_muted
                 },
             ));
         if is_sel {
@@ -94,7 +102,7 @@ pub fn render_theme_picker(
                 theme,
                 search_icon_div(theme, "🎨"),
                 query_text_div(theme, filter, "Search themes…"),
-                Some(result_count_badge(theme, matches.len(), "themes")),
+                Some(result_count_badge(matches.len(), "themes", theme.fg_muted)),
             ),
         )
         .child(

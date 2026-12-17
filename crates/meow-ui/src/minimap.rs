@@ -115,28 +115,37 @@ pub fn render_minimap(
                   _cx| {
                 let h = bounds.size.height.to_f64() as f32;
                 let ox = bounds.origin.x.to_f64() as f32;
+                let full_w = bounds.size.width.to_f64() as f32;
 
-                // One bar per sampled line: 2px tall with a 1px gap (3px pitch),
-                // syntax-tinted at 0.45–0.55 alpha so the shape of the file is
-                // readable in both dark and light themes instead of an empty
-                // strip or a solid block.
+                // One bar per sampled line: 2px tall with a 3px pitch, syntax-tinted
+                // at a visible 0.50 alpha so the shape of the file is readable in
+                // both dark and light themes. Bars are inset 6px from the strip's
+                // left edge and span (density * available width), clamped to a
+                // minimum 4px so even sparse lines register. Empty lines paint
+                // nothing — they occupy their slot but contribute no ink.
                 for i in 0..sampled_count {
                     let y = origin_y + (i as f32) * BAR_PITCH;
                     if y + BAR_HEIGHT < origin_y || y > origin_y + h {
                         continue;
                     }
                     let (ink, tint) = line_sigs.get(i).copied().unwrap_or((1.0, None));
-                    let bar_w = MINIMAP_WIDTH * 0.35 + MINIMAP_WIDTH * 0.65 * ink.clamp(0.0, 1.0);
-                    let color = tint.unwrap_or(theme.foreground);
+                    if ink == 0.0 {
+                        continue;
+                    }
+                    let color = tint.unwrap_or(theme.fg_muted);
                     let c = color;
                     let rgba = gpui::Rgba {
                         r: ((c >> 16) & 0xff) as f32 / 255.0,
                         g: ((c >> 8) & 0xff) as f32 / 255.0,
                         b: (c & 0xff) as f32 / 255.0,
-                        a: 0.52 * ink.clamp(0.9, 1.0),
+                        a: 0.50,
                     };
+                    let bar_w = (ink.clamp(0.0, 1.0) * (full_w - 12.0)).clamp(4.0, full_w - 12.0);
                     window.paint_quad(gpui::PaintQuad {
-                        bounds: Bounds::new(point(px(ox), px(y)), size(px(bar_w), px(BAR_HEIGHT))),
+                        bounds: Bounds::new(
+                            point(px(ox + 6.0), px(y)),
+                            size(px(bar_w), px(BAR_HEIGHT)),
+                        ),
                         corner_radii: Corners::default(),
                         background: Background::from(rgba),
                         border_widths: Edges::default(),
@@ -215,3 +224,23 @@ pub(crate) fn compute_line_sigs(
 /// Single-entry cache of minimap line signatures, keyed by `(buffer_id,
 /// revision)`. Defined in [`crate::minimap_cache::MinimapCache`].
 pub(crate) use crate::minimap_cache::MinimapCache;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compute_line_sigs_non_empty_lines_have_ink() {
+        let mut buf = meow_core::Buffer::empty();
+        buf.insert_str(meow_core::Position::origin(), "fn foo() {}\n\nlet x = 1;");
+        let hi = meow_engine::syntax::Highlighter::default();
+        let sigs = compute_line_sigs(buf.line_count(), &buf, &hi, meow_core::Language::Rust);
+        assert_eq!(sigs.len(), 3, "one sig per line");
+        assert!(
+            sigs[0].0 > 0.0,
+            "line 0 (`fn foo`) should have non-zero ink"
+        );
+        assert_eq!(sigs[1].0, 0.0, "line 1 (empty) should have zero ink");
+        assert!(sigs[2].0 > 0.0, "line 2 (`let x`) should have non-zero ink");
+    }
+}

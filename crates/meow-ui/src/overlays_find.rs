@@ -75,7 +75,7 @@ pub fn render_file_picker(
             search_icon_div(theme, ">"),
             "Type a command…",
             rows,
-            Some(result_count_badge(theme, match_count, "commands")),
+            Some(result_count_badge(match_count, "commands", theme.fg_muted)),
         )
     } else if is_goto_line_mode {
         let row = modal_row(theme, true)
@@ -143,7 +143,11 @@ pub fn render_file_picker(
                     .child(
                         div()
                             .text_size(px(11.0))
-                            .text_color(gpui::rgb(theme.gutter_fg))
+                            .text_color(if is_sel {
+                                gpui::rgb(theme.fg_primary)
+                            } else {
+                                gpui::rgb(theme.gutter_fg)
+                            })
                             .child(parent_rel),
                     );
 
@@ -168,7 +172,7 @@ pub fn render_file_picker(
             search_icon_div(theme, ">"),
             "Find a file…",
             rows,
-            Some(result_count_badge(theme, match_count, "files")),
+            Some(result_count_badge(match_count, "files", theme.fg_muted)),
         )
     };
 

@@ -29,10 +29,26 @@ impl Workspace {
         if resolved.is_dir() {
             return resolved;
         }
-        // File or not-yet-existent path: use its parent directory.
-        match resolved.parent() {
+        // File (or non-existent) path: walk up from its parent directory looking
+        // for a project marker (`.git` or `Cargo.toml`) so that opening a single
+        // file like `meow crates/meow-ui/src/view.rs` resolves the real repo
+        // root (`crates › meow-ui › src › view.rs` in the breadcrumb) rather
+        // than just the file's immediate parent. Fall back to the file's parent
+        // dir, then `cwd`, when no marker is found.
+        let dir = match resolved.parent() {
             Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
-            _ => cwd,
+            _ => return cwd,
+        };
+        let mut cur = dir.clone();
+        loop {
+            if cur.join(".git").exists() || cur.join("Cargo.toml").exists() {
+                return cur;
+            }
+            match cur.parent() {
+                Some(parent) if !parent.as_os_str().is_empty() => cur = parent.to_path_buf(),
+                _ => break,
+            }
         }
+        dir
     }
 }

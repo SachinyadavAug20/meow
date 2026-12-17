@@ -100,6 +100,7 @@ pub fn render_image_view(
     // impact (it never pushes or shifts the image).
     let viewport = div()
         .relative()
+        .size_full()
         .flex_1()
         .min_h_0()
         .w_full()
@@ -146,18 +147,22 @@ pub fn render_image_view(
 /// Paint the 16×16 transparency checkerboard tiles inside `bounds` using the
 /// low-level `window.paint_quad` API. Zero flex layout impact.
 fn paint_checkerboard(window: &mut Window, bounds: Bounds<Pixels>) {
-    let tile = px(CHECKER_TILE);
     let width = bounds.size.width.to_f64() as f32;
     let height = bounds.size.height.to_f64() as f32;
-    let cols = (width / CHECKER_TILE).ceil().max(1.0) as i32;
-    let rows = (height / CHECKER_TILE).ceil().max(1.0) as i32;
+    let cols = (width / CHECKER_TILE).ceil().max(1.0) as usize;
+    let rows = (height / CHECKER_TILE).ceil().max(1.0) as usize;
     for r in 0..rows {
         for c in 0..cols {
             let light = (r + c) % 2 == 0;
             let color = if light { CHECKER_LIGHT } else { CHECKER_DARK };
             let x = c as f32 * CHECKER_TILE;
             let y = r as f32 * CHECKER_TILE;
-            let tile_bounds = Bounds::new(Point::new(px(x), px(y)), Size::new(tile, tile));
+            // Clip the last tile in each row/column so it never paints past the
+            // canvas's right/bottom edge (no partial tiles bleeding outside).
+            let tile_w = (x + CHECKER_TILE).min(width) - x;
+            let tile_h = (y + CHECKER_TILE).min(height) - y;
+            let tile_bounds =
+                Bounds::new(Point::new(px(x), px(y)), Size::new(px(tile_w), px(tile_h)));
             window.paint_quad(fill(tile_bounds, Background::from(gpui::rgb(color))));
         }
     }

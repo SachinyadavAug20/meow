@@ -83,7 +83,11 @@ pub fn render_grep(
                 div()
                     .flex_shrink_0()
                     .text_size(px(10.0))
-                    .text_color(gpui::rgb(theme.gutter_fg))
+                    .text_color(if is_sel {
+                        gpui::rgb(theme.fg_primary)
+                    } else {
+                        gpui::rgb(theme.gutter_fg)
+                    })
                     .child(format!("{rel}:{}", m.line_num + 1)),
             );
         if is_sel {
@@ -109,13 +113,13 @@ pub fn render_grep(
                 search_icon_div(theme, "🔍"),
                 query_text_div(theme, &grep.query, "Grep workspace…"),
                 Some(result_count_badge(
-                    theme,
                     match_count,
                     if is_searching {
                         "matches (searching…)"
                     } else {
                         "matches"
                     },
+                    theme.fg_muted,
                 )),
             ),
         )

@@ -40,7 +40,11 @@ pub fn render_command_palette(
                 theme,
                 search_icon_div(theme, "⌘"),
                 query_text_div(theme, filter, "Type a command…"),
-                Some(result_count_badge(theme, matches.len(), "commands")),
+                Some(result_count_badge(
+                    matches.len(),
+                    "commands",
+                    theme.fg_muted,
+                )),
             ),
         )
         .child(
@@ -138,7 +142,11 @@ fn render_command_row(
         row = row.child(
             div()
                 .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.fg_muted))
+                .text_color(if is_sel {
+                    gpui::rgb(theme.fg_primary)
+                } else {
+                    gpui::rgb(theme.fg_muted)
+                })
                 .child(shortcut),
         );
     }

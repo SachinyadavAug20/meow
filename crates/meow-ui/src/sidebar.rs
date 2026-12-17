@@ -153,7 +153,7 @@ pub fn render_sidebar(
                 .overflow_y_scroll()
                 .scrollbar_width(gpui::px(6.0))
                 .track_scroll(scroll_handle)
-                .pb(px(12.0))
+                .py(px(6.0))
                 .child(div().id("explorer-scroll-content").children(
                     crate::sidebar_rows::render_explorer_items(
                         &items,

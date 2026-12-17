@@ -32,7 +32,12 @@ pub fn explorer_panel(
         .h_full()
         .flex_shrink_0()
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
+        // Directional dividers only: the left edge abuts the activity rail's
+        // `border_r_1` divider, so we don't double up. Top/right/bottom are the
+        // panel's outer edges.
+        .border_t_1()
+        .border_r_1()
+        .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .rounded(gpui::px(10.0))
         .overflow_hidden()
@@ -80,7 +85,12 @@ pub fn main_panel(
         .h_full()
         .overflow_hidden()
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
-        .border_1()
+        // Directional dividers only: the left edge abuts the explorer/rail
+        // `border_r_1` divider, so we don't double up. Top/right/bottom are the
+        // panel's outer edges.
+        .border_t_1()
+        .border_r_1()
+        .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .rounded(gpui::px(10.0))
         .overflow_hidden()
