@@ -80,3 +80,58 @@ pub fn build_visual_rows(
     }
     visual_rows
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Non-wrapped lines produce exactly one visual row per logical line, each
+    /// the first segment, so gutter numbers read 1, 2, 3, 4 with no duplicate.
+    #[test]
+    fn build_visual_rows_non_wrapped_gutter_numbering() {
+        let lines: Vec<(usize, String, Vec<HighlightSpan>)> = vec![
+            (0, "alpha".to_string(), vec![]),
+            (1, "bravo".to_string(), vec![]),
+            (2, "charlie".to_string(), vec![]),
+            (3, "delta".to_string(), vec![]),
+        ];
+        let rows = build_visual_rows(&lines, false, 0, 0);
+        assert_eq!(rows.len(), 4);
+        // One row per logical line, all first segments.
+        let logical: Vec<usize> = rows.iter().map(|r| r.logical_line).collect();
+        assert_eq!(logical, vec![0, 1, 2, 3]);
+        assert!(rows.iter().all(|r| r.is_first_segment));
+        // Gutter numbers (logical_line + 1) read strictly 1, 2, 3, 4.
+        let numbers: Vec<String> = rows
+            .iter()
+            .filter(|r| r.is_first_segment)
+            .map(|r| format!("{}", r.logical_line + 1))
+            .collect();
+        assert_eq!(numbers, vec!["1", "2", "3", "4"]);
+    }
+
+    /// Wrapped continuation rows leave the gutter blank: only the first segment
+    /// of a logical line reports a line number.
+    #[test]
+    fn build_visual_rows_wrapped_continuation_blank_gutter() {
+        let lines: Vec<(usize, String, Vec<HighlightSpan>)> = vec![(
+            0,
+            "this is a long logical line that wraps".to_string(),
+            vec![],
+        )];
+        let rows = build_visual_rows(&lines, true, 10, 0);
+        assert!(rows.len() > 1, "expected wrapping to produce multiple rows");
+        // Only the first segment paints a line number; continuations are blank.
+        assert!(rows[0].is_first_segment);
+        assert!(rows.iter().skip(1).all(|r| !r.is_first_segment));
+        // All rows belong to logical line 0.
+        assert!(rows.iter().all(|r| r.logical_line == 0));
+        // Gutter numbers: exactly one entry, "1".
+        let numbers: Vec<String> = rows
+            .iter()
+            .filter(|r| r.is_first_segment)
+            .map(|r| format!("{}", r.logical_line + 1))
+            .collect();
+        assert_eq!(numbers, vec!["1"]);
+    }
+}

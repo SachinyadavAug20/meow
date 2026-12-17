@@ -126,6 +126,12 @@ pub fn parse_markdown(src: &str) -> Result<MarkdownDoc, String> {
         }
         match try_block(&lines, &mut i)? {
             Some(block) => {
+                // Never push empty/whitespace-only blocks into the doc — they
+                // would render as phantom empty pills/boxes in the preview.
+                if is_empty_block(&block) {
+                    i += 1;
+                    continue;
+                }
                 blocks += 1;
                 doc.blocks.push(block);
             }
@@ -133,4 +139,33 @@ pub fn parse_markdown(src: &str) -> Result<MarkdownDoc, String> {
         }
     }
     Ok(doc)
+}
+
+/// Returns `true` for blocks that contain no visible content (empty paragraph,
+/// empty code block, empty blockquote, or empty list) and should be dropped.
+fn is_empty_block(block: &MarkdownBlock) -> bool {
+    match block {
+        MarkdownBlock::Paragraph { spans } => spans_is_empty(spans),
+        MarkdownBlock::CodeBlock { code, .. } => code.trim().is_empty(),
+        MarkdownBlock::Blockquote { blocks } => blocks.is_empty(),
+        MarkdownBlock::List { items, .. } => items.is_empty(),
+        _ => false,
+    }
+}
+
+/// `true` when every span renders no visible glyphs (empty or whitespace-only
+/// text with no nested visible content).
+fn spans_is_empty(spans: &[MarkdownSpan]) -> bool {
+    if spans.is_empty() {
+        return true;
+    }
+    spans.iter().all(|s| match s {
+        MarkdownSpan::Text(t) => t.trim().is_empty(),
+        MarkdownSpan::Code(c) => c.trim().is_empty(),
+        MarkdownSpan::Bold { spans }
+        | MarkdownSpan::Italic { spans }
+        | MarkdownSpan::Strikethrough { spans } => spans_is_empty(spans),
+        // A link with a non-empty label is visible; an empty label is not.
+        MarkdownSpan::Link { label, .. } => label.trim().is_empty(),
+    })
 }

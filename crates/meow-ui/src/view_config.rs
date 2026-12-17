@@ -53,7 +53,10 @@ impl EditorView {
             if let Some(lh) = font_cfg.line_height {
                 let clamped = lh.clamp(1.1, 2.2);
                 self.line_height = clamped;
-                self.cell_h = (self.font_size * clamped).round();
+                // Invalidate the cell metrics cache so cell_h re-measures from
+                // the new font size / line height everywhere (single source of
+                // truth in canvas_painting::measure_cell_metrics).
+                self.cell_metrics_cache = None;
                 self.shaped_line_cache = crate::canvas_cache::ShapedLineCache::new();
             }
         }

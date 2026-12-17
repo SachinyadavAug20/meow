@@ -30,26 +30,30 @@ pub fn paint_quad(window: &mut Window, bounds: Bounds<Pixels>, color: u32) {
     window.paint_quad(quad);
 }
 
-/// Measure the cell width/height for the given font at `FONT_SIZE`.
-pub fn measure_cell_metrics(window: &Window, width: f32, height: f32) -> (f32, f32) {
-    if width <= 0.0 || height <= 0.0 {
-        return (6.0, 12.0);
-    }
-
+/// Measure the cell width/height for the active font size and line height.
+///
+/// This is the single source of truth for `(cell_w, cell_h)`. Both
+/// `view_render.rs` and `canvas.rs` / `canvas_editor.rs` must call it with the
+/// same `font_size` and `line_height` so the row count the canvas paints
+/// matches the row count the viewport expects (no blank strip below the last
+/// line).
+///
+/// `cell_h` is `(ascent + |descent|) * line_height`, floored at 12.0px.
+pub fn measure_cell_metrics(window: &Window, font_size: f32, line_height: f32) -> (f32, f32) {
     let text_system = window.text_system();
     let font = gpui::font("FiraCode Nerd Font");
     let font_id = text_system.resolve_font(&font);
-    let font_size = gpui::px(FONT_SIZE);
+    let font_size_px = gpui::px(font_size);
 
     let cell_w = text_system
-        .advance(font_id, font_size, 'M')
+        .advance(font_id, font_size_px, 'M')
         .map(|s| s.width.to_f64() as f32)
         .unwrap_or(6.0)
         .max(6.0);
 
-    let cell_h = text_system.ascent(font_id, font_size).to_f64() as f32
-        + text_system.descent(font_id, font_size).to_f64().abs() as f32;
-    let cell_h = cell_h.max(12.0);
+    let cell_h = text_system.ascent(font_id, font_size_px).to_f64() as f32
+        + text_system.descent(font_id, font_size_px).to_f64().abs() as f32;
+    let cell_h = (cell_h * line_height).max(12.0);
 
     (cell_w, cell_h)
 }

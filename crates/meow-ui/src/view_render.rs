@@ -66,15 +66,23 @@ impl Render for EditorView {
         // status bar + outer window padding.
         let win_bounds = window.bounds();
         let win_h = win_bounds.size.height.to_f64() as f32;
-        let chrome_h: f32 = tab_bar::TAB_BAR_HEIGHT + 24.0 + status_bar::STATUS_BAR_HEIGHT + 12.0;
-        let viewport_h = (win_h - chrome_h).max(self.cell_h);
-        self.screen_rows = ((viewport_h / self.cell_h).ceil() as usize).max(1) + 1;
-
         let win_w = win_bounds.size.width.to_f64() as f32;
-        // Cache cell metrics keyed by (font_size_bits, code_font,
-        // line_height_bits). Cursor-movement frames (`j`/`k`/`h`/`l`, scroll)
-        // change none of these, so they hit the cache and skip repeated font
-        // shaping/measurement.
+        let has_breadcrumb = self
+            .session
+            .workspace
+            .active_buffer()
+            .and_then(|b| b.path.as_deref())
+            .is_some();
+        let breadcrumb_h = if has_breadcrumb { 24.0 } else { 0.0 };
+        let chrome_h: f32 =
+            tab_bar::TAB_BAR_HEIGHT + breadcrumb_h + status_bar::STATUS_BAR_HEIGHT + 12.0;
+
+        // Single source of truth for (cell_w, cell_h): measure once from the
+        // active font size + line height multiplier, cached by
+        // (font_size_bits, code_font, line_height_bits). Both view_render and
+        // canvas.rs / canvas_editor.rs must use the exact same cell_h so the
+        // row count the canvas paints matches the row count the viewport
+        // expects (no blank strip below the last line).
         let font_size_bits = self.font_size.to_bits();
         let line_height_bits = self.line_height.to_bits();
         let key = (
@@ -82,14 +90,19 @@ impl Render for EditorView {
             self.theme.code_font.clone(),
             line_height_bits,
         );
-        let cell_w_measured = match &self.cell_metrics_cache {
-            Some((cached_key, (w, _))) if cached_key == &key => *w,
+        let (cell_w_measured, cell_h_measured) = match &self.cell_metrics_cache {
+            Some((cached_key, (w, h))) if cached_key == &key => (*w, *h),
             _ => {
-                let (w, h) = canvas_painting::measure_cell_metrics(window, win_w, win_h);
+                let (w, h) =
+                    canvas_painting::measure_cell_metrics(window, self.font_size, self.line_height);
                 self.cell_metrics_cache = Some((key.clone(), (w, h)));
-                w
+                (w, h)
             }
         };
+        self.cell_w = cell_w_measured;
+        self.cell_h = cell_h_measured;
+
+        self.screen_rows = compute_screen_rows(win_h, chrome_h, self.cell_h);
         let main_panel_content = self.editor_or_home_content(
             window,
             cx,
@@ -220,5 +233,55 @@ impl Render for EditorView {
             })
             // Transient toast notifications (bottom-right, above status bar).
             .child(self.toast_manager.render(&theme))
+    }
+}
+
+/// Compute the number of screen rows that fill the viewport with zero gap,
+/// including a `+ 2` overscan so the bottom row is painted right up to the
+/// status bar edge (same as Zed / VS Code).
+///
+/// `chrome_h` is the total height of fixed chrome (tab bar + breadcrumb when
+/// shown + status bar + window outer padding).
+pub(crate) fn compute_screen_rows(win_h: f32, chrome_h: f32, cell_h: f32) -> usize {
+    let viewport_h = (win_h - chrome_h).max(cell_h);
+    ((viewport_h / cell_h).ceil() as usize).max(1) + 2
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn screen_rows_fills_viewport_without_gap() {
+        // Chrome: tab bar 36 + breadcrumb 24 + status bar 26 + padding 12 = 98.
+        let chrome_h =
+            crate::tab_bar::TAB_BAR_HEIGHT + 24.0 + crate::status_bar::STATUS_BAR_HEIGHT + 12.0;
+        let cell_h = 22.0;
+
+        // 1080p viewport must be filled with zero gap below the last line.
+        let rows_1080 = compute_screen_rows(1080.0, chrome_h, cell_h);
+        let viewport_h = (1080.0 - chrome_h).max(cell_h);
+        assert!(
+            (rows_1080 as f32) * cell_h >= viewport_h,
+            "1080p viewport not filled: {rows_1080} rows x {cell_h} = {} < {}",
+            rows_1080 as f32 * cell_h,
+            viewport_h
+        );
+
+        // 1440p viewport must be filled with zero gap below the last line.
+        let rows_1440 = compute_screen_rows(1440.0, chrome_h, cell_h);
+        let viewport_h = (1440.0 - chrome_h).max(cell_h);
+        assert!(
+            (rows_1440 as f32) * cell_h >= viewport_h,
+            "1440p viewport not filled: {rows_1440} rows x {cell_h} = {} < {}",
+            rows_1440 as f32 * cell_h,
+            viewport_h
+        );
+
+        // Higher resolution yields at least as many rows.
+        assert!(rows_1440 >= rows_1080);
+
+        // Even a tiny viewport gets the minimum of 1 row + 2 overscan = 3.
+        assert_eq!(compute_screen_rows(50.0, chrome_h, cell_h), 3);
     }
 }

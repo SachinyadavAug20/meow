@@ -54,9 +54,10 @@ impl EditorView {
             return;
         }
         self.font_size = clamped;
-        // Re-derive cell height from font size × line height, then invalidate
-        // the shaped-line cache so all lines re-shape at the new size.
-        self.cell_h = (clamped * self.line_height).round();
+        // Invalidate the cell metrics cache so cell_h re-measures from the new
+        // font size / line height everywhere (single source of truth in
+        // canvas_painting::measure_cell_metrics).
+        self.cell_metrics_cache = None;
         self.shaped_line_cache = crate::canvas_cache::ShapedLineCache::new();
         cx.notify();
     }

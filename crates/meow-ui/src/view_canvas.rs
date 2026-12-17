@@ -113,6 +113,8 @@ impl EditorView {
                     theme: theme.clone(),
                     search_pattern: None,
                     font,
+                    font_size: self.font_size,
+                    line_height: self.line_height,
                 }));
         editor_area = editor_area.on_mouse_down(
             MouseButton::Left,

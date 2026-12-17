@@ -28,8 +28,13 @@ pub(crate) fn try_html_block(line: &str) -> Option<MarkdownBlock> {
         return None;
     }
     // Image tag: `<img src="..." alt="..." ...>`.
+    // Remote (https://) shields.io badges are skipped — they render as chips,
+    // not as image blocks, so no phantom empty pill leaks into the preview.
     if trimmed.starts_with("<img") || trimmed.starts_with("<IMG") {
         if let Some(src) = html_attr(trimmed, "src") {
+            if src.starts_with("http://") || src.starts_with("https://") {
+                return None;
+            }
             return Some(MarkdownBlock::Image {
                 alt: html_attr(trimmed, "alt").unwrap_or_default().to_string(),
                 src: src.to_string(),

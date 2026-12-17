@@ -11,7 +11,7 @@ use meow_engine::syntax::Highlighter;
 use crate::{
     preview::markdown_images::render_image_block,
     preview::markdown_render::{
-        copy_button, highlight_code, render_spans, render_table_header, render_table_row,
+        highlight_code, render_spans, render_table_header, render_table_row,
     },
     preview::mermaid::render_mermaid,
     theme::Theme,
@@ -54,7 +54,7 @@ pub fn render_markdown_preview(
                         .py(px(20.0))
                         .flex()
                         .flex_col()
-                        .gap(px(16.0))
+                        .gap(px(12.0))
                         .w_full()
                         .max_w(px(820.0))
                         .mx_auto()
@@ -88,6 +88,7 @@ fn render_block(
                 .flex()
                 .flex_col()
                 .gap(px(4.0))
+                .mt(px(24.0))
                 .text_color(gpui::rgb(theme.fg_primary))
                 .font_weight(FontWeight::BOLD)
                 .text_size(size)
@@ -103,9 +104,8 @@ fn render_block(
         MarkdownBlock::Paragraph { spans } => div()
             .flex()
             .flex_col()
-            .gap(px(6.0))
             .text_size(px(14.0))
-            .line_height(relative(1.5))
+            .line_height(relative(1.6))
             .text_color(gpui::rgb(theme.fg_primary))
             .child(render_spans(theme, spans)),
         MarkdownBlock::CodeBlock { lang, code } => {
@@ -114,33 +114,25 @@ fn render_block(
             let mut el = div()
                 .flex()
                 .flex_col()
-                .gap(px(6.0))
+                .gap(px(8.0))
                 .bg(Background::from(gpui::rgb(theme.bg_panel)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
                 .rounded(gpui::px(6.0))
-                .overflow_hidden()
+                .px(px(16.0))
+                .py(px(12.0))
                 .child(
                     div()
-                        .h(px(24.0))
-                        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-                        .flex()
-                        .items_center()
-                        .px(px(10.0))
                         .text_xs()
                         .text_color(gpui::rgb(theme.fg_muted))
-                        .child(format!(" {lang_label} "))
-                        .child(div().flex_1())
-                        .child(copy_button(cx, theme, code)),
+                        .child(lang_label.to_string()),
                 )
                 .child(
-                    div().px(px(10.0)).py(px(8.0)).overflow_hidden().child(
-                        div()
-                            .font_family(theme.code_font.clone())
-                            .text_size(px(12.0))
-                            .line_height(relative(1.45))
-                            .child(highlight_code(&highlighter, lang, code, theme)),
-                    ),
+                    div()
+                        .font_family(theme.code_font.clone())
+                        .text_size(px(12.0))
+                        .line_height(relative(1.45))
+                        .child(highlight_code(&highlighter, lang, code, theme)),
                 );
             if lang == "mermaid" {
                 el = el.child(render_mermaid(view, window, cx, theme, code, "mermaid"));

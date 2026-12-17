@@ -1,15 +1,19 @@
 use std::path::Path;
 
-use crate::{theme::Theme, view::EditorView};
+use crate::{preview::image_helpers::natural_dimensions, theme::Theme, view::EditorView};
 use gpui::prelude::FluentBuilder;
-use gpui::{Background, Context, Div, ParentElement, Styled, div, px};
+use gpui::{Background, Context, Div, ObjectFit, ParentElement, Styled, StyledImage, div, px};
+
+/// Maximum image display width inside the 820px reading column (64px padding).
+const IMAGE_MAX_WIDTH: f32 = 756.0;
 
 /// Render an image block. Remote (`http://`/`https://`) sources and missing or
 /// unreadable local files are never handed to `gpui::img()` (which would hang
 /// or OOM on a remote URL); instead a clean inline `[Image: alt]` chip is
-/// shown. Local files that exist are rendered natively.
+/// shown. Local files that exist are rendered natively at their intrinsic
+/// aspect ratio.
 pub(crate) fn render_image_block(
-    _view: &mut EditorView,
+    view: &mut EditorView,
     _cx: &mut Context<EditorView>,
     theme: &Theme,
     alt: &str,
@@ -20,8 +24,28 @@ pub(crate) fn render_image_block(
     let is_remote = src.starts_with("http://") || src.starts_with("https://");
     let usable = !is_remote && resolved.exists();
 
+    // Natural (intrinsic) dimensions, cached so the image is never re-decoded
+    // per render frame.
+    let nat = if let Some(&dims) = view.image_dimensions_cache.get(&resolved) {
+        dims
+    } else {
+        let dims = natural_dimensions(&resolved).unwrap_or((IMAGE_MAX_WIDTH, IMAGE_MAX_WIDTH));
+        view.image_dimensions_cache.insert(resolved.clone(), dims);
+        dims
+    };
+
     let image_content: Div = if usable {
-        div().child(gpui::img(resolved).w(px(320.0)).h(px(240.0)))
+        // Preserve the natural aspect ratio: cap width at the column max and
+        // derive height from the aspect ratio (no fixed short height that
+        // clips or squashes the image).
+        let display_w = nat.0.min(IMAGE_MAX_WIDTH);
+        let display_h = display_w * (nat.1 / nat.0.max(1.0));
+        div().child(
+            gpui::img(resolved)
+                .w(px(display_w))
+                .h(px(display_h))
+                .object_fit(ObjectFit::Contain),
+        )
     } else {
         image_fallback_chip(theme, alt, src)
     };

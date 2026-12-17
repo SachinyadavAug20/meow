@@ -2,14 +2,14 @@ use std::ops::Range;
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AbsoluteLength, Background, Context, Div, FontStyle, FontWeight, HighlightStyle, Hsla,
-    InteractiveElement, InteractiveText, IntoElement, ParentElement, StrikethroughStyle, Styled,
-    StyledText, TextStyle, UnderlineStyle, div, px, rgb,
+    AbsoluteLength, Background, Div, FontStyle, FontWeight, HighlightStyle, Hsla, InteractiveText,
+    IntoElement, ParentElement, StrikethroughStyle, Styled, StyledText, TextStyle, UnderlineStyle,
+    div, px, rgb,
 };
 use meow_core::{MarkdownSpan, markdown_inline::parse_inline, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
 
-use crate::{theme::Theme, view::EditorView};
+use crate::theme::Theme;
 
 /// Render inline spans into flowing text.
 ///
@@ -27,20 +27,7 @@ pub(crate) fn render_spans(theme: &Theme, spans: &[MarkdownSpan]) -> impl IntoEl
     let mut pieces: Vec<(String, HighlightStyle, Option<String>)> = Vec::new();
     collect_spans(spans, theme, &mut pieces);
 
-    let mut text = String::new();
-    let mut highlights: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
-    let mut links: Vec<(Range<usize>, String)> = Vec::new();
-    for (txt, style, url) in &pieces {
-        let start = text.len();
-        text.push_str(txt);
-        let end = text.len();
-        if start < end {
-            highlights.push((start..end, *style));
-        }
-        if let Some(url) = url {
-            links.push((start..end, url.clone()));
-        }
-    }
+    let (text, highlights, links) = build_styled_runs(&pieces);
 
     let styled = StyledText::new(text).with_default_highlights(&base, highlights);
 
@@ -56,6 +43,39 @@ pub(crate) fn render_spans(theme: &Theme, spans: &[MarkdownSpan]) -> impl IntoEl
     }
     interactive
 }
+type StyledRuns = (
+    String,
+    Vec<(Range<usize>, HighlightStyle)>,
+    Vec<(Range<usize>, String)>,
+);
+
+/// Build the styled-text runs from flattened inline pieces; ranges are valid
+/// UTF-8 byte boundaries, sorted, non-overlapping, and `end <= text.len()`.
+fn build_styled_runs(pieces: &[(String, HighlightStyle, Option<String>)]) -> StyledRuns {
+    let mut text = String::new();
+    let mut highlights: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
+    let mut links: Vec<(Range<usize>, String)> = Vec::new();
+    for (txt, style, url) in pieces {
+        // Skip empty/whitespace-only inline code (and other empty pieces) so
+        // they never paint a stray highlight box.
+        if txt.trim().is_empty() {
+            continue;
+        }
+        let start = text.len();
+        text.push_str(txt);
+        let end = text.len();
+        debug_assert!(
+            text.is_char_boundary(start) && text.is_char_boundary(end) && end <= text.len()
+        );
+        if start < end {
+            highlights.push((start..end, *style));
+        }
+        if let Some(url) = url {
+            links.push((start..end, url.clone()));
+        }
+    }
+    (text, highlights, links)
+}
 
 /// Recursively flatten [`MarkdownSpan`]s into `(text, style, url)` pieces.
 fn collect_spans(
@@ -64,7 +84,6 @@ fn collect_spans(
     out: &mut Vec<(String, HighlightStyle, Option<String>)>,
 ) {
     let accent = Hsla::from(rgb(theme.accent));
-    let code_bg = Hsla::from(rgb(theme.bg_elevated));
     let link_underline = UnderlineStyle {
         thickness: px(1.0),
         color: None,
@@ -104,11 +123,16 @@ fn collect_spans(
                 }
             }
             MarkdownSpan::Code(s) => {
+                // Inline code: accent foreground + monospace, but NO
+                // background_color — GPUI 0.2.2 StyledText paints a stray dark
+                // box when a background highlight straddles a wrap point.
+                if s.trim().is_empty() {
+                    continue;
+                }
                 out.push((
                     s.clone(),
                     HighlightStyle {
                         color: Some(accent),
-                        background_color: Some(code_bg),
                         ..HighlightStyle::default()
                     },
                     None,
@@ -246,29 +270,31 @@ pub(crate) fn render_table_row(theme: &Theme, row: &[String], index: usize) -> D
     el
 }
 
-/// One-click "Copy" button for a code block.
-pub(crate) fn copy_button(cx: &mut Context<EditorView>, theme: &Theme, code: &str) -> Div {
-    let code = code.to_string();
-    let mut btn = div()
-        .w(px(22.0))
-        .h(px(18.0))
-        .rounded(gpui::px(4.0))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .text_xs()
-        .text_color(gpui::rgb(theme.fg_muted))
-        .cursor_pointer()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child("Copy")
-        .hover(|s| {
-            s.bg(Background::from(gpui::rgb(theme.bg_hover)))
-                .text_color(gpui::rgb(theme.fg_primary))
-        });
-    btn.interactivity()
-        .on_click(cx.listener(move |_, _, _, cx| {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(code.clone()));
-        }));
-    btn
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_styled_runs_utf8_byte_ranges() {
+        let s1 = HighlightStyle::default();
+        let s2 = HighlightStyle {
+            color: None,
+            ..HighlightStyle::default()
+        };
+        let pieces = vec![
+            ("ab — cd".to_string(), s1, None),
+            ("`x`".to_string(), s2, None),
+            (" ef".to_string(), s1, None),
+        ];
+        let (text, highlights, _links) = build_styled_runs(&pieces);
+        assert_eq!(text, "ab — cd`x` ef");
+        let mut prev_end = 0usize;
+        for (i, (r, _)) in highlights.iter().enumerate() {
+            assert!(text.is_char_boundary(r.start) && text.is_char_boundary(r.end));
+            assert!(r.end <= text.len() && r.start >= prev_end);
+            assert_eq!(&text[r.start..r.end], pieces[i].0);
+            prev_end = r.end;
+        }
+        assert_eq!(&text[highlights[1].0.start..highlights[1].0.end], "`x`");
+    }
 }

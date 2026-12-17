@@ -25,6 +25,12 @@ pub struct CanvasProps {
     pub theme: Theme,
     pub search_pattern: Option<String>,
     pub font: Font,
+    /// Active font size in px — used (with `line_height`) as the single source
+    /// of truth for cell metrics via `canvas_painting::measure_cell_metrics`.
+    pub font_size: f32,
+    /// Active line-height multiplier — used (with `font_size`) as the single
+    /// source of truth for cell metrics via `canvas_painting::measure_cell_metrics`.
+    pub line_height: f32,
 }
 
 /// Build the editor canvas element from the given props.
@@ -43,13 +49,13 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
         theme,
         search_pattern,
         font,
+        font_size,
+        line_height,
     } = props;
 
     gpui::canvas(
-        move |bounds, window, _cx| {
-            let width = bounds.size.width.to_f64() as f32;
-            let height = bounds.size.height.to_f64() as f32;
-            let (cell_w, cell_h) = measure_cell_metrics(window, width, height);
+        move |_bounds, window, _cx| {
+            let (cell_w, cell_h) = measure_cell_metrics(window, font_size, line_height);
             (
                 cell_w,
                 cell_h,
