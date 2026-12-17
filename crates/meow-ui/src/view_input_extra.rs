@@ -3,7 +3,7 @@
 
 use crate::keymap::to_key_input;
 use crate::view::EditorView;
-use gpui::{Context, KeyDownEvent, Window};
+use gpui::{Context, KeyDownEvent, Keystroke, Window};
 use meow_core::{KeyInput, Mode};
 
 impl EditorView {
@@ -156,5 +156,74 @@ impl EditorView {
             }
             _ => false,
         }
+    }
+
+    /// Handle font zoom (Ctrl++/-/0). Returns `true` if the key was consumed.
+    pub(crate) fn handle_font_zoom(
+        &mut self,
+        keystroke: &Keystroke,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match keystroke.key.as_str() {
+            "=" | "plus" => {
+                self.set_font_size(self.font_size + 1.0, cx);
+                true
+            }
+            "minus" => {
+                self.set_font_size(self.font_size - 1.0, cx);
+                true
+            }
+            "0" => {
+                self.set_font_size(14.0, cx);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Handle Fuzzy Finder / Quick Open navigation (`j`/`k`/`↑`/`↓`/page).
+    ///
+    /// Returns `true` if the key was consumed (selection moved and scrolled
+    /// into view). All other keys (query chars, backspace, enter) return
+    /// `false` so the engine handles them via [`crate::meow_engine::EditorSession::handle_key`].
+    ///
+    /// The picker renders at most 14 rows, so the selection is clamped to
+    /// `0..=13` to match the engine's existing clamp in
+    /// [`crate::meow_engine::EditorSession::handle_file_picker_key`].
+    pub(crate) fn handle_file_picker_nav(
+        &mut self,
+        keystroke: &Keystroke,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let key = keystroke.key.as_str();
+        let sel = &mut self.session.vim.file_picker_selected;
+        let consumed = match key {
+            "j" | "down" => {
+                *sel = (*sel + 1).min(13);
+                true
+            }
+            "k" | "up" => {
+                *sel = sel.saturating_sub(1);
+                true
+            }
+            "G" => {
+                *sel = 13;
+                true
+            }
+            "ctrl+d" | "page-down" => {
+                *sel = (*sel + 7).min(13);
+                true
+            }
+            "ctrl+u" | "page-up" => {
+                *sel = sel.saturating_sub(7);
+                true
+            }
+            _ => false,
+        };
+        if consumed {
+            self.file_picker_scroll_handle.scroll_to_item(*sel);
+            cx.notify();
+        }
+        consumed
     }
 }

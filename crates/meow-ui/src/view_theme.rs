@@ -8,6 +8,7 @@ impl EditorView {
         self.theme_picker_open = true;
         self.theme_picker_selected = 0;
         self.theme_picker_filter.clear();
+        self.theme_picker_scroll_handle.scroll_to_item(0);
         cx.notify();
     }
 
@@ -34,6 +35,7 @@ impl EditorView {
             self.theme_engine.preview(def);
             self.theme = self.theme_engine.current_theme().clone();
             self.theme_picker_selected = index;
+            self.theme_picker_scroll_handle.scroll_to_item(index);
         }
         cx.notify();
     }

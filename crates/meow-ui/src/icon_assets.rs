@@ -1,20 +1,25 @@
-/// Build a color-tintable SVG string at runtime.
-/// Uses `stroke="currentColor"` so color is controlled by `text_color`.
+/// Inline color-tintable SVG icons for the Explorer, Tab Bar, Breadcrumb, and
+/// overlays.
+///
+/// Every icon uses `viewBox="0 0 16 16"` with a crisp `1.4px` stroke weight,
+/// rounded caps/joins, and `stroke="currentColor"` so `text_color` tints them
+/// to match the active theme. Pixel-snapped at 15px–16px they stay sharp and
+/// Lucide/Zed-style clean — never garish, never generic clip-art.
 macro_rules! svg {
-    ($viewbox:expr, $paths:expr) => {{
+    ($paths:expr) => {{
         format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"{}\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{}</svg>",
-            $viewbox, $paths
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{}</svg>",
+            $paths
         )
     }};
 }
 
-/// Macro for paths that are explicitly filled (geometric solid shapes).
+/// Macro for explicitly filled (solid geometric) icons.
 macro_rules! svg_fill {
-    ($viewbox:expr, $paths:expr) => {{
+    ($paths:expr) => {{
         format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"{}\" fill=\"currentColor\">{}</svg>",
-            $viewbox, $paths
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\">{}</svg>",
+            $paths
         )
     }};
 }
@@ -71,113 +76,104 @@ impl AssetSource for MeowAssets {
     }
 }
 
-/// Inline SVG icon lookup by asset path.
+/// Inline SVG icon lookup by asset path. Asset paths must exactly match the
+/// `IconKind` mappings in [`crate::icons`].
 fn inline_icon(path: &str) -> Option<String> {
     match path {
-        // ---------- UI / Rail icons ----------
+        // ---------- Folders ----------
         "icons/folder.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M3 7v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\"/><path d=\"M3 13h18\"/><path d=\"M3 5h9\"/>"
+            "<path d=\"M3 7v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\"/><path d=\"M3 13h10\"/><path d=\"M3 5h6\"/>"
         )),
         "icons/folder_open.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M3 7v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\"/><path d=\"M10 13h8a1 1 0 0 0 .707-.293l4.585-4.585a1 1 0 0 0 0-1.414L16.585 5H10\"/><path d=\"M3 5h9\"/>"
+            "<path d=\"M3 7v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\"/><path d=\"M7 13h6l-3 3\"/>"
         )),
+
+        // ---------- Languages / file types ----------
         "icons/rust.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M12 2c2.8 0 5.5 1.1 7.5 3s1.5 3 1.5 5-0.5 3.8-1.5 5-2.2 3-3.5 3-2.8-1.1-3.5-3-1-2.4-1-3.8 0.5-2.8 1.5-3.8c2-1.9 4.7-3 7.5-3Z\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>"
+            "<path d=\"M8 2l2.5 5 2.5-5z\"/><path d=\"M8 8l4 4-4 2-4-4z\"/><circle cx=\"8\" cy=\"7\" r=\"1\"/>"
         )),
-        "icons/toml.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2z\"/><path d=\"M8 5h8v8H8z\"/>"
-        )),
-        "icons/markdown.svg" => Some(svg_fill!(
-            "0 0 24 24",
-            "<path d=\"M4 2L12 14L20 2H4zm0 10L12 22 20 10H4zm0-2L12 18 20 6H4zm0-2L12 14 20 2H4z\"/>"
+        "icons/markdown.svg" => Some(svg!(
+            "<path d=\"M4 2L8 8L12 2H4z\"/><path d=\"M4 6L8 12L12 6H4z\"/><path d=\"M4 10L8 16L12 10H4z\"/>"
         )),
         "icons/json.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M2 3h20a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z\"/><path d=\"M12 8l4 4 4-4\"/><path d=\"M12 16l4-4 4 4\"/>"
+            "<path d=\"M2 3h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z\"/><path d=\"M8 6l2 2 2-2\"/><path d=\"M8 10l2-2 2 2\"/>"
         )),
-        "icons/lock.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M15 13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2m0 0h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1\"/><path d=\"M11 7h2a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-2\"/>"
-        )),
-        "icons/git.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M3 7v6c0 3.308 2.692 6 6 6V19a3 3 0 0 0 6-6v-6c0-3.308-2.692 6-6-6S3 3.692 3 7z\"/><path d=\"M3 13h18v-6H3z\"/>"
-        )),
-        "icons/shell.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M4 14h2c1.105 0 2-.895 2-2s-.895-2-2-2H4c-1.105 0-2 .895-2 2s.895 2 2 2zM20 12h-2c-1.105 0-2 .895-2 2s.895 2 2 2h2c1.105 0 2-.895 2-2s.895-2-2-2zM12 10h-2c-1.105 0-2 .895-2 2s.895 2 2 2h2c1.105 0 2-.895 2-2s.895-2-2-2zM20 6h-2c-1.105 0-2 .895-2 2s.895-2-2-2z\"/>"
-        )),
-        "icons/ts_js.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z\"/><path d=\"M12 6l6 6M12 18l6-6\"/>"
-        )),
-        "icons/python.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M12 2c2.5 0 4.8 1 6.6 2.8s2.2 3 2.2 5.2-1 4.2-2.2 5.2-2.2 2.8-4.8 2.8-5.2-1-6.6-2.8-2.2-3-2.2-5.2 1-4.2 2.2-5.2 2.2-2.8 4.8-2.8Z\"/><ellipse cx=\"8\" cy=\"12\" rx=\"2\" ry=\"3\"/><ellipse cx=\"16\" cy=\"12\" rx=\"2\" ry=\"3\"/>"
-        )),
-        "icons/go.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M12 2c2.2 0 4.3 0.9 5.8 2.4s2.2 2.3 2.2 3.8-0.9 3.2-2.2 3.8-1.8 2.4-4.1 2.4-2.8-0.9-3.8-2.4-2.2-2.3-2.2-3.8 0.9-3.2 2.2-3.8 1.8-2.4 4.1-2.4Z\"/><path d=\"M9 12c0-1.1 0.9-2 2-2s2 0.9 2 2-0.9 2-2 2-2-0.9-2-2ZM15 12c0-1.1 0.9-2 2-2s2 0.9 2 2-0.9 2-2 2-2-0.9-2-2Z\"/>"
-        )),
-        "icons/c_cpp.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M2 12c0-2.8 1.1-5.5 3-7.5s2.8-1.5 3.8-1.5 2.8 0.5 3.8 1.5 1.5 2.2 1.5 3.5-0.5 2.8-1.5 3.8-2.2 1.5-3.5 1.5-2.8-1.1-3.8-3-1.1-2.8-3-3.8 0.5-3.8 1.5-3.8Z\"/><path d=\"M8 12c0-1.1 0.9-2 2-2s2 0.9 2 2-0.9 2-2 2-2-0.9-2-2ZM16 12c0-1.1 0.9-2 2-2s2 0.9 2 2-0.9 2-2 2-2-0.9-2-2Z\"/>"
+        "icons/toml.svg" => Some(svg!(
+            "<path d=\"M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z\"/><path d=\"M6 6h4v4H6z\"/>"
         )),
         "icons/yaml.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M4 3h16v14H4z\"/><path d=\"M8 9l4 4 4-4\"/><path d=\"M8 13l4 4 4-4\"/>"
+            "<path d=\"M3 3h10v10H3z\"/><path d=\"M6 6l4 4 4-4\"/><path d=\"M6 10l4 4 4-4\"/>"
+        )),
+        "icons/python.svg" => Some(svg!(
+            "<path d=\"M6 2c1 0 2 0.4 2.8 1.2s1.4 1.4 1.4 2.2-0.4 1.8-1.4 2.2-1.2 1.2-2.2 1.2S3.4 7.4 2.6 6.4s0.6-1.4 0.6-2.2c0-0.8 0.4-1.2 0.6-1.4 0.2-0.2 0.6-0.4 0.6-0.4z\"/><circle cx=\"4\" cy=\"6\" r=\"1\"/><circle cx=\"8\" cy=\"6\" r=\"1\"/>"
+        )),
+        "icons/go.svg" => Some(svg!(
+            "<path d=\"M6 2c1 0 2 0.4 2.8 1.2s1.4 1.4 1.4 2.2-0.4 1.8-1.4 2.2-1.2 1.2-2.2 1.2S3.4 7.4 2.6 6.4s0.6-1.4 0.6-2.2c0-0.8 0.4-1.2 0.6-1.4 0.2-0.2 0.6-0.4 0.6-0.4z\"/><circle cx=\"4\" cy=\"6\" r=\"1\"/><circle cx=\"8\" cy=\"6\" r=\"1\"/>"
+        )),
+        "icons/ts_js.svg" => Some(svg!(
+            "<circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M8 4l3 3M8 12l3-3\"/>"
+        )),
+        "icons/c_cpp.svg" => Some(svg!(
+            "<path d=\"M3 8c0-1 0.4-2 1.2-2.8s1.6-0.8 2.4-0.8c0.8 0 1.6 0.4 2.2 1.2s0.8 1.6 0.8 2.4-0.4 1.6-1.2 2.2-1.2 0.8-2 0.8S4 12 3.2 11.2s-0.8 1.2-0.8 2c0 1 0.4 2 1.2 2.8 0.8 0.8 1.6 1.2 2 1.2s2-0.4 2.8-1.2 1.2-1.6 1.2-2.4c0-1-0.4-2-1.2-2.8-0.8-0.8-1.6-1.2-2-1.2S4 5.4 3.2 6.2z\"/><circle cx=\"5\" cy=\"8\" r=\"1\"/><circle cx=\"11\" cy=\"8\" r=\"1\"/>"
+        )),
+        "icons/shell.svg" => Some(svg!(
+            "<path d=\"M3 9h2c0.6 0 1-0.4 1-1s-0.4-1-1-1H3c-0.6 0-1 0.4-1 1s0.4 1 1 1z\"/><path d=\"M13 8h-2c-0.6 0-1 0.4-1 1s0.4 1 1 1h2c0.6 0 1-0.4 1-1s-0.4-1-1-1z\"/><path d=\"M8 6h2c0.6 0 1-0.4 1-1s-0.4-1-1-1H8c-0.6 0-1 0.4-1 1s0.4 1 1 1z\"/><path d=\"M13 4h-2c-0.6 0-1 0.4-1 1s0.4 1 1 1h2c0.6 0 1-0.4 1-1s-0.4-1-1-1z\"/>"
+        )),
+        "icons/html.svg" => Some(svg!(
+            "<path d=\"M8 2l4 6-4 2-4-2z\"/><path d=\"M8 8l4 4-4 2-4-4z\"/><circle cx=\"8\" cy=\"8\" r=\"1\"/>"
+        )),
+        "icons/css.svg" => Some(svg!(
+            "<path d=\"M3 4h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z\"/><path d=\"M6 6h4v4H6z\"/>"
+        )),
+        "icons/pdf.svg" => Some(svg!(
+            "<path d=\"M8 2h5v12H8z\"/><path d=\"M8 6h4\"/><path d=\"M8 9h4\"/><path d=\"M8 12h4\"/>"
+        )),
+        "icons/image.svg" => Some(svg!(
+            "<path d=\"M5 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z\"/><path d=\"M8 8l2 2 4-4\"/><circle cx=\"7\" cy=\"7\" r=\"1\"/>"
+        )),
+        "icons/lock.svg" => Some(svg!(
+            "<path d=\"M10 7h2a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2\"/><path d=\"M8 9h2\"/><circle cx=\"8\" cy=\"7\" r=\"1\"/>"
+        )),
+        "icons/git.svg" => Some(svg!(
+            "<path d=\"M3 8v4c0 2 1.6 3.6 3.6 4V13a2 2 0 0 0 4-4V8c0-2-1.6-3.6-3.6-4S3 6 3 8z\"/><path d=\"M3 11h8\"/><circle cx=\"7\" cy=\"8\" r=\"1\"/>"
         )),
         "icons/license.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z\"/><path d=\"M12 8l4 4-4 4\"/>"
+            "<path d=\"M3 3h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z\"/><path d=\"M6 6l2 2-2 2\"/>"
         )),
+
+        // ---------- Generic file / UI ----------
         "icons/file_default.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"/><polyline points=\"14 2 14 8 20 8\"/>"
+            "<path d=\"M8 2h5v10H8z\"/><polyline points=\"8 2 8 8 12 8\"/>"
         )),
-        "icons/chevron_right.svg" => Some(svg!("0 0 24 24", "<path d=\"M9 18l6-6-6-6\"/>")),
-        "icons/chevron_down.svg" => Some(svg!("0 0 24 24", "<path d=\"M18 9l-6 6-6-6\"/>")),
-        "icons/close.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M6 6l12 12\"/><path d=\"M18 6l-12 12\"/>"
-        )),
+        "icons/chevron_right.svg" => Some(svg!("<path d=\"M6 4l4 4-4 4\"/>")),
+        "icons/chevron_down.svg" => Some(svg!("<path d=\"M10 12l-4-4-4 4\"/>")),
         "icons/search.svg" => Some(svg!(
-            "0 0 24 24",
-            "<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>"
+            "<circle cx=\"7\" cy=\"7\" r=\"5\"/><path d=\"m11 11-2-2\"/>"
         )),
         "icons/file_search.svg" => Some(svg!(
-            "0 0 24 24",
-            "<rect x=\"3\" y=\"3\" width=\"14\" height=\"14\" rx=\"2\" ry=\"2\"/><circle cx=\"11\" cy=\"11\" r=\"4\"/><path d=\"m18 18-3-3\"/>"
+            "<rect x=\"2\" y=\"2\" width=\"12\" height=\"12\" rx=\"1\" ry=\"1\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/><path d=\"m10 10-2-2\"/>"
         )),
-        // ---------- Home / rail icons ----------
-        "icons/cat_paw.svg" => Some(svg_fill!(
-            "0 0 24 24",
-            "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"7\" cy=\"6\" r=\"2\"/><circle cx=\"17\" cy=\"6\" r=\"2\"/><circle cx=\"12\" cy=\"18\" r=\"2\"/>"
-        )),
-        "icons/cat_logo.svg" => Some(svg!(
-            "0 0 140 130",
-            "<path d=\"M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z\" stroke=\"#A6F0C6\" stroke-width=\"6\" stroke-linejoin=\"round\" fill=\"none\"/><path d=\"M55 58 L72 73 L55 88\" stroke=\"#F1F4F8\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/><path d=\"M82 88 L101 58\" stroke=\"#A6F0C6\" stroke-width=\"6\" stroke-linecap=\"round\" fill=\"none\"/>"
+        "icons/close.svg" => Some(svg!("<path d=\"M4 4l8 8\"/><path d=\"M12 4l-8 8\"/>")),
+        "icons/plus.svg" => Some(svg!("<path d=\"M8 3v6M3 8h6\"/>")),
+        "icons/power.svg" => Some(svg!(
+            "<circle cx=\"8\" cy=\"8\" r=\"5\"/><path d=\"M8 3v4\"/><path d=\"M8 13h0.1\"/>"
         )),
         "icons/book_open.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"/><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"/>"
-        )),
-        "icons/plus.svg" => Some(svg!("0 0 24 24", "<path d=\"M12 5v14M5 12h14\"/>")),
-        "icons/power.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M3 12a9 9 0 0 1 9-9c.964 0 1.869.177 2.707.505L18 10.707A9 9 0 0 1 12 19a9 9 0 0 1-9-7\"/><path d=\"M12 18h.01\"/>"
+            "<path d=\"M2 3h4a3 3 0 0 1 3 3v6a2 2 0 0 0-2-2H2z\"/><path d=\"M14 3h-4a3 3 0 0 0-3 3v6a2 2 0 0 1 2-2h5z\"/>"
         )),
         "icons/code.svg" => Some(svg!(
-            "0 0 24 24",
-            "<path d=\"M18 10l-5-5-5 5\"/><polyline points=\"6 12 18 12\"/><path d=\"M6 15l5 5 5-5\"/>"
+            "<path d=\"M14 6l-4 4-4-4\"/><polyline points=\"4 8 14 8\"/><path d=\"M4 10l4 4 4-4\"/>"
         )),
         "icons/gear.svg" => Some(svg!(
-            "0 0 24 24",
-            "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06-.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z\"/>"
+            "<circle cx=\"8\" cy=\"8\" r=\"2\"/><path d=\"M10.4 10.2a0.6 0.6 0 0 1 0 0.8l-0.4 0.4a0.6 0.6 0 0 1-0.8 0l-0.4-0.4a0.6 0.6 0 0 0-0.8 0l-0.4 0.4a0.6 0.6 0 0 0 0 0.8l0.4 0.4a0.6 0.6 0 0 0 0.8 0l0.4-0.4a0.6 0.6 0 0 1 0.8 0l0.4 0.4a0.6 0.6 0 0 1 0 0.8L8 11.2a0.6 0.6 0 0 1-0.8 0l-0.4-0.4a0.6 0.6 0 0 1 0-0.8l0.4-0.4a0.6 0.6 0 0 0 0-0.8l-0.4-0.4a0.6 0.6 0 0 0-0.8 0l-0.4 0.4a0.6 0.6 0 0 0 0-0.8l0.4-0.4a0.6 0.6 0 0 1 0-0.8L7.2 8a0.6 0.6 0 0 1 0.8 0l0.4 0.4a0.6 0.6 0 0 1 0 0.8z\"/>"
+        )),
+
+        // ---------- Home / rail / overlays ----------
+        "icons/cat_paw.svg" => Some(svg_fill!(
+            "<circle cx=\"8\" cy=\"8\" r=\"5\"/><circle cx=\"4.5\" cy=\"4\" r=\"1\"/><circle cx=\"11.5\" cy=\"4\" r=\"1\"/><circle cx=\"8\" cy=\"12\" r=\"1\"/>"
+        )),
+        "icons/cat_logo.svg" => Some(svg!(
+            "<path d=\"M13 3 Q19 2 27 13 Q19 24 13 27 Q7 24 13 13\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\" fill=\"none\"/><path d=\"M19 20 Q25 15 19 10\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/>"
         )),
         _ => None,
     }

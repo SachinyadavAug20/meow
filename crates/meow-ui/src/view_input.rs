@@ -160,7 +160,14 @@ impl EditorView {
             window.focus(&self.focus_handle);
             return;
         }
-        // --- Step 4: Active File Explorer ---
+        // --- Step 4b: Fuzzy Finder / Quick Open navigation -------------------
+        // `j`/`k`/`↑`/`↓` move the picker selection and scroll it into view so
+        // the cursor never lands in the void; all other keys (query chars,
+        // backspace, enter) fall through to the engine.
+        if self.session.vim.mode == Mode::FilePicker && self.handle_file_picker_nav(keystroke, cx) {
+            return;
+        }
+        // --- Step 4c: Active File Explorer ---
         if self.session.vim.mode == Mode::FileExplorer {
             self.handle_explorer_key(keystroke, cx);
             return;
@@ -248,28 +255,5 @@ impl EditorView {
             view_editing::sync_cursor_view(self, window);
         }
         cx.notify();
-    }
-
-    /// Handle font zoom (Ctrl++/-/0). Returns `true` if the key was consumed.
-    pub(crate) fn handle_font_zoom(
-        &mut self,
-        keystroke: &gpui::Keystroke,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        match keystroke.key.as_str() {
-            "=" | "plus" => {
-                self.set_font_size(self.font_size + 1.0, cx);
-                true
-            }
-            "minus" => {
-                self.set_font_size(self.font_size - 1.0, cx);
-                true
-            }
-            "0" => {
-                self.set_font_size(14.0, cx);
-                true
-            }
-            _ => false,
-        }
     }
 }

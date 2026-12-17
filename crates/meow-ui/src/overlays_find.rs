@@ -7,7 +7,10 @@ use crate::modal_shell::{
 };
 use crate::theme::Theme;
 use crate::view::EditorView;
-use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Stateful, Styled, div, px};
+use gpui::{
+    Div, InteractiveElement, MouseButton, ParentElement, ScrollHandle, Stateful,
+    StatefulInteractiveElement, Styled, div, px,
+};
 use meow_engine::VimEngine;
 use meow_engine::palette::PaletteRegistry;
 use meow_engine::workspace::{FileEntry, Workspace};
@@ -24,6 +27,7 @@ pub fn render_file_picker(
     palette: &PaletteRegistry,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
+    scroll_handle: &ScrollHandle,
 ) -> Div {
     let root_dir = workspace
         .root_dir
@@ -175,7 +179,12 @@ pub fn render_file_picker(
             query_text_div(theme, buf, header_placeholder),
             badge,
         ))
-        .child(modal_list(rows))
+        .child(
+            modal_list(rows)
+                .id("file-picker-list")
+                .overflow_y_scroll()
+                .track_scroll(scroll_handle),
+        )
         .child(modal_footer(
             theme,
             div().child("↑↓ navigate  •  ↵ select  •  `>` commands  •  `:` line  •  Esc close"),

@@ -91,12 +91,15 @@ impl EditorView {
         let cur = self.palette_selected as isize;
         let next = (cur + delta).rem_euclid(n as isize) as usize;
         self.palette_selected = next;
+        self.palette_scroll_handle
+            .scroll_to_item(self.palette_selected);
         cx.notify();
     }
 
     pub(crate) fn palette_set_filter(&mut self, filter: String, cx: &mut Context<Self>) {
         self.palette_filter = filter;
         self.palette_selected = 0;
+        self.palette_scroll_handle.scroll_to_item(0);
         cx.notify();
     }
 

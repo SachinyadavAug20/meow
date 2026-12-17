@@ -46,6 +46,10 @@ pub(crate) fn render_image_block(
                 .h(px(display_h))
                 .object_fit(ObjectFit::Contain),
         )
+    } else if is_remote && src.contains("shields.io") {
+        // Remote shields.io badges are skipped entirely: never render a
+        // placeholder rounded box for them.
+        div()
     } else {
         image_fallback_chip(theme, alt, src)
     };
@@ -60,7 +64,7 @@ pub(crate) fn render_image_block(
             div()
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(6.0))
+                .rounded(gpui::px(8.0))
                 .overflow_hidden()
                 .bg(Background::from(gpui::rgb(theme.bg_panel)))
                 .child(image_content),

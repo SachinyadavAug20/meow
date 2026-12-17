@@ -27,7 +27,7 @@ pub fn render_tab(
         .h(px(TAB_BAR_HEIGHT))
         .flex()
         .items_center()
-        .gap(px(8.0))
+        .gap(px(6.0))
         .text_sm()
         .cursor_pointer();
 

@@ -7,7 +7,8 @@ use crate::theme::ThemeEngine;
 use crate::tokens::{SPACE_LG, SPACE_XS};
 use crate::view::EditorView;
 use gpui::{
-    Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, div, px,
+    Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, ScrollHandle,
+    StatefulInteractiveElement, Styled, div, px,
 };
 use meow_engine::palette::PaletteRegistry;
 use meow_engine::workspace::Workspace;
@@ -16,6 +17,7 @@ use meow_engine::workspace::Workspace;
 /// commands grouped by category, with live `[ON]`/`[OFF]`/`[ACTIVE]` state
 /// indicators. Rendered dead-center via `modal_backdrop` over the whole
 /// window, on the Home Screen or in an open file.
+#[allow(clippy::too_many_arguments)]
 pub fn render_command_palette(
     registry: &PaletteRegistry,
     workspace: &Workspace,
@@ -24,6 +26,7 @@ pub fn render_command_palette(
     cx: &mut Context<EditorView>,
     selected: usize,
     filter: &str,
+    scroll_handle: &ScrollHandle,
 ) -> Div {
     let matches = registry.filter(filter);
     let sel = selected.min(matches.len().saturating_sub(1));
@@ -40,7 +43,12 @@ pub fn render_command_palette(
                 Some(result_count_badge(theme, matches.len(), "commands")),
             ),
         )
-        .child(modal_list(rows))
+        .child(
+            modal_list(rows)
+                .id("palette-list")
+                .overflow_y_scroll()
+                .track_scroll(scroll_handle),
+        )
         .child(
             // Uniform footer bar.
             modal_footer(

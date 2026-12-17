@@ -5,7 +5,10 @@ use crate::modal_shell::{
 use crate::theme::ThemeEngine;
 use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS};
 use crate::view::EditorView;
-use gpui::{Context, Div, ParentElement, Styled, div, px};
+use gpui::{
+    Context, Div, InteractiveElement, ParentElement, ScrollHandle, StatefulInteractiveElement,
+    Styled, div, px,
+};
 use meow_core::theme::{ThemeDef, ThemeKind};
 
 /// Render the live-preview Theme Picker modal.
@@ -19,6 +22,7 @@ pub fn render_theme_picker(
     cx: &mut Context<EditorView>,
     selected: usize,
     filter: &str,
+    scroll_handle: &ScrollHandle,
 ) -> Div {
     let theme = engine.current_theme();
     let q = filter.to_lowercase();
@@ -93,7 +97,12 @@ pub fn render_theme_picker(
                 Some(result_count_badge(theme, matches.len(), "themes")),
             ),
         )
-        .child(modal_list(rows))
+        .child(
+            modal_list(rows)
+                .id("theme-picker-list")
+                .overflow_y_scroll()
+                .track_scroll(scroll_handle),
+        )
         .child(
             // Uniform footer bar.
             modal_footer(

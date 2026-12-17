@@ -77,7 +77,7 @@ impl AppConfig {
                 tab_size: Some(4),
                 expand_tab: Some(true),
                 line_numbers: Some(true),
-                relative_line_numbers: Some(true),
+                relative_line_numbers: Some(false),
                 ignore_case: Some(false),
                 smart_case: Some(true),
                 autopairs: Some(true),

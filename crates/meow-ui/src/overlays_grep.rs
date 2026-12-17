@@ -1,5 +1,6 @@
 use gpui::{
-    Background, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, div, px,
+    Background, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, ScrollHandle,
+    StatefulInteractiveElement, Styled, div, px,
 };
 use meow_engine::{grep::GrepMatch, workspace::Workspace};
 
@@ -24,6 +25,7 @@ pub fn render_grep(
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
     is_searching: bool,
+    scroll_handle: &ScrollHandle,
 ) -> Div {
     let empty_grep = meow_engine::grep::LiveGrep::new(std::path::Path::new(""));
     let grep = grep.unwrap_or(&empty_grep);
@@ -130,7 +132,12 @@ pub fn render_grep(
                         .overflow_hidden()
                         .flex()
                         .flex_col()
-                        .child(modal_list(rows)),
+                        .child(
+                            modal_list(rows)
+                                .id("grep-list")
+                                .overflow_y_scroll()
+                                .track_scroll(scroll_handle),
+                        ),
                 )
                 .child(
                     // Preview pane: highlighted match line.

@@ -76,7 +76,7 @@ impl Workspace {
             active_buffer: 0,
             file_tree: Vec::new(),
             sidebar_open: false,
-            show_relative_numbers: true,
+            show_relative_numbers: false,
             scroll_top: 0,
             scroll_left: 0,
             wrap: true,

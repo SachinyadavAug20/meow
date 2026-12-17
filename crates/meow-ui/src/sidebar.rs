@@ -1,6 +1,6 @@
 use gpui::{
-    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Stateful,
-    StatefulInteractiveElement, Styled, Window, div, px,
+    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement,
+    ScrollHandle, Stateful, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 use crate::theme::Theme;
@@ -123,6 +123,7 @@ pub fn render_sidebar(
     explorer: Option<&FileExplorer>,
     git_status: &meow_engine::git_status::GitStatus,
     theme: &Theme,
+    scroll_handle: &ScrollHandle,
     cx: &mut Context<EditorView>,
 ) -> Div {
     let root_dir = workspace
@@ -141,21 +142,27 @@ pub fn render_sidebar(
     render_sidebar_container(theme)
         .child(render_sidebar_header(root_dir, theme, cx))
         // Scrollable tree list: fills remaining height and scrolls long
-        // expanded trees without clipping or jumping. Header stays fixed.
+        // expanded trees without clipping or jumping. Header stays fixed. The
+        // `ScrollHandle` lets `j`/`k`/`gg`/`G` scroll the selected row into
+        // view so the cursor never lands in the void.
         .child(
-            div().id("explorer-scroll").flex_1().min_h_0().child(
-                div()
-                    .id("explorer-scroll-content")
-                    .children(crate::sidebar_rows::render_explorer_items(
+            div()
+                .id("explorer-scroll")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .scrollbar_width(gpui::px(6.0))
+                .track_scroll(scroll_handle)
+                .child(div().id("explorer-scroll-content").children(
+                    crate::sidebar_rows::render_explorer_items(
                         &items,
                         selected,
                         active_path,
                         git_status,
                         theme,
                         cx,
-                    ))
-                    .overflow_y_scroll(),
-            ),
+                    ),
+                )),
         )
         .child(if let Some(explorer) = explorer {
             if explorer.prompt.is_some() {

@@ -115,7 +115,7 @@ minimap = true
 tab_size = 4
 expand_tab = true
 line_numbers = true
-relative_line_numbers = true
+relative_line_numbers = false
 autopairs = true
 
 [font]

@@ -1,13 +1,16 @@
+//! Inline Markdown span rendering.
+//!
+//! Builds [`StyledText`]/[`InteractiveText`] runs from [`MarkdownSpan`]s so
+//! prose, bold, italic, inline code, and links wrap at word boundaries like a
+//! real browser. Block-level layout lives in [`crate::preview::markdown_blocks_ui`].
+
 use std::ops::Range;
 
-use gpui::prelude::FluentBuilder;
 use gpui::{
-    AbsoluteLength, Background, Div, FontStyle, FontWeight, HighlightStyle, Hsla, InteractiveText,
-    IntoElement, ParentElement, StrikethroughStyle, Styled, StyledText, TextStyle, UnderlineStyle,
-    div, px, rgb,
+    AbsoluteLength, FontStyle, FontWeight, HighlightStyle, Hsla, InteractiveText, IntoElement,
+    StrikethroughStyle, StyledText, TextStyle, UnderlineStyle, px, rgb,
 };
-use meow_core::{MarkdownSpan, markdown_inline::parse_inline, utf8::clamp_char_boundary};
-use meow_engine::syntax::Highlighter;
+use meow_core::MarkdownSpan;
 
 use crate::theme::Theme;
 
@@ -43,6 +46,7 @@ pub(crate) fn render_spans(theme: &Theme, spans: &[MarkdownSpan]) -> impl IntoEl
     }
     interactive
 }
+
 type StyledRuns = (
     String,
     Vec<(Range<usize>, HighlightStyle)>,
@@ -165,109 +169,6 @@ fn collect_spans(
             }
         }
     }
-}
-
-/// Syntax-highlight a code block line-by-line using the engine highlighter.
-pub(crate) fn highlight_code(
-    highlighter: &Highlighter,
-    lang: &str,
-    code: &str,
-    theme: &Theme,
-) -> Div {
-    let language = meow_core::Language::from_path(std::path::Path::new(&format!("x.{lang}")));
-    let mut el = div().flex().flex_col().gap(px(2.0));
-    for line in code.split('\n') {
-        let spans = highlighter.highlight_line(language, line);
-        let mut row = div().flex().flex_row().gap(px(2.0));
-        let mut last_byte = 0;
-        for span in &spans {
-            let start = clamp_char_boundary(line, span.start_byte);
-            let end = clamp_char_boundary(line, span.end_byte);
-            if start > last_byte {
-                row = row.child(
-                    div()
-                        .text_size(px(12.0))
-                        .font_family(theme.code_font.clone())
-                        .text_color(gpui::rgb(theme.fg_primary))
-                        .child(line[last_byte..start].to_string()),
-                );
-            }
-            if end > start {
-                row = row.child(
-                    div()
-                        .text_size(px(12.0))
-                        .font_family(theme.code_font.clone())
-                        .text_color(gpui::rgb(Highlighter::color_for(span.kind)))
-                        .when(span.kind == meow_core::TokenKind::Comment, |this| {
-                            this.italic()
-                        })
-                        .child(line[start..end].to_string()),
-                );
-            }
-            last_byte = end;
-        }
-        if last_byte < line.len() {
-            row = row.child(
-                div()
-                    .text_size(px(12.0))
-                    .font_family(theme.code_font.clone())
-                    .text_color(gpui::rgb(theme.fg_primary))
-                    .child(line[last_byte..].to_string()),
-            );
-        }
-        el = el.child(row);
-    }
-    el
-}
-
-pub(crate) fn render_table_header(theme: &Theme, headers: &[String]) -> Div {
-    let mut el = div()
-        .flex()
-        .flex_row()
-        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-        .text_xs()
-        .font_weight(FontWeight::BOLD)
-        .text_color(gpui::rgb(theme.fg_secondary));
-    for h in headers {
-        el = el.child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .px(px(10.0))
-                .py(px(6.0))
-                .border_r_1()
-                .border_color(gpui::rgb(theme.border_subtle))
-                .child(h.clone()),
-        );
-    }
-    el
-}
-
-pub(crate) fn render_table_row(theme: &Theme, row: &[String], index: usize) -> Div {
-    let zebra = index % 2 == 1;
-    let mut el = div()
-        .flex()
-        .flex_row()
-        .when(zebra, |this| {
-            this.bg(Background::from(gpui::rgb(theme.bg_hover)))
-        })
-        .text_size(px(13.0))
-        .text_color(gpui::rgb(theme.fg_primary));
-    for cell in row {
-        el = el.child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .px(px(10.0))
-                .py(px(6.0))
-                .border_r_1()
-                .border_color(gpui::rgb(theme.border_subtle))
-                .child(render_spans(theme, &parse_inline(cell))),
-        );
-    }
-    el
 }
 
 #[cfg(test)]

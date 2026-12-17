@@ -44,7 +44,7 @@ fn row_base(
         .py(px(2.0))
         .flex()
         .items_center()
-        .gap(px(8.0))
+        .gap(px(6.0))
         .cursor_pointer()
         .rounded(gpui::px(6.0))
         .text_sm()
@@ -62,17 +62,21 @@ fn row_base(
         );
     }
 
-    // Folder icon (open when expanded) + chevron, or file SVG icon.
+    // Folder icon (open when expanded) + chevron twistie, or file SVG icon.
     if is_dir {
         let folder_kind = if item.expanded {
             IconKind::FolderOpen
         } else {
             IconKind::Folder
         };
-        let marker = if item.expanded { "▾" } else { "▸" };
+        let twistie = if item.expanded {
+            IconKind::ChevronDown
+        } else {
+            IconKind::ChevronRight
+        };
         el = el
-            .child(marker)
-            .child(icon(folder_kind, 15.0, theme.row_folder))
+            .child(icon(twistie, 12.0, theme.row_folder).flex_shrink_0())
+            .child(icon(folder_kind, 15.0, theme.row_folder).flex_shrink_0())
             .child(
                 div()
                     .font_weight(FontWeight::MEDIUM)
@@ -80,7 +84,7 @@ fn row_base(
             );
     } else {
         el = el
-            .child(file_icon(&item.path, 15.0))
+            .child(file_icon(&item.path, 15.0).flex_shrink_0())
             .child(item.name.clone());
     }
 

@@ -6,7 +6,7 @@ use crate::{
     syntax_cache::SyntaxCache,
     theme::{Theme, ThemeEngine},
 };
-use gpui::{App, Context, FocusHandle, Focusable, Window};
+use gpui::{App, Context, FocusHandle, Focusable, ScrollHandle, Window};
 use meow_core::{Buffer, Position};
 use meow_engine::{
     EditorSession, luna::LunaEngine, palette::PaletteRegistry, workspace::Workspace,
@@ -55,6 +55,16 @@ pub struct EditorView {
     pub(crate) theme_picker_open: bool,
     pub(crate) theme_picker_selected: usize,
     pub(crate) theme_picker_filter: String,
+    /// Scroll handles for the explorer sidebar and selection-driven overlay
+    /// lists, used to keep the selected row scrolled into view on `j`/`k`/`gg`
+    /// /`G`/page navigation.
+    pub(crate) explorer_scroll_handle: ScrollHandle,
+    pub(crate) grep_scroll_handle: ScrollHandle,
+    pub(crate) palette_scroll_handle: ScrollHandle,
+    pub(crate) theme_picker_scroll_handle: ScrollHandle,
+    pub(crate) file_picker_scroll_handle: ScrollHandle,
+    /// Pending `g` prefix for explorer `gg` (go-to-top) navigation.
+    pub(crate) explorer_g_pending: bool,
     /// Dynamic font size in px (default 14.0, clamped 10.0..=26.0). Changing
     /// this re-derives `cell_h` and invalidates `shaped_line_cache` so zoom is
     /// crisp and instantaneous.
@@ -150,6 +160,12 @@ impl EditorView {
             theme_picker_open: false,
             theme_picker_selected: 0,
             theme_picker_filter: String::new(),
+            explorer_scroll_handle: ScrollHandle::new(),
+            grep_scroll_handle: ScrollHandle::new(),
+            palette_scroll_handle: ScrollHandle::new(),
+            theme_picker_scroll_handle: ScrollHandle::new(),
+            file_picker_scroll_handle: ScrollHandle::new(),
+            explorer_g_pending: false,
             font_size: 14.0,
             mouse_drag_start: None,
             last_click_time: None,
@@ -264,32 +280,6 @@ impl EditorView {
         }
         // Don't scroll past the end of the line.
         *scroll_left = (*scroll_left).min(line_len);
-    }
-    /// Capture a snapshot of the active buffer's visible viewport for rendering.
-    ///
-    /// Copies out buffer data under a temporary borrow; the owned snapshot frees
-    /// `self` for mutable cache borrows during rendering.
-    pub(crate) fn snapshot(&self, _window: &mut Window) -> Option<BufferSnapshot> {
-        let buf = self.get_buffer()?;
-        let scroll_top = self.session.workspace.scroll_top;
-        let line_count = buf.line_count();
-        let visible_texts: Vec<(usize, String)> = (0..self.screen_rows)
-            .map(|i| scroll_top + i)
-            .take_while(|&row| row < line_count)
-            .map(|row| (row, buf.line_str(row).unwrap_or_default()))
-            .collect();
-        Some(BufferSnapshot {
-            title: buf.title().to_string(),
-            cursor_pos: buf.cursor_position(),
-            dirty: buf.dirty,
-            buffer_id: buf.id,
-            revision: buf.revision,
-            language: buf.language,
-            kind: buf.kind,
-            preview_mode: buf.preview_mode,
-            line_count,
-            visible_texts,
-        })
     }
 }
 /// `BufferSnapshot` is defined in [`crate::view_snapshot::BufferSnapshot`].

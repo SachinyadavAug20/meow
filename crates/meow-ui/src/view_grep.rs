@@ -58,18 +58,22 @@ impl EditorView {
             }
             "up" | "k" if keystroke.modifiers.control => {
                 grep.navigate(-1);
+                self.grep_scroll_handle.scroll_to_item(grep.selected);
                 cx.notify();
             }
             "down" | "j" if keystroke.modifiers.control => {
                 grep.navigate(1);
+                self.grep_scroll_handle.scroll_to_item(grep.selected);
                 cx.notify();
             }
             "up" => {
                 grep.navigate(-1);
+                self.grep_scroll_handle.scroll_to_item(grep.selected);
                 cx.notify();
             }
             "down" => {
                 grep.navigate(1);
+                self.grep_scroll_handle.scroll_to_item(grep.selected);
                 cx.notify();
             }
             _ => {}

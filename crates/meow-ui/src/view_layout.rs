@@ -1,4 +1,4 @@
-use gpui::{Background, Context, Div, ParentElement, Styled, div, px};
+use gpui::{Background, Context, Div, ParentElement, ScrollHandle, Styled, div, px};
 use meow_core::{Buffer, Mode, Position};
 use meow_engine::explorer::FileExplorer;
 use meow_engine::workspace::Workspace;
@@ -24,6 +24,7 @@ pub fn explorer_panel(
     explorer: Option<&FileExplorer>,
     git_status: &meow_engine::git_status::GitStatus,
     theme: &Theme,
+    scroll_handle: &ScrollHandle,
     cx: &mut Context<EditorView>,
 ) -> Div {
     div()
@@ -39,7 +40,12 @@ pub fn explorer_panel(
         .flex_col()
         .min_h_0()
         .child(sidebar::render_sidebar(
-            workspace, explorer, git_status, theme, cx,
+            workspace,
+            explorer,
+            git_status,
+            theme,
+            scroll_handle,
+            cx,
         ))
 }
 

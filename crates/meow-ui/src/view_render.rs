@@ -151,6 +151,7 @@ impl Render for EditorView {
                             self.session.explorer.as_ref(),
                             &self.git_status,
                             &theme,
+                            &self.explorer_scroll_handle,
                             cx,
                         )
                     } else {
@@ -192,6 +193,7 @@ impl Render for EditorView {
                     &self.palette,
                     &theme,
                     cx,
+                    &self.file_picker_scroll_handle,
                 )
             } else {
                 div()
@@ -204,6 +206,7 @@ impl Render for EditorView {
                     &theme,
                     cx,
                     self.is_grep_searching,
+                    &self.grep_scroll_handle,
                 )
             } else {
                 div()
@@ -214,6 +217,7 @@ impl Render for EditorView {
                     cx,
                     self.theme_picker_selected,
                     &self.theme_picker_filter,
+                    &self.theme_picker_scroll_handle,
                 )
             } else {
                 div()
@@ -227,6 +231,7 @@ impl Render for EditorView {
                     cx,
                     self.palette_selected,
                     &self.palette_filter,
+                    &self.palette_scroll_handle,
                 )
             } else {
                 div()

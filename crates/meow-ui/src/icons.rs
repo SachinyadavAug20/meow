@@ -1,4 +1,4 @@
-use gpui::{IntoElement, Styled, px};
+use gpui::{IntoElement, Styled, Svg, px};
 
 pub use crate::icon_assets::MeowAssets;
 
@@ -8,6 +8,10 @@ pub const COLOR_RUST: u32 = 0xf7768e;
 pub const COLOR_TOML: u32 = 0xe0af68;
 pub const COLOR_MARKDOWN: u32 = 0x7dcfff;
 pub const COLOR_JSON: u32 = 0xe0af68;
+pub const COLOR_HTML: u32 = 0xe07a5f;
+pub const COLOR_CSS: u32 = 0x56b6c2;
+pub const COLOR_IMAGE: u32 = 0x9ece6a;
+pub const COLOR_PDF: u32 = 0xbb9af7;
 pub const COLOR_LOCK: u32 = 0x565f89;
 pub const COLOR_GIT: u32 = 0xf7768e;
 pub const COLOR_SHELL: u32 = 0x9ece6a;
@@ -30,6 +34,10 @@ pub enum IconKind {
     Toml,
     Markdown,
     Json,
+    Html,
+    Css,
+    Image,
+    Pdf,
     Lock,
     Git,
     Shell,
@@ -55,7 +63,7 @@ pub enum IconKind {
 }
 
 /// Render an SVG icon using `gpui::svg()` with explicit sizing and tint color.
-pub fn icon(icon_kind: IconKind, size: f32, color: u32) -> impl IntoElement {
+pub fn icon(icon_kind: IconKind, size: f32, color: u32) -> Svg {
     let asset = match icon_kind {
         IconKind::Folder => "icons/folder.svg",
         IconKind::FolderOpen => "icons/folder_open.svg",
@@ -63,6 +71,10 @@ pub fn icon(icon_kind: IconKind, size: f32, color: u32) -> impl IntoElement {
         IconKind::Toml => "icons/toml.svg",
         IconKind::Markdown => "icons/markdown.svg",
         IconKind::Json => "icons/json.svg",
+        IconKind::Html => "icons/html.svg",
+        IconKind::Css => "icons/css.svg",
+        IconKind::Image => "icons/image.svg",
+        IconKind::Pdf => "icons/pdf.svg",
         IconKind::Lock => "icons/lock.svg",
         IconKind::Git => "icons/git.svg",
         IconKind::Shell => "icons/shell.svg",
@@ -95,13 +107,13 @@ pub fn icon(icon_kind: IconKind, size: f32, color: u32) -> impl IntoElement {
 }
 
 /// Render a file icon based on file path, tinted with the file-type color.
-pub fn file_icon(path: &std::path::Path, size: f32) -> impl IntoElement {
+pub fn file_icon(path: &std::path::Path, size: f32) -> Svg {
     let (kind, color) = file_icon_kind_color(path);
     icon(kind, size, color)
 }
 
 /// Render a folder icon based on folder name.
-pub fn folder_icon(_name: &str, size: f32) -> impl IntoElement {
+pub fn folder_icon(_name: &str, size: f32) -> Svg {
     icon(IconKind::Folder, size, COLOR_FOLDER)
 }
 
@@ -120,6 +132,12 @@ fn file_icon_kind_color(path: &std::path::Path) -> (IconKind, u32) {
             "toml" => (IconKind::Toml, COLOR_TOML),
             "md" | "markdown" => (IconKind::Markdown, COLOR_MARKDOWN),
             "json" => (IconKind::Json, COLOR_JSON),
+            "html" => (IconKind::Html, COLOR_HTML),
+            "css" => (IconKind::Css, COLOR_CSS),
+            "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg" | "bmp" | "ico" => {
+                (IconKind::Image, COLOR_IMAGE)
+            }
+            "pdf" => (IconKind::Pdf, COLOR_PDF),
             "lock" => (IconKind::Lock, COLOR_LOCK),
             "sh" | "bash" | "zsh" | "fish" => (IconKind::Shell, COLOR_SHELL),
             "ts" | "tsx" => (IconKind::TsJs, COLOR_TS_JS),
@@ -189,6 +207,10 @@ mod tests {
             ("icons/toml.svg", IconKind::Toml),
             ("icons/markdown.svg", IconKind::Markdown),
             ("icons/json.svg", IconKind::Json),
+            ("icons/html.svg", IconKind::Html),
+            ("icons/css.svg", IconKind::Css),
+            ("icons/image.svg", IconKind::Image),
+            ("icons/pdf.svg", IconKind::Pdf),
             ("icons/lock.svg", IconKind::Lock),
             ("icons/git.svg", IconKind::Git),
             ("icons/shell.svg", IconKind::Shell),

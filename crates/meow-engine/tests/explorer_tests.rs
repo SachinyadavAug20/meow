@@ -1,4 +1,4 @@
-use meow_engine::explorer::FileExplorer;
+use meow_engine::explorer::{FileExplorer, scroll_into_view};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -78,4 +78,44 @@ fn explorer_reveal_path_outside_workspace_falls_back_to_zero() {
 
     // Should not panic; selection clamped to a valid index (0 here).
     assert!(explorer.selected < explorer.items.len());
+}
+
+#[test]
+fn explorer_scroll_into_view_moves_down_past_viewport_bottom() {
+    // 10 items, 5 visible starting at 0; selecting index 5 (first invisible)
+    // scrolls so it becomes the last visible row.
+    assert_eq!(scroll_into_view(5, 0, 5, 10), 1);
+    assert_eq!(scroll_into_view(9, 0, 5, 10), 5);
+}
+
+#[test]
+fn explorer_scroll_into_view_moves_up_past_viewport_top() {
+    // 10 items, 5 visible starting at 5; selecting index 0 scrolls back to top.
+    assert_eq!(scroll_into_view(0, 5, 5, 10), 0);
+    assert_eq!(scroll_into_view(3, 5, 5, 10), 3);
+}
+
+#[test]
+fn explorer_scroll_into_view_already_visible_stays_put() {
+    assert_eq!(scroll_into_view(2, 0, 5, 10), 0);
+    assert_eq!(scroll_into_view(4, 1, 5, 10), 1);
+}
+
+#[test]
+fn explorer_scroll_into_view_clamps_to_last_item_on_collapse() {
+    // Tree shrank to 3 items; selection 100 clamps to the last row (2) which
+    // is already visible at scroll_top 0.
+    assert_eq!(scroll_into_view(100, 0, 5, 3), 0);
+}
+
+#[test]
+fn explorer_scroll_into_view_empty_tree_stays_at_zero() {
+    assert_eq!(scroll_into_view(0, 0, 5, 0), 0);
+    assert_eq!(scroll_into_view(5, 10, 5, 0), 0);
+}
+
+#[test]
+fn explorer_scroll_into_view_single_item_never_scrolls() {
+    assert_eq!(scroll_into_view(0, 0, 5, 1), 0);
+    assert_eq!(scroll_into_view(0, 100, 5, 1), 0);
 }

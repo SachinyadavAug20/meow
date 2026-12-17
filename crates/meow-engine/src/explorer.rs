@@ -265,3 +265,35 @@ impl FileExplorer {
         result
     }
 }
+
+/// Compute the viewport scroll offset needed to keep `selected` inside the
+/// visible window `[scroll_top, scroll_top + visible_count)`.
+///
+/// Returns the new `scroll_top`. When `selected` is already visible, the
+/// offset is unchanged. `selected` is clamped to `[0, total)`, so a collapsed
+/// or refreshed tree can never leave the cursor pointing at a row that no
+/// longer exists.
+///
+/// This is pure (no GPUI, no window) so it can be unit-tested deterministically:
+/// moving down past the viewport bottom scrolls down, moving up past the top
+/// scrolls up, and an empty tree always scrolls to 0.
+pub fn scroll_into_view(
+    selected: usize,
+    scroll_top: usize,
+    visible_count: usize,
+    total: usize,
+) -> usize {
+    if total == 0 || visible_count == 0 {
+        return 0;
+    }
+    let last = total.saturating_sub(1);
+    let selected = selected.min(last);
+    if selected < scroll_top {
+        return selected;
+    }
+    let bottom = scroll_top.saturating_add(visible_count);
+    if selected >= bottom {
+        return selected.saturating_sub(visible_count).saturating_add(1);
+    }
+    scroll_top
+}

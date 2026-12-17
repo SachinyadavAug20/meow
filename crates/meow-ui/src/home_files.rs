@@ -21,7 +21,7 @@ pub fn recent_files_header(theme: &Theme) -> Div {
         .child("Workspace Files")
 }
 
-/// Recent / project files card: up to 6 files, 30px rows.
+/// Recent / project files card: up to 8 files, crisp 30px rows.
 pub fn recent_files_card(
     workspace: &Workspace,
     cx: &mut gpui::Context<EditorView>,
@@ -30,45 +30,64 @@ pub fn recent_files_card(
     let mut files: Vec<_> = workspace.file_tree.iter().flat_map(collect_files).collect();
     files.sort();
     files.dedup();
-    let files: Vec<_> = files.into_iter().take(6).collect();
+    let files: Vec<_> = files.into_iter().take(8).collect();
 
     div()
         .flex()
         .flex_col()
         .gap(px(4.0))
-        .children(files.into_iter().enumerate().map(|(i, path)| {
-            let label = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("file")
-                .to_string();
-            let keycap = format!("[{i}]");
-            let rel = path
-                .strip_prefix(
-                    workspace
-                        .root_dir
-                        .as_deref()
-                        .unwrap_or(std::path::Path::new("")),
-                )
-                .ok()
-                .and_then(|p| p.to_str())
-                .unwrap_or("")
-                .to_string();
-            let path_clone = path.clone();
-            mru_row(
+        .children(if files.is_empty() {
+            // Empty state: a single subtle row so the card still reads as a
+            // real surface even with no workspace files.
+            vec![mru_row(
                 cx,
                 theme,
-                ("mru-recent", i),
-                &keycap,
-                file_icon(&path, 13.0),
-                &label,
-                &rel,
-                move |this, cx| {
-                    this.open_mru_file(i, cx);
-                    let _ = path_clone;
-                },
-            )
-        }))
+                ("mru-recent-empty", 0),
+                "--",
+                file_icon(std::path::Path::new("README.md"), 16.0),
+                "No workspace files",
+                "Open a folder to see recent files here",
+                move |_, _| {},
+            )]
+        } else {
+            files
+                .into_iter()
+                .enumerate()
+                .map(|(i, path)| {
+                    let label = path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("file")
+                        .to_string();
+                    let keycap = format!("[{i}]");
+                    let rel = path
+                        .strip_prefix(
+                            workspace
+                                .root_dir
+                                .as_deref()
+                                .unwrap_or(std::path::Path::new("")),
+                        )
+                        .ok()
+                        .and_then(|p| p.to_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let path_clone = path.clone();
+                    mru_row(
+                        cx,
+                        theme,
+                        ("mru-recent", i),
+                        &keycap,
+                        file_icon(&path, 16.0),
+                        &label,
+                        &rel,
+                        move |this, cx| {
+                            this.open_mru_file(i, cx);
+                            let _ = path_clone;
+                        },
+                    )
+                })
+                .collect()
+        })
 }
 
 /// A single recent file row: keycap + icon + filename + relative path.

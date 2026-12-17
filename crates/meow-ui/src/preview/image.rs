@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Context, Div, FontWeight, ObjectFit, ParentElement, Styled, StyledImage, Window,
     div, px,
@@ -8,7 +9,10 @@ use meow_core::buffer_kind::BufferKind;
 
 use crate::{
     icons::file_icon,
-    preview::image_helpers::{format_size, icon_button, natural_dimensions, pill_button},
+    preview::image_helpers::{
+        CHECKER_DARK, format_size, icon_button, natural_dimensions, pill_button,
+        render_checkerboard,
+    },
     preview::{BgMode, PreviewState, preview_toolbar_height},
     theme::Theme,
     view::EditorView,
@@ -23,7 +27,7 @@ use crate::{
 /// image is rendered at its natural size × zoom inside a scrollable viewport.
 pub fn render_image_view(
     view: &mut EditorView,
-    _window: &mut Window,
+    window: &mut Window,
     cx: &mut Context<EditorView>,
     theme: &Theme,
     path: &Path,
@@ -50,10 +54,16 @@ pub fn render_image_view(
         .unwrap_or_else(|| "--".to_string());
     let (nat_w, nat_h) = natural_dimensions(path).unwrap_or((320.0, 240.0));
 
+    // Viewport dimensions used to size the transparency checkerboard so it
+    // exactly fills the image stage (below the toolbar).
+    let win_bounds = window.bounds();
+    let view_w = win_bounds.size.width.to_f64() as f32;
+    let view_h = (win_bounds.size.height.to_f64() as f32 - preview_toolbar_height()).max(100.0);
+
     // Background surface depends on the chosen inspect mode (crucial for
     // transparent SVGs/PNGs).
     let bg = match state.bg {
-        BgMode::Checker => gpui::rgb(theme.bg_elevated),
+        BgMode::Checker => gpui::rgb(CHECKER_DARK),
         BgMode::Dark => gpui::rgb(0x0f0f0f),
         BgMode::Light => gpui::rgb(0xf5f5f5),
     };
@@ -107,8 +117,20 @@ pub fn render_image_view(
         }
     };
 
-    // Scrollable viewport so a zoomed-in image can be panned around. The image
-    // is centered within the viewport.
+    // Image stage: centered image with breathing-room padding so `Fit` mode
+    // never rams the image flush against the toolbar or status bar. A
+    // transparency checkerboard fills the stage behind the image when the
+    // Checker background is selected.
+    let stage = div()
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .p(px(28.0))
+        .child(image);
+
     let viewport = div()
         .flex_1()
         .min_h_0()
@@ -118,7 +140,10 @@ pub fn render_image_view(
         .justify_center()
         .bg(Background::from(bg))
         .overflow_hidden()
-        .child(image);
+        .when(state.bg == BgMode::Checker, |this| {
+            this.child(render_checkerboard(view_w, view_h))
+        })
+        .child(stage);
 
     let toolbar = render_toolbar(
         view,
@@ -186,8 +211,8 @@ fn render_toolbar(
                     .text_xs()
                     .text_color(gpui::rgb(theme.fg_muted))
                     .child(format!(
-                        "{}  ·  {:.0}×{:.0}  ·  {}  ·  {}",
-                        file_name, nat_w, nat_h, format_label, file_size
+                        "{:.0}×{:.0}  ·  {}  ·  {}",
+                        nat_w, nat_h, format_label, file_size
                     )),
             ),
     );
