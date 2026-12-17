@@ -636,9 +636,16 @@ def run_scenario(
         # panel background (proving the logo, title, action pills, and
         # recent-files card are actually painted, not blank).
         if name in ("01_home", "02_home_explorer") and png_ok:
+            # For 02_home_explorer, the 248px Explorer sidebar + 48px rail
+            # push the main panel right; sample the main-panel center instead
+            # of the raw window center so we don't sample the dark sidebar.
+            if name == "02_home_explorer":
+                cx0, cx1 = 0.45, 0.85
+            else:
+                cx0, cx1 = 0.25, 0.75
             center_nonbg = region_nonbackground_fraction(
                 png_path,
-                0.25, 0.25, 0.75, 0.75,
+                cx0, 0.25, cx1, 0.75,
                 HOME_PANEL_BG[0], HOME_PANEL_BG[1], HOME_PANEL_BG[2],
             )
             if center_nonbg is None:

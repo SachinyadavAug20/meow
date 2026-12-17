@@ -54,7 +54,7 @@ pub fn render_theme_picker(
                 div()
                     .text_size(px(11.0))
                     .text_color(if is_sel {
-                        gpui::rgb(theme.fg_primary)
+                        gpui::rgb(0x10131B)
                     } else {
                         gpui::rgb(theme.fg_muted)
                     })
@@ -83,11 +83,7 @@ pub fn render_theme_picker(
                 } else {
                     "light"
                 },
-                if is_sel {
-                    theme.fg_primary
-                } else {
-                    theme.fg_muted
-                },
+                if is_sel { 0x10131B } else { theme.fg_muted },
             ));
         if is_sel {
             row = row.border_l_2().border_color(gpui::rgb(theme.accent));

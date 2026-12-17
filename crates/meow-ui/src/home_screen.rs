@@ -60,7 +60,7 @@ pub fn render_home_screen(
                     div()
                         .flex()
                         .flex_row()
-                        .gap(px(56.0))
+                        .gap(px(40.0))
                         .max_w(px(860.0))
                         .w_full()
                         .min_w_0()

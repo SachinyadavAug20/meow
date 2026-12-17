@@ -57,7 +57,7 @@ pub fn render_file_picker(
                 let row = modal_row(theme, is_sel)
                     .id(("cmd-row", i))
                     .text_color(if is_sel {
-                        gpui::rgb(theme.foreground)
+                        gpui::rgb(0x10131B)
                     } else {
                         gpui::rgb(theme.fg_secondary)
                     })
@@ -80,7 +80,7 @@ pub fn render_file_picker(
     } else if is_goto_line_mode {
         let row = modal_row(theme, true)
             .id("goto-line-row")
-            .text_color(gpui::rgb(theme.foreground))
+            .text_color(gpui::rgb(0x10131B))
             .child(format!("Go to line {}", filter))
             .child(
                 div()
@@ -129,7 +129,7 @@ pub fn render_file_picker(
                 };
 
                 let text_color = if is_sel {
-                    theme.foreground
+                    0x10131B
                 } else if is_dir {
                     theme.row_folder
                 } else {
@@ -144,7 +144,7 @@ pub fn render_file_picker(
                         div()
                             .text_size(px(11.0))
                             .text_color(if is_sel {
-                                gpui::rgb(theme.fg_primary)
+                                gpui::rgb(0x10131B)
                             } else {
                                 gpui::rgb(theme.gutter_fg)
                             })
@@ -152,7 +152,7 @@ pub fn render_file_picker(
                     );
 
                 let row = if is_sel {
-                    row.text_color(gpui::rgb(theme.foreground))
+                    row.text_color(gpui::rgb(0x10131B))
                         .border_l(px(2.0))
                         .border_color(gpui::rgb(theme.accent))
                 } else {
