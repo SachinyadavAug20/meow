@@ -23,11 +23,11 @@ pub fn render_tab(
     git_state: Option<GitFileState>,
 ) -> Div {
     let mut tab = div()
-        .px(px(10.0))
+        .px(px(12.0))
         .h(px(TAB_BAR_HEIGHT))
         .flex()
         .items_center()
-        .gap(px(6.0))
+        .gap(px(8.0))
         .text_sm()
         .cursor_pointer();
 

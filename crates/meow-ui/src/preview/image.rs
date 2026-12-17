@@ -2,12 +2,11 @@ use std::path::Path;
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    Background, Bounds, Context, Div, FontWeight, ObjectFit, ParentElement, Pixels, Point, Size,
-    Styled, StyledImage, Window, canvas, div, fill, px,
+    Background, Bounds, Context, Div, ObjectFit, ParentElement, Pixels, Point, Size, Styled,
+    StyledImage, Window, canvas, div, fill, px,
 };
 
 use crate::{
-    icons::file_icon,
     preview::image_helpers::{
         CHECKER_DARK, CHECKER_LIGHT, CHECKER_LIGHT_MODE, CHECKER_TILE, format_size, icon_button,
         natural_dimensions, pill_button,
@@ -170,10 +169,10 @@ fn render_toolbar(
     cx: &mut Context<EditorView>,
     theme: &Theme,
     state: &PreviewState,
-    file_name: &str,
+    _file_name: &str,
     format_label: &str,
     file_size: &str,
-    path: &Path,
+    _path: &Path,
     nat_w: f32,
     nat_h: f32,
 ) -> Div {
@@ -187,29 +186,17 @@ fn render_toolbar(
         .px(px(10.0))
         .gap(px(8.0));
 
-    // Left group: icon + filename + format + size.
-    bar = bar.child(file_icon(path, 14.0));
+    // Left group: compact metadata (`140×140  •  SVG  •  710 B`). The file
+    // name is intentionally omitted — it's already shown in the tab, the
+    // breadcrumb, and the status bar.
     bar = bar.child(
         div()
-            .flex()
-            .flex_col()
-            .gap(px(1.0))
-            .child(
-                div()
-                    .text_sm()
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(gpui::rgb(theme.fg_primary))
-                    .child(file_name.to_string()),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(gpui::rgb(theme.fg_muted))
-                    .child(format!(
-                        "{:.0}×{:.0}  ·  {}  ·  {}",
-                        nat_w, nat_h, format_label, file_size
-                    )),
-            ),
+            .text_xs()
+            .text_color(gpui::rgb(theme.fg_muted))
+            .child(format!(
+                "{:.0}×{:.0}  ·  {}  ·  {}",
+                nat_w, nat_h, format_label, file_size
+            )),
     );
 
     bar = bar.child(div().flex_1());

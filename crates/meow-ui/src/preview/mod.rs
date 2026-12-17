@@ -164,7 +164,7 @@ impl PreviewState {
     }
 }
 
-const PREVIEW_TOOLBAR_H: f32 = 36.0;
+const PREVIEW_TOOLBAR_H: f32 = 34.0;
 
 pub fn preview_toolbar_height() -> f32 {
     PREVIEW_TOOLBAR_H

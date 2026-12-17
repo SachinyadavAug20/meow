@@ -8,8 +8,12 @@ use gpui::{
 use crate::{preview::markdown_blocks_ui::render_block, theme::Theme, view::EditorView};
 
 /// Render a Markdown buffer's rich preview (or the preview half of Split mode).
-/// Content is laid out in a centered reading column respecting the active
-/// `Theme` (works in all 10 Dark & Light themes).
+/// Content is laid out in a centered, fixed-width reading column so paragraphs
+/// never collapse to a sliver (the old `min_w_0` + `mx_auto` inside
+/// `overflow_y_scroll` shrank the column to ~10px and wrapped headings one
+/// letter per line). The column width is derived from the available viewport
+/// width and clamped so text never overflows the right edge.
+#[allow(clippy::too_many_arguments)]
 pub fn render_markdown_preview(
     view: &mut EditorView,
     window: &mut Window,
@@ -18,13 +22,23 @@ pub fn render_markdown_preview(
     _path: Option<&std::path::Path>,
     doc: &meow_core::MarkdownDoc,
     base_dir: Option<&Path>,
+    avail_w: f32,
 ) -> Div {
+    // Explicit, non-shrinkable column width: wide enough to read, narrow enough
+    // to stay comfortable, and clamped so it always fits inside the viewport.
+    let col_w = (avail_w - 64.0).clamp(320.0, 780.0);
+    let children: Vec<Div> = doc
+        .blocks
+        .iter()
+        .enumerate()
+        .map(|(i, block)| render_block(view, window, cx, theme, block, base_dir, i))
+        .collect();
+
+    // Outer surface panel (returns `Div` — note: `.id()` would widen this to
+    // `Stateful<Div>`, so the scroll id lives on the inner container below).
     div()
-        .flex()
-        .flex_col()
         .flex_1()
         .min_h_0()
-        .min_w_0()
         .w_full()
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_1()
@@ -32,32 +46,32 @@ pub fn render_markdown_preview(
         .rounded(gpui::px(10.0))
         .overflow_hidden()
         .child(
-            // Scrollable preview viewport so long documents (and wide tables)
-            // never get clipped at the right/bottom edge. `min_w_0` lets the
-            // flex column shrink below its content so wrapped text stays inside
-            // the window instead of expanding to its intrinsic unwrapped width.
+            // Scrollable preview viewport.
             div()
                 .id("md-preview-scroll")
                 .overflow_y_scroll()
                 .flex_1()
                 .min_h_0()
-                .min_w_0()
                 .w_full()
-                .overflow_hidden()
-                .px(px(32.0))
-                .py(px(24.0))
                 .child(
+                    // Full-width centering wrapper: the explicit-width column
+                    // sits centered inside it, never shrinking below `col_w`
+                    // and never overflowing the scroll container's right edge.
                     div()
                         .w_full()
-                        .min_w_0()
-                        .max_w(px(780.0))
-                        .mx_auto()
                         .flex()
-                        .flex_col()
-                        .gap(px(12.0))
-                        .children(doc.blocks.iter().enumerate().map(|(i, block)| {
-                            render_block(view, window, cx, theme, block, base_dir, i)
-                        })),
+                        .justify_center()
+                        .px(px(32.0))
+                        .py(px(28.0))
+                        .child(
+                            div()
+                                .w(px(col_w))
+                                .flex_shrink_0()
+                                .flex()
+                                .flex_col()
+                                .gap(px(14.0))
+                                .children(children),
+                        ),
                 ),
         )
 }

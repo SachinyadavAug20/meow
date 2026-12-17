@@ -110,7 +110,7 @@ impl EditorView {
                     self.render_preview_content(window, cx, theme, &s)
                 } else if s.preview_mode != PreviewMode::Code {
                     // Markdown / Mermaid in Preview or Split mode.
-                    let preview = self.render_text_preview(window, cx, theme, &s);
+                    let preview = self.render_text_preview(window, cx, theme, &s, avail_w);
                     match s.preview_mode {
                         PreviewMode::Preview => preview.flex_1().min_w_0(),
                         PreviewMode::Split => {

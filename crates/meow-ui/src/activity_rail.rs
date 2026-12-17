@@ -3,7 +3,7 @@ use gpui::{
     Window, div, px,
 };
 
-use crate::icons::{IconKind, book_open_icon, file_search_icon, folder_icon, icon, search_icon};
+use crate::icons::{IconKind, icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -54,7 +54,7 @@ pub fn render_activity_rail(
                     "rail-btn-explorer",
                     RailDest::Explorer,
                     "Explorer",
-                    folder_icon("files", RAIL_ICON_SIZE),
+                    IconKind::Folder,
                     active == Some(RailDest::Explorer),
                     hovered_rail == Some(RailDest::Explorer),
                 ))
@@ -64,7 +64,7 @@ pub fn render_activity_rail(
                     "rail-btn-grep",
                     RailDest::LiveGrep,
                     "Grep",
-                    search_icon(RAIL_ICON_SIZE),
+                    IconKind::Search,
                     active == Some(RailDest::LiveGrep),
                     hovered_rail == Some(RailDest::LiveGrep),
                 ))
@@ -74,7 +74,7 @@ pub fn render_activity_rail(
                     "rail-btn-finder",
                     RailDest::FileFinder,
                     "Files",
-                    file_search_icon(RAIL_ICON_SIZE),
+                    IconKind::FileSearch,
                     active == Some(RailDest::FileFinder),
                     hovered_rail == Some(RailDest::FileFinder),
                 ))
@@ -84,14 +84,13 @@ pub fn render_activity_rail(
                     "rail-btn-tutor",
                     RailDest::Tutor,
                     "Tutor",
-                    book_open_icon(RAIL_ICON_SIZE),
+                    IconKind::BookOpen,
                     active == Some(RailDest::Tutor),
                     hovered_rail == Some(RailDest::Tutor),
                 )),
         )
         .child(render_rail_spacer())
         .child(render_rail_theme_button(theme, cx))
-        .child(render_rail_footer(theme))
 }
 
 /// Top of rail: crisp geometric meow cat logo button (click toggles Home Screen).
@@ -118,19 +117,6 @@ fn render_rail_logo(theme: &Theme, cx: &mut Context<EditorView>) -> impl IntoEle
 /// Flex spacer that pushes bottom content down.
 fn render_rail_spacer() -> Div {
     div().flex_1()
-}
-
-/// Bottom of rail: subtle version / settings indicator.
-fn render_rail_footer(theme: &Theme) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .justify_center()
-        .px(px(6.0))
-        .py(px(10.0))
-        .text_xs()
-        .text_color(gpui::rgb(theme.border_focus))
-        .child("meow")
 }
 
 /// Theme / Palette button: gear icon near the bottom of the rail that opens the
@@ -162,7 +148,9 @@ fn render_rail_theme_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl
         )
 }
 
-/// A single rail icon button: centered 18px icon with hover/active states.
+/// A single rail icon button: centered icon with hover/active states.
+/// Inactive icons sit at muted `fg_muted` and brighten on hover; the active
+/// icon gets a soft `bg_hover` highlight plus a left 2px accent indicator bar.
 /// Shows a floating tooltip pill to the right of the rail ONLY while hovered,
 /// so it never clutters or clips inside the 44px rail.
 #[allow(clippy::too_many_arguments)]
@@ -172,10 +160,17 @@ fn rail_button(
     id: &'static str,
     dest: RailDest,
     label: &'static str,
-    icon: impl gpui::IntoElement,
+    icon_kind: IconKind,
     active: bool,
     hovered: bool,
 ) -> impl IntoElement {
+    let icon_color = if active {
+        theme.accent
+    } else if hovered {
+        theme.fg_primary
+    } else {
+        theme.fg_muted
+    };
     let mut btn = div()
         .id(id)
         .w(px(32.0))
@@ -183,12 +178,20 @@ fn rail_button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(gpui::px(8.0))
+        .rounded(gpui::px(6.0))
         .cursor_pointer()
         .flex_shrink_0()
         .relative()
-        .child(icon)
-        .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_elevated))));
+        .child(icon(icon_kind, RAIL_ICON_SIZE, icon_color));
+
+    // Soft rounded highlight on hover / active.
+    if active || hovered {
+        btn = btn.bg(Background::from(gpui::rgb(theme.bg_hover)));
+    }
+    // Active: left 2px accent indicator bar.
+    if active {
+        btn = btn.border_l_2().border_color(gpui::rgb(theme.accent));
+    }
 
     // Tooltip pill, rendered only while this button is hovered.
     if hovered {
@@ -207,13 +210,6 @@ fn rail_button(
                 .text_color(gpui::rgb(theme.fg_secondary))
                 .child(label.to_string()),
         );
-    }
-
-    if active {
-        btn = btn
-            .bg(Background::from(gpui::rgb(theme.bg_selected)))
-            .border_l_2()
-            .border_color(gpui::rgb(theme.accent));
     }
 
     let handler = move |this: &mut EditorView,

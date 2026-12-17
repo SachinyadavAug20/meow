@@ -34,7 +34,7 @@ pub fn render_sidebar_header(
         .unwrap_or("project")
         .to_uppercase();
     div()
-        .h(px(38.0))
+        .h(px(34.0))
         .px(px(10.0))
         .py(px(8.0))
         .flex()
@@ -89,8 +89,8 @@ where
 {
     let mut btn = div()
         .id(id)
-        .w(px(22.0))
-        .h(px(22.0))
+        .w(px(24.0))
+        .h(px(24.0))
         .flex()
         .items_center()
         .justify_center()
@@ -153,6 +153,7 @@ pub fn render_sidebar(
                 .overflow_y_scroll()
                 .scrollbar_width(gpui::px(6.0))
                 .track_scroll(scroll_handle)
+                .pb(px(12.0))
                 .child(div().id("explorer-scroll-content").children(
                     crate::sidebar_rows::render_explorer_items(
                         &items,

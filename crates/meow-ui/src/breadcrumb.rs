@@ -31,7 +31,7 @@ pub fn render_breadcrumb(
     // the file name. Otherwise (file opened directly, no root) show just the
     // file name so the breadcrumb bar — and the preview pill — still appear.
     let mut bar = div()
-        .h(px(24.0))
+        .h(px(28.0))
         .bg(Background::from(gpui::rgb(theme.background)))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
@@ -186,7 +186,7 @@ pub fn render_breadcrumb(
 
     // `justify_between()`: path segments on the left, mode pill on the right.
     div()
-        .h(px(24.0))
+        .h(px(28.0))
         .bg(Background::from(gpui::rgb(theme.background)))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))

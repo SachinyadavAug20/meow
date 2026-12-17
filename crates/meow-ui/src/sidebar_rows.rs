@@ -108,7 +108,13 @@ fn row_base(
     if is_sel {
         el = el.bg(Background::from(gpui::rgb(theme.row_selected_bg)));
     } else if is_active {
-        el = el.font_weight(FontWeight::BOLD);
+        // Highlight the file that's currently open in the editor with a soft
+        // accent left bar + bolder text so you can see where you are in the
+        // tree at a glance.
+        el = el
+            .border_l_2()
+            .border_color(gpui::rgb(theme.accent))
+            .font_weight(FontWeight::BOLD);
     }
     el
 }

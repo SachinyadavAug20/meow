@@ -119,8 +119,11 @@ pub(crate) fn try_block(lines: &[&str], i: &mut usize) -> Result<Option<Markdown
         return Ok(Some(MarkdownBlock::List { ordered, items }));
     }
 
-    // Table (row followed by a separator row).
-    if *i + 1 < lines.len() && is_table_separator(lines[*i + 1]) {
+    // Table (row followed by a separator row). A blank line can never be a
+    // table header row, so guard against misreading a blank line followed by
+    // `---` (a thematic break) as an empty table — that produced a phantom
+    // empty table block rendering as a dark box above `Overview`.
+    if !line.trim().is_empty() && *i + 1 < lines.len() && is_table_separator(lines[*i + 1]) {
         let headers = parse_table_row(line);
         let mut j = *i + 2;
         let mut rows: Vec<Vec<String>> = Vec::new();

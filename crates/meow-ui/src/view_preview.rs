@@ -47,12 +47,18 @@ impl EditorView {
     ///
     /// Never panics: missing buffer/state falls back to an error card, and
     /// `parse_markdown` errors render an error card instead of propagating.
+    ///
+    /// `avail_w` is the content area width available to the preview (computed
+    /// in [`EditorView::editor_or_home_content`]); it is used to size the
+    /// centered reading column deterministically so headings never collapse to
+    // a sliver.
     pub(crate) fn render_text_preview(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
         theme: &crate::theme::Theme,
         _s: &crate::view::BufferSnapshot,
+        avail_w: f32,
     ) -> Div {
         let path = self
             .session
@@ -121,6 +127,7 @@ impl EditorView {
             Some(path.as_path()),
             &doc,
             base_dir,
+            avail_w,
         )
     }
 

@@ -232,6 +232,54 @@ fn html_headings_and_links_converted() {
 }
 
 #[test]
+fn readme_blocks_between_hero_and_overview() {
+    // No empty/phantom block may sit between the hero image and Heading(2,
+    // "Overview"); the `---` thematic break must render as the divider.
+    let src = include_str!("../../../README.md");
+    let doc = MarkdownDoc::parse(src).expect("README must parse");
+    let mut hero = None;
+    let mut overview = None;
+    let mut between = Vec::new();
+    for (i, block) in doc.blocks.iter().enumerate() {
+        let is_hero = matches!(block, MarkdownBlock::Image { src, alt }
+            if src == "docs/screenshots/meow-logo.svg" && alt == "meow");
+        let is_overview = matches!(block, MarkdownBlock::Heading { level: 2, spans }
+            if spans.iter().any(|s| matches!(s, MarkdownSpan::Text(t) if t == "Overview")));
+        if is_hero {
+            hero = Some(i);
+            continue;
+        }
+        if is_overview {
+            overview = Some(i);
+            continue;
+        }
+        if hero.is_some() && overview.is_none() && i > hero.unwrap() {
+            between.push(block.clone());
+        }
+    }
+    let hero = hero.expect("hero image block");
+    let overview = overview.expect("Overview heading");
+    assert!(hero < overview, "hero must precede Overview");
+    for block in &between {
+        let phantom = matches!(block, MarkdownBlock::Table { headers, rows } if headers.is_empty() || rows.is_empty())
+            || matches!(block, MarkdownBlock::CodeBlock { code, .. } if code.trim().is_empty())
+            || matches!(block, MarkdownBlock::Paragraph { spans } if spans.is_empty())
+            || matches!(block, MarkdownBlock::Blockquote { blocks } if blocks.is_empty())
+            || matches!(block, MarkdownBlock::List { items, .. } if items.is_empty());
+        assert!(
+            !phantom,
+            "phantom block between hero and Overview: {block:?}"
+        );
+    }
+    assert!(
+        between
+            .iter()
+            .any(|b| matches!(b, MarkdownBlock::ThematicBreak)),
+        "expected a thematic-break divider between hero and Overview"
+    );
+}
+
+#[test]
 fn html_remote_badge_not_image_block() {
     // Remote `https://` shields.io badges must NOT become Image blocks (they
     // are rendered as chips in the UI instead).

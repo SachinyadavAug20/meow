@@ -73,10 +73,15 @@ pub fn render_grep(
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .mr(px(10.0))
                     .child(highlight_match(&m.line, &m.match_range, theme)),
             )
             .child(
                 div()
+                    .flex_shrink_0()
                     .text_size(px(10.0))
                     .text_color(gpui::rgb(theme.gutter_fg))
                     .child(format!("{rel}:{}", m.line_num + 1)),

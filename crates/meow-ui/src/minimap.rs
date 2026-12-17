@@ -9,8 +9,14 @@ use crate::view::EditorView;
 /// Width of the minimap strip.
 pub const MINIMAP_WIDTH: f32 = 56.0;
 
-/// Height of each line bar on the minimap.
-const LINE_BAR_HEIGHT: f32 = 3.0;
+/// Height of each code line bar painted on the minimap.
+const BAR_HEIGHT: f32 = 2.0;
+
+/// Vertical gap between adjacent line bars.
+const BAR_GAP: f32 = 1.0;
+
+/// Pitch from one line bar to the next (height + gap).
+const BAR_PITCH: f32 = BAR_HEIGHT + BAR_GAP;
 
 /// Maximum number of bars painted on the minimap. Large files are sampled
 /// with a stride so even a 50,000-line file paints at most 250 bars (< 0.2ms).
@@ -30,7 +36,7 @@ pub fn render_minimap(
     line_count: usize,
     scroll_top: usize,
     screen_rows: usize,
-    cell_h: f32,
+    _cell_h: f32,
     line_sigs: &[LineSig],
     theme: &Theme,
     cx: &mut Context<EditorView>,
@@ -62,8 +68,7 @@ pub fn render_minimap(
                     let oy = bounds.origin.y.to_f64() as f32;
                     let ey = event.position.y.to_f64() as f32;
                     let rel = (ey - oy).max(0.0);
-                    let bar_h = LINE_BAR_HEIGHT.max(cell_h * 0.15);
-                    let total_h = (sampled_count as f32) * bar_h;
+                    let total_h = (sampled_count as f32) * BAR_PITCH;
                     let new_scroll = if total_h > 0.0 {
                         ((rel / total_h) * (sampled_count as f32)).round() as usize * stride
                     } else {
@@ -81,8 +86,7 @@ pub fn render_minimap(
                 let oy = bounds.origin.y.to_f64() as f32;
                 let ey = event.position.y.to_f64() as f32;
                 let rel = (ey - oy).max(0.0);
-                let bar_h = LINE_BAR_HEIGHT.max(cell_h * 0.15);
-                let total_h = (sampled_count as f32) * bar_h;
+                let total_h = (sampled_count as f32) * BAR_PITCH;
                 let new_scroll = if total_h > 0.0 {
                     ((rel / total_h) * (sampled_count as f32)).round() as usize * stride
                 } else {
@@ -100,54 +104,39 @@ pub fn render_minimap(
                     stride,
                     scroll_top,
                     screen_rows,
-                    cell_h,
                     theme.clone(),
                     line_sigs_owned.clone(),
                     bounds.origin.y.to_f64() as f32,
                 )
             },
             move |bounds,
-                  (
-                sampled_count,
-                stride,
-                scroll_top,
-                screen_rows,
-                cell_h,
-                theme,
-                line_sigs,
-                origin_y,
-            ),
+                  (sampled_count, stride, scroll_top, screen_rows, theme, line_sigs, origin_y),
                   window,
                   _cx| {
                 let h = bounds.size.height.to_f64() as f32;
-                let bar_h = LINE_BAR_HEIGHT.max(cell_h * 0.15);
                 let ox = bounds.origin.x.to_f64() as f32;
 
-                // One bar per sampled line: width proportional to ink density,
-                // subtly syntax-tinted. Opacity is theme-aware: darker on dark
-                // themes (bars stand out against dark bg), lighter on light
-                // themes so they don't overwhelm.
-                let is_light = theme.background > 0xffffff / 2;
-                let base_alpha: f32 = if is_light { 0.45 } else { 0.65 };
+                // One bar per sampled line: 2px tall with a 1px gap (3px pitch),
+                // syntax-tinted at 0.45–0.55 alpha so the shape of the file is
+                // readable in both dark and light themes instead of an empty
+                // strip or a solid block.
                 for i in 0..sampled_count {
-                    let y = origin_y + (i as f32) * bar_h;
-                    if y + bar_h < origin_y || y > origin_y + h {
+                    let y = origin_y + (i as f32) * BAR_PITCH;
+                    if y + BAR_HEIGHT < origin_y || y > origin_y + h {
                         continue;
                     }
                     let (ink, tint) = line_sigs.get(i).copied().unwrap_or((1.0, None));
                     let bar_w = MINIMAP_WIDTH * 0.35 + MINIMAP_WIDTH * 0.65 * ink.clamp(0.0, 1.0);
                     let color = tint.unwrap_or(theme.foreground);
-                    // Paint with theme-aware alpha so bars are clearly visible
-                    // in both dark and light themes.
                     let c = color;
                     let rgba = gpui::Rgba {
                         r: ((c >> 16) & 0xff) as f32 / 255.0,
                         g: ((c >> 8) & 0xff) as f32 / 255.0,
                         b: (c & 0xff) as f32 / 255.0,
-                        a: base_alpha * ink.clamp(0.25, 1.0),
+                        a: 0.52 * ink.clamp(0.9, 1.0),
                     };
                     window.paint_quad(gpui::PaintQuad {
-                        bounds: Bounds::new(point(px(ox), px(y)), size(px(bar_w), px(bar_h))),
+                        bounds: Bounds::new(point(px(ox), px(y)), size(px(bar_w), px(BAR_HEIGHT))),
                         corner_radii: Corners::default(),
                         background: Background::from(rgba),
                         border_widths: Edges::default(),
@@ -156,19 +145,19 @@ pub fn render_minimap(
                     });
                 }
 
-                // Viewport slider box showing currently visible lines.
-                // Uses accent at ~55% alpha so it reads clearly against any
-                // surface without competing with the line bars.
+                // Viewport slider: a subtle translucent overlay (fg_muted at
+                // ~12% alpha) showing the currently visible lines, like Zed and
+                // VS Code — never a bright opaque block.
                 if line_count > 0 {
-                    let view_start = scroll_top as f32 * bar_h / stride as f32;
-                    let view_end = ((scroll_top + screen_rows) as f32) * bar_h / stride as f32;
+                    let view_start = scroll_top as f32 * BAR_PITCH / stride as f32;
+                    let view_end = ((scroll_top + screen_rows) as f32) * BAR_PITCH / stride as f32;
                     let view_h = (view_end - view_start).max(6.0);
-                    let c = theme.accent;
+                    let c = theme.fg_muted;
                     let slider_rgba = gpui::Rgba {
                         r: ((c >> 16) & 0xff) as f32 / 255.0,
                         g: ((c >> 8) & 0xff) as f32 / 255.0,
                         b: (c & 0xff) as f32 / 255.0,
-                        a: 0.55,
+                        a: 0.12,
                     };
                     window.paint_quad(gpui::PaintQuad {
                         bounds: Bounds::new(

@@ -59,7 +59,7 @@ pub fn recent_files_card(
                         .and_then(|n| n.to_str())
                         .unwrap_or("file")
                         .to_string();
-                    let keycap = format!("[{i}]");
+                    let keycap = format!("[{}]", i + 1);
                     let rel = path
                         .strip_prefix(
                             workspace
@@ -71,6 +71,13 @@ pub fn recent_files_card(
                         .and_then(|p| p.to_str())
                         .unwrap_or("")
                         .to_string();
+                    // Only show the parent directory when the file lives inside
+                    // a subdirectory — never repeat the filename (`AGENTS.md
+                    // AGENTS.md` for a root-level file).
+                    let parent_dir = std::path::Path::new(&rel)
+                        .parent()
+                        .and_then(|p| p.to_str())
+                        .unwrap_or("");
                     let path_clone = path.clone();
                     mru_row(
                         cx,
@@ -79,7 +86,7 @@ pub fn recent_files_card(
                         &keycap,
                         file_icon(&path, 16.0),
                         &label,
-                        &rel,
+                        parent_dir,
                         move |this, cx| {
                             this.open_mru_file(i, cx);
                             let _ = path_clone;
@@ -90,7 +97,8 @@ pub fn recent_files_card(
         })
 }
 
-/// A single recent file row: keycap + icon + filename + relative path.
+/// A single recent file row: icon + filename + optional parent directory +
+/// quiet right-edge keycap shortcut.
 #[allow(clippy::too_many_arguments)]
 pub fn mru_row<F>(
     cx: &mut gpui::Context<EditorView>,
@@ -99,24 +107,12 @@ pub fn mru_row<F>(
     keycap: &str,
     icon: impl gpui::IntoElement,
     label: &str,
-    rel: &str,
+    parent_dir: &str,
     on_activate: F,
 ) -> gpui::Stateful<Div>
 where
     F: Fn(&mut EditorView, &mut gpui::Context<EditorView>) + 'static,
 {
-    let key_div = div()
-        .px(px(4.0))
-        .py(px(1.0))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .text_size(px(10.0))
-        .text_color(gpui::rgb(theme.accent))
-        .font_weight(FontWeight::BOLD)
-        .rounded(gpui::px(3.0))
-        .child(keycap.to_string());
-
     let mut row = div()
         .h(px(30.0))
         .flex()
@@ -130,22 +126,33 @@ where
         .rounded(gpui::px(6.0))
         .cursor_pointer()
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
-        .child(key_div)
         .child(icon)
         .child(
             div()
                 .text_size(px(12.0))
                 .text_color(gpui::rgb(theme.foreground))
                 .child(label.to_string()),
-        )
-        .child(
+        );
+
+    // Parent directory (only for files inside a subdirectory), right-aligned.
+    if !parent_dir.is_empty() {
+        row = row.child(
             div()
                 .flex_1()
                 .text_size(px(10.0))
                 .text_color(gpui::rgb(theme.fg_muted))
-                .child(rel.to_string()),
-        )
-        .id(id);
+                .child(parent_dir.to_string()),
+        );
+    }
+
+    // Quiet muted mono keycap on the right edge.
+    row = row.child(
+        div()
+            .text_size(px(10.0))
+            .text_color(gpui::rgb(theme.fg_muted))
+            .font_family(theme.code_font.clone())
+            .child(keycap.to_string()),
+    );
 
     let handler = move |this: &mut EditorView,
                         _event: &gpui::MouseDownEvent,
@@ -156,7 +163,9 @@ where
     };
     row.interactivity()
         .on_mouse_down(MouseButton::Left, cx.listener(handler));
-    row
+
+    // `.id()` widens the element to `Stateful<Div>`, which is the return type.
+    row.id(id)
 }
 
 /// Collect all file paths under a file tree entry (recursive).

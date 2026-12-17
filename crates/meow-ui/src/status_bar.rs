@@ -5,6 +5,7 @@ use gpui::{
 use meow_core::Language;
 use std::path::Path;
 
+use crate::icons::{IconKind, icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -57,11 +58,11 @@ pub fn render_status_bar(
         .child(
             div()
                 .px(px(8.0))
-                .py(px(1.5))
+                .py(px(2.0))
                 .bg(Background::from(theme.mode_pill_bg(mode_color)))
                 .text_color(gpui::rgb(mode_color))
                 .font_weight(FontWeight::BOLD)
-                .rounded(gpui::px(6.0))
+                .rounded(gpui::px(4.0))
                 .cursor_pointer()
                 .child(mode_label.to_string()),
         )
@@ -100,7 +101,7 @@ pub fn render_status_bar(
         Some(meta) => div()
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(px(12.0))
             .text_size(px(11.0))
             .text_color(gpui::rgb(theme.gutter_fg))
             .child(meta.to_string()),
@@ -109,7 +110,7 @@ pub fn render_status_bar(
             div()
                 .flex()
                 .items_center()
-                .gap(px(8.0))
+                .gap(px(12.0))
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(theme.gutter_fg))
                 .child(if line_count > 0 {
@@ -121,12 +122,7 @@ pub fn render_status_bar(
                 .child(wrap_tag)
                 .child(
                     div()
-                        .px(px(6.0))
-                        .py(px(1.0))
-                        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-                        .text_color(gpui::rgb(theme.foreground))
-                        .text_size(px(10.0))
-                        .rounded(gpui::px(4.0))
+                        .text_color(gpui::rgb(theme.gutter_fg))
                         .child(language_str.to_string()),
                 )
         }
@@ -139,35 +135,33 @@ pub fn render_status_bar(
         .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .items_center()
-        .px(px(12.0))
+        .px(px(10.0))
         .gap(px(10.0))
-        .text_sm()
+        .text_size(px(11.5))
         .child(left)
         .child(div().flex_1())
         .child(right)
         .flex_shrink_0()
 }
 
-/// Subtle git branch pill (`main` with a `git` icon), shown when a branch is
+/// Subtle git branch pill (`main` with a git icon), shown when a branch is
 /// resolved. Rendered as an empty div when there is no branch.
 fn git_branch_pill(branch: Option<&str>, theme: &Theme) -> Div {
     let Some(branch) = branch else {
         return div();
     };
     div()
-        .px(px(8.0))
+        .px(px(6.0))
         .py(px(1.5))
         .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .text_color(gpui::rgb(theme.gutter_fg))
+        .text_color(gpui::rgb(theme.fg_secondary))
         .text_size(px(11.0))
         .font_weight(FontWeight::MEDIUM)
-        .rounded(gpui::px(6.0))
+        .rounded(gpui::px(4.0))
         .flex()
         .items_center()
-        .gap(px(5.0))
-        .child("git")
+        .gap(px(4.0))
+        .child(icon(IconKind::Git, 12.0, theme.fg_secondary))
         .child(branch.to_string())
 }
 
@@ -178,15 +172,11 @@ fn wrap_tag(wrap: bool, theme: &Theme, cx: &mut Context<EditorView>) -> Div {
         return div();
     }
     div()
-        .px(px(6.0))
-        .py(px(1.0))
-        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
         .text_color(gpui::rgb(theme.accent))
-        .text_size(px(10.0))
+        .text_size(px(11.0))
         .font_weight(FontWeight::BOLD)
-        .rounded(gpui::px(4.0))
         .cursor_pointer()
-        .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
+        .hover(|s| s.text_color(gpui::rgb(theme.fg_primary)))
         .child("WRAP")
         .on_mouse_down(
             MouseButton::Left,

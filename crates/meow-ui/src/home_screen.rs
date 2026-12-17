@@ -182,24 +182,12 @@ fn action_pill<F>(
 where
     F: Fn(&mut EditorView, &mut gpui::Context<EditorView>) + 'static,
 {
-    let key_div = div()
-        .px(px(5.0))
-        .py(px(1.5))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .text_size(px(10.0))
-        .text_color(gpui::rgb(theme.accent))
-        .font_weight(FontWeight::BOLD)
-        .rounded(gpui::px(4.0))
-        .child(key.to_string());
-
     let mut row = div()
         .id(id)
         .flex()
         .items_center()
-        .gap(px(6.0))
-        .px(px(10.0))
+        .gap(px(8.0))
+        .px(px(12.0))
         .py(px(6.0))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
@@ -207,13 +195,19 @@ where
         .rounded(gpui::px(8.0))
         .cursor_pointer()
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
-        .child(key_div)
         .child(icon)
         .child(
             div()
                 .text_size(px(13.0))
                 .text_color(gpui::rgb(theme.foreground))
                 .child(label.to_string()),
+        )
+        .child(
+            div()
+                .text_size(px(10.0))
+                .text_color(gpui::rgb(theme.fg_muted))
+                .font_family(theme.code_font.clone())
+                .child(key.to_string()),
         );
 
     let handler = move |this: &mut EditorView,
