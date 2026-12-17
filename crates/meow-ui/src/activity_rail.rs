@@ -3,7 +3,9 @@ use gpui::{
     Window, div, px,
 };
 
-use crate::icons::{IconKind, icon};
+use crate::icons::{
+    book_open_icon, file_search_icon, render_folder_icon, search_icon, settings_icon,
+};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -54,7 +56,10 @@ pub fn render_activity_rail(
                     "rail-btn-explorer",
                     RailDest::Explorer,
                     "Explorer",
-                    IconKind::Folder,
+                    |color| {
+                        render_folder_icon("folder", false, RAIL_ICON_SIZE, false, theme)
+                            .text_color(gpui::rgb(color))
+                    },
                     active == Some(RailDest::Explorer),
                     hovered_rail == Some(RailDest::Explorer),
                 ))
@@ -64,7 +69,7 @@ pub fn render_activity_rail(
                     "rail-btn-grep",
                     RailDest::LiveGrep,
                     "Grep",
-                    IconKind::Search,
+                    |color| search_icon(RAIL_ICON_SIZE, color),
                     active == Some(RailDest::LiveGrep),
                     hovered_rail == Some(RailDest::LiveGrep),
                 ))
@@ -74,7 +79,7 @@ pub fn render_activity_rail(
                     "rail-btn-finder",
                     RailDest::FileFinder,
                     "Files",
-                    IconKind::FileSearch,
+                    |color| file_search_icon(RAIL_ICON_SIZE, color),
                     active == Some(RailDest::FileFinder),
                     hovered_rail == Some(RailDest::FileFinder),
                 ))
@@ -84,7 +89,7 @@ pub fn render_activity_rail(
                     "rail-btn-tutor",
                     RailDest::Tutor,
                     "Tutor",
-                    IconKind::BookOpen,
+                    |color| book_open_icon(RAIL_ICON_SIZE, color),
                     active == Some(RailDest::Tutor),
                     hovered_rail == Some(RailDest::Tutor),
                 )),
@@ -137,7 +142,7 @@ fn render_rail_theme_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl
         .border_color(gpui::rgb(theme.border_subtle))
         .text_color(gpui::rgb(theme.accent))
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
-        .child(icon(IconKind::Gear, RAIL_ICON_SIZE, theme.accent))
+        .child(settings_icon(RAIL_ICON_SIZE, theme.accent))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|this, _, _, cx| {
@@ -160,7 +165,7 @@ fn rail_button(
     id: &'static str,
     dest: RailDest,
     label: &'static str,
-    icon_kind: IconKind,
+    icon: impl Fn(u32) -> gpui::Svg,
     active: bool,
     hovered: bool,
 ) -> impl IntoElement {
@@ -182,7 +187,7 @@ fn rail_button(
         .cursor_pointer()
         .flex_shrink_0()
         .relative()
-        .child(icon(icon_kind, RAIL_ICON_SIZE, icon_color));
+        .child(icon(icon_color));
 
     // Soft rounded highlight on hover / active.
     if active || hovered {

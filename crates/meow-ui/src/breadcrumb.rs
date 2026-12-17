@@ -5,7 +5,7 @@ use gpui::{
 };
 use meow_core::buffer_kind::{BufferKind, PreviewMode};
 
-use crate::icons::{IconKind, file_icon, icon};
+use crate::icons::{chevron_right, render_file_icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -52,7 +52,12 @@ pub fn render_breadcrumb(
         .gap(px(5.0))
         .text_size(px(12.0))
         .text_color(gpui::rgb(theme.fg_muted))
-        .child(file_icon(active_path, 13.0));
+        .child(render_file_icon(
+            active_path.to_str().unwrap_or("file"),
+            13.0,
+            false,
+            theme,
+        ));
 
     let root_dir = workspace.root_dir.as_deref();
     if let Some(root_dir) = root_dir {
@@ -118,7 +123,7 @@ pub fn render_breadcrumb(
                                     }),
                                 ),
                         );
-                        bar = bar.child(icon(IconKind::ChevronRight, 12.0, theme.fg_muted));
+                        bar = bar.child(chevron_right(12.0, theme.fg_muted));
                     } else {
                         // File name — not clickable.
                         bar = bar.child(

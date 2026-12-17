@@ -6,7 +6,7 @@ use gpui::{
     px,
 };
 
-use crate::icons::{IconKind, file_icon, icon};
+use crate::icons::{chevron_down, chevron_right, render_file_icon, render_folder_icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -89,23 +89,22 @@ fn row_base(
 
     // Folder icon (open when expanded) + chevron twistie, or file SVG icon.
     if is_dir {
-        let folder_kind = if item.expanded {
-            IconKind::FolderOpen
-        } else {
-            IconKind::Folder
-        };
         let twistie = if item.expanded {
-            IconKind::ChevronDown
+            chevron_down(12.0, theme.row_folder)
         } else {
-            IconKind::ChevronRight
+            chevron_right(12.0, theme.row_folder)
         };
+        let folder_name = item.path.to_str().map(|s| s as &str).unwrap_or("folder");
         el = el
-            .child(icon(twistie, 12.0, theme.row_folder).flex_shrink_0())
-            .child(icon(folder_kind, 15.0, theme.row_folder).flex_shrink_0())
+            .child(twistie.flex_shrink_0())
+            .child(
+                render_folder_icon(folder_name, item.expanded, 15.0, is_sel, theme).flex_shrink_0(),
+            )
             .child(div().font_weight(FontWeight::MEDIUM).child(name_label()));
     } else {
+        let name = item.path.to_str().unwrap_or("file");
         el = el
-            .child(file_icon(&item.path, 15.0).flex_shrink_0())
+            .child(render_file_icon(name, 15.0, is_sel, theme).flex_shrink_0())
             .child(name_label());
     }
 

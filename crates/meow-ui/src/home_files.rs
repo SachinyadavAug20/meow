@@ -3,7 +3,7 @@ use gpui::{
 };
 use meow_engine::workspace::Workspace;
 
-use crate::icons::file_icon;
+use crate::icons::render_file_icon;
 use crate::theme::Theme;
 use crate::tokens::{RADIUS_SM, SPACE_XS};
 use crate::view::EditorView;
@@ -31,7 +31,7 @@ pub fn recent_files_card(
                 theme,
                 ("mru-recent-empty", 0),
                 "0",
-                file_icon(std::path::Path::new("README.md"), 16.0),
+                render_file_icon("README.md", 16.0, false, theme),
                 "--",
                 "",
                 move |_, _| {},
@@ -71,7 +71,7 @@ pub fn recent_files_card(
                         theme,
                         ("mru-recent", i),
                         &keycap,
-                        file_icon(&path, 16.0),
+                        render_file_icon(path.to_str().unwrap_or("file"), 16.0, false, theme),
                         &label,
                         parent_dir,
                         move |this, cx| {

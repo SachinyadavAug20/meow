@@ -3,7 +3,8 @@ use gpui::{
 };
 use meow_engine::workspace::Workspace;
 
-use crate::icons::file_icon;
+use crate::icons::render_file_icon;
+use crate::theme::Theme;
 use crate::view::EditorView;
 
 /// A single quick-action row: keycap badge + SVG icon + label, clickable.
@@ -78,7 +79,11 @@ where
 }
 
 /// Right column — Project Files (MRU).
-pub(super) fn mru_column(workspace: &Workspace, cx: &mut gpui::Context<EditorView>) -> Div {
+pub(super) fn mru_column(
+    workspace: &Workspace,
+    cx: &mut gpui::Context<EditorView>,
+    theme: &Theme,
+) -> Div {
     let mut files: Vec<_> = workspace.file_tree.iter().flat_map(collect_files).collect();
     files.sort();
     files.dedup();
@@ -111,7 +116,7 @@ pub(super) fn mru_column(workspace: &Workspace, cx: &mut gpui::Context<EditorVie
                 cx,
                 ("mru-column", i),
                 &keycap,
-                file_icon(&path, 13.0),
+                render_file_icon(path.to_str().unwrap_or("file"), 13.0, false, theme),
                 &label,
                 &rel,
                 move |this, cx| {

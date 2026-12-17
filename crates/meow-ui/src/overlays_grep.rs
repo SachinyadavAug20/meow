@@ -4,7 +4,7 @@ use gpui::{
 };
 use meow_engine::{grep::GrepMatch, workspace::Workspace};
 
-use crate::icons::file_icon;
+use crate::icons::render_file_icon;
 use crate::modal_shell::{
     close_modal, modal_card, modal_footer, modal_list, modal_row, modal_shell, query_text_div,
     result_count_badge, search_header, search_icon_div,
@@ -69,7 +69,12 @@ pub fn render_grep(
             } else {
                 "  ".to_string()
             })
-            .child(file_icon(&m.path, 12.0))
+            .child(render_file_icon(
+                m.path.to_str().unwrap_or("file"),
+                12.0,
+                is_sel,
+                theme,
+            ))
             .child(
                 div()
                     .flex_1()

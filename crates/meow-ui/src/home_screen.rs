@@ -4,7 +4,7 @@ use gpui::{
 };
 use meow_engine::workspace::Workspace;
 
-use crate::icons::{IconKind, cat_logo, icon, plus_icon};
+use crate::icons::{cat_logo, plus_icon, render_folder_icon};
 use crate::theme::Theme;
 use crate::tokens::{RADIUS_LG, RADIUS_MD, RADIUS_SM, SPACE_MD};
 use crate::view::EditorView;
@@ -132,7 +132,7 @@ fn open_folder_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> impl
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(gpui::rgb(0x10131B))
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.accent))))
-        .child(icon(IconKind::Folder, 15.0, 0x10131B))
+        .child(render_folder_icon("folder", false, 15.0, true, theme))
         .child("Open Folder");
 
     let handler = move |this: &mut EditorView,
@@ -167,7 +167,7 @@ fn new_file_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> impl In
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(gpui::rgb(theme.fg_primary))
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
-        .child(plus_icon(14.0))
+        .child(plus_icon(14.0).text_color(gpui::rgb(theme.fg_primary)))
         .child("New File");
 
     let handler = move |this: &mut EditorView,

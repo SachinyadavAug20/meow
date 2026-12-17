@@ -105,6 +105,18 @@ HEADLESS_STARTUP_BUDGET_MS = 2000
 # from cold shader compilation on Wayland/Hyprland.
 COLD_LAUNCH_POLL_S = 2.5
 COLD_LAUNCH_POLL_INTERVAL_S = 0.05
+# Shared frame-settle polling: window is "settled" when it reports full-tile
+# dimensions (>= 1200x700) or when geometry is identical across two consecutive
+# 100ms polls, up to a 3.0s timeout. Applies to every GUI scenario to avoid
+# capturing a pre-tiled 954x516 / solid-black first frame.
+SETTLE_TIMEOUT_S = 3.0
+SETTLE_POLL_INTERVAL_S = 0.1
+SETTLE_MIN_WIDTH = 1200
+SETTLE_MIN_HEIGHT = 700
+# After grim capture, re-capture up to this many times if the frame is a solid
+# blank (all-black / single color), waiting this long between attempts.
+BLANK_RECAPTURE_ATTEMPTS = 3
+BLANK_RECAPTURE_WAIT_S = 0.15
 
 # Panel background (Catppuccin Mocha bg_app = 0x11111b). Home-screen content
 # (logo, title, action pills, recent-files card, explorer tree rows) must
@@ -193,6 +205,72 @@ def find_meow_window(pid: int, timeout_s: float = STARTUP_TIMEOUT_S) -> tuple[in
                     return (int(at[0]), int(at[1]), int(size[0]), int(size[1]))
         time.sleep(0.05)
     return None
+
+
+def wait_for_settled_frame(pid: int) -> tuple[int, int, int, int] | None:
+    """Poll Hyprland until the meow client reports settled geometry.
+
+    A window is considered settled when either:
+    * it reaches full-tile size (>= 1200x700), or
+    * its geometry is identical across two consecutive 100ms polls.
+
+    Returns (x, y, w, h) once settled, or None on timeout (3.0s). Applied to
+    every GUI scenario so we never capture a pre-tiled 954x516 frame or a
+    solid-black first buffer.
+    """
+    deadline = time.monotonic() + SETTLE_TIMEOUT_S
+    prev_geo: tuple[int, int, int, int] | None = None
+    stable_count = 0
+    while time.monotonic() < deadline:
+        geo = find_meow_window(pid, timeout_s=0.2)
+        if geo is None:
+            time.sleep(SETTLE_POLL_INTERVAL_S)
+            continue
+        _x, _y, w, h = geo
+        if w >= SETTLE_MIN_WIDTH and h >= SETTLE_MIN_HEIGHT:
+            return geo
+        if prev_geo is not None and geo == prev_geo:
+            stable_count += 1
+            if stable_count >= 2:
+                return geo
+        else:
+            stable_count = 0
+        prev_geo = geo
+        time.sleep(SETTLE_POLL_INTERVAL_S)
+    # Return the last observed geometry even if not fully settled, so the
+    # capture can still proceed (and blank-frame re-capture handles black).
+    return prev_geo
+
+
+def is_blank_frame(path: Path) -> bool:
+    """True if the PNG appears to be a solid/blank (e.g. all-black) frame.
+
+    Uses the standard-deviation / unique-color heuristic: if every sampled
+    pixel is identical (or nearly so), the frame hasn't painted yet.
+    """
+    try:
+        from PIL import Image  # type: ignore
+    except ImportError:
+        return path.stat().st_size < 512
+    try:
+        with Image.open(path) as im:
+            im = im.convert("RGB")
+            w, h = im.size
+            step = max(1, min(w, h) // 8)
+            first = im.getpixel((0, 0))
+            nonblack = 0
+            for y in range(0, h, step):
+                for x in range(0, w, step):
+                    px = im.getpixel((x, y))
+                    if px != first:
+                        return False
+                    if not (px[0] < 8 and px[1] < 8 and px[2] < 8):
+                        nonblack += 1
+            # Solid single color; treat as blank unless it's a non-black solid
+            # surface (which would still be unusual for an unrendered frame).
+            return nonblack == 0
+    except Exception:
+        return False
 
 
 def read_png_size(path: Path) -> tuple[int, int] | None:
@@ -523,31 +601,39 @@ def run_scenario(
     if geometry is not None:
         x, y, w, h = geometry
         window_size = f"{w}x{h}"
-        # Cold-launch: poll until the window settles to full size (1200x800)
-        # before capturing, preventing false-positive black first frames.
-        if name == "01_home":
-            deadline = time.monotonic() + COLD_LAUNCH_POLL_S
-            while time.monotonic() < deadline:
-                geo = find_meow_window(pid, timeout_s=0.2)
-                if geo is not None and geo[2] >= 1190 and geo[3] >= 790:
-                    break
-                time.sleep(COLD_LAUNCH_POLL_INTERVAL_S)
+        # Settle the frame for every scenario: poll Hyprland until the window
+        # reports full-tile dimensions or stable geometry across two polls,
+        # up to a 3.0s timeout. This prevents capturing a pre-tiled 954x516
+        # frame or a solid-black first buffer (the 08_theme_picker flake).
+        settled = wait_for_settled_frame(pid)
+        if settled is not None:
+            x, y, w, h = settled
+            window_size = f"{w}x{h}"
         time.sleep(FRAME_SETTLE_S)
         if capture and shot_tool == "grim":
             # Remove any stale frame so png_ok can't be satisfied by an old PNG.
             if png_path.exists():
                 png_path.unlink()
-            geom = f"{x},{y} {w}x{h}"
-            try:
-                subprocess.run(
-                    ["grim", "-g", geom, str(png_path)],
-                    check=True,
-                    capture_output=True,
-                    timeout=10,
-                )
-                captured = True
-            except subprocess.CalledProcessError as exc:
-                log(f"  grim failed for {name}: {exc.stderr.decode(errors='ignore').strip()}")
+            # Capture, re-capturing up to BLANK_RECAPTURE_ATTEMPTS times if the
+            # frame is a solid/blank black buffer (unpainted first frame).
+            captured = False
+            for attempt in range(1, BLANK_RECAPTURE_ATTEMPTS + 1):
+                geom = f"{x},{y} {w}x{h}"
+                try:
+                    subprocess.run(
+                        ["grim", "-g", geom, str(png_path)],
+                        check=True,
+                        capture_output=True,
+                        timeout=10,
+                    )
+                except subprocess.CalledProcessError as exc:
+                    log(f"  grim failed for {name}: {exc.stderr.decode(errors='ignore').strip()}")
+                    break
+                if not is_blank_frame(png_path):
+                    captured = True
+                    break
+                log(f"  {name}: blank/solid frame on attempt {attempt}, re-capturing")
+                time.sleep(BLANK_RECAPTURE_WAIT_S)
         elif capture and shot_tool is not None:
             log(f"  '{shot_tool}' capture not implemented; saving placeholder")
             png_path.write_bytes(b"")

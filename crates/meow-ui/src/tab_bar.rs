@@ -3,7 +3,7 @@ use gpui::{
     div, px,
 };
 
-use crate::icons::{close_icon, file_icon, plus_icon};
+use crate::icons::{close_icon, plus_icon, render_file_icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -47,9 +47,10 @@ pub fn render_tab(
             .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));
     }
 
-    // Crisp 15px SVG file icon.
+    // Crisp 15px SVG file icon (dark ink on the active tab for contrast).
     if let Some(p) = path {
-        tab = tab.child(file_icon(p, 15.0));
+        let name = p.to_str().unwrap_or("file");
+        tab = tab.child(render_file_icon(name, 15.0, active, theme));
     }
 
     tab = tab.child(label.to_string());
@@ -150,7 +151,7 @@ pub fn render_tab_bar(
             .justify_center()
             .cursor_pointer()
             .rounded(gpui::px(4.0))
-            .child(close_icon(14.0))
+            .child(close_icon(14.0).text_color(gpui::rgb(theme.tab_inactive_text)))
             .text_color(gpui::rgb(theme.tab_inactive_text))
             .hover(|s| {
                 s.bg(Background::from(gpui::rgb(theme.bg_elevated)))
@@ -177,7 +178,7 @@ pub fn render_tab_bar(
             .cursor_pointer()
             .rounded(gpui::px(6.0))
             .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_panel))))
-            .child(plus_icon(14.0)),
+            .child(plus_icon(14.0).text_color(gpui::rgb(theme.tab_inactive_text))),
     );
     container
 }

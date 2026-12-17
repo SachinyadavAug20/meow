@@ -5,7 +5,7 @@ use gpui::{
 use meow_core::Language;
 use std::path::Path;
 
-use crate::icons::{IconKind, icon};
+use crate::icons::git_branch_icon;
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -178,7 +178,7 @@ fn git_branch_pill(branch: Option<&str>, theme: &Theme) -> Div {
         .flex()
         .items_center()
         .gap(px(4.0))
-        .child(icon(IconKind::Git, 12.0, theme.fg_secondary))
+        .child(git_branch_icon(12.0, theme.fg_secondary))
         .child(branch.to_string())
 }
 

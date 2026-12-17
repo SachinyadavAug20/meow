@@ -1,7 +1,6 @@
 //! File picker and Quick Open find widget overlays.
 
-use crate::icon_kind_color;
-use crate::icons::icon;
+use crate::icons::render_file_icon;
 use crate::modal_shell::{
     close_modal, modal_card, modal_footer, modal_list, modal_row, modal_shell, query_text_div,
     result_count_badge, search_header, search_icon_div,
@@ -138,13 +137,11 @@ pub fn render_file_picker(
                 };
                 // On the Mint selected row, tint the leading file/folder icon
                 // dark (#10131B) so it doesn't read as faint white-on-mint.
-                let (icon_kind, file_icon_color) =
-                    icon_kind_color::file_icon_kind_color(&entry.path);
-                let icon_color = if is_sel { 0x10131B } else { file_icon_color };
+                let name = entry.path.to_str().unwrap_or("file");
                 let row = modal_row(theme, is_sel)
                     .id(("picker-row", i))
                     .text_color(gpui::rgb(text_color))
-                    .child(icon(icon_kind, 14.0, icon_color))
+                    .child(render_file_icon(name, 14.0, is_sel, theme))
                     .child(div().flex_1().child(rel.clone()))
                     .child(
                         div()
