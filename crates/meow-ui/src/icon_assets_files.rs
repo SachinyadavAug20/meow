@@ -37,7 +37,7 @@ pub(crate) fn inline_file_icon(path: &str) -> Option<String> {
         )),
         "icons/markdown.svg" => Some(svg_fill!(
             "0 0 24 24",
-            "<rect x=\"3\" y=\"2\" width=\"18\" height=\"20\" rx=\"2\" ry=\"2\"/><path d=\"M12 8l4 4 4-4\"/><path d=\"M12 16l4-4 4 4\"/><path d=\"M7 10h10v2H7z\"/>"
+            "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" ry=\"2\"/><path d=\"M12 8l4 4 4-4\"/><path d=\"M12 16l4-4 4 4\"/><path d=\"M8 13h8v1H8z\"/>"
         )),
         "icons/json.svg" => Some(svg_fill!(
             "0 0 24 24",
@@ -49,11 +49,15 @@ pub(crate) fn inline_file_icon(path: &str) -> Option<String> {
         )),
         "icons/svg.svg" => Some(svg_fill!(
             "0 0 24 24",
-            "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" ry=\"2\"/><circle cx=\"7\" cy=\"7\" r=\"2\"/><path d=\"M17 17l-3-3\"/><path d=\"M7 17l3-3\"/>"
+            "<path d=\"M12 2L2 12l4 4 4-4 4 4L22 12 12 2z\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\"/>"
+        )),
+        "icons/binary.svg" => Some(svg_fill!(
+            "0 0 24 24",
+            "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"1\" ry=\"1\"/><rect x=\"7\" y=\"7\" width=\"4\" height=\"4\"/><rect x=\"13\" y=\"7\" width=\"4\" height=\"4\"/><rect x=\"7\" y=\"13\" width=\"4\" height=\"4\"/><rect x=\"13\" y=\"13\" width=\"4\" height=\"4\"/>"
         )),
         "icons/image.svg" => Some(svg_fill!(
             "0 0 24 24",
-            "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" ry=\"2\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1.5\"/><path d=\"M21 15l-4.3-4.3\"/>"
+            "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" ry=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><circle cx=\"12\" cy=\"8\" r=\"2\"/><path d=\"M5 17l4-6 4 3 4-5 4 7\"/>"
         )),
         "icons/ts_js.svg" => Some(svg_fill!(
             "0 0 24 24",
@@ -108,24 +112,23 @@ pub(crate) fn inline_file_icon(path: &str) -> Option<String> {
     }
 }
 
-/// Folder closed: solid filled rounded folder silhouette with crisp hairline
-/// outline. Duotone — soft fill + sharp stroke.
+/// Folder closed: solid rounded folder silhouette.
+/// `fill="currentColor" fill-opacity="0.88"` for high-legibility at 16px.
 fn folder_closed() -> String {
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\
-    <path d=\"M3 7v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\" fill=\"currentColor\" fill-opacity=\"0.22\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/>\
-    <path d=\"M3 13h18\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"/>\
-    <path d=\"M3 5h9\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"/>\
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\" fill-opacity=\"0.88\">\
+    <path d=\"M3 7v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\"/>\
+    <path d=\"M3 13h18\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" fill=\"none\"/>\
+    <path d=\"M3 5h9\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" fill=\"none\"/>\
     </svg>"
         .to_string()
 }
 
-/// Folder open: distinct open-flap filled duotone folder silhouette.
+/// Folder open: distinct open-flap silhouette with offset upper flap.
 fn folder_open() -> String {
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\
-    <path d=\"M3 7v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\" fill=\"currentColor\" fill-opacity=\"0.22\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/>\
-    <path d=\"M3 13h18\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"/>\
-    <path d=\"M3 5h9\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"/>\
-    <path d=\"M10 13h8a1 1 0 0 0 .707-.293l4.585-4.585a1 1 0 0 0 0-1.414L16.585 5H10\" fill=\"currentColor\" fill-opacity=\"0.22\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/>\
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\" fill-opacity=\"0.88\">\
+    <path d=\"M3 7v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\"/>\
+    <path d=\"M10 13h8a1 1 0 0 0 .707-.293l4.585-4.585a1 1 0 0 0 0-1.414L16.585 5H10\"/>\
+    <path d=\"M3 5h9\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" fill=\"none\"/>\
     </svg>"
         .to_string()
 }

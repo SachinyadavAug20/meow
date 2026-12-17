@@ -11,8 +11,9 @@ use crate::{
         CHECKER_DARK, CHECKER_LIGHT, CHECKER_LIGHT_MODE, CHECKER_TILE, format_size, icon_button,
         natural_dimensions, pill_button,
     },
-    preview::{BgMode, PreviewState, preview_toolbar_height},
+    preview::{BgMode, PreviewState},
     theme::Theme,
+    tokens::RADIUS_LG,
     view::EditorView,
 };
 
@@ -37,7 +38,7 @@ pub fn render_image_view(
     path: &Path,
     state: &PreviewState,
 ) -> Div {
-    let file_name = path
+    let _file_name = path
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("image")
@@ -120,18 +121,35 @@ pub fn render_image_view(
         })
         .child(image_wrapper);
 
-    let toolbar = render_toolbar(
-        view,
-        cx,
-        theme,
-        state,
-        &file_name,
-        format_label,
-        &file_size,
-        path,
-        nat_w,
-        nat_h,
-    );
+    // Floating bottom-right control pill: metadata + zoom + background toggle,
+    // anchored over the viewport so it never collides with the image.
+    let control_pill = div()
+        .absolute()
+        .bottom(px(16.0))
+        .right(px(16.0))
+        .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded(gpui::px(RADIUS_LG))
+        .px(px(10.0))
+        .py(px(6.0))
+        .flex()
+        .items_center()
+        .gap(px(10.0))
+        .text_xs()
+        .text_color(gpui::rgb(theme.fg_secondary))
+        .child(div().text_color(gpui::rgb(theme.fg_muted)).child(format!(
+            "{:.0}×{:.0}  •  {}  •  {}",
+            nat_w, nat_h, format_label, file_size
+        )))
+        .child(
+            div()
+                .w(px(1.0))
+                .h(px(12.0))
+                .bg(Background::from(gpui::rgb(theme.border_subtle))),
+        )
+        .child(render_zoom_group(view, cx, theme, state))
+        .child(render_bg_toggle(view, cx, theme, state));
 
     div()
         .flex()
@@ -140,8 +158,7 @@ pub fn render_image_view(
         .min_h_0()
         .h_full()
         .w_full()
-        .child(toolbar)
-        .child(viewport)
+        .child(viewport.child(control_pill))
 }
 
 /// Paint the 16×16 transparency checkerboard tiles inside `bounds` using the
@@ -166,53 +183,6 @@ fn paint_checkerboard(window: &mut Window, bounds: Bounds<Pixels>) {
             window.paint_quad(fill(tile_bounds, Background::from(gpui::rgb(color))));
         }
     }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn render_toolbar(
-    view: &mut EditorView,
-    cx: &mut Context<EditorView>,
-    theme: &Theme,
-    state: &PreviewState,
-    _file_name: &str,
-    format_label: &str,
-    file_size: &str,
-    _path: &Path,
-    nat_w: f32,
-    nat_h: f32,
-) -> Div {
-    let mut bar = div()
-        .h(px(preview_toolbar_height()))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .border_b_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .flex()
-        .items_center()
-        .px(px(10.0))
-        .gap(px(8.0));
-
-    // Left group: compact metadata (`140×140  •  SVG  •  710 B`). The file
-    // name is intentionally omitted — it's already shown in the tab, the
-    // breadcrumb, and the status bar.
-    bar = bar.child(
-        div()
-            .text_xs()
-            .text_color(gpui::rgb(theme.fg_muted))
-            .child(format!(
-                "{:.0}×{:.0}  ·  {}  ·  {}",
-                nat_w, nat_h, format_label, file_size
-            )),
-    );
-
-    bar = bar.child(div().flex_1());
-
-    // Right group: zoom controls (- | 100% | + | Fit) and background toggle
-    // (Checker | Dark | Light). The breadcrumb bar owns the [Code | Preview |
-    // Split] pill, so it is not shown here for any buffer type.
-    bar = bar.child(render_zoom_group(view, cx, theme, state));
-    bar = bar.child(render_bg_toggle(view, cx, theme, state));
-
-    bar
 }
 
 fn render_zoom_group(

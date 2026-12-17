@@ -5,18 +5,20 @@ pub use crate::icon_assets::MeowAssets;
 /// Meow Midnight brand colors used to tint icons via `text_color`.
 /// One hue (mint #A6F0C6), shifted only in lightness; file-type colors are
 /// semantic and drawn from the physical world of code.
-pub const COLOR_FOLDER: u32 = 0x7AA2F7; // soft slate/blue-indigo
+pub const COLOR_FOLDER: u32 = 0x6E9EF5; // blue folder
 pub const COLOR_RUST: u32 = 0xE08A64; // warm Rust terracotta
-pub const COLOR_TOML: u32 = 0xF5C26B; // warm gold
+pub const COLOR_TOML: u32 = 0xF59E0B; // amber
 pub const COLOR_MARKDOWN: u32 = 0x60A5FA; // sky blue
-pub const COLOR_JSON: u32 = 0xF5C26B; // warm gold
+pub const COLOR_JSON: u32 = 0xF5C26B; // warm yellow
 pub const COLOR_HTML: u32 = 0xF87171; // soft coral
 pub const COLOR_CSS: u32 = 0x22D3EE; // cyan
-pub const COLOR_IMAGE: u32 = 0xA6F0C6; // mint (brand)
+pub const COLOR_IMAGE: u32 = 0xC084FC; // lavender
+pub const COLOR_SVG: u32 = 0xFACC15; // gold
+pub const COLOR_BINARY: u32 = 0x8993A5; // muted slate (microchip)
 pub const COLOR_PDF: u32 = 0xF87171; // soft coral
-pub const COLOR_LOCK: u32 = 0x6C7689; // muted slate
+pub const COLOR_LOCK: u32 = 0x8993A5; // muted slate
 pub const COLOR_GIT: u32 = 0xF87171; // soft coral
-pub const COLOR_SHELL: u32 = 0x4ADE80; // soft green
+pub const COLOR_SHELL: u32 = 0x4ADE80; // emerald
 pub const COLOR_TS_JS: u32 = 0x3B82F6; // TS blue
 pub const COLOR_PYTHON: u32 = 0xFBBF24; // python yellow/amber
 pub const COLOR_GO: u32 = 0x60A5FA; // sky blue
@@ -40,6 +42,7 @@ pub enum IconKind {
     Css,
     Image,
     Svg,
+    Binary,
     Pdf,
     Lock,
     Git,
@@ -82,6 +85,7 @@ pub fn icon(icon_kind: IconKind, size: f32, color: u32) -> Svg {
         IconKind::Css => "icons/css.svg",
         IconKind::Image => "icons/image.svg",
         IconKind::Svg => "icons/svg.svg",
+        IconKind::Binary => "icons/binary.svg",
         IconKind::Pdf => "icons/pdf.svg",
         IconKind::Lock => "icons/lock.svg",
         IconKind::Git => "icons/git.svg",
@@ -167,4 +171,12 @@ pub fn new_file_icon(size: f32) -> impl IntoElement {
 
 pub fn tutor_icon(size: f32) -> impl IntoElement {
     icon(IconKind::BookOpen, size, COLOR_DEFAULT_FILE)
+}
+
+pub fn svg_icon(size: f32) -> impl IntoElement {
+    icon(IconKind::Svg, size, COLOR_SVG)
+}
+
+pub fn binary_icon(size: f32) -> impl IntoElement {
+    icon(IconKind::Binary, size, COLOR_BINARY)
 }

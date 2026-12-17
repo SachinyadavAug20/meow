@@ -4,8 +4,9 @@ use gpui::{
 };
 use meow_engine::workspace::Workspace;
 
-use crate::icons::{folder_icon, live_grep_icon, plus_icon, search_icon, tutor_icon};
+use crate::icons::{cat_logo, plus_icon};
 use crate::theme::Theme;
+use crate::tokens::{RADIUS_LG, RADIUS_MD, RADIUS_SM, SPACE_MD};
 use crate::view::EditorView;
 
 /// "Recent & Workspace Files" section header.
@@ -24,11 +25,11 @@ pub fn recent_files_header(theme: &Theme) -> Div {
         .child(div().text_size(px(11.0)).child("0 files"))
 }
 
-/// Render the Home Screen dashboard inside the Main Workspace Panel.
+/// Render the Home Screen dashboard as a balanced two-column layout:
 ///
-/// Clean, razor-sharp minimal brand mark with a centered layout, crisp
-/// action pills, and a recent files card. No animated cat — just a clean
-/// geometric cat logo emblem.
+/// Left column (300px): brand icon, wordmark, purpose statement, primary
+/// action row, direct-access shortcuts.
+/// Right column (flexible): Recent & Workspace Files history card.
 pub fn render_home_screen(
     workspace: &Workspace,
     theme: &Theme,
@@ -37,7 +38,6 @@ pub fn render_home_screen(
     div()
         .flex()
         .flex_col()
-        .items_center()
         .flex_1()
         .min_h_0()
         .w_full()
@@ -45,181 +45,200 @@ pub fn render_home_screen(
         .overflow_y_scroll()
         .px(px(24.0))
         .py(px(20.0))
-        .gap(px(12.0))
+        .gap(px(32.0))
         .child(
-            // Brand mark: crisp cat-terminal (>_) icon, no badge tile — just
-            // the mark floating above the wordmark.
+            // Centered hero container: max 860px, vertically/horizontally
+            // centered, split into left branding column and right history column.
             div()
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(crate::icons::cat_logo(60.0)),
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .gap(px(56.0))
+                        .max_w(px(860.0))
+                        .w_full()
+                        .min_w_0()
+                        .child(left_column(theme, cx))
+                        .child(right_column(workspace, theme, cx)),
+                ),
+        )
+        // Breathing room above the status bar.
+        .child(div().h(px(24.0)).flex_1())
+}
+
+/// Left Branding & Action Column (300px).
+fn left_column(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .items_start()
+        .gap(px(20.0))
+        .w(px(300.0))
+        .flex_shrink_0()
+        .child(
+            // 72px Mint Cat-Terminal brand icon.
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(cat_logo(72.0)),
         )
         .child(
             div()
-                .text_size(px(28.0))
-                .text_color(gpui::rgb(theme.foreground))
-                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(34.0))
+                .text_color(gpui::rgb(theme.fg_primary))
+                .font_weight(FontWeight::BOLD)
                 .child("meow"),
         )
         .child(
             div()
-                .text_size(px(13.0))
-                .text_color(gpui::rgb(theme.fg_secondary))
+                .text_size(px(14.0))
+                .text_color(gpui::rgb(theme.fg_muted))
                 .child("Code with intention."),
         )
         .child(
+            // Primary Action Row.
             div()
+                .mt(px(24.0))
                 .flex()
-                .flex_col()
-                .items_center()
+                .flex_row()
                 .gap(px(10.0))
-                .child(action_pill_strip(cx, theme)),
+                .child(open_folder_button(theme, cx))
+                .child(new_file_button(theme, cx)),
         )
         .child(
+            // Direct Access Shortcuts.
             div()
-                .w_full()
-                .max_w(px(520.0))
-                .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-                .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(12.0))
-                .p(px(8.0))
+                .mt(px(14.0))
                 .flex()
-                .flex_col()
-                .child(recent_files_header(theme))
-                .child(crate::home_files::recent_files_card(workspace, cx, theme)),
+                .flex_row()
+                .gap(px(10.0))
+                .child(shortcut_badge(theme, "f", "Find file"))
+                .child(shortcut_badge(theme, "g", "Live grep"))
+                .child(shortcut_badge(theme, "T", "Tutor")),
         )
-        // Breathing room above the status bar so the home content never
-        // collides with or clips behind it at 1280x720 (esp. with explorer open).
-        .child(div().h(px(24.0)).flex_1())
 }
 
-/// Single-row action pill strip: 5 compact horizontal action pills.
-/// Kept tight (6px gap) so all five fit on one line even with the Explorer
-/// sidebar open at 1280x720 — no awkward single-pill wrapping.
-fn action_pill_strip(cx: &mut gpui::Context<EditorView>, theme: &Theme) -> Div {
-    div()
-        .flex()
-        .flex_row()
-        .flex_wrap()
-        .justify_center()
-        .gap(px(6.0))
-        .child(action_pill(
-            cx,
-            theme,
-            "home-pill-new",
-            "e",
-            plus_icon(14.0),
-            "New file",
-            "Create a new scratch buffer",
-            |this, cx| {
-                this.new_scratch(cx);
-                this.session.vim.mode = meow_core::Mode::Normal;
-            },
-        ))
-        .child(action_pill(
-            cx,
-            theme,
-            "home-pill-find",
-            "f",
-            search_icon(14.0),
-            "Find file",
-            "Open the fuzzy file picker",
-            |this, cx| {
-                this.open_file_picker(cx);
-            },
-        ))
-        .child(action_pill(
-            cx,
-            theme,
-            "home-pill-grep",
-            "g",
-            live_grep_icon(14.0),
-            "Live grep",
-            "Open the live project grep",
-            |this, cx| {
-                this.open_live_grep(cx);
-            },
-        ))
-        .child(action_pill(
-            cx,
-            theme,
-            "home-pill-explorer",
-            "t",
-            folder_icon("files", 14.0),
-            "Explorer",
-            "Open the file explorer sidebar",
-            |this, cx| {
-                this.toggle_sidebar(cx);
-            },
-        ))
-        .child(action_pill(
-            cx,
-            theme,
-            "home-pill-tutor",
-            "T",
-            tutor_icon(14.0),
-            "Tutor",
-            "Open the interactive Tutor",
-            |this, cx| {
-                this.open_tutor_buffer(cx);
-            },
-        ))
-}
-
-/// A single compact action pill: keycap badge + icon + label.
-#[allow(clippy::too_many_arguments)]
-fn action_pill<F>(
-    cx: &mut gpui::Context<EditorView>,
-    theme: &Theme,
-    id: &'static str,
-    key: &str,
-    icon: impl gpui::IntoElement,
-    label: &str,
-    _desc: &str,
-    on_activate: F,
-) -> impl gpui::IntoElement
-where
-    F: Fn(&mut EditorView, &mut gpui::Context<EditorView>) + 'static,
-{
-    let mut row = div()
-        .id(id)
+/// Primary button: Open Folder (mint fill, dark semibold text).
+fn open_folder_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> impl IntoElement {
+    let mut btn = div()
+        .id("home-btn-open-folder")
         .flex()
         .items_center()
-        .gap(px(8.0))
-        .px(px(14.0))
-        .h(px(36.0))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(8.0))
+        .justify_center()
+        .gap(px(6.0))
+        .px(px(16.0))
+        .py(px(10.0))
+        .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+        .rounded(gpui::px(RADIUS_MD))
         .cursor_pointer()
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
-        .child(icon)
-        .child(
-            div()
-                .text_size(px(13.0))
-                .text_color(gpui::rgb(theme.foreground))
-                .child(label.to_string()),
-        )
-        .child(
-            div()
-                .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.fg_muted))
-                .font_weight(FontWeight::BOLD)
-                .font_family(theme.code_font.clone())
-                .child(key.to_string()),
-        );
+        .text_size(px(13.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(gpui::rgb(0x10131B))
+        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.accent))))
+        .child(plus_icon(14.0))
+        .child("Open Folder");
 
     let handler = move |this: &mut EditorView,
                         _event: &gpui::MouseDownEvent,
                         _window: &mut Window,
                         cx: &mut gpui::Context<EditorView>| {
-        on_activate(this, cx);
+        this.open_file_picker(cx);
         cx.notify();
     };
-    row.interactivity()
+    btn.interactivity()
         .on_mouse_down(MouseButton::Left, cx.listener(handler));
-    row
+    btn
+}
+
+/// Secondary button: + New File (elevated surface, 1px border).
+fn new_file_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> impl IntoElement {
+    let mut btn = div()
+        .id("home-btn-new-file")
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(6.0))
+        .px(px(16.0))
+        .py(px(10.0))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded(gpui::px(RADIUS_MD))
+        .cursor_pointer()
+        .text_size(px(13.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(gpui::rgb(theme.fg_primary))
+        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
+        .child(plus_icon(14.0))
+        .child("+ New File");
+
+    let handler = move |this: &mut EditorView,
+                        _event: &gpui::MouseDownEvent,
+                        _window: &mut Window,
+                        cx: &mut gpui::Context<EditorView>| {
+        this.new_scratch(cx);
+        this.session.vim.mode = meow_core::Mode::Normal;
+        cx.notify();
+    };
+    btn.interactivity()
+        .on_mouse_down(MouseButton::Left, cx.listener(handler));
+    btn
+}
+
+/// Direct-access shortcut badge: muted icon chip with a single-letter label.
+fn shortcut_badge(theme: &Theme, key: &str, label: &str) -> impl IntoElement {
+    let key = key.to_string();
+    let label = label.to_string();
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .px(px(10.0))
+        .py(px(6.0))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded(gpui::px(RADIUS_SM))
+        .cursor_pointer()
+        .text_size(px(12.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(gpui::rgb(theme.fg_secondary))
+        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
+        .child(
+            div()
+                .text_size(px(10.0))
+                .text_color(gpui::rgb(theme.fg_muted))
+                .child(key),
+        )
+        .child(label)
+}
+
+/// Right Workspace History Column (flexible, min 340px).
+fn right_column(workspace: &Workspace, theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(SPACE_MD))
+        .flex_1()
+        .min_w(px(340.0))
+        .min_h_0()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .rounded(gpui::px(RADIUS_LG))
+                .p(px(SPACE_MD))
+                .child(recent_files_header(theme))
+                .child(crate::home_files::recent_files_card(workspace, cx, theme)),
+        )
 }

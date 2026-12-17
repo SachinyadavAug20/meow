@@ -9,13 +9,13 @@ use crate::view::EditorView;
 use meow_engine::explorer::FileExplorer;
 use meow_engine::workspace::Workspace;
 
-pub const SIDEBAR_WIDTH: f32 = 244.0;
+pub const SIDEBAR_WIDTH: f32 = crate::tokens::SIDEBAR_W;
 
 pub fn render_sidebar_container(theme: &Theme) -> Div {
     div()
         .w(px(SIDEBAR_WIDTH))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
+        .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
+        .border_r_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .flex_col()
@@ -34,7 +34,7 @@ pub fn render_sidebar_header(
         .unwrap_or("project")
         .to_uppercase();
     div()
-        .h(px(34.0))
+        .h(px(38.0))
         .px(px(10.0))
         .py(px(8.0))
         .flex()

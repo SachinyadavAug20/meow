@@ -8,10 +8,10 @@ use crate::theme::Theme;
 use crate::view::EditorView;
 
 /// Width of the slim left activity rail.
-pub const RAIL_WIDTH: f32 = 44.0;
+pub const RAIL_WIDTH: f32 = crate::tokens::RAIL_W;
 
 /// Icon size used inside rail buttons.
-const RAIL_ICON_SIZE: f32 = 18.0;
+const RAIL_ICON_SIZE: f32 = 20.0;
 
 /// Rail navigation destinations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -188,9 +188,15 @@ fn rail_button(
     if active || hovered {
         btn = btn.bg(Background::from(gpui::rgb(theme.bg_hover)));
     }
-    // Active: left 2px accent indicator bar.
+    // Active: mint-tinted rounded square + left 2px accent indicator stripe.
     if active {
-        btn = btn.border_l_2().border_color(gpui::rgb(theme.accent));
+        let mut c = gpui::rgb(theme.accent);
+        c.a = 0.12;
+        btn = btn
+            .bg(Background::from(c))
+            .rounded(gpui::px(8.0))
+            .border_l_2()
+            .border_color(gpui::rgb(theme.accent));
     }
 
     // Tooltip pill, rendered only while this button is hovered.

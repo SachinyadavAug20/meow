@@ -1,11 +1,14 @@
-use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, Window, div, px};
+use gpui::{
+    Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, Window, div, px,
+};
 use meow_engine::workspace::Workspace;
 
 use crate::icons::file_icon;
 use crate::theme::Theme;
+use crate::tokens::{RADIUS_SM, SPACE_XS};
 use crate::view::EditorView;
 
-/// Recent / project files card: up to 8 files, crisp 30px rows.
+/// Recent / project files card: up to 8 files, 36px rows.
 pub fn recent_files_card(
     workspace: &Workspace,
     cx: &mut gpui::Context<EditorView>,
@@ -27,10 +30,10 @@ pub fn recent_files_card(
                 cx,
                 theme,
                 ("mru-recent-empty", 0),
-                "--",
+                "0",
                 file_icon(std::path::Path::new("README.md"), 16.0),
-                "No workspace files",
-                "Open a folder to see recent files here",
+                "--",
+                "",
                 move |_, _| {},
             )]
         } else {
@@ -43,7 +46,7 @@ pub fn recent_files_card(
                         .and_then(|n| n.to_str())
                         .unwrap_or("file")
                         .to_string();
-                    // Quiet shortcut digit `1`..`8` (no clunky brackets).
+                    // Numeric shortcut chip 1..8.
                     let keycap = format!("{}", i + 1);
                     let rel = path
                         .strip_prefix(
@@ -56,9 +59,8 @@ pub fn recent_files_card(
                         .and_then(|p| p.to_str())
                         .unwrap_or("")
                         .to_string();
-                    // Only show the parent directory when the file lives inside
-                    // a subdirectory — never repeat the filename (`AGENTS.md
-                    // AGENTS.md` for a root-level file).
+                    // Parent directory only when the file lives inside a
+                    // subdirectory — never repeated for a root-level file.
                     let parent_dir = std::path::Path::new(&rel)
                         .parent()
                         .and_then(|p| p.to_str())
@@ -82,8 +84,8 @@ pub fn recent_files_card(
         })
 }
 
-/// A single recent file row: icon + filename + optional parent directory +
-/// quiet right-edge keycap shortcut.
+/// A single recent file row: 36px height, icon + filename + optional parent
+/// path segment + right-edge monospace numeric shortcut chip.
 #[allow(clippy::too_many_arguments)]
 pub fn mru_row<F>(
     cx: &mut gpui::Context<EditorView>,
@@ -108,13 +110,14 @@ where
         .child(
             div()
                 .text_size(px(12.0))
-                .text_color(gpui::rgb(theme.foreground))
+                .text_color(gpui::rgb(theme.fg_primary))
+                .font_weight(FontWeight::SEMIBOLD)
                 .min_w_0()
                 .child(label.to_string()),
         );
 
-    // Parent directory (only for files inside a subdirectory), right-aligned.
-    // Never repeated for a root-level file (which would duplicate the name).
+    // Parent directory (only for files inside a subdirectory), rendered in
+    // muted text. Never repeated for a root-level file.
     if !parent_dir.is_empty() {
         left = left.child(
             div()
@@ -130,22 +133,21 @@ where
         .flex()
         .items_center()
         .justify_between()
-        .px(px(12.0))
-        .h(px(34.0))
+        .px(px(10.0))
+        .h(px(36.0))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-        .rounded(gpui::px(6.0))
+        .rounded(gpui::px(RADIUS_SM))
         .cursor_pointer()
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
         .child(left)
         .child(
-            // Quiet muted mono shortcut badge on the right edge.
+            // Monospace numeric shortcut chip 1..8.
             div()
                 .flex_shrink_0()
-                .ml(px(12.0))
                 .px(px(6.0))
                 .py(px(2.0))
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_hover)))
-                .rounded(gpui::px(4.0))
+                .rounded(gpui::px(SPACE_XS))
                 .text_size(px(10.0))
                 .text_color(gpui::rgb(theme.fg_muted))
                 .font_family(theme.code_font.clone())

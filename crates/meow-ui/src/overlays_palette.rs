@@ -4,11 +4,11 @@ use crate::modal_shell::{
 };
 use crate::theme::Theme;
 use crate::theme::ThemeEngine;
-use crate::tokens::{SPACE_LG, SPACE_XS};
+use crate::tokens::{RADIUS_SM, SPACE_LG, SPACE_XS};
 use crate::view::EditorView;
 use gpui::{
-    Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, ScrollHandle,
-    StatefulInteractiveElement, Styled, div, px,
+    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement,
+    ScrollHandle, StatefulInteractiveElement, Styled, div, px,
 };
 use meow_engine::palette::PaletteRegistry;
 use meow_engine::workspace::Workspace;
@@ -141,13 +141,9 @@ fn render_command_row(
     if let Some(shortcut) = shortcut {
         row = row.child(
             div()
-                .text_size(px(10.0))
-                .text_color(if is_sel {
-                    gpui::rgb(theme.fg_primary)
-                } else {
-                    gpui::rgb(theme.fg_muted)
-                })
-                .child(shortcut),
+                .flex()
+                .gap(px(4.0))
+                .children(shortcut_chips(theme, &shortcut, is_sel)),
         );
     }
 
@@ -190,4 +186,35 @@ fn command_state(
         }),
         _ => None,
     }
+}
+
+/// Render a shortcut string (e.g. `"Ctrl+P"`) as individual rounded keycap
+/// badges with 1px hairlines and mono typography.
+fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
+    shortcut
+        .split('+')
+        .map(|key| {
+            let is_active = is_sel;
+            div()
+                .px(px(5.0))
+                .py(px(1.5))
+                .bg(if is_active {
+                    Background::from(gpui::rgb(0x10131B))
+                } else {
+                    Background::from(gpui::rgb(theme.bg_panel))
+                })
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .rounded(gpui::px(RADIUS_SM))
+                .text_size(px(10.0))
+                .font_weight(FontWeight::BOLD)
+                .font_family(theme.code_font.clone())
+                .text_color(if is_active {
+                    gpui::rgb(theme.fg_primary)
+                } else {
+                    gpui::rgb(theme.fg_secondary)
+                })
+                .child(key.to_string())
+        })
+        .collect()
 }

@@ -18,6 +18,10 @@ const BAR_GAP: f32 = 1.0;
 /// Pitch from one line bar to the next (height + gap).
 const BAR_PITCH: f32 = BAR_HEIGHT + BAR_GAP;
 
+/// Alpha applied to minimap micro-line bars. Must stay >= 0.45 so the bars
+/// remain visible against the editor surface in both dark and light themes.
+const MINIMAP_BAR_ALPHA: f32 = 0.55;
+
 /// Maximum number of bars painted on the minimap. Large files are sampled
 /// with a stride so even a 50,000-line file paints at most 250 bars (< 0.2ms).
 const MAX_MINIMAP_BARS: usize = 250;
@@ -138,9 +142,10 @@ pub fn render_minimap(
                         r: ((c >> 16) & 0xff) as f32 / 255.0,
                         g: ((c >> 8) & 0xff) as f32 / 255.0,
                         b: (c & 0xff) as f32 / 255.0,
-                        // 0.55 alpha on dark themes (Meow Midnight default) so
-                        // syntax-tinted micro-bars are unmistakably readable.
-                        a: 0.55,
+                        // Explicit alpha so syntax-tinted micro-bars are never
+                        // fully transparent (a 0xRRGGBB input would otherwise
+                        // leave alpha at 0x00 and paint nothing).
+                        a: MINIMAP_BAR_ALPHA,
                     };
                     let bar_w = (ink.clamp(0.0, 1.0) * (full_w - 12.0)).clamp(4.0, full_w - 12.0);
                     window.paint_quad(gpui::PaintQuad {
@@ -244,5 +249,21 @@ mod tests {
         );
         assert_eq!(sigs[1].0, 0.0, "line 1 (empty) should have zero ink");
         assert!(sigs[2].0 > 0.0, "line 2 (`let x`) should have non-zero ink");
+    }
+
+    #[test]
+    fn minimap_bar_alpha_is_visible() {
+        // Micro-line quads must carry enough alpha to be seen (>= 0.45).
+        assert!(
+            MINIMAP_BAR_ALPHA >= 0.45,
+            "minimap bar alpha {MINIMAP_BAR_ALPHA} must be >= 0.45"
+        );
+    }
+
+    #[test]
+    fn minimap_bar_dimensions_are_positive() {
+        // Bar height and pitch must be strictly positive so quads have area.
+        assert!(BAR_HEIGHT > 0.0, "minimap bar height must be positive");
+        assert!(BAR_PITCH > 0.0, "minimap bar pitch must be positive");
     }
 }

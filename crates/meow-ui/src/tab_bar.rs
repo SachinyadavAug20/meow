@@ -3,14 +3,14 @@ use gpui::{
     div, px,
 };
 
-use crate::icons::{close_icon, file_icon};
+use crate::icons::{close_icon, file_icon, plus_icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
 use meow_core::{Buffer, KeyInput, Mode};
 use meow_engine::git_status::{GitFileState, GitStatus};
 
-pub const TAB_BAR_HEIGHT: f32 = 36.0;
+pub const TAB_BAR_HEIGHT: f32 = crate::tokens::TAB_BAR_H;
 pub const TAB_CLOSE_SIZE: f32 = 18.0;
 
 /// Style a single buffer tab (no click handling).
@@ -86,7 +86,7 @@ pub fn render_tab(
 pub fn render_tab_bar_container(theme: &Theme) -> Div {
     div()
         .h(px(TAB_BAR_HEIGHT))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .flex()
@@ -162,5 +162,18 @@ pub fn render_tab_bar(
 
         container = container.child(tab).child(close_btn);
     }
+    // Trailing + action button following the tab sequence.
+    container = container.child(
+        div()
+            .w(px(TAB_BAR_HEIGHT))
+            .h(px(TAB_BAR_HEIGHT))
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .rounded(gpui::px(6.0))
+            .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
+            .child(plus_icon(14.0)),
+    );
     container
 }

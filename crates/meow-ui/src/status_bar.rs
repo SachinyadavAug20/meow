@@ -9,7 +9,7 @@ use crate::icons::{IconKind, icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
-pub const STATUS_BAR_HEIGHT: f32 = 26.0;
+pub const STATUS_BAR_HEIGHT: f32 = crate::tokens::STATUS_BAR_H;
 
 /// Bottom status bar: soft mode pill + git branch pill (left), file icon +
 /// filename + dirty dot + status message; right side: search match badge,
@@ -51,20 +51,37 @@ pub fn render_status_bar(
 
     // Left side: mode pill + git branch pill + file icon + filename + dirty dot.
     // No `[Home]` pill and no active-theme-name pill — a clean, quiet strip.
+    let mode_dot_color = theme.accent; // always Mint brand dot
     let mut left = div()
         .flex()
         .items_center()
         .gap(px(8.0))
         .child(
+            // Mode pill container: soft #1B202C surface, rounded px(5), with a
+            // 6px Mint dot and mode-colored label.
             div()
                 .px(px(8.0))
                 .py(px(2.0))
-                .bg(Background::from(theme.mode_pill_bg(mode_color)))
-                .text_color(gpui::rgb(mode_color))
-                .font_weight(FontWeight::BOLD)
-                .rounded(gpui::px(4.0))
+                .bg(Background::from(gpui::rgb(theme.bg_hover)))
+                .rounded(gpui::px(5.0))
+                .flex()
+                .items_center()
+                .gap(px(6.0))
                 .cursor_pointer()
-                .child(mode_label.to_string()),
+                .child(
+                    div()
+                        .w(px(6.0))
+                        .h(px(6.0))
+                        .bg(Background::from(gpui::rgb(mode_dot_color)))
+                        .rounded_full(),
+                )
+                .child(
+                    div()
+                        .text_color(gpui::rgb(mode_color))
+                        .font_weight(FontWeight::BOLD)
+                        .text_size(px(11.0))
+                        .child(mode_label.to_string()),
+                ),
         )
         .child(git_branch_pill(git_branch, theme));
     if !filename.is_empty() {
@@ -130,7 +147,7 @@ pub fn render_status_bar(
 
     div()
         .h(px(STATUS_BAR_HEIGHT))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_t_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .flex()

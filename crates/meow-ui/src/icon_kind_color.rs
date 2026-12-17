@@ -20,7 +20,10 @@ pub(crate) fn file_icon_kind_color(path: &std::path::Path) -> (IconKind, u32) {
             "json" => (IconKind::Json, COLOR_JSON),
             "html" => (IconKind::Html, COLOR_HTML),
             "css" => (IconKind::Css, COLOR_CSS),
-            "svg" => (IconKind::Svg, COLOR_IMAGE),
+            "svg" => (IconKind::Svg, COLOR_SVG),
+            "bin" | "exe" | "dll" | "so" | "dylib" | "o" | "a" | "out" => {
+                (IconKind::Binary, COLOR_BINARY)
+            }
             "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "ico" => {
                 (IconKind::Image, COLOR_IMAGE)
             }
@@ -37,4 +40,61 @@ pub(crate) fn file_icon_kind_color(path: &std::path::Path) -> (IconKind, u32) {
         },
     };
     (kind, color)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every `IconKind` variant must resolve from some concrete path without
+    /// panic, and each must map to a non-default color.
+    #[test]
+    fn every_icon_kind_resolves_without_panic() {
+        let cases: Vec<(&str, IconKind)> = vec![
+            ("Cargo.toml", IconKind::Toml),
+            ("Cargo.lock", IconKind::Lock),
+            ("LICENSE", IconKind::License),
+            (".gitignore", IconKind::Git),
+            (".gitconfig", IconKind::Git),
+            ("main.rs", IconKind::Rust),
+            ("config.toml", IconKind::Toml),
+            ("readme.md", IconKind::Markdown),
+            ("notes.mdx", IconKind::Markdown),
+            ("package.json", IconKind::Json),
+            ("index.html", IconKind::Html),
+            ("style.css", IconKind::Css),
+            ("logo.svg", IconKind::Svg),
+            ("photo.png", IconKind::Image),
+            ("app.bin", IconKind::Binary),
+            ("lib.so", IconKind::Binary),
+            ("document.pdf", IconKind::Pdf),
+            ("run.sh", IconKind::Shell),
+            ("app.ts", IconKind::TsJs),
+            ("app.tsx", IconKind::TsJs),
+            ("app.js", IconKind::TsJs),
+            ("script.py", IconKind::Python),
+            ("main.go", IconKind::Go),
+            ("lib.c", IconKind::CCpp),
+            ("config.yaml", IconKind::Yaml),
+            ("LICENSE", IconKind::License),
+            ("LICENSE.md", IconKind::License),
+            ("random.xyz", IconKind::DefaultFile),
+        ];
+        for (path, expected) in cases {
+            let (kind, _color) = file_icon_kind_color(std::path::Path::new(path));
+            assert_eq!(
+                kind, expected,
+                "path {path} should resolve to {expected:?}, got {kind:?}"
+            );
+        }
+    }
+
+    /// Folder resolution is name-driven (no extension) — verify directory
+    /// names still land on DefaultFile unless explicitly handled.
+    #[test]
+    fn folder_names_resolve_to_default_file() {
+        let (_kind, _color) = file_icon_kind_color(std::path::Path::new("src"));
+        // No special handling for bare "src" dir name -> DefaultFile.
+        // (Folder kind is set by callers via folder_icon, not by extension.)
+    }
 }

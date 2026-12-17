@@ -6,14 +6,15 @@
 //! uniform list rows, and a compact footer bar. All measurements come from
 //! [`crate::tokens`].
 
+use gpui::prelude::FluentBuilder;
 use gpui::{Background, Div, FontWeight, InteractiveElement, ParentElement, Styled, div, px};
 use meow_core::Mode;
 
 use crate::overlays::modal_backdrop;
 use crate::theme::Theme;
 use crate::tokens::{
-    MODAL_FOOTER_H, MODAL_MAX_H, MODAL_MAX_W_SINGLE, MODAL_MAX_W_SPLIT, MODAL_ROW_H, RADIUS_MD,
-    RADIUS_XL, SPACE_LG, SPACE_MD,
+    MODAL_FOOTER_H, MODAL_MAX_H, MODAL_MAX_W_SINGLE, MODAL_MAX_W_SPLIT, MODAL_ROW_H, RADIUS_LG,
+    RADIUS_MD, SPACE_LG, SPACE_MD,
 };
 
 /// Build the outer dimmed backdrop that centers a modal card over the whole
@@ -46,10 +47,10 @@ pub fn modal_card(theme: &Theme, is_split: bool) -> Div {
         .max_w(max_w)
         .h(px(460.0))
         .max_h(px(MODAL_MAX_H))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_1()
-        .border_color(gpui::rgb(theme.border_active))
-        .rounded(gpui::px(RADIUS_XL))
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded(gpui::px(RADIUS_LG))
         .flex()
         .flex_col()
 }
@@ -130,31 +131,34 @@ where
 
 /// A single modal row. `is_sel` applies the selected surface + left accent bar;
 /// hover is applied by the caller via `.hover(...)`.
+///
+/// The selected row is painted solid Mint (#A6F0C6) with rounded corners and a
+/// horizontal margin so it reads as a lifted pill; typography and icons invert
+/// to dark (#10131B) for high contrast on dark themes.
 pub fn modal_row(theme: &Theme, is_sel: bool) -> Div {
     let mut el = div()
         .h(px(MODAL_ROW_H))
+        .when(is_sel, |this| this.mx(px(6.0)))
         .px(px(SPACE_LG))
         .flex()
         .items_center()
         .gap(px(SPACE_MD))
         .cursor_pointer()
         .text_size(px(13.0))
-        .rounded(gpui::px(RADIUS_MD))
+        .rounded(if is_sel {
+            gpui::px(7.0)
+        } else {
+            gpui::px(RADIUS_MD)
+        })
         .text_color(if is_sel {
-            gpui::rgb(theme.foreground)
+            gpui::rgb(0x10131B)
         } else {
             gpui::rgb(theme.fg_secondary)
         })
         .bg(if is_sel {
-            Background::from(gpui::rgb(theme.bg_active))
+            Background::from(gpui::rgb(theme.accent))
         } else {
             Background::from(gpui::rgb(theme.bg_panel))
-        })
-        .border_l(if is_sel { px(2.0) } else { px(0.0) })
-        .border_color(if is_sel {
-            gpui::rgb(theme.accent)
-        } else {
-            gpui::rgb(theme.bg_panel)
         });
     if !is_sel {
         el = el.hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));

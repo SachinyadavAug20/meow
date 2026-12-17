@@ -9,7 +9,7 @@ pub fn all() -> Vec<ThemeDef> {
             kind: ThemeKind::Light,
             description: "GitHub's light theme — crisp white with blue accents.".into(),
             bg_app: 0xffffff,
-            bg_panel: 0xf6f8fa,
+            bg_panel: 0xe7ecf2,
             bg_rail: 0xf6f8fa,
             bg_sidebar: 0xf6f8fa,
             bg_elevated: 0xffffff,
@@ -59,7 +59,7 @@ pub fn all() -> Vec<ThemeDef> {
             description: "Solarized's precise light palette — low contrast, easy on the eyes."
                 .into(),
             bg_app: 0xfdf6e3,
-            bg_panel: 0xeee8d5,
+            bg_panel: 0xe4d8b2,
             bg_rail: 0xeee8d5,
             bg_sidebar: 0xeee8d5,
             bg_elevated: 0xfdf6e3,

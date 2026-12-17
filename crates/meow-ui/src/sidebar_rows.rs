@@ -49,6 +49,9 @@ fn row_base(
         .rounded(gpui::px(6.0))
         .text_sm()
         .text_color(gpui::rgb(color))
+        // Depth-based indent: 16px per nesting level, so tree depth reads as
+        // structure, not decoration.
+        .ml(px(depth as f32 * 16.0))
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))));
 
     // Indent guide lines: subtle 1px vertical lines at 50% opacity for each

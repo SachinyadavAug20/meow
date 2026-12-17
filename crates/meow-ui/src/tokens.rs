@@ -19,25 +19,27 @@ pub const SPACE_2XL: f32 = 24.0;
 /// ┌──────────────────────────────────────────────────────────────────────┐
 /// │ Border radii                                                         │
 /// └──────────────────────────────────────────────────────────────────────┘
-pub const RADIUS_SM: f32 = 4.0; // keycaps / pills
-pub const RADIUS_MD: f32 = 6.0; // rows / buttons
-pub const RADIUS_LG: f32 = 10.0; // panels
-pub const RADIUS_XL: f32 = 12.0; // modals
+pub const RADIUS_SM: f32 = 6.0; // keycaps / pills
+pub const RADIUS_MD: f32 = 8.0; // rows / buttons
+pub const RADIUS_LG: f32 = 12.0; // panels
+pub const RADIUS_XL: f32 = 16.0; // modals
 
 /// ┌──────────────────────────────────────────────────────────────────────┐
 /// │ Chrome heights                                                       │
 /// └──────────────────────────────────────────────────────────────────────┘
-pub const RAIL_W: f32 = 44.0;
-pub const SIDEBAR_W: f32 = 244.0;
-pub const TAB_BAR_H: f32 = 36.0;
+pub const RAIL_W: f32 = 48.0;
+pub const SIDEBAR_W: f32 = 248.0;
+pub const TAB_BAR_H: f32 = 38.0;
 pub const BREADCRUMB_H: f32 = 28.0;
-pub const STATUS_BAR_H: f32 = 26.0;
+pub const STATUS_BAR_H: f32 = 28.0;
+pub const EXPLORER_ROW_H: f32 = 28.0;
+pub const OVERLAY_ROW_H: f32 = 36.0;
 pub const MODAL_ROW_H: f32 = 34.0;
 pub const MODAL_FOOTER_H: f32 = 30.0;
 
 /// Modal responsive sizing constraints.
-pub const MODAL_MAX_W_SINGLE: f32 = 640.0;
-pub const MODAL_MAX_W_SPLIT: f32 = 920.0;
+pub const MODAL_MAX_W_SINGLE: f32 = 620.0;
+pub const MODAL_MAX_W_SPLIT: f32 = 860.0;
 pub const MODAL_MAX_H: f32 = 504.0; // 72vh approx at 700px tall
 
 /// Helper: wrap a value in `gpui::px` for concise call sites.
