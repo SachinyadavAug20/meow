@@ -86,7 +86,7 @@ impl AppConfig {
                 font_family: Some("JetBrainsMono Nerd Font".to_string()),
                 ui_font_family: Some("Inter".to_string()),
                 font_size: Some(14.0),
-                line_height: Some(1.5),
+                line_height: Some(1.55),
             }),
             theme: Some(ThemeConfig {
                 theme: Some("meow-midnight".to_string()),

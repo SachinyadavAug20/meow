@@ -191,15 +191,23 @@ impl Theme {
     ///
     /// Queries GPUI's text system once at startup and picks the first match
     /// from a priority-ordered list of Nerd Fonts, falling back to `"monospace"`
-    /// if none are installed. Opinionated toward `"JetBrainsMono Nerd Font"`.
-    pub fn detect_code_font(available_fonts: &[String]) -> String {
+    /// if none are installed. A user-configured font (`user_font`) is checked
+    /// first, so an explicit `config.font_family` always wins when installed.
+    pub fn detect_code_font(available_fonts: &[String], user_font: Option<&str>) -> String {
+        if let Some(user) = user_font
+            && !user.is_empty()
+            && available_fonts.iter().any(|f| f == user)
+        {
+            return user.to_string();
+        }
         let priorities = [
             "JetBrainsMono Nerd Font",
             "JetBrainsMono Nerd Font Mono",
+            "JetBrains Mono",
             "CaskaydiaCove Nerd Font",
             "FiraCode Nerd Font",
-            "GeistMono Nerd Font",
-            "JetBrains Mono",
+            "Fira Code",
+            "Iosevka Nerd Font",
             "monospace",
         ];
         for wanted in &priorities {
@@ -208,6 +216,34 @@ impl Theme {
             }
         }
         "monospace".to_string()
+    }
+
+    /// Auto-detect the best installed UI sans font from the system font list.
+    ///
+    /// Priority: user-configured `ui_font_family` first (if installed), then
+    /// `Inter` → `Cantarell` → `Noto Sans` → `Liberation Sans` → `.SystemUIFont`
+    /// / `"sans-serif"` fallback.
+    pub fn detect_ui_font(available_fonts: &[String], user_font: Option<&str>) -> String {
+        if let Some(user) = user_font
+            && !user.is_empty()
+            && available_fonts.iter().any(|f| f == user)
+        {
+            return user.to_string();
+        }
+        let priorities = [
+            "Inter",
+            "Cantarell",
+            "Noto Sans",
+            "Liberation Sans",
+            ".SystemUIFont",
+            "sans-serif",
+        ];
+        for wanted in &priorities {
+            if available_fonts.iter().any(|f| f == *wanted) {
+                return wanted.to_string();
+            }
+        }
+        "sans-serif".to_string()
     }
 }
 

@@ -35,7 +35,7 @@ pub const STATUS_BAR_H: f32 = 28.0;
 pub const EXPLORER_ROW_H: f32 = 28.0;
 pub const OVERLAY_ROW_H: f32 = 36.0;
 pub const MODAL_ROW_H: f32 = 34.0;
-pub const MODAL_FOOTER_H: f32 = 30.0;
+pub const MODAL_FOOTER_H: f32 = 34.0;
 
 /// Modal responsive sizing constraints.
 pub const MODAL_MAX_W_SINGLE: f32 = 620.0;

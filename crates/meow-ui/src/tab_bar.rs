@@ -23,7 +23,7 @@ pub fn render_tab(
     git_state: Option<GitFileState>,
 ) -> Div {
     let mut tab = div()
-        .px(px(12.0))
+        .px(px(14.0))
         .h(px(TAB_BAR_HEIGHT))
         .flex()
         .items_center()
@@ -36,7 +36,11 @@ pub fn render_tab(
             .bg(Background::from(gpui::rgb(theme.bg_editor)))
             .text_color(gpui::rgb(theme.tab_active_text))
             .border_t_2()
-            .border_color(gpui::rgb(theme.accent));
+            .border_color(gpui::rgb(theme.accent))
+            // Crisp 1px right divider separating the active tab from its
+            // neighbor, plus the 2px Mint top bar.
+            .border_r_1()
+            .border_color(gpui::rgb(theme.border_subtle));
     } else {
         tab = tab
             .text_color(gpui::rgb(theme.tab_inactive_text))
@@ -162,17 +166,17 @@ pub fn render_tab_bar(
 
         container = container.child(tab).child(close_btn);
     }
-    // Trailing + action button following the tab sequence.
+    // Trailing `+` new-tab button following the tab sequence.
     container = container.child(
         div()
-            .w(px(TAB_BAR_HEIGHT))
-            .h(px(TAB_BAR_HEIGHT))
+            .size(px(26.0))
+            .ml(px(6.0))
             .flex()
             .items_center()
             .justify_center()
             .cursor_pointer()
             .rounded(gpui::px(6.0))
-            .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
+            .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_panel))))
             .child(plus_icon(14.0)),
     );
     container

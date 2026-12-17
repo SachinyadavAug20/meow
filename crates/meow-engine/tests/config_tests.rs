@@ -25,7 +25,7 @@ fn defaults_have_concrete_values() {
         Some("meow-midnight")
     );
     assert_eq!(d.font.as_ref().unwrap().font_size, Some(14.0));
-    assert_eq!(d.font.as_ref().unwrap().line_height, Some(1.5));
+    assert_eq!(d.font.as_ref().unwrap().line_height, Some(1.55));
     assert!(d.editor.as_ref().unwrap().wrap.unwrap());
     assert!(d.editor.as_ref().unwrap().minimap.unwrap());
 }

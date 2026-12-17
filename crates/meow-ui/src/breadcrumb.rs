@@ -5,7 +5,7 @@ use gpui::{
 };
 use meow_core::buffer_kind::{BufferKind, PreviewMode};
 
-use crate::icons::file_icon;
+use crate::icons::{IconKind, file_icon, icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -49,8 +49,8 @@ pub fn render_breadcrumb(
         .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .items_center()
-        .gap(px(6.0))
-        .text_xs()
+        .gap(px(5.0))
+        .text_size(px(12.0))
         .text_color(gpui::rgb(theme.fg_muted))
         .child(file_icon(active_path, 13.0));
 
@@ -105,7 +105,7 @@ pub fn render_breadcrumb(
                         let path = cumulative[i].clone();
                         bar = bar.child(
                             div()
-                                .text_color(gpui::rgb(theme.fg_secondary))
+                                .text_color(gpui::rgb(0x7E8AA2))
                                 .font_weight(FontWeight::MEDIUM)
                                 .cursor_pointer()
                                 .hover(|s| s.text_color(gpui::rgb(theme.fg_primary)))
@@ -118,7 +118,7 @@ pub fn render_breadcrumb(
                                     }),
                                 ),
                         );
-                        bar = bar.child(div().text_color(gpui::rgb(theme.fg_muted)).child(" › "));
+                        bar = bar.child(icon(IconKind::ChevronRight, 12.0, theme.fg_muted));
                     } else {
                         // File name — not clickable.
                         bar = bar.child(

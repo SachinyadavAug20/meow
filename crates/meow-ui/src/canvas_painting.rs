@@ -12,17 +12,36 @@ use crate::theme::Theme;
 
 pub const LINE_NUMBER_WIDTH: f32 = 56.0;
 pub const FONT_SIZE: f32 = 14.0;
+/// Gutter line-number font size: smaller than code text so line numbers recede
+/// and never compete with the code (12.5px monospace, regular weight).
+pub const GUTTER_FONT_SIZE: f32 = 12.5;
 /// Top padding so the first line isn't jammed against the tab bar.
 pub const TOP_PAD: f32 = 8.0;
-/// Left padding before column 0 so text never touches the gutter edge.
-pub const LEFT_PAD: f32 = 10.0;
+/// Left padding before column 0 (i.e. right padding of the gutter) so text
+/// never touches the gutter edge — 14px of air between gutter and code.
+pub const LEFT_PAD: f32 = 14.0;
 
 /// Paint a filled quad.
 pub fn paint_quad(window: &mut Window, bounds: Bounds<Pixels>, color: u32) {
+    paint_quad_rgba(
+        window,
+        bounds,
+        gpui::Rgba {
+            r: ((color >> 16) & 0xff) as f32 / 255.0,
+            g: ((color >> 8) & 0xff) as f32 / 255.0,
+            b: (color & 0xff) as f32 / 255.0,
+            a: 1.0,
+        },
+    );
+}
+
+/// Paint a filled quad with an explicit alpha channel (e.g. a subtle active-line
+/// overlay `rgba(255,255,255,0.035)`).
+pub fn paint_quad_rgba(window: &mut Window, bounds: Bounds<Pixels>, color: gpui::Rgba) {
     let quad = gpui::PaintQuad {
         bounds,
         corner_radii: Corners::default(),
-        background: Background::from(gpui::rgb(color)),
+        background: Background::from(color),
         border_widths: Edges::default(),
         border_color: Hsla::default(),
         border_style: BorderStyle::default(),
@@ -86,21 +105,13 @@ pub fn paint_line_number(
     } else {
         theme.gutter_fg
     };
-    // Active line number: bold, slightly left-aligned so it reads as "here".
-    // Inactive numbers: regular weight, right-aligned (muted relative offsets).
-    let weight = if active {
-        FontWeight::BOLD
-    } else {
-        FontWeight::NORMAL
-    };
-    let x = if active {
-        // Left-aligned with a 4px inner margin.
-        origin_x + 4.0
-    } else {
-        // Monospace digits: right-align with a 4px margin inside the gutter.
-        origin_x + LINE_NUMBER_WIDTH - 4.0 - (text.chars().count() as f32) * cell_w
-    };
-    let font = gpui::font("FiraCode Nerd Font");
+    // Line numbers always render in regular weight (never bold) so they recede
+    // behind the code; active vs inactive is distinguished by color alone.
+    let weight = FontWeight::NORMAL;
+    // Strictly right-aligned inside the gutter with a 4px inner margin so the
+    // digits never touch the gutter's right edge.
+    let x = origin_x + LINE_NUMBER_WIDTH - 4.0 - (text.chars().count() as f32) * cell_w;
+    let font = gpui::font(theme.code_font.clone());
     let runs = vec![make_run(
         &text,
         &font,
@@ -109,10 +120,16 @@ pub fn paint_line_number(
         weight == FontWeight::BOLD,
     )];
     if let Some((shaped_text, runs)) = sanitize_for_shape(&text, &runs, color) {
-        let shaped = window
-            .text_system()
-            .shape_line(shaped_text, gpui::px(FONT_SIZE), &runs, None);
-        let _ = shaped.paint(gpui::point(px(x), px(y)), gpui::px(FONT_SIZE), window, cx);
+        let shaped =
+            window
+                .text_system()
+                .shape_line(shaped_text, gpui::px(GUTTER_FONT_SIZE), &runs, None);
+        let _ = shaped.paint(
+            gpui::point(px(x), px(y)),
+            gpui::px(GUTTER_FONT_SIZE),
+            window,
+            cx,
+        );
     }
 }
 

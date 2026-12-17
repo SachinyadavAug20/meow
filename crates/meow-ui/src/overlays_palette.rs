@@ -4,7 +4,7 @@ use crate::modal_shell::{
 };
 use crate::theme::Theme;
 use crate::theme::ThemeEngine;
-use crate::tokens::{RADIUS_SM, SPACE_LG, SPACE_XS};
+use crate::tokens::{SPACE_LG, SPACE_XS};
 use crate::view::EditorView;
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement,
@@ -88,10 +88,11 @@ fn render_command_groups(
         out.push(
             div()
                 .px(px(14.0))
-                .py(px(6.0))
-                .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.fg_muted))
-                .font_weight(FontWeight::BOLD)
+                .pt(px(10.0))
+                .pb(px(4.0))
+                .text_size(px(10.5))
+                .text_color(gpui::rgb(0x6E788C))
+                .font_weight(FontWeight::SEMIBOLD)
                 .child(category.to_uppercase()),
         );
         for cmd in items.into_iter() {
@@ -192,6 +193,15 @@ fn command_state(
 /// badges with 1px hairlines and mono typography. On the selected row the chip
 /// uses the Mint accent with dark inverted text (VS Code-style).
 fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
+    // Keycap border on the Mint selected row: dark #10131B at ~22% alpha so it
+    // reads as a subtle dark-tinted pill rather than a harsh line.
+    let selected_border = {
+        let mut b = gpui::Hsla::from(gpui::rgb(0x10131B));
+        b.a = 0.22;
+        b
+    };
+    let unselected_border = gpui::Hsla::from(gpui::rgb(theme.border_subtle));
+
     shortcut
         .split('+')
         .map(|key| {
@@ -202,18 +212,22 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
                 .bg(if is_active {
                     Background::from(gpui::rgb(theme.accent)) // Mint #A6F0C6
                 } else {
-                    Background::from(gpui::rgb(theme.bg_panel))
+                    Background::from(gpui::rgb(theme.bg_panel)) // #1B202C
                 })
                 .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(RADIUS_SM))
-                .text_size(px(10.0))
-                .font_weight(FontWeight::BOLD)
+                .border_color(if is_active {
+                    selected_border
+                } else {
+                    unselected_border
+                })
+                .rounded(gpui::px(4.0))
+                .text_size(px(11.0))
+                .font_weight(FontWeight::SEMIBOLD)
                 .font_family(theme.code_font.clone())
                 .text_color(if is_active {
                     gpui::rgb(0x10131B) // dark inverted text on Mint
                 } else {
-                    gpui::rgb(theme.fg_secondary)
+                    gpui::rgb(0x9BA5B8) // muted keycap text
                 })
                 .child(key.to_string())
         })

@@ -1,10 +1,10 @@
 use gpui::{
-    Div, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    StatefulInteractiveElement, Styled, Window, div, px,
+    Div, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Styled, Window,
+    div, px,
 };
 use meow_engine::workspace::Workspace;
 
-use crate::icons::{cat_logo, plus_icon};
+use crate::icons::{IconKind, cat_logo, icon, plus_icon};
 use crate::theme::Theme;
 use crate::tokens::{RADIUS_LG, RADIUS_MD, RADIUS_SM, SPACE_MD};
 use crate::view::EditorView;
@@ -27,59 +27,49 @@ pub fn recent_files_header(theme: &Theme) -> Div {
 
 /// Render the Home Screen dashboard as a balanced two-column layout:
 ///
-/// Left column (300px): brand icon, wordmark, purpose statement, primary
+/// Left column (290px): brand icon, wordmark, purpose statement, primary
 /// action row, direct-access shortcuts.
 /// Right column (flexible): Recent & Workspace Files history card.
+///
+/// The whole hero is truly vertically *and* horizontally centered inside the
+/// main panel (no top margin, no `justify_start` pushing it to the top), so the
+/// brand + CTAs sit in the middle of the screen instead of the top 30%.
 pub fn render_home_screen(
     workspace: &Workspace,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
 ) -> impl IntoElement {
     div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .min_h_0()
-        .w_full()
         .id("home-scroll")
-        .overflow_y_scroll()
-        .px(px(24.0))
-        .py(px(20.0))
-        .gap(px(32.0))
+        .size_full()
+        .min_h_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .px(px(40.0))
         .child(
-            // Centered hero container: max 860px, vertically/horizontally
+            // Centered hero container: max 840px, vertically/horizontally
             // centered, split into left branding column and right history column.
             div()
                 .flex()
-                .items_center()
-                .justify_center()
-                .flex_1()
-                .min_h_0()
+                .flex_row()
+                .gap(px(48.0))
+                .max_w(px(840.0))
                 .w_full()
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .gap(px(40.0))
-                        .max_w(px(860.0))
-                        .w_full()
-                        .min_w_0()
-                        .child(left_column(theme, cx))
-                        .child(right_column(workspace, theme, cx)),
-                ),
+                .min_w_0()
+                .child(left_column(theme, cx))
+                .child(right_column(workspace, theme, cx)),
         )
-        // Breathing room above the status bar.
-        .child(div().h(px(24.0)).flex_1())
 }
 
-/// Left Branding & Action Column (300px).
+/// Left Branding & Action Column (290px).
 fn left_column(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
     div()
         .flex()
         .flex_col()
         .items_start()
         .gap(px(20.0))
-        .w(px(300.0))
+        .w(px(290.0))
         .flex_shrink_0()
         .child(
             // 72px Mint Cat-Terminal brand icon.
@@ -132,8 +122,8 @@ fn open_folder_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> impl
         .flex()
         .items_center()
         .justify_center()
-        .gap(px(6.0))
-        .px(px(16.0))
+        .gap(px(8.0))
+        .px(px(18.0))
         .py(px(10.0))
         .bg(gpui::Background::from(gpui::rgb(theme.accent)))
         .rounded(gpui::px(RADIUS_MD))
@@ -142,7 +132,7 @@ fn open_folder_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> impl
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(gpui::rgb(0x10131B))
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.accent))))
-        .child(plus_icon(14.0))
+        .child(icon(IconKind::Folder, 15.0, 0x10131B))
         .child("Open Folder");
 
     let handler = move |this: &mut EditorView,
@@ -157,7 +147,8 @@ fn open_folder_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> impl
     btn
 }
 
-/// Secondary button: + New File (elevated surface, 1px border).
+/// Secondary button: New File (elevated surface, 1px border). Renders a single
+/// `+` icon once — never `+ + New File`.
 fn new_file_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> impl IntoElement {
     let mut btn = div()
         .id("home-btn-new-file")
@@ -177,7 +168,7 @@ fn new_file_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> impl In
         .text_color(gpui::rgb(theme.fg_primary))
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
         .child(plus_icon(14.0))
-        .child("+ New File");
+        .child("New File");
 
     let handler = move |this: &mut EditorView,
                         _event: &gpui::MouseDownEvent,
@@ -220,14 +211,14 @@ fn shortcut_badge(theme: &Theme, key: &str, label: &str) -> impl IntoElement {
         .child(label)
 }
 
-/// Right Workspace History Column (flexible, min 340px).
+/// Right Workspace History Column (flexible, min 360px).
 fn right_column(workspace: &Workspace, theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
     div()
         .flex()
         .flex_col()
         .gap(px(SPACE_MD))
         .flex_1()
-        .min_w(px(340.0))
+        .min_w(px(360.0))
         .min_h_0()
         .child(
             div()
@@ -237,7 +228,7 @@ fn right_column(workspace: &Workspace, theme: &Theme, cx: &mut gpui::Context<Edi
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
                 .rounded(gpui::px(RADIUS_LG))
-                .p(px(SPACE_MD))
+                .p(px(14.0))
                 .child(recent_files_header(theme))
                 .child(crate::home_files::recent_files_card(workspace, cx, theme)),
         )

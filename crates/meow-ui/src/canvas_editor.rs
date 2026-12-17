@@ -5,7 +5,7 @@ use meow_core::{Mode, Position, Selection};
 use crate::canvas_brackets::paint_matching_brackets;
 use crate::canvas_painting::{
     LEFT_PAD, LINE_NUMBER_WIDTH, TOP_PAD, paint_cursor, paint_line_number, paint_quad,
-    paint_row_owned,
+    paint_quad_rgba, paint_row_owned,
 };
 use crate::canvas_row::CanvasRow;
 use crate::canvas_search::paint_search_highlights;
@@ -92,17 +92,25 @@ impl EditorCanvas {
         });
         let cursor_row = cursor_row_idx.map(|i| &visible_lines[i]);
 
-        // Active line highlight: the visual row containing the cursor.
+        // Active line highlight: the visual row containing the cursor. A
+        // whisper-quiet white overlay (rgba(255,255,255,0.035)) lightens the
+        // cursor line just enough to read as "here" without competing with the
+        // syntax colors, plus a crisp 2px Mint indicator bar in the gutter.
         if let Some(idx) = cursor_row_idx {
             let active_y = origin_y + TOP_PAD + (idx as f32) * cell_h;
             if active_y >= origin_y && active_y < origin_y + h {
-                paint_quad(
+                paint_quad_rgba(
                     window,
                     Bounds::new(
                         gpui::point(px(code_x), px(active_y)),
                         gpui::size(px(w - gutter_w - LEFT_PAD), px(cell_h)),
                     ),
-                    theme.active_line,
+                    gpui::Rgba {
+                        r: 1.0,
+                        g: 1.0,
+                        b: 1.0,
+                        a: 0.035,
+                    },
                 );
                 // Subtle 2px vertical accent bar on the left edge of the
                 // active line in the gutter (Zed/VS Code style).

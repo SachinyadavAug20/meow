@@ -166,45 +166,75 @@ fn hex_dump(path: &Path) -> Div {
 }
 
 fn hex_row(bytes: &[u8], offset: usize) -> Div {
-    // Offset column: 8 hex digits, fixed width.
-    let _ = bytes[0]; // placeholder
+    // Offset column: 8 hex digits, muted mint (#A6F0C6) at 0.7 opacity.
+    let offset_color = gpui::Rgba {
+        r: 0xA6 as f32 / 255.0,
+        g: 0xF0 as f32 / 255.0,
+        b: 0xC6 as f32 / 255.0,
+        a: 0.70,
+    };
 
     let mut row = div()
         .flex()
         .flex_row()
         .items_start()
-        .gap(px(12.0))
         .text_xs()
         .font_family("monospace".to_string())
-        .text_color(gpui::rgb(0x565f89))
         .whitespace_nowrap();
 
-    // Offset: 8 hex digits, fixed width, no shrink.
     row = row.child(
         div()
-            .w(px(92.0))
+            .w(px(84.0))
             .flex_shrink_0()
+            .text_color(offset_color)
             .child(format!("{offset:08X}")),
     );
 
-    // 16 hex bytes, split into two groups of 8 with a wider gap between.
-    // Left group (bytes 0-7).
-    row = row.child(div().w(px(210.0)).flex_shrink_0().flex().items_start());
-    for (_, b) in bytes.iter().enumerate().take(8) {
-        row = row.child(div().w(px(16.0)).flex_shrink_0().child(format!("{b:02X}")));
+    // Hex left group (bytes 0-7): tightly packed in a 208px column (8 × 26px).
+    let mut left = div()
+        .flex()
+        .flex_row()
+        .items_start()
+        .w(px(208.0))
+        .flex_shrink_0();
+    for b in bytes.iter().take(8) {
+        left = left.child(
+            div()
+                .w(px(26.0))
+                .flex_shrink_0()
+                .text_color(gpui::rgb(0xCBD5E1))
+                .child(format!("{b:02X}")),
+        );
     }
+    row = row.child(left);
 
-    // Right group (bytes 8-15).
-    row = row.child(div().w(px(210.0)).flex_shrink_0().flex().items_start());
-    for (_, b) in bytes.iter().enumerate().skip(8).take(8) {
-        row = row.child(div().w(px(16.0)).flex_shrink_0().child(format!("{b:02X}")));
-    }
-    // Pad partial right group to keep column alignment.
-    for _ in (bytes.len().saturating_sub(8)).min(8)..8 {
-        row = row.child(div().w(px(16.0)).flex_shrink_0().child(""));
-    }
+    // Mid separator gap between the two hex groups.
+    row = row.child(div().w(px(16.0)).flex_shrink_0());
 
-    // ASCII column: flexible, minimum width to prevent collapse.
+    // Hex right group (bytes 8-15): tightly packed in a 208px column.
+    let mut right = div()
+        .flex()
+        .flex_row()
+        .items_start()
+        .w(px(208.0))
+        .flex_shrink_0();
+    let present = bytes.len().saturating_sub(8).min(8);
+    for b in bytes.iter().skip(8).take(8) {
+        right = right.child(
+            div()
+                .w(px(26.0))
+                .flex_shrink_0()
+                .text_color(gpui::rgb(0xCBD5E1))
+                .child(format!("{b:02X}")),
+        );
+    }
+    // Pad the partial right group so columns stay aligned.
+    for _ in present..8 {
+        right = right.child(div().w(px(26.0)).flex_shrink_0().child(""));
+    }
+    row = row.child(right);
+
+    // ASCII column: clean #E6EAF2, fixed width so it never collapses.
     let ascii: String = bytes
         .iter()
         .map(|b| {
@@ -217,9 +247,9 @@ fn hex_row(bytes: &[u8], offset: usize) -> Div {
         .collect();
     row = row.child(
         div()
-            .flex_1()
-            .min_w(px(140.0))
-            .text_color(gpui::rgb(0xc0caf5))
+            .w(px(168.0))
+            .flex_shrink_0()
+            .text_color(gpui::rgb(0xE6EAF2))
             .child(ascii),
     );
 

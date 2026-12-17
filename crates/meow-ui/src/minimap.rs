@@ -122,15 +122,18 @@ pub fn render_minimap(
                 let ox = bounds.origin.x.to_f64() as f32;
                 let full_w = bounds.size.width.to_f64() as f32;
 
-                // One bar per sampled line: 2px tall with a 3px pitch, syntax-tinted
-                // at a visible 0.50 alpha so the shape of the file is readable in
-                // both dark and light themes. Bars are inset 6px from the strip's
-                // left edge and span (density * available width), clamped to a
-                // minimum 4px so even sparse lines register. Empty lines paint
-                // nothing — they occupy their slot but contribute no ink.
+                // Distribute one bar per sampled line across the FULL height of
+                // the minimap strip. A fixed pitch only fills the top of the
+                // strip for small files (leaving the rest blank — the "invisible
+                // minimap" bug), so we map line index -> vertical slot
+                // proportionally: line 0 at the top, the last line at the bottom.
+                // Each bar is 2px tall (~3.5px pitch on a typical canvas) and
+                // syntax-tinted at a visible alpha.
+                let slot_h = (h / sampled_count as f32).max(2.0);
+                let bar_h = (slot_h * 0.55).clamp(2.0, slot_h);
                 for i in 0..sampled_count {
-                    let y = origin_y + (i as f32) * BAR_PITCH;
-                    if y + BAR_HEIGHT < origin_y || y > origin_y + h {
+                    let y = origin_y + (i as f32) * slot_h;
+                    if y + bar_h < origin_y || y > origin_y + h {
                         continue;
                     }
                     let (ink, tint) = line_sigs.get(i).copied().unwrap_or((1.0, None));
@@ -150,10 +153,7 @@ pub fn render_minimap(
                     };
                     let bar_w = (ink.clamp(0.0, 1.0) * (full_w - 12.0)).clamp(4.0, full_w - 12.0);
                     window.paint_quad(gpui::PaintQuad {
-                        bounds: Bounds::new(
-                            point(px(ox + 6.0), px(y)),
-                            size(px(bar_w), px(BAR_HEIGHT)),
-                        ),
+                        bounds: Bounds::new(point(px(ox + 6.0), px(y)), size(px(bar_w), px(bar_h))),
                         corner_radii: Corners::default(),
                         background: Background::from(rgba),
                         border_widths: Edges::default(),

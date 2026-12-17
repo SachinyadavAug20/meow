@@ -1,7 +1,7 @@
 use anyhow::Result;
 use gpui::{App, AppContext, Application, WindowBounds, WindowOptions, point, px, size};
 use meow_core::Buffer;
-use meow_engine::workspace::Workspace;
+use meow_engine::{config::resolve_config, workspace::Workspace};
 use meow_ui::{icons::MeowAssets, theme::Theme, view::EditorView};
 
 fn main() -> Result<()> {
@@ -16,6 +16,10 @@ fn main() -> Result<()> {
     workspace.root_dir = Some(root.clone());
     workspace.build_file_tree();
     workspace.read_git_branch();
+
+    // Layered config (defaults < global < workspace) so an explicit
+    // `[font]` section wins over the built-in defaults at startup.
+    let config = resolve_config(&root);
 
     // Open the file from CLI args (if any) after the root is established.
     if let Some(first_file) = file_args.first() {
@@ -45,10 +49,22 @@ fn main() -> Result<()> {
         .run(move |cx: &mut App| {
             // Detect the best available coding font and apply it to the theme.
             let available_fonts = cx.text_system().all_font_names();
-            // Default theme is Catppuccin Mocha (first built-in preset); the
-            // Theme Picker / `:theme` can switch at runtime.
+            // Default theme is Meow Midnight (first built-in preset); the
+            // Theme Picker / `:theme` can switch at runtime. A user-configured
+            // `config.font_family` (if installed) wins over the built-in
+            // priority list.
             let mut theme = Theme::from_def(&meow_core::theme::all_presets()[0]);
-            theme.code_font = Theme::detect_code_font(&available_fonts);
+            theme.code_font = Theme::detect_code_font(
+                &available_fonts,
+                config.font.as_ref().and_then(|f| f.font_family.as_deref()),
+            );
+            theme.ui_font = Theme::detect_ui_font(
+                &available_fonts,
+                config
+                    .font
+                    .as_ref()
+                    .and_then(|f| f.ui_font_family.as_deref()),
+            );
 
             let open_result = cx.open_window(
                 WindowOptions {

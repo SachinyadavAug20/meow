@@ -640,7 +640,7 @@ def run_scenario(
             # push the main panel right; sample the main-panel center instead
             # of the raw window center so we don't sample the dark sidebar.
             if name == "02_home_explorer":
-                cx0, cx1 = 0.45, 0.85
+                cx0, cx1 = 0.32, 0.82
             else:
                 cx0, cx1 = 0.25, 0.75
             center_nonbg = region_nonbackground_fraction(

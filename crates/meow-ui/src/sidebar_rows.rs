@@ -73,6 +73,20 @@ fn row_base(
         );
     }
 
+    // The filename label, protected so long names (e.g. `home_screen_rows.rs`)
+    // never touch the right divider border: they truncate with ellipsis instead.
+    // Built as a closure (not a value) because `Div` is not `Clone` and the
+    // label is used in both the directory and file branches.
+    let name_label = || {
+        div()
+            .flex_1()
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .pr(px(8.0))
+            .child(item.name.clone())
+    };
+
     // Folder icon (open when expanded) + chevron twistie, or file SVG icon.
     if is_dir {
         let folder_kind = if item.expanded {
@@ -88,15 +102,11 @@ fn row_base(
         el = el
             .child(icon(twistie, 12.0, theme.row_folder).flex_shrink_0())
             .child(icon(folder_kind, 15.0, theme.row_folder).flex_shrink_0())
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(item.name.clone()),
-            );
+            .child(div().font_weight(FontWeight::MEDIUM).child(name_label()));
     } else {
         el = el
             .child(file_icon(&item.path, 15.0).flex_shrink_0())
-            .child(item.name.clone());
+            .child(name_label());
     }
 
     // Git status badge: M / U / D.
