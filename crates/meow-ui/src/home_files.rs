@@ -1,25 +1,9 @@
-use gpui::{
-    Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, Window, div, px,
-};
+use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, Window, div, px};
 use meow_engine::workspace::Workspace;
 
 use crate::icons::file_icon;
 use crate::theme::Theme;
 use crate::view::EditorView;
-
-/// "Workspace Files" section header.
-pub fn recent_files_header(theme: &Theme) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(8.0))
-        .px(px(8.0))
-        .py(px(6.0))
-        .text_size(px(12.0))
-        .text_color(gpui::rgb(theme.foreground))
-        .font_weight(FontWeight::BOLD)
-        .child("Workspace Files")
-}
 
 /// Recent / project files card: up to 8 files, crisp 30px rows.
 pub fn recent_files_card(

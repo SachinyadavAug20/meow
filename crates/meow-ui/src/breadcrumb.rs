@@ -32,14 +32,14 @@ pub fn render_breadcrumb(
     // file name so the breadcrumb bar — and the preview pill — still appear.
     let mut bar = div()
         .h(px(28.0))
-        .bg(Background::from(gpui::rgb(theme.background)))
+        .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .items_center()
         .gap(px(6.0))
         .text_xs()
-        .text_color(gpui::rgb(theme.gutter_fg))
+        .text_color(gpui::rgb(theme.fg_muted))
         .child(file_icon(active_path, 13.0));
 
     let root_dir = workspace.root_dir.as_deref();
@@ -86,7 +86,7 @@ pub fn render_breadcrumb(
                     let path = cumulative[i].clone();
                     bar = bar.child(
                         div()
-                            .text_color(gpui::rgb(theme.accent))
+                            .text_color(gpui::rgb(theme.fg_secondary))
                             .font_weight(FontWeight::MEDIUM)
                             .cursor_pointer()
                             .hover(|s| s.text_color(gpui::rgb(theme.fg_primary)))
@@ -99,7 +99,7 @@ pub fn render_breadcrumb(
                                 }),
                             ),
                     );
-                    bar = bar.child(div().text_color(gpui::rgb(theme.gutter_fg)).child(" › "));
+                    bar = bar.child(div().text_color(gpui::rgb(theme.fg_muted)).child(" › "));
                 } else {
                     // File name — not clickable.
                     bar = bar.child(
@@ -187,7 +187,7 @@ pub fn render_breadcrumb(
     // `justify_between()`: path segments on the left, mode pill on the right.
     div()
         .h(px(28.0))
-        .bg(Background::from(gpui::rgb(theme.background)))
+        .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .flex()
@@ -196,7 +196,7 @@ pub fn render_breadcrumb(
         .pl(px(12.0))
         .pr(px(12.0))
         .text_xs()
-        .text_color(gpui::rgb(theme.gutter_fg))
+        .text_color(gpui::rgb(theme.fg_muted))
         .child(bar)
         .child(mode_pill.unwrap_or_else(|| div()))
 }

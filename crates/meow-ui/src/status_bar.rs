@@ -101,7 +101,7 @@ pub fn render_status_bar(
         Some(meta) => div()
             .flex()
             .items_center()
-            .gap(px(12.0))
+            .gap(px(14.0))
             .text_size(px(11.0))
             .text_color(gpui::rgb(theme.gutter_fg))
             .child(meta.to_string()),
@@ -110,7 +110,7 @@ pub fn render_status_bar(
             div()
                 .flex()
                 .items_center()
-                .gap(px(12.0))
+                .gap(px(14.0))
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(theme.gutter_fg))
                 .child(if line_count > 0 {

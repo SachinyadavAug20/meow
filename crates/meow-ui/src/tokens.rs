@@ -30,9 +30,9 @@ pub const RADIUS_XL: f32 = 12.0; // modals
 pub const RAIL_W: f32 = 44.0;
 pub const SIDEBAR_W: f32 = 244.0;
 pub const TAB_BAR_H: f32 = 36.0;
-pub const BREADCRUMB_H: f32 = 26.0;
-pub const STATUS_BAR_H: f32 = 28.0;
-pub const MODAL_ROW_H: f32 = 32.0;
+pub const BREADCRUMB_H: f32 = 28.0;
+pub const STATUS_BAR_H: f32 = 26.0;
+pub const MODAL_ROW_H: f32 = 34.0;
 pub const MODAL_FOOTER_H: f32 = 30.0;
 
 /// Modal responsive sizing constraints.

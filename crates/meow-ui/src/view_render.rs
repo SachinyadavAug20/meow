@@ -126,7 +126,7 @@ impl Render for EditorView {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::handle_mouse_up))
             .relative()
             .size_full()
-            .bg(Background::from(gpui::rgb(theme.bg_app)))
+            .bg(Background::from(gpui::rgb(theme.bg_editor)))
             .p(px(6.0))
             .gap(px(6.0))
             .flex()

@@ -105,8 +105,23 @@ impl ThemeDef {
 }
 
 /// Built-in theme registry. Returns all ten curated themes (8 dark, 2 light).
+///
+/// Meow Midnight is listed first so it is the signature default theme
+/// (`main.rs` uses `all_presets()[0]`).
 pub fn all_presets() -> Vec<ThemeDef> {
-    let mut themes = presets_dark::all();
+    let mut themes = Vec::new();
+    // Meow Midnight first (signature default).
+    themes.extend(
+        presets_dark::all()
+            .into_iter()
+            .filter(|t| t.id == "meow-midnight"),
+    );
+    // Then the rest of the dark themes (excluding Meow Midnight, already added).
+    themes.extend(
+        presets_dark::all()
+            .into_iter()
+            .filter(|t| t.id != "meow-midnight"),
+    );
     themes.extend(presets_dark_extended::all());
     themes.extend(presets_light::all());
     themes

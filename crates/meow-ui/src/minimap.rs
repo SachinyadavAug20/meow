@@ -138,7 +138,9 @@ pub fn render_minimap(
                         r: ((c >> 16) & 0xff) as f32 / 255.0,
                         g: ((c >> 8) & 0xff) as f32 / 255.0,
                         b: (c & 0xff) as f32 / 255.0,
-                        a: 0.50,
+                        // 0.55 alpha on dark themes (Meow Midnight default) so
+                        // syntax-tinted micro-bars are unmistakably readable.
+                        a: 0.55,
                     };
                     let bar_w = (ink.clamp(0.0, 1.0) * (full_w - 12.0)).clamp(4.0, full_w - 12.0);
                     window.paint_quad(gpui::PaintQuad {

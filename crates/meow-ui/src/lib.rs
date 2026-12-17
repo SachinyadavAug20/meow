@@ -11,6 +11,10 @@ pub mod home_screen;
 #[cfg(feature = "gpui")]
 pub mod icon_assets;
 #[cfg(feature = "gpui")]
+pub mod icon_assets_files;
+#[cfg(feature = "gpui")]
+pub mod icon_kind_color;
+#[cfg(feature = "gpui")]
 pub mod icons;
 pub mod keymap;
 #[cfg(feature = "gpui")]

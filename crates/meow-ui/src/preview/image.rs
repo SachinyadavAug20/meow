@@ -100,7 +100,6 @@ pub fn render_image_view(
     // impact (it never pushes or shifts the image).
     let viewport = div()
         .relative()
-        .size_full()
         .flex_1()
         .min_h_0()
         .w_full()
@@ -115,7 +114,8 @@ pub fn render_image_view(
                     },
                 )
                 .absolute()
-                .inset_0(),
+                .inset_0()
+                .size_full(),
             )
         })
         .child(image_wrapper);

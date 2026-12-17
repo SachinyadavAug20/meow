@@ -13,13 +13,15 @@ pub fn recent_files_header(theme: &Theme) -> Div {
     div()
         .flex()
         .items_center()
+        .justify_between()
         .gap(px(8.0))
         .px(px(8.0))
         .py(px(6.0))
-        .text_size(px(12.0))
-        .text_color(gpui::rgb(theme.foreground))
-        .font_weight(FontWeight::BOLD)
-        .child("Recent & Workspace Files")
+        .text_size(px(11.0))
+        .text_color(gpui::rgb(theme.fg_muted))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child("RECENT & WORKSPACE FILES")
+        .child(div().text_size(px(11.0)).child("0 files"))
 }
 
 /// Render the Home Screen dashboard inside the Main Workspace Panel.
@@ -51,11 +53,11 @@ pub fn render_home_screen(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(crate::icons::cat_logo(48.0)),
+                .child(crate::icons::cat_logo(60.0)),
         )
         .child(
             div()
-                .text_size(px(40.0))
+                .text_size(px(28.0))
                 .text_color(gpui::rgb(theme.foreground))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child("meow"),
@@ -63,7 +65,7 @@ pub fn render_home_screen(
         .child(
             div()
                 .text_size(px(13.0))
-                .text_color(gpui::rgb(theme.fg_muted))
+                .text_color(gpui::rgb(theme.fg_secondary))
                 .child("Code with intention."),
         )
         .child(
@@ -81,8 +83,8 @@ pub fn render_home_screen(
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(10.0))
-                .p(px(6.0))
+                .rounded(gpui::px(12.0))
+                .p(px(8.0))
                 .flex()
                 .flex_col()
                 .child(recent_files_header(theme))
@@ -186,8 +188,8 @@ where
         .flex()
         .items_center()
         .gap(px(8.0))
-        .px(px(12.0))
-        .h(px(34.0))
+        .px(px(14.0))
+        .h(px(36.0))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
@@ -205,6 +207,7 @@ where
             div()
                 .text_size(px(10.0))
                 .text_color(gpui::rgb(theme.fg_muted))
+                .font_weight(FontWeight::BOLD)
                 .font_family(theme.code_font.clone())
                 .child(key.to_string()),
         );

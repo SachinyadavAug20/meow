@@ -41,8 +41,8 @@ pub fn render_sidebar_header(
         .items_center()
         .gap(px(6.0))
         .text_xs()
-        .text_color(gpui::rgb(theme.sidebar_header))
-        .font_weight(FontWeight::BOLD)
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(gpui::rgb(theme.fg_muted))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .child(name)
@@ -97,13 +97,13 @@ where
         .rounded(gpui::px(4.0))
         .cursor_pointer()
         .text_xs()
-        .text_color(gpui::rgb(theme.sidebar_fg))
+        .text_color(gpui::rgb(theme.fg_muted))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .child(glyph.to_string())
         .hover(|s| {
-            s.bg(Background::from(gpui::rgb(theme.bg_elevated)))
+            s.bg(Background::from(gpui::rgb(theme.bg_hover)))
                 .text_color(gpui::rgb(theme.accent))
         });
     let handler = move |this: &mut EditorView,

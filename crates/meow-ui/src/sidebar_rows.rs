@@ -40,7 +40,7 @@ fn row_base(
     let mut el = div()
         .h(px(ROW_HEIGHT))
         .mx(px(6.0))
-        .px(px(10.0))
+        .px(px(8.0))
         .py(px(2.0))
         .flex()
         .items_center()
@@ -49,15 +49,23 @@ fn row_base(
         .rounded(gpui::px(6.0))
         .text_sm()
         .text_color(gpui::rgb(color))
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_elevated))));
+        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))));
 
-    // Indent guide lines: vertical 1px lines for each ancestor depth.
+    // Indent guide lines: subtle 1px vertical lines at 50% opacity for each
+    // ancestor depth, matching VS Code and Zed.
     for _ in 0..depth {
+        let c = theme.border_subtle;
+        let rgba = gpui::Rgba {
+            r: ((c >> 16) & 0xff) as f32 / 255.0,
+            g: ((c >> 8) & 0xff) as f32 / 255.0,
+            b: (c & 0xff) as f32 / 255.0,
+            a: 0.50,
+        };
         el = el.child(
             div()
                 .w(px(1.0))
                 .h(px(12.0))
-                .bg(Background::from(gpui::rgb(theme.border_subtle)))
+                .bg(Background::from(rgba))
                 .mr(px(2.0)),
         );
     }
@@ -109,12 +117,14 @@ fn row_base(
         el = el.bg(Background::from(gpui::rgb(theme.row_selected_bg)));
     } else if is_active {
         // Highlight the file that's currently open in the editor with a soft
-        // accent left bar + bolder text so you can see where you are in the
-        // tree at a glance.
+        // bg_active surface, a crisp 2px left accent bar, and brighter
+        // font-medium text so you can see where you are in the tree at a glance.
         el = el
+            .bg(Background::from(gpui::rgb(theme.bg_active)))
             .border_l_2()
             .border_color(gpui::rgb(theme.accent))
-            .font_weight(FontWeight::BOLD);
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(gpui::rgb(theme.fg_primary));
     }
     el
 }
