@@ -173,3 +173,78 @@ fn parse_markdown_too_many_blocks_returns_err() {
     let err = result.unwrap_err();
     assert!(err.contains("blocks"), "unexpected error message: {err}");
 }
+
+#[test]
+fn html_img_extracted_as_image_block() {
+    let doc = parse_markdown(
+        r#"<div align="center">
+  <img src="docs/screenshots/logo.png" width="340" alt="logo" />
+</div>"#,
+    )
+    .unwrap();
+    // The img tag should become a MarkdownBlock::Image; the wrapper divs are
+    // stripped (no raw HTML tags leak as literal text).
+    let has_image = doc.blocks.iter().any(|b| matches!(b, MarkdownBlock::Image { src, alt } if src == "docs/screenshots/logo.png" && alt == "logo"));
+    assert!(
+        has_image,
+        "expected an Image block for <img src>, got {doc:?}"
+    );
+    // No raw `<div` / `<img` text should appear anywhere.
+    let rendered: String = doc.blocks.iter().map(|b| format!("{b:?}")).collect();
+    assert!(
+        !rendered.contains("<div"),
+        "raw <div should be stripped: {rendered}"
+    );
+    assert!(
+        !rendered.contains("<img"),
+        "raw <img should be stripped: {rendered}"
+    );
+}
+
+#[test]
+fn html_headings_and_links_converted() {
+    let doc = parse_markdown(
+        r##"<h1>Main Title</h1>
+<h3>Section</h3>
+<p align="center"><b>bold</b> and <i>italic</i></p>
+<a href="#overview">Overview</a>"##,
+    )
+    .unwrap();
+    // `<h1>` and `<h3>` become headings; `<div>`/`<p>` wrappers are dropped;
+    // inline <b>/<i> inside a wrapper still produce text content.
+    let has_h1 = doc.blocks.iter().any(|b| matches!(b, MarkdownBlock::Heading { level: 1, spans } if spans.iter().any(|s| matches!(s, MarkdownSpan::Text(t) if t == "Main Title"))));
+    assert!(has_h1, "expected an h1 heading, got {doc:?}");
+    let has_h3 = doc
+        .blocks
+        .iter()
+        .any(|b| matches!(b, MarkdownBlock::Heading { level: 3, .. }));
+    assert!(has_h3, "expected an h3 heading, got {doc:?}");
+    // No raw HTML tags remain.
+    let rendered: String = doc.blocks.iter().map(|b| format!("{b:?}")).collect();
+    assert!(
+        !rendered.contains("<h1"),
+        "raw <h1 should be converted: {rendered}"
+    );
+    assert!(
+        !rendered.contains("<p "),
+        "raw <p should be stripped: {rendered}"
+    );
+}
+
+#[test]
+fn html_remote_badge_not_image_block() {
+    // Remote `https://` shields.io badges must NOT become Image blocks (they
+    // are rendered as chips in the UI instead).
+    let doc = parse_markdown(
+        "[![Rust](https://img.shields.io/badge/Rust-1.87+-8A2BE2)](https://rust-lang.org)\n",
+    )
+    .unwrap();
+    let has_remote_image = doc
+        .blocks
+        .iter()
+        .any(|b| matches!(b, MarkdownBlock::Image { src, .. } if src.starts_with("https://")));
+    assert!(
+        !has_remote_image,
+        "remote badge src should not be an Image block: {doc:?}"
+    );
+}

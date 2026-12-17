@@ -3,10 +3,10 @@
 //! to stay under the 300 LOC cap.
 
 use crate::preview;
-use crate::preview::render_preview_error;
+use crate::preview::{PreviewState, render_preview_error};
 use crate::view::EditorView;
 use gpui::{Context, Div, Window};
-use meow_core::buffer_kind::BufferKind;
+use meow_core::buffer_kind::{BufferKind, PreviewMode};
 
 impl EditorView {
     /// Render a non-text buffer (image / PDF / binary) as a dedicated preview.
@@ -122,5 +122,130 @@ impl EditorView {
             &doc,
             base_dir,
         )
+    }
+
+    /// (Re)install preview state for the active buffer based on its `BufferKind`.
+    pub(crate) fn ensure_preview_state(&mut self, kind: BufferKind, cx: &mut Context<Self>) {
+        self.preview_state = Some(PreviewState::new(kind));
+        cx.notify();
+    }
+
+    /// Sync `preview_state` to the active buffer's `BufferKind`/`PreviewMode`.
+    pub(crate) fn sync_preview_state(&mut self, cx: &mut Context<Self>) {
+        let buf = self.session.workspace.active_buffer();
+        let kind = buf.map(|b| b.kind).unwrap_or(BufferKind::Text);
+        let mode = buf.map(|b| b.preview_mode).unwrap_or(PreviewMode::Code);
+        match kind {
+            BufferKind::Text => {
+                self.preview_state = Some(PreviewState {
+                    kind,
+                    mode,
+                    zoom: 1.0,
+                    fit: true,
+                    bg: Default::default(),
+                });
+                cx.notify();
+            }
+            _ => self.ensure_preview_state(kind, cx),
+        }
+    }
+
+    pub(crate) fn set_preview_mode(&mut self, mode: PreviewMode, cx: &mut Context<Self>) {
+        if let Some(s) = self.preview_state.as_mut() {
+            s.mode = mode;
+        }
+        if let Some(buf) = self.session.workspace.active_buffer_mut() {
+            buf.preview_mode = mode;
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn cycle_preview_mode(&mut self, cx: &mut Context<Self>) {
+        let new_mode = self
+            .preview_state
+            .as_mut()
+            .map(|s| {
+                s.cycle_mode();
+                s.mode
+            })
+            .unwrap_or(PreviewMode::Code);
+        if let Some(buf) = self.session.workspace.active_buffer_mut() {
+            buf.preview_mode = new_mode;
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn zoom_preview_in(&mut self, cx: &mut Context<Self>) {
+        if let Some(s) = self.preview_state.as_mut() {
+            s.zoom_in();
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn zoom_preview_out(&mut self, cx: &mut Context<Self>) {
+        if let Some(s) = self.preview_state.as_mut() {
+            s.zoom_out();
+        }
+        cx.notify();
+    }
+
+    /// Reset image zoom to Fit (100%).
+    pub(crate) fn zoom_preview_reset(&mut self, cx: &mut Context<Self>) {
+        if let Some(s) = self.preview_state.as_mut() {
+            s.zoom_reset();
+            s.fit = true;
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_preview_fit(&mut self, cx: &mut Context<Self>) {
+        if let Some(s) = self.preview_state.as_mut() {
+            s.fit = !s.fit;
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn cycle_preview_bg(&mut self, cx: &mut Context<Self>) {
+        if let Some(s) = self.preview_state.as_mut() {
+            s.cycle_bg();
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn pdf_prev_page(&mut self, _cx: &mut Context<Self>) {}
+
+    pub(crate) fn pdf_next_page(&mut self, _cx: &mut Context<Self>) {}
+
+    /// Handle image-zoom keys (`+`/`-`/`=` zoom, `0` reset to Fit) when an
+    /// image or SVG preview buffer is active. Returns `true` if the key was
+    /// consumed.
+    pub(crate) fn handle_image_zoom_key(
+        &mut self,
+        keystroke: &gpui::Keystroke,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let is_image_view = matches!(
+            self.session.workspace.active_buffer().map(|b| b.kind),
+            Some(meow_core::buffer_kind::BufferKind::Image)
+                | Some(meow_core::buffer_kind::BufferKind::Svg)
+        );
+        if !is_image_view {
+            return false;
+        }
+        match keystroke.key.as_str() {
+            "=" | "plus" => {
+                self.zoom_preview_in(cx);
+                true
+            }
+            "minus" => {
+                self.zoom_preview_out(cx);
+                true
+            }
+            "0" => {
+                self.zoom_preview_reset(cx);
+                true
+            }
+            _ => false,
+        }
     }
 }

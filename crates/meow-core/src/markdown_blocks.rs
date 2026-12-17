@@ -3,6 +3,7 @@
 //! All functions live here (rather than in `markdown.rs`) so that
 //! `markdown.rs` stays under the 300 LOC file-size cap.
 use crate::markdown::{ListItem, MarkdownBlock, MarkdownDoc};
+use crate::markdown_html::try_html_block;
 use crate::markdown_inline::{
     fence_prefix_len, is_table_separator, is_thematic_break, parse_inline, parse_list_item,
     parse_list_marker, parse_table_row,
@@ -25,6 +26,20 @@ pub(crate) fn try_block(lines: &[&str], i: &mut usize) -> Result<Option<Markdown
     if is_thematic_break(line) {
         *i += 1;
         return Ok(Some(MarkdownBlock::ThematicBreak));
+    }
+
+    // Raw HTML block (README-style): convert ``, `<h1>..<h6>`, `<a>`,
+    // `<b>`, `<i>` into structured blocks/spans and strip layout-only wrapper
+    // tags (`<div>`, `<p>`, `<picture>`, `<source>`, `<table>`, ...), so raw
+    // HTML tags never leak into the preview as literal text.
+    if line.trim_start().starts_with('<') {
+        if let Some(block) = try_html_block(line) {
+            *i += 1;
+            return Ok(Some(block));
+        }
+        // Unrecognized HTML: drop the line. Do NOT advance `i` here;
+        // `parse_markdown`'s `None => i += 1` arm consumes it once.
+        return Ok(None);
     }
 
     // ATX heading.

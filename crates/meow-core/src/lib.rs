@@ -14,6 +14,7 @@ pub mod language;
 pub mod luna;
 pub mod markdown;
 pub mod markdown_blocks;
+pub mod markdown_html;
 pub mod markdown_inline;
 pub mod mode;
 pub mod plugin;

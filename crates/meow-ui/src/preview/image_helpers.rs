@@ -1,4 +1,6 @@
 use gpui::{Background, Context, Div, InteractiveElement, ParentElement, Styled, div, px};
+use image::ImageReader;
+use std::path::Path;
 
 use crate::{theme::Theme, view::EditorView};
 
@@ -79,5 +81,30 @@ pub(crate) fn format_size(bytes: u64) -> String {
         format!("{} {}", size as u64, UNITS[idx])
     } else {
         format!("{:.1} {}", size, UNITS[idx])
+    }
+}
+
+/// Natural (intrinsic) dimensions of an image file in pixels.
+///
+/// Raster images (PNG/JPEG/WebP/GIF/etc.) are decoded from the file header
+/// only — no full decode. SVGs are measured via `usvg` (the intrinsic
+/// `viewBox`/`width`/`height`) without rasterizing.
+pub(crate) fn natural_dimensions(path: &Path) -> Option<(f32, f32)> {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    if ext.eq_ignore_ascii_case("svg") {
+        let data = std::fs::read(path).ok()?;
+        let tree = usvg::Tree::from_data(&data, &usvg::Options::default()).ok()?;
+        let size = tree.size();
+        let (w, h) = (size.width() as f32, size.height() as f32);
+        if w > 0.0 && h > 0.0 {
+            return Some((w, h));
+        }
+        None
+    } else {
+        ImageReader::open(path)
+            .ok()?
+            .into_dimensions()
+            .ok()
+            .map(|(w, h)| (w as f32, h as f32))
     }
 }

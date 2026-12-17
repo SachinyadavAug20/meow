@@ -1,13 +1,14 @@
 use std::path::Path;
 
 use gpui::{
-    Background, Context, Div, FontWeight, ParentElement, Styled, StyledImage, Window, div, px,
+    Background, Context, Div, FontWeight, ObjectFit, ParentElement, Styled, StyledImage, Window,
+    div, px,
 };
 use meow_core::buffer_kind::BufferKind;
 
 use crate::{
     icons::file_icon,
-    preview::image_helpers::{format_size, icon_button, pill_button},
+    preview::image_helpers::{format_size, icon_button, natural_dimensions, pill_button},
     preview::{BgMode, PreviewState, preview_toolbar_height},
     theme::Theme,
     view::EditorView,
@@ -16,6 +17,10 @@ use crate::{
 /// Render a raster/SVG image preview tab for an image or PDF buffer.
 ///
 /// Layout: top toolbar (`h(px(36.0))`) + centered scrollable image viewport.
+///
+/// Images are **never cropped**: `ObjectFit::Contain` is used everywhere. In
+/// `Fit` mode the image scales to fill the viewport; in manual zoom mode the
+/// image is rendered at its natural size × zoom inside a scrollable viewport.
 pub fn render_image_view(
     view: &mut EditorView,
     _window: &mut Window,
@@ -43,6 +48,7 @@ pub fn render_image_view(
         .ok()
         .map(|m| format_size(m.len()))
         .unwrap_or_else(|| "--".to_string());
+    let (nat_w, nat_h) = natural_dimensions(path).unwrap_or((320.0, 240.0));
 
     // Background surface depends on the chosen inspect mode (crucial for
     // transparent SVGs/PNGs).
@@ -58,14 +64,14 @@ pub fn render_image_view(
                 gpui::img(path.to_path_buf())
                     .w_full()
                     .h_full()
-                    .object_fit(gpui::ObjectFit::Cover)
+                    .object_fit(ObjectFit::Contain)
             } else {
-                let w = px(320.0 * state.zoom);
-                let h = px(240.0 * state.zoom);
+                let w = px(nat_w * state.zoom);
+                let h = px(nat_h * state.zoom);
                 gpui::img(path.to_path_buf())
                     .w(w)
                     .h(h)
-                    .object_fit(gpui::ObjectFit::Cover)
+                    .object_fit(ObjectFit::Contain)
             };
             div()
                 .flex_1()
@@ -82,14 +88,14 @@ pub fn render_image_view(
                 gpui::img(path.to_path_buf())
                     .w_full()
                     .h_full()
-                    .object_fit(gpui::ObjectFit::Cover)
+                    .object_fit(ObjectFit::Contain)
             } else {
-                let w = px(320.0 * state.zoom);
-                let h = px(240.0 * state.zoom);
+                let w = px(nat_w * state.zoom);
+                let h = px(nat_h * state.zoom);
                 gpui::img(path.to_path_buf())
                     .w(w)
                     .h(h)
-                    .object_fit(gpui::ObjectFit::Cover)
+                    .object_fit(ObjectFit::Contain)
             };
             div()
                 .flex_1()
@@ -101,6 +107,8 @@ pub fn render_image_view(
         }
     };
 
+    // Scrollable viewport so a zoomed-in image can be panned around. The image
+    // is centered within the viewport.
     let viewport = div()
         .flex_1()
         .min_h_0()
@@ -121,6 +129,8 @@ pub fn render_image_view(
         format_label,
         &file_size,
         path,
+        nat_w,
+        nat_h,
     );
 
     div()
@@ -144,6 +154,8 @@ fn render_toolbar(
     format_label: &str,
     file_size: &str,
     path: &Path,
+    nat_w: f32,
+    nat_h: f32,
 ) -> Div {
     let mut bar = div()
         .h(px(preview_toolbar_height()))
@@ -173,7 +185,10 @@ fn render_toolbar(
                 div()
                     .text_xs()
                     .text_color(gpui::rgb(theme.fg_muted))
-                    .child(format!("{format_label}  ·  {file_size}")),
+                    .child(format!(
+                        "{}  ·  {:.0}×{:.0}  ·  {}  ·  {}",
+                        file_name, nat_w, nat_h, format_label, file_size
+                    )),
             ),
     );
 

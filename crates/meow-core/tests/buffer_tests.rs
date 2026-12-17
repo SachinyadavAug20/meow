@@ -89,3 +89,38 @@ fn svg_buffer_loads_xml_source_and_is_editable() {
         Some(r#"<svg width="100" height="100"><circle cx="50" cy="50" r="40"/></svg>"#)
     );
 }
+
+/// `Buffer::from_file` must classify images/SVG/Markdown by extension with the
+/// correct `BufferKind` and default `PreviewMode`, and must never panic on any
+/// of them.
+#[test]
+fn from_file_classifies_kind_and_preview_mode() {
+    use meow_core::buffer_kind::{BufferKind, PreviewMode};
+    let dir = std::env::temp_dir();
+
+    // PNG -> Image, non-editable so from_file sets preview_mode Code
+    // (the buffer is rendered by a dedicated preview component, not edited).
+    let png = dir.join(format!("meow_test_{}.png", std::process::id()));
+    std::fs::write(&png, b"\x89PNG\r\n\x1a\n").expect("write png");
+    let buf = Buffer::from_file(&png).expect("read png");
+    assert_eq!(buf.kind, BufferKind::Image);
+    assert_eq!(buf.preview_mode, PreviewMode::Code);
+    let _ = std::fs::remove_file(&png);
+
+    // Markdown -> Markdown, default PreviewMode::Code (opened editable, pill
+    // cycles to Preview).
+    let md = dir.join(format!("meow_test_{}.md", std::process::id()));
+    std::fs::write(&md, "# Hello\n").expect("write md");
+    let buf = Buffer::from_file(&md).expect("read md");
+    assert_eq!(buf.kind, BufferKind::Markdown);
+    assert_eq!(buf.preview_mode, PreviewMode::Code);
+    let _ = std::fs::remove_file(&md);
+
+    // SVG -> Svg, editable, default PreviewMode::Preview.
+    let svg = dir.join(format!("meow_test_{}.svg", std::process::id()));
+    std::fs::write(&svg, r#"<svg width="100" height="100"/>"#).expect("write svg");
+    let buf = Buffer::from_file(&svg).expect("read svg");
+    assert_eq!(buf.kind, BufferKind::Svg);
+    assert_eq!(buf.preview_mode, PreviewMode::Preview);
+    let _ = std::fs::remove_file(&svg);
+}

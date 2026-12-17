@@ -2,6 +2,7 @@ pub mod binary;
 pub mod image;
 pub mod image_helpers;
 pub mod markdown;
+pub mod markdown_images;
 pub mod markdown_render;
 pub mod mermaid;
 pub mod mermaid_class;

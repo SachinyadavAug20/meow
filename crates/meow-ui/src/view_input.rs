@@ -1,4 +1,4 @@
-use crate::{luna, to_key_input, view::EditorView, view_bottom_panel, view_editing};
+use crate::{luna, view::EditorView, view_bottom_panel, view_editing};
 use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::{KeyInput, Mode};
 impl EditorView {
@@ -34,23 +34,14 @@ impl EditorView {
             return;
         }
         // --- Step 2: Global chords that work EVERYWHERE ---
-        // Font zoom.
-        if ctrl {
-            match keystroke.key.as_str() {
-                "=" | "plus" => {
-                    self.set_font_size(self.font_size + 1.0, cx);
-                    return;
-                }
-                "minus" => {
-                    self.set_font_size(self.font_size - 1.0, cx);
-                    return;
-                }
-                "0" => {
-                    self.set_font_size(14.0, cx);
-                    return;
-                }
-                _ => {}
-            }
+        // Image/SVG zoom when viewing an image preview (`+`/`-`/`=` zoom,
+        // `0` reset to Fit).
+        if self.handle_image_zoom_key(keystroke, cx) {
+            return;
+        }
+        // Font zoom (Ctrl++/-/0).
+        if ctrl && self.handle_font_zoom(keystroke, cx) {
+            return;
         }
         // Ctrl+p -> Quick Open (`>` switches, `:N` jumps to line N).
         if keystroke.key == "p" && ctrl {
@@ -161,46 +152,7 @@ impl EditorView {
             return;
         }
         // --- Step 3: Active Modal / Overlay (captures ALL typing) ---
-        // Theme Picker modal input (takes priority when open).
-        if self.theme_picker_open {
-            let key = to_key_input(event).map(|k| k.to_core_key());
-            if let Some(key) = key {
-                match key {
-                    KeyInput::Esc | KeyInput::Ctrl('[') => {
-                        self.theme_picker_cancel(cx);
-                        window.focus(&self.focus_handle);
-                        return;
-                    }
-                    KeyInput::Enter => {
-                        self.theme_picker_commit(cx);
-                        window.focus(&self.focus_handle);
-                        return;
-                    }
-                    KeyInput::Char('j') | KeyInput::Down => {
-                        self.theme_picker_move(1, cx);
-                        return;
-                    }
-                    KeyInput::Char('k') | KeyInput::Up => {
-                        self.theme_picker_move(-1, cx);
-                        return;
-                    }
-                    KeyInput::Char(c)
-                        if c.is_ascii_alphanumeric() || c == ' ' || c == '-' || c == '_' =>
-                    {
-                        self.theme_picker_filter.push(c);
-                        let filter = self.theme_picker_filter.clone();
-                        self.theme_picker_set_filter(filter, cx);
-                        return;
-                    }
-                    KeyInput::Backspace => {
-                        self.theme_picker_filter.pop();
-                        let filter = self.theme_picker_filter.clone();
-                        self.theme_picker_set_filter(filter, cx);
-                        return;
-                    }
-                    _ => {}
-                }
-            }
+        if self.handle_theme_picker_key(event, window, cx) {
             return;
         }
         // Command Palette modal input (takes priority when open).
@@ -296,5 +248,28 @@ impl EditorView {
             view_editing::sync_cursor_view(self, window);
         }
         cx.notify();
+    }
+
+    /// Handle font zoom (Ctrl++/-/0). Returns `true` if the key was consumed.
+    pub(crate) fn handle_font_zoom(
+        &mut self,
+        keystroke: &gpui::Keystroke,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match keystroke.key.as_str() {
+            "=" | "plus" => {
+                self.set_font_size(self.font_size + 1.0, cx);
+                true
+            }
+            "minus" => {
+                self.set_font_size(self.font_size - 1.0, cx);
+                true
+            }
+            "0" => {
+                self.set_font_size(14.0, cx);
+                true
+            }
+            _ => false,
+        }
     }
 }

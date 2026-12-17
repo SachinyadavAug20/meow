@@ -1,0 +1,91 @@
+use std::path::Path;
+
+use crate::{theme::Theme, view::EditorView};
+use gpui::prelude::FluentBuilder;
+use gpui::{Background, Context, Div, ParentElement, Styled, div, px};
+
+/// Render an image block. Remote (`http://`/`https://`) sources and missing or
+/// unreadable local files are never handed to `gpui::img()` (which would hang
+/// or OOM on a remote URL); instead a clean inline `[Image: alt]` chip is
+/// shown. Local files that exist are rendered natively.
+pub(crate) fn render_image_block(
+    _view: &mut EditorView,
+    _cx: &mut Context<EditorView>,
+    theme: &Theme,
+    alt: &str,
+    src: &str,
+    base_dir: Option<&Path>,
+) -> Div {
+    let resolved = resolve_image_path(src, base_dir);
+    let is_remote = src.starts_with("http://") || src.starts_with("https://");
+    let usable = !is_remote && resolved.exists();
+
+    let image_content: Div = if usable {
+        div().child(gpui::img(resolved).w(px(320.0)).h(px(240.0)))
+    } else {
+        image_fallback_chip(theme, alt, src)
+    };
+
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(px(8.0))
+        .my(px(10.0))
+        .child(
+            div()
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .rounded(gpui::px(6.0))
+                .overflow_hidden()
+                .bg(Background::from(gpui::rgb(theme.bg_panel)))
+                .child(image_content),
+        )
+        .when(!alt.is_empty() && usable, |this| {
+            this.child(
+                div()
+                    .text_xs()
+                    .text_color(gpui::rgb(theme.fg_muted))
+                    .child(alt.to_string()),
+            )
+        })
+}
+
+/// Fallback chip rendered in place of a remote or missing image.
+fn image_fallback_chip(theme: &Theme, alt: &str, src: &str) -> Div {
+    let label = if !alt.is_empty() {
+        alt.to_string()
+    } else {
+        format!("[Image: {src}]")
+    };
+    div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .w(px(320.0))
+        .h(px(240.0))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded(gpui::px(6.0))
+        .text_xs()
+        .text_color(gpui::rgb(theme.fg_muted))
+        .child(label)
+}
+
+/// Resolve a (possibly relative) image `src` against `base_dir`.
+///
+/// Returns the joined path when it exists on disk, otherwise the `src`
+/// unchanged (callers treat a non-existent `resolved` as "not usable").
+pub(crate) fn resolve_image_path(src: &str, base_dir: Option<&Path>) -> std::path::PathBuf {
+    if std::path::Path::new(src).is_absolute() {
+        return std::path::PathBuf::from(src);
+    }
+    if let Some(base) = base_dir {
+        let joined = base.join(src);
+        if joined.exists() {
+            return joined;
+        }
+    }
+    std::path::PathBuf::from(src)
+}

@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use gpui::StatefulInteractiveElement;
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, ParentElement, Styled, Window, div,
     px, relative,
@@ -8,9 +9,9 @@ use meow_core::MarkdownBlock;
 use meow_engine::syntax::Highlighter;
 
 use crate::{
+    preview::markdown_images::render_image_block,
     preview::markdown_render::{
-        copy_button, highlight_code, render_image_block, render_spans, render_table_header,
-        render_table_row,
+        copy_button, highlight_code, render_spans, render_table_header, render_table_row,
     },
     preview::mermaid::render_mermaid,
     theme::Theme,
@@ -34,26 +35,32 @@ pub fn render_markdown_preview(
         .flex_col()
         .flex_1()
         .min_h_0()
-        .overflow_hidden()
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .rounded(gpui::px(10.0))
         .overflow_hidden()
         .child(
+            // Scrollable preview viewport so long documents (and wide tables)
+            // never get clipped at the right/bottom edge.
             div()
-                .px(px(14.0))
-                .py(px(10.0))
-                .flex()
-                .flex_col()
-                .gap(px(16.0))
-                .w_full()
-                .max_w(px(860.0))
-                .mx_auto()
-                .children(
-                    doc.blocks.iter().enumerate().map(|(i, block)| {
-                        render_block(view, window, cx, theme, block, base_dir, i)
-                    }),
+                .id("md-preview")
+                .overflow_y_scroll()
+                .flex_1()
+                .min_h_0()
+                .child(
+                    div()
+                        .px(px(28.0))
+                        .py(px(20.0))
+                        .flex()
+                        .flex_col()
+                        .gap(px(16.0))
+                        .w_full()
+                        .max_w(px(820.0))
+                        .mx_auto()
+                        .children(doc.blocks.iter().enumerate().map(|(i, block)| {
+                            render_block(view, window, cx, theme, block, base_dir, i)
+                        })),
                 ),
         )
 }
@@ -214,26 +221,29 @@ fn render_block(
             }
             el
         }
-        MarkdownBlock::Table { headers, rows } => div().flex().flex_col().overflow_hidden().child(
-            div()
-                .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(6.0))
-                .overflow_hidden()
-                .child(render_table_header(theme, headers))
-                .child(
-                    div().flex().flex_col().children(
-                        rows.iter()
-                            .enumerate()
-                            .map(|(i, row)| render_table_row(theme, row, i)),
+        MarkdownBlock::Table { headers, rows } => {
+            div().flex().flex_col().w_full().overflow_hidden().child(
+                div()
+                    .border_1()
+                    .border_color(gpui::rgb(theme.border_subtle))
+                    .rounded(gpui::px(6.0))
+                    .overflow_hidden()
+                    .child(render_table_header(theme, headers))
+                    .child(
+                        div().flex().flex_col().children(
+                            rows.iter()
+                                .enumerate()
+                                .map(|(i, row)| render_table_row(theme, row, i)),
+                        ),
                     ),
-                ),
-        ),
+            )
+        }
         MarkdownBlock::Image { alt, src } => {
             render_image_block(view, cx, theme, alt, src, base_dir)
         }
         MarkdownBlock::ThematicBreak => div()
             .h(px(1.0))
+            .w_full()
             .bg(Background::from(gpui::rgb(theme.border_subtle)))
             .mt(px(8.0))
             .mb(px(8.0)),

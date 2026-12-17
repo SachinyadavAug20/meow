@@ -1,8 +1,9 @@
 //! Extra EditorView input handling — Quick Open prefix resolution and
 //! git-status refresh. Kept separate so `view_input.rs` stays under 300 LOC.
 
+use crate::keymap::to_key_input;
 use crate::view::EditorView;
-use gpui::{Context, Window};
+use gpui::{Context, KeyDownEvent, Window};
 use meow_core::{KeyInput, Mode};
 
 impl EditorView {
@@ -105,5 +106,55 @@ impl EditorView {
         self.execute_custom_command(&command, cx);
         cx.notify();
         true
+    }
+
+    /// Theme Picker modal input (takes priority when open). Returns `true` if
+    /// the key was consumed.
+    pub(crate) fn handle_theme_picker_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.theme_picker_open {
+            return false;
+        }
+        let key = to_key_input(event).map(|k| k.to_core_key());
+        let Some(key) = key else {
+            return false;
+        };
+        match key {
+            KeyInput::Esc | KeyInput::Ctrl('[') => {
+                self.theme_picker_cancel(cx);
+                window.focus(&self.focus_handle);
+                true
+            }
+            KeyInput::Enter => {
+                self.theme_picker_commit(cx);
+                window.focus(&self.focus_handle);
+                true
+            }
+            KeyInput::Char('j') | KeyInput::Down => {
+                self.theme_picker_move(1, cx);
+                true
+            }
+            KeyInput::Char('k') | KeyInput::Up => {
+                self.theme_picker_move(-1, cx);
+                true
+            }
+            KeyInput::Char(c) if c.is_ascii_alphanumeric() || c == ' ' || c == '-' || c == '_' => {
+                self.theme_picker_filter.push(c);
+                let filter = self.theme_picker_filter.clone();
+                self.theme_picker_set_filter(filter, cx);
+                true
+            }
+            KeyInput::Backspace => {
+                self.theme_picker_filter.pop();
+                let filter = self.theme_picker_filter.clone();
+                self.theme_picker_set_filter(filter, cx);
+                true
+            }
+            _ => false,
+        }
     }
 }
