@@ -18,9 +18,9 @@ const BAR_GAP: f32 = 1.0;
 /// Pitch from one line bar to the next (height + gap).
 const BAR_PITCH: f32 = BAR_HEIGHT + BAR_GAP;
 
-/// Alpha applied to minimap micro-line bars. Must stay >= 0.45 so the bars
-/// remain visible against the editor surface in both dark and light themes.
-const MINIMAP_BAR_ALPHA: f32 = 0.55;
+/// Alpha applied to minimap micro-line bars. 0.65 keeps the bars clearly
+/// visible against the editor surface in both dark and light themes.
+const MINIMAP_BAR_ALPHA: f32 = 0.65;
 
 /// Maximum number of bars painted on the minimap. Large files are sampled
 /// with a stride so even a 50,000-line file paints at most 250 bars (< 0.2ms).
@@ -59,6 +59,7 @@ pub fn render_minimap(
     div()
         .id("minimap")
         .w(px(MINIMAP_WIDTH))
+        .h_full()
         .flex_shrink_0()
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_l_1()

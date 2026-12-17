@@ -100,6 +100,11 @@ STARTUP_TIMEOUT_S = 5.0
 FRAME_SETTLE_S = 3.0
 TERM_GRACE_S = 1.5
 HEADLESS_STARTUP_BUDGET_MS = 2000
+# Cold-launch (01_home): poll up to 2.5s for the window to reach full size and
+# non-black pixels before capturing, preventing false-positive black frames
+# from cold shader compilation on Wayland/Hyprland.
+COLD_LAUNCH_POLL_S = 2.5
+COLD_LAUNCH_POLL_INTERVAL_S = 0.05
 
 # Panel background (Catppuccin Mocha bg_app = 0x11111b). Home-screen content
 # (logo, title, action pills, recent-files card, explorer tree rows) must
@@ -518,6 +523,15 @@ def run_scenario(
     if geometry is not None:
         x, y, w, h = geometry
         window_size = f"{w}x{h}"
+        # Cold-launch: poll until the window settles to full size (1200x800)
+        # before capturing, preventing false-positive black first frames.
+        if name == "01_home":
+            deadline = time.monotonic() + COLD_LAUNCH_POLL_S
+            while time.monotonic() < deadline:
+                geo = find_meow_window(pid, timeout_s=0.2)
+                if geo is not None and geo[2] >= 1190 and geo[3] >= 790:
+                    break
+                time.sleep(COLD_LAUNCH_POLL_INTERVAL_S)
         time.sleep(FRAME_SETTLE_S)
         if capture and shot_tool == "grim":
             # Remove any stale frame so png_ok can't be satisfied by an old PNG.

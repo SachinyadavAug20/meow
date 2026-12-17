@@ -124,8 +124,8 @@ font_size = 14.0
 line_height = 1.5
 
 [theme]
-theme = "catppuccin-mocha"
-dark_theme = "catppuccin-mocha"
+theme = "meow-midnight"
+dark_theme = "meow-midnight"
 light_theme = "github-light"
 
 [theme.overrides]

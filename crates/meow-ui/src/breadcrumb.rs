@@ -27,6 +27,18 @@ pub fn render_breadcrumb(
         return div();
     };
 
+    // Resolve the buffer path to an absolute path so `strip_prefix` against the
+    // workspace root works whether the stored path is relative
+    // (`crates/meow-ui/src/view.rs`) or absolute (`/home/.../view.rs`).
+    let abs_buf = if active_path.is_relative() {
+        std::env::current_dir()
+            .ok()
+            .map(|cwd| cwd.join(active_path))
+            .unwrap_or_else(|| active_path.to_path_buf())
+    } else {
+        active_path.to_path_buf()
+    };
+
     // When a workspace root is known, render clickable directory segments plus
     // the file name. Otherwise (file opened directly, no root) show just the
     // file name so the breadcrumb bar — and the preview pill — still appear.
@@ -43,27 +55,83 @@ pub fn render_breadcrumb(
         .child(file_icon(active_path, 13.0));
 
     let root_dir = workspace.root_dir.as_deref();
-    if let Some(root_dir) = root_dir
-        && let Ok(relative) = active_path.strip_prefix(root_dir)
-    {
-        let components: Vec<&std::ffi::OsStr> = relative
-            .components()
-            .filter_map(|c| c.as_os_str().to_str())
-            .map(std::ffi::OsStr::new)
-            .collect();
+    if let Some(root_dir) = root_dir {
+        let abs_root = if root_dir.is_relative() {
+            std::env::current_dir()
+                .ok()
+                .map(|cwd| cwd.join(root_dir))
+                .unwrap_or_else(|| root_dir.to_path_buf())
+        } else {
+            root_dir.to_path_buf()
+        };
+        if let Ok(relative) = abs_buf.strip_prefix(&abs_root) {
+            let components: Vec<&std::ffi::OsStr> = relative
+                .components()
+                .filter_map(|c| c.as_os_str().to_str())
+                .map(std::ffi::OsStr::new)
+                .collect();
 
-        let n = components.len();
+            let n = components.len();
 
-        // Build cumulative paths for each component (root + comp[0..=i]).
-        let mut cumulative: Vec<std::path::PathBuf> = Vec::with_capacity(n);
-        let mut cur = root_dir.to_path_buf();
-        for comp in &components {
-            cur = cur.join(comp);
-            cumulative.push(cur.clone());
-        }
+            // Build cumulative paths for each component (root + comp[0..=i]).
+            let mut cumulative: Vec<std::path::PathBuf> = Vec::with_capacity(n);
+            let mut cur = abs_root.clone();
+            for comp in &components {
+                cur = cur.join(comp);
+                cumulative.push(cur.clone());
+            }
 
-        if n == 0 {
-            // File is at workspace root — show just the file name.
+            if n == 0 {
+                // File is at workspace root — show just the file name.
+                bar = bar.child(
+                    div()
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(
+                            active_path
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or("")
+                                .to_string(),
+                        ),
+                );
+            } else {
+                // Render directory segments (0..n-1) as clickable buttons, then
+                // the file name (n-1) as plain text.
+                for (i, comp) in components.iter().enumerate() {
+                    let label = comp.to_string_lossy().to_string();
+                    if i < n - 1 {
+                        // Directory segment — clickable.
+                        let path = cumulative[i].clone();
+                        bar = bar.child(
+                            div()
+                                .text_color(gpui::rgb(theme.fg_secondary))
+                                .font_weight(FontWeight::MEDIUM)
+                                .cursor_pointer()
+                                .hover(|s| s.text_color(gpui::rgb(theme.fg_primary)))
+                                .child(label)
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, mut_cx| {
+                                        this.reveal_breadcrumb_segment(&path, mut_cx);
+                                        mut_cx.stop_propagation();
+                                    }),
+                                ),
+                        );
+                        bar = bar.child(div().text_color(gpui::rgb(theme.fg_muted)).child(" › "));
+                    } else {
+                        // File name — not clickable.
+                        bar = bar.child(
+                            div()
+                                .text_color(gpui::rgb(theme.fg_primary))
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(label),
+                        );
+                    }
+                }
+            }
+        } else {
+            // Buffer not under workspace root: show just the file name.
             bar = bar.child(
                 div()
                     .text_color(gpui::rgb(theme.fg_primary))
@@ -76,43 +144,9 @@ pub fn render_breadcrumb(
                             .to_string(),
                     ),
             );
-        } else {
-            // Render directory segments (0..n-1) as clickable buttons, then the
-            // file name (n-1) as plain text.
-            for (i, comp) in components.iter().enumerate() {
-                let label = comp.to_string_lossy().to_string();
-                if i < n - 1 {
-                    // Directory segment — clickable.
-                    let path = cumulative[i].clone();
-                    bar = bar.child(
-                        div()
-                            .text_color(gpui::rgb(theme.fg_secondary))
-                            .font_weight(FontWeight::MEDIUM)
-                            .cursor_pointer()
-                            .hover(|s| s.text_color(gpui::rgb(theme.fg_primary)))
-                            .child(label)
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |this, _, _, mut_cx| {
-                                    this.reveal_breadcrumb_segment(&path, mut_cx);
-                                    mut_cx.stop_propagation();
-                                }),
-                            ),
-                    );
-                    bar = bar.child(div().text_color(gpui::rgb(theme.fg_muted)).child(" › "));
-                } else {
-                    // File name — not clickable.
-                    bar = bar.child(
-                        div()
-                            .text_color(gpui::rgb(theme.fg_primary))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(label),
-                    );
-                }
-            }
         }
     } else {
-        // No workspace root (or path not under it): show just the file name.
+        // No workspace root: show just the file name.
         bar = bar.child(
             div()
                 .text_color(gpui::rgb(theme.fg_primary))

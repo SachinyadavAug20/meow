@@ -180,3 +180,58 @@ pub fn svg_icon(size: f32) -> impl IntoElement {
 pub fn binary_icon(size: f32) -> impl IntoElement {
     icon(IconKind::Binary, size, COLOR_BINARY)
 }
+
+/// Guard against the GPUI solid-square bug: no file icon SVG may combine a
+/// full-frame filled `<rect` (which GPUI paints solid via `text_color`) with
+/// inner shapes on top — that collapses to a solid colored square.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_file_icon_has_filled_rect_with_inner_elements() {
+        let svg = crate::icon_assets_files::inline_file_icon("icons/rust.svg").unwrap();
+        assert!(!svg.contains(r#"<rect fill="currentColor""#));
+        assert!(svg.contains(r#"fill="none""#));
+        assert!(svg.contains(r#"stroke="currentColor""#));
+    }
+
+    #[test]
+    fn all_file_icons_are_hollow_stroke_only() {
+        for path in [
+            "icons/folder.svg",
+            "icons/folder_open.svg",
+            "icons/rust.svg",
+            "icons/toml.svg",
+            "icons/markdown.svg",
+            "icons/json.svg",
+            "icons/image.svg",
+            "icons/svg.svg",
+            "icons/git.svg",
+            "icons/sh.svg",
+            "icons/lock.svg",
+            "icons/license.svg",
+            "icons/html.svg",
+            "icons/css.svg",
+            "icons/pdf.svg",
+            "icons/binary.svg",
+            "icons/file_default.svg",
+        ] {
+            let svg = crate::icon_assets_files::inline_file_icon(path).unwrap();
+            // Every icon must be hollow stroke-only: fill="none" on the root.
+            assert!(
+                svg.contains(r#"fill="none""#),
+                "{path} must use fill=\"none\""
+            );
+            assert!(
+                svg.contains(r#"stroke="currentColor""#),
+                "{path} must use stroke=\"currentColor\""
+            );
+            // No full-frame filled rect behind inner shapes (the solid-square bug).
+            assert!(
+                !svg.contains(r#"<rect fill="currentColor""#),
+                "{path} must not have a filled rect behind inner shapes"
+            );
+        }
+    }
+}

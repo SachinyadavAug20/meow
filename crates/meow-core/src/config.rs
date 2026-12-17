@@ -89,8 +89,8 @@ impl AppConfig {
                 line_height: Some(1.5),
             }),
             theme: Some(ThemeConfig {
-                theme: Some("catppuccin-mocha".to_string()),
-                dark_theme: Some("catppuccin-mocha".to_string()),
+                theme: Some("meow-midnight".to_string()),
+                dark_theme: Some("meow-midnight".to_string()),
                 light_theme: Some("github-light".to_string()),
                 overrides: None,
             }),
@@ -207,6 +207,25 @@ pub struct Task {
     pub command: String,
     #[serde(default)]
     pub description: String,
+}
+
+/// Asserts the built-in default theme is Meow Midnight.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_theme_is_meow_midnight() {
+        let d = AppConfig::defaults();
+        assert_eq!(
+            d.theme.as_ref().unwrap().theme.as_deref(),
+            Some("meow-midnight")
+        );
+        assert_eq!(
+            d.theme.as_ref().unwrap().dark_theme.as_deref(),
+            Some("meow-midnight")
+        );
+    }
 }
 
 /// Collection of tasks loaded from `tasks.toml` files.

@@ -100,7 +100,9 @@ pub fn render_image_view(
     // `.absolute().inset_0()` draws the checkerboard tiles with zero layout
     // impact (it never pushes or shifts the image).
     let viewport = div()
-        .relative()
+        .absolute()
+        .inset_0()
+        .size_full()
         .flex_1()
         .min_h_0()
         .w_full()

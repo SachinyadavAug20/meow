@@ -112,6 +112,15 @@ impl EditorView {
             "theme.select" => {
                 self.theme_picker_open(cx);
             }
+            "file.open-file" => {
+                self.open_file_picker(cx);
+            }
+            "markdown.toggle-preview" => {
+                self.cycle_preview_mode(cx);
+            }
+            "luna.toggle-dock" => {
+                crate::luna::toggle_luna(self);
+            }
             id if id.starts_with("theme.accent.") => {
                 let accent_name = id.strip_prefix("theme.accent.").unwrap();
                 let accent = match accent_name {

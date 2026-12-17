@@ -189,7 +189,8 @@ fn command_state(
 }
 
 /// Render a shortcut string (e.g. `"Ctrl+P"`) as individual rounded keycap
-/// badges with 1px hairlines and mono typography.
+/// badges with 1px hairlines and mono typography. On the selected row the chip
+/// uses the Mint accent with dark inverted text (VS Code-style).
 fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
     shortcut
         .split('+')
@@ -199,7 +200,7 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
                 .px(px(5.0))
                 .py(px(1.5))
                 .bg(if is_active {
-                    Background::from(gpui::rgb(0x10131B))
+                    Background::from(gpui::rgb(theme.accent)) // Mint #A6F0C6
                 } else {
                     Background::from(gpui::rgb(theme.bg_panel))
                 })
@@ -210,7 +211,7 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
                 .font_weight(FontWeight::BOLD)
                 .font_family(theme.code_font.clone())
                 .text_color(if is_active {
-                    gpui::rgb(theme.fg_primary)
+                    gpui::rgb(0x10131B) // dark inverted text on Mint
                 } else {
                     gpui::rgb(theme.fg_secondary)
                 })

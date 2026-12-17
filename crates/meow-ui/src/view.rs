@@ -233,6 +233,9 @@ impl EditorView {
             }
         })
         .detach();
+        // Trigger an immediate first paint so GPUI never submits a blank/black
+        // first frame on Wayland/Hyprland cold start.
+        cx.notify();
         view
     }
     pub(crate) fn get_buffer(&self) -> Option<&Buffer> {

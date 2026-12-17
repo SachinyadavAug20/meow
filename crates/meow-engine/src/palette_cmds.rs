@@ -1,14 +1,43 @@
 /// Built-in command definitions for the Command Palette.
 ///
 /// Each entry is `(id, title, category, shortcut)`.
+///
+/// Core daily commands come FIRST (before Theme entries) so they appear at the
+/// top of the default unfiltered Command Palette.
 pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
-    // --- Theme ---
+    // --- Core Daily Commands (shown first in the unfiltered palette) ---
+    ("file.open-file", "File: Open File", "File", Some("Ctrl+P")),
+    (
+        "search.live-grep",
+        "Search: Live Grep",
+        "Search",
+        Some("Ctrl+Shift+F"),
+    ),
+    (
+        "explorer.toggle",
+        "View: Toggle Explorer",
+        "View",
+        Some("Ctrl+B"),
+    ),
+    (
+        "markdown.toggle-preview",
+        "View: Toggle Markdown Preview",
+        "View",
+        Some("Ctrl+Shift+V"),
+    ),
+    (
+        "luna.toggle-dock",
+        "Luna: Toggle AI Dock",
+        "Luna",
+        Some("Ctrl+L"),
+    ),
     (
         "theme.select",
         "Theme: Select Color Theme...",
         "Theme",
-        None,
+        Some("Ctrl+K T"),
     ),
+    // --- Theme ---
     (
         "theme.catppuccin-mocha",
         "Theme: Catppuccin Mocha",
@@ -139,18 +168,6 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "File: Reopen Closed Tab",
         "Navigation",
         Some("Ctrl+Shift+T"),
-    ),
-    (
-        "search.live-grep",
-        "Search: Live Grep",
-        "Navigation",
-        Some("<Space>fg"),
-    ),
-    (
-        "explorer.toggle",
-        "Explorer: Toggle & Reveal Active File",
-        "Navigation",
-        Some("Ctrl+f"),
     ),
     (
         "explorer.collapse-all",
