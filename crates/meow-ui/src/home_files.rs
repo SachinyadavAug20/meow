@@ -27,7 +27,6 @@ pub fn home_file_entries(workspace: &Workspace, recent: &[PathBuf]) -> Vec<PathB
     }
     entries
 }
-
 /// Map a Home Screen digit key (`'1'`..`'8'`) to the 0-based index into
 /// `home_file_entries()` that row 1..=8 renders. `0` and digits past 8 are
 /// ignored.
@@ -182,7 +181,8 @@ where
         .child(left)
         .child(
             // 20×20 keycap badge for digit shortcuts 1..8, matching the left
-            // column's shortcut aesthetic: elevated fill, hairline border,
+            // column's shortcut aesthetic: recessed fill (#10131B on dark,
+            // contrasting cleanly against bg_panel #1B202C), hairline border,
             // crisp rounded corners, centered mono text.
             div()
                 .w(px(20.0))
@@ -192,12 +192,12 @@ where
                 .justify_center()
                 .flex_shrink_0()
                 .ml(px(10.0))
-                .bg(Background::from(gpui::rgb(theme.bg_elevated)))
+                .bg(Background::from(gpui::rgb(theme.bg_editor)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
                 .rounded(gpui::px(5.0))
                 .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.fg_muted))
+                .text_color(gpui::rgb(theme.fg_secondary))
                 .font_family(theme.code_font.clone())
                 .child(keycap.to_string()),
         );

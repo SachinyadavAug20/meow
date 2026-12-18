@@ -6,6 +6,7 @@ use crate::modal_shell::{
 use crate::theme::ThemeEngine;
 use crate::tokens::{RADIUS_SM, SPACE_LG, SPACE_MD, SPACE_XS};
 use crate::view::EditorView;
+use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, ParentElement, ScrollHandle,
     StatefulInteractiveElement, Styled, div, px,
@@ -76,6 +77,7 @@ pub fn render_theme_picker(
                     // Selected-row badge: subtle translucent ink fill, NEVER a
                     // solid dark #10131B box that would be unreadable on dark
                     // themes. Uses ink-colored text so it always contrasts.
+                    .rounded(gpui::px(RADIUS_SM))
                     .bg(if is_sel {
                         let fill = if ink == 0x10131B {
                             // Dark accent -> white translucent fill.
@@ -96,10 +98,18 @@ pub fn render_theme_picker(
                         };
                         Background::from(fill)
                     } else {
-                        Background::from(gpui::transparent_black())
+                        // Unselected row: clearly legible elevated pill with
+                        // subtle border so it never looks like a blank gap.
+                        Background::from(gpui::rgb(theme.bg_elevated))
                     })
-                    .rounded(gpui::px(RADIUS_SM))
-                    .text_color(gpui::rgb(ink))
+                    .text_color(if is_sel {
+                        gpui::rgb(ink)
+                    } else {
+                        gpui::rgb(theme.fg_secondary)
+                    })
+                    .when(!is_sel, |this| {
+                        this.border_1().border_color(gpui::rgb(theme.border_subtle))
+                    })
                     .child(kind_pill),
             )
             .child(div().flex_1().child(def.name.clone()))

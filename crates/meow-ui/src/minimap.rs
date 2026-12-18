@@ -87,6 +87,11 @@ pub fn render_minimap(
         )
         .on_mouse_move(cx.listener(
             move |_this: &mut EditorView, event: &gpui::MouseMoveEvent, window, cx| {
+                // Only scroll when dragging with the left mouse button —
+                // hovering alone must never move the viewport.
+                if event.pressed_button != Some(MouseButton::Left) {
+                    return;
+                }
                 let bounds = window.bounds();
                 let oy = bounds.origin.y.to_f64() as f32;
                 let ey = event.position.y.to_f64() as f32;
@@ -102,94 +107,109 @@ pub fn render_minimap(
                 cx.notify();
             },
         ))
-        .child(gpui::canvas(
-            move |bounds, _window, _cx| {
-                (
+        .child(
+            gpui::canvas(
+                move |bounds, _window, _cx| {
+                    (
+                        sampled_count,
+                        stride,
+                        scroll_top,
+                        screen_rows,
+                        theme.clone(),
+                        line_sigs_owned.clone(),
+                        bounds.origin.y.to_f64() as f32,
+                    )
+                },
+                move |bounds,
+                      (
                     sampled_count,
                     stride,
                     scroll_top,
                     screen_rows,
-                    theme.clone(),
-                    line_sigs_owned.clone(),
-                    bounds.origin.y.to_f64() as f32,
-                )
-            },
-            move |bounds,
-                  (sampled_count, stride, scroll_top, screen_rows, theme, line_sigs, origin_y),
-                  window,
-                  _cx| {
-                let h = bounds.size.height.to_f64() as f32;
-                let ox = bounds.origin.x.to_f64() as f32;
-                let full_w = bounds.size.width.to_f64() as f32;
+                    theme,
+                    line_sigs,
+                    origin_y,
+                ),
+                      window,
+                      _cx| {
+                    let h = bounds.size.height.to_f64() as f32;
+                    let ox = bounds.origin.x.to_f64() as f32;
+                    let full_w = bounds.size.width.to_f64() as f32;
 
-                // Distribute one bar per sampled line across the FULL height of
-                // the minimap strip. A fixed pitch only fills the top of the
-                // strip for small files (leaving the rest blank — the "invisible
-                // minimap" bug), so we map line index -> vertical slot
-                // proportionally: line 0 at the top, the last line at the bottom.
-                // Each bar is 2px tall (~3.5px pitch on a typical canvas) and
-                // syntax-tinted at a visible alpha.
-                let slot_h = (h / sampled_count as f32).max(2.0);
-                let bar_h = (slot_h * 0.55).clamp(2.0, slot_h);
-                for i in 0..sampled_count {
-                    let y = origin_y + (i as f32) * slot_h;
-                    if y + bar_h < origin_y || y > origin_y + h {
-                        continue;
+                    // Distribute one bar per sampled line across the FULL height of
+                    // the minimap strip. A fixed pitch only fills the top of the
+                    // strip for small files (leaving the rest blank — the "invisible
+                    // minimap" bug), so we map line index -> vertical slot
+                    // proportionally: line 0 at the top, the last line at the bottom.
+                    // Each bar is 2px tall (~3.5px pitch on a typical canvas) and
+                    // syntax-tinted at a visible alpha.
+                    let slot_h = (h / sampled_count as f32).max(2.0);
+                    let bar_h = (slot_h * 0.55).clamp(2.0, slot_h);
+                    for i in 0..sampled_count {
+                        let y = origin_y + (i as f32) * slot_h;
+                        if y + bar_h < origin_y || y > origin_y + h {
+                            continue;
+                        }
+                        let (ink, tint) = line_sigs.get(i).copied().unwrap_or((1.0, None));
+                        if ink == 0.0 {
+                            continue;
+                        }
+                        let color = tint.unwrap_or(theme.fg_muted);
+                        let c = color;
+                        let rgba = gpui::Rgba {
+                            r: ((c >> 16) & 0xff) as f32 / 255.0,
+                            g: ((c >> 8) & 0xff) as f32 / 255.0,
+                            b: (c & 0xff) as f32 / 255.0,
+                            // Explicit alpha so syntax-tinted micro-bars are never
+                            // fully transparent (a 0xRRGGBB input would otherwise
+                            // leave alpha at 0x00 and paint nothing).
+                            a: MINIMAP_BAR_ALPHA,
+                        };
+                        let bar_w =
+                            (ink.clamp(0.0, 1.0) * (full_w - 12.0)).clamp(4.0, full_w - 12.0);
+                        window.paint_quad(gpui::PaintQuad {
+                            bounds: Bounds::new(
+                                point(px(ox + 6.0), px(y)),
+                                size(px(bar_w), px(bar_h)),
+                            ),
+                            corner_radii: Corners::default(),
+                            background: Background::from(rgba),
+                            border_widths: Edges::default(),
+                            border_color: Hsla::default(),
+                            border_style: gpui::BorderStyle::default(),
+                        });
                     }
-                    let (ink, tint) = line_sigs.get(i).copied().unwrap_or((1.0, None));
-                    if ink == 0.0 {
-                        continue;
-                    }
-                    let color = tint.unwrap_or(theme.fg_muted);
-                    let c = color;
-                    let rgba = gpui::Rgba {
-                        r: ((c >> 16) & 0xff) as f32 / 255.0,
-                        g: ((c >> 8) & 0xff) as f32 / 255.0,
-                        b: (c & 0xff) as f32 / 255.0,
-                        // Explicit alpha so syntax-tinted micro-bars are never
-                        // fully transparent (a 0xRRGGBB input would otherwise
-                        // leave alpha at 0x00 and paint nothing).
-                        a: MINIMAP_BAR_ALPHA,
-                    };
-                    let bar_w = (ink.clamp(0.0, 1.0) * (full_w - 12.0)).clamp(4.0, full_w - 12.0);
-                    window.paint_quad(gpui::PaintQuad {
-                        bounds: Bounds::new(point(px(ox + 6.0), px(y)), size(px(bar_w), px(bar_h))),
-                        corner_radii: Corners::default(),
-                        background: Background::from(rgba),
-                        border_widths: Edges::default(),
-                        border_color: Hsla::default(),
-                        border_style: gpui::BorderStyle::default(),
-                    });
-                }
 
-                // Viewport slider: a subtle translucent overlay (fg_muted at
-                // ~12% alpha) showing the currently visible lines, like Zed and
-                // VS Code — never a bright opaque block.
-                if line_count > 0 {
-                    let view_start = scroll_top as f32 * BAR_PITCH / stride as f32;
-                    let view_end = ((scroll_top + screen_rows) as f32) * BAR_PITCH / stride as f32;
-                    let view_h = (view_end - view_start).max(6.0);
-                    let c = theme.fg_muted;
-                    let slider_rgba = gpui::Rgba {
-                        r: ((c >> 16) & 0xff) as f32 / 255.0,
-                        g: ((c >> 8) & 0xff) as f32 / 255.0,
-                        b: (c & 0xff) as f32 / 255.0,
-                        a: 0.12,
-                    };
-                    window.paint_quad(gpui::PaintQuad {
-                        bounds: Bounds::new(
-                            point(px(ox), px(origin_y + view_start)),
-                            size(px(MINIMAP_WIDTH), px(view_h)),
-                        ),
-                        corner_radii: Corners::all(px(2.0)),
-                        background: Background::from(slider_rgba),
-                        border_widths: Edges::default(),
-                        border_color: Hsla::default(),
-                        border_style: gpui::BorderStyle::default(),
-                    });
-                }
-            },
-        ))
+                    // Viewport slider: uses the SAME slot_h scale as the painted
+                    // bars so the slider aligns pixel-for-pixel with the visible
+                    // code lines, like Zed and VS Code.
+                    if line_count > 0 {
+                        let view_start = (scroll_top as f32 / stride as f32) * slot_h;
+                        let view_end = ((scroll_top + screen_rows) as f32 / stride as f32) * slot_h;
+                        let view_h = (view_end - view_start).max(6.0);
+                        let c = theme.fg_muted;
+                        let slider_rgba = gpui::Rgba {
+                            r: ((c >> 16) & 0xff) as f32 / 255.0,
+                            g: ((c >> 8) & 0xff) as f32 / 255.0,
+                            b: (c & 0xff) as f32 / 255.0,
+                            a: 0.12,
+                        };
+                        window.paint_quad(gpui::PaintQuad {
+                            bounds: Bounds::new(
+                                point(px(ox), px(origin_y + view_start)),
+                                size(px(MINIMAP_WIDTH), px(view_h)),
+                            ),
+                            corner_radii: Corners::all(px(2.0)),
+                            background: Background::from(slider_rgba),
+                            border_widths: Edges::default(),
+                            border_color: Hsla::default(),
+                            border_style: gpui::BorderStyle::default(),
+                        });
+                    }
+                },
+            )
+            .size_full(),
+        )
 }
 
 /// Compute per-line ink density and optional tint color for the minimap.

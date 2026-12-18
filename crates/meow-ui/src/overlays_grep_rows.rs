@@ -27,6 +27,37 @@ use crate::view::EditorView;
 /// Maximum number of grep result rows rendered at once.
 const VISIBLE_ROWS: usize = 18;
 
+/// Deterministic UTF-8-safe truncation for grep snippets (~30 chars with `…`).
+fn truncate_snippet(line: &str, max_chars: usize) -> String {
+    if line.chars().count() <= max_chars {
+        return line.to_string();
+    }
+    let keep = max_chars.saturating_sub(1);
+    line.chars().take(keep).collect::<String>() + "…"
+}
+
+/// Render a grep snippet line, truncated to ~30 chars with `…`, with the
+/// matched substring highlighted. The snippet is the flexible child so it
+/// ellipsizes instead of colliding with the path column.
+fn render_snippet(line: &str, range: &(usize, usize), theme: &Theme, is_sel: bool) -> Div {
+    let snippet = truncate_snippet(line, 30);
+    let (start, end) = *range;
+    let snippet_len = snippet.chars().count();
+    let adj_start = start.min(snippet_len);
+    let adj_end = end.min(snippet_len).max(adj_start);
+    div()
+        .flex_1()
+        .min_w_0()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .child(if adj_start < adj_end {
+            highlight_match(&snippet, &(adj_start, adj_end), theme, is_sel)
+        } else {
+            div().text_color(gpui::rgb(theme.row_file)).child(snippet)
+        })
+}
+
 /// Build the left-pane result rows for the Live Grep modal.
 pub(crate) fn build_rows(
     grep: &LiveGrep,
@@ -66,15 +97,7 @@ fn build_row(
         .gap(px(SPACE_LG))
         .text_xs()
         .child(icon)
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .child(highlight_match(&m.line, &m.match_range, theme, is_sel)),
-        )
+        .child(render_snippet(&m.line, &m.match_range, theme, is_sel))
         .child(
             div()
                 .flex_shrink_0()
@@ -196,5 +219,30 @@ mod tests {
         let label = path_label("crates/meow-core/src/syntax/rust.rs", 12);
         assert!(!label.contains('/'), "label must be basename-only: {label}");
         assert_eq!(label, "rust.rs:12");
+    }
+
+    #[test]
+    fn truncate_snippet_keeps_short_lines_untouched() {
+        assert_eq!(truncate_snippet("short line", 30), "short line");
+    }
+
+    #[test]
+    fn truncate_snippet_truncates_long_lines_with_ellipsis() {
+        let long = "a_very_long_line_that_exceeds_thirty_characters_limit";
+        let result = truncate_snippet(long, 30);
+        assert!(result.ends_with("…"), "should end with ellipsis: {result}");
+        assert!(
+            result.chars().count() <= 30,
+            "should be <= 30 chars: {result}"
+        );
+    }
+
+    #[test]
+    fn truncate_snippet_respects_utf8_boundaries() {
+        let name = "❤️🦀rust_file_with_long_name.rs";
+        let result = truncate_snippet(name, 10);
+        if result.len() < name.len() {
+            assert!(result.ends_with("…"), "should end with ellipsis: {result}");
+        }
     }
 }

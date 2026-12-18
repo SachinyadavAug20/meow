@@ -44,38 +44,6 @@ pub fn render_binary_view(
         .overflow_hidden()
         .child(
             div()
-                .h(px(36.0))
-                .bg(Background::from(gpui::rgb(theme.bg_panel)))
-                .border_b_1()
-                .border_color(gpui::rgb(theme.border_subtle))
-                .flex()
-                .items_center()
-                .px(px(24.0))
-                .gap(px(8.0))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(1.0))
-                        .child(
-                            div()
-                                .text_sm()
-                                .font_weight(gpui::FontWeight::MEDIUM)
-                                .text_color(gpui::rgb(theme.fg_primary))
-                                .child(file_name),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(gpui::rgb(theme.fg_muted))
-                                .child(format!("{format}  ·  {}", binary_dump::format_size(size))),
-                        ),
-                )
-                .child(div().flex_1())
-                .child(open_as_text_button(view, cx, theme, path)),
-        )
-        .child(
-            div()
                 .id("bin-preview-scroll")
                 .flex_1()
                 .min_h_0()
@@ -88,6 +56,43 @@ pub fn render_binary_view(
                         .mx_auto()
                         .px(px(24.0))
                         .py(px(16.0))
+                        .child(
+                            // Header bar inside the same 820px column as the hex
+                            // dump, so left/right edges align pixel-for-pixel.
+                            div()
+                                .h(px(36.0))
+                                .bg(Background::from(gpui::rgb(theme.bg_panel)))
+                                .border_b_1()
+                                .border_color(gpui::rgb(theme.border_subtle))
+                                .flex()
+                                .items_center()
+                                .px(px(24.0))
+                                .gap(px(8.0))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(px(1.0))
+                                        .child(
+                                            div()
+                                                .text_sm()
+                                                .font_weight(gpui::FontWeight::MEDIUM)
+                                                .text_color(gpui::rgb(theme.fg_primary))
+                                                .child(file_name),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(gpui::rgb(theme.fg_muted))
+                                                .child(format!(
+                                                    "{format}  ·  {}",
+                                                    binary_dump::format_size(size)
+                                                )),
+                                        ),
+                                )
+                                .child(div().flex_1())
+                                .child(open_as_text_button(view, cx, theme, path)),
+                        )
                         .child(binary_dump::binary_header(theme))
                         .child(binary_dump::hex_dump(path, theme)),
                 ),

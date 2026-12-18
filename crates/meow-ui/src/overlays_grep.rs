@@ -118,6 +118,7 @@ fn preview_pane(
         .min_h_0()
         .overflow_hidden()
         .min_w_0()
+        .w_full()
         // Left/right padding set separately — a later `.px()` would have
         // silently overwritten `.pr()`.
         .pl(px(SPACE_LG))
