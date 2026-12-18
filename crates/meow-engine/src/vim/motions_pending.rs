@@ -1,7 +1,8 @@
-use meow_core::{EditorCommand, KeyInput, MoveDirection};
+use meow_core::{EditorCommand, KeyInput, Mode, MoveDirection, Position, Selection};
 
 use super::{Operator, PendingKey, VimEngine};
 use crate::vim::operators::motion_for_key;
+use crate::vim::scroll_z::{pending_big_z, pending_z};
 
 /// Handle pending multi-key sequences (after `g`, `gc`, `"`, `r`, `i`/`a`, `f`/`F`/`t`/`T`, `m`, `` ` ``/`'`, `q`, `@`).
 pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<EditorCommand>> {
@@ -10,12 +11,89 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
             engine.pending = PendingKey::None;
             let cmds = match key {
                 KeyInput::Char('g') => {
+                    // gg: jump to line 1, or line [count] if a count was given.
+                    // First non-blank char (Neovim behavior).
+                    let count = engine.count.take().unwrap_or(1);
+                    engine.count = None;
+                    let mut cmds = Vec::new();
+                    if count > 1 {
+                        // Move to line `count` (1-based): DocumentStart then Down (count-1).
+                        cmds.push(EditorCommand::MoveCursor(MoveDirection::DocumentStart, 1));
+                        cmds.push(EditorCommand::MoveCursor(MoveDirection::Down, count - 1));
+                    } else {
+                        cmds.push(EditorCommand::MoveCursor(MoveDirection::DocumentStart, 1));
+                    }
+                    cmds
+                }
+                KeyInput::Char('e') => {
+                    // ge: move backward to end of previous word.
                     let count = engine.count.unwrap_or(1);
                     engine.count = None;
                     vec![EditorCommand::MoveCursor(
-                        MoveDirection::DocumentStart,
+                        MoveDirection::WordBackward,
                         count,
                     )]
+                }
+                KeyInput::Char('E') => {
+                    // gE: move backward to end of previous WORD.
+                    let count = engine.count.unwrap_or(1);
+                    engine.count = None;
+                    vec![EditorCommand::MoveCursor(
+                        MoveDirection::WordBackwardBig,
+                        count,
+                    )]
+                }
+                KeyInput::Char('j') => {
+                    // gj: move down by visual display line.
+                    engine.count = None;
+                    vec![EditorCommand::MoveCursor(MoveDirection::Down, 1)]
+                }
+                KeyInput::Char('k') => {
+                    // gk: move up by visual display line.
+                    engine.count = None;
+                    vec![EditorCommand::MoveCursor(MoveDirection::Up, 1)]
+                }
+                KeyInput::Char('0') => {
+                    // g0: move to start of visual display line.
+                    engine.count = None;
+                    vec![EditorCommand::MoveCursor(MoveDirection::LineStart, 1)]
+                }
+                KeyInput::Char('^') => {
+                    // g^: move to first non-blank of visual display line.
+                    engine.count = None;
+                    vec![EditorCommand::MoveCursor(MoveDirection::FirstNonBlank, 1)]
+                }
+                KeyInput::Char('$') => {
+                    // g$: move to end of visual display line.
+                    engine.count = None;
+                    vec![EditorCommand::MoveCursor(MoveDirection::LineEnd, 1)]
+                }
+                KeyInput::Char('v') => {
+                    // gv: reselect the last visual selection.
+                    engine.count = None;
+                    if let Some((start, end)) = engine.visual_range {
+                        vec![
+                            EditorCommand::SetMode(Mode::Visual),
+                            EditorCommand::MoveCursorTo(Position {
+                                line: start,
+                                col: 0,
+                            }),
+                            EditorCommand::SetSelection(Selection::new(
+                                Position {
+                                    line: start,
+                                    col: 0,
+                                },
+                                Position { line: end, col: 0 },
+                            )),
+                        ]
+                    } else {
+                        Vec::new()
+                    }
+                }
+                KeyInput::Char('i') => {
+                    // gi: enter Insert mode at current position (last insert exit).
+                    engine.count = None;
+                    vec![EditorCommand::SetMode(Mode::Insert)]
                 }
                 KeyInput::Char('c') => {
                     engine.pending = PendingKey::Comment;
@@ -38,6 +116,7 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                     vec![EditorCommand::PrevBuffer]
                 }
                 KeyInput::Char(c) if c.is_ascii_digit() => {
+                    // Accumulate count for `10gg` style jumps.
                     let n = c.to_digit(10).unwrap() as usize;
                     engine.count = Some(engine.count.unwrap_or(0) * 10 + n);
                     engine.pending = PendingKey::G;
@@ -49,7 +128,9 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                     vec![EditorCommand::FileInfo]
                 }
                 _ => {
-                    engine.pending = PendingKey::G;
+                    // Unknown key after g: reset cleanly, never get stuck.
+                    engine.count = None;
+                    engine.operator = None;
                     Vec::new()
                 }
             };
@@ -189,6 +270,12 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
         }
         PendingKey::LeaderT => {
             return None;
+        }
+        PendingKey::Z => {
+            return pending_z(engine, key);
+        }
+        PendingKey::BigZ => {
+            return pending_big_z(engine, key);
         }
         PendingKey::None => {}
     }

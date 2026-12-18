@@ -1,4 +1,4 @@
-use super::VimEngine;
+use super::{VimEngine, setopt::parse_set_option};
 use meow_core::{EditorCommand, KeyInput, Mode, MoveDirection};
 use std::path::PathBuf;
 impl VimEngine {
@@ -199,16 +199,8 @@ impl VimEngine {
             "set" => {
                 if parts.len() > 1 {
                     for flag in parts[1].split_whitespace() {
-                        if let Some((name, enabled)) = parse_set_option(flag) {
-                            let is_toggle = flag.starts_with("inv");
-                            cmds.push(EditorCommand::SetOption(
-                                if is_toggle {
-                                    format!("inv_{name}")
-                                } else {
-                                    name
-                                },
-                                enabled,
-                            ));
+                        if let Some(cmd) = parse_set_option(flag) {
+                            cmds.push(cmd);
                         }
                     }
                 }
@@ -279,22 +271,4 @@ fn parse_substitute(cmd: &str, visual_range: Option<(usize, usize)>) -> Option<E
         range_end,
         confirm: parts.next().unwrap_or("").contains('c'),
     })
-}
-fn parse_set_option(flag: &str) -> Option<(String, bool)> {
-    let flag = flag.trim();
-    if flag.is_empty() {
-        return None;
-    }
-    let (name, enabled) = flag.strip_prefix("no").map_or((flag, true), |n| (n, false));
-    let canonical = match name.strip_prefix("inv").unwrap_or(name) {
-        "ic" | "ignorecase" => "ignorecase",
-        "is" | "incsearch" => "incsearch",
-        "hls" | "hlsearch" => "hlsearch",
-        "nu" | "number" => "number",
-        "rnu" | "relativenumber" => "relativenumber",
-        "wrap" => "wrap",
-        "minimap" => "minimap",
-        _ => return None,
-    };
-    Some((canonical.to_string(), enabled))
 }

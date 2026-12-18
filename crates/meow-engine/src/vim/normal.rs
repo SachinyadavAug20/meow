@@ -1,4 +1,4 @@
-use meow_core::{EditorCommand, KeyInput};
+use meow_core::{EditorCommand, KeyInput, Mode};
 
 use super::{PendingKey, VimEngine};
 use crate::vim::count::normal_count;
@@ -23,6 +23,14 @@ impl VimEngine {
     /// Core normal-mode dispatch (no macro recording logic).
     pub(crate) fn normal_dispatch(&mut self, key: &KeyInput) -> Vec<EditorCommand> {
         let mut cmds: Vec<EditorCommand> = Vec::new();
+        // Ctrl-o from Insert mode: execute one Normal command, then return to Insert.
+        if self.pending_insert_return {
+            self.pending_insert_return = false;
+            let inner = self.normal_dispatch(key);
+            cmds.extend(inner);
+            cmds.push(EditorCommand::SetMode(Mode::Insert));
+            return cmds;
+        }
         // Handle pending multi-key sequences.
         if let Some(pending_cmds) = normal_pending(self, key) {
             return pending_cmds;
@@ -127,6 +135,20 @@ impl VimEngine {
         // Motion keys.
         if let Some(motion_cmds) = normal_motions(self, key) {
             return motion_cmds;
+        }
+
+        // `z` starts a viewport-scroll pending sequence (zz, zt, zb, etc.).
+        // `Z` starts a save/quit pending sequence (ZZ, ZQ).
+        match key {
+            KeyInput::Char('z') => {
+                self.pending = PendingKey::Z;
+                return Vec::new();
+            }
+            KeyInput::Char('Z') => {
+                self.pending = PendingKey::BigZ;
+                return Vec::new();
+            }
+            _ => {}
         }
 
         // Scroll / jump-list motions.

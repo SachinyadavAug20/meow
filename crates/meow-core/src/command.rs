@@ -136,6 +136,11 @@ pub enum EditorCommand {
     ToggleWrap,
     /// Enable/disable the code-bar minimap.
     SetMinimap(bool),
+    /// Set the scrolloff margin (`:set so=N`).
+    SetScrolloff(usize),
+    /// Scroll the viewport without moving the cursor (unless it leaves the
+    /// viewport). UI-agnostic viewport command.
+    ViewportScroll(ViewportScroll),
     /// Delete text starting at the cursor in `direction` for `count` repetitions.
     DeleteMotion(MoveDirection, usize),
     /// Delete `count` whole lines starting at the cursor line (linewise), used
@@ -147,9 +152,20 @@ pub enum EditorCommand {
     /// Delete text starting at the cursor in `direction` for `count` repetitions,
     /// then enter Insert mode.
     ChangeMotion(MoveDirection, usize),
+    /// Insert a newline at the current cursor, copying the previous line's
+    /// leading whitespace (smart auto-indent).
+    InsertNewlineAutoIndent,
     /// Open a new line below the current line, copying its leading whitespace,
     /// then enter Insert mode (`o`).
     OpenLineBelow,
+    /// Delete the word before the cursor (Insert-mode Ctrl-w).
+    DeleteWordBackward,
+    /// Delete from cursor to start of line (Insert-mode Ctrl-u).
+    DeleteToLineStart,
+    /// Indent the current line (Insert-mode Ctrl-t).
+    IndentLine,
+    /// Dedent the current line (Insert-mode Ctrl-d).
+    DedentLine,
     /// Open a new line above the current line, copying its leading whitespace,
     /// then enter Insert mode (`O`).
     OpenLineAbove,
@@ -224,4 +240,41 @@ pub enum MoveDirection {
     HalfPageDown,
     ParagraphBackward,
     ParagraphForward,
+}
+
+/// Viewport scroll commands: scroll the editor viewport without necessarily
+/// moving the cursor. These are UI-agnostic and live in meow-core so the
+/// engine and UI can agree on scroll semantics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewportScroll {
+    /// `zz` — center cursor line vertically in viewport.
+    CenterCursor,
+    /// `z.` — center cursor line and move cursor to first non-blank char.
+    CenterCursorFirstNonBlank,
+    /// `zt` — scroll cursor line to top of viewport (respecting scrolloff).
+    TopCursor,
+    /// `z<CR>` — scroll cursor line to top and move cursor to first non-blank char.
+    TopCursorFirstNonBlank,
+    /// `zb` — scroll cursor line to bottom of viewport (respecting scrolloff).
+    BottomCursor,
+    /// `z-` — scroll cursor line to bottom and move cursor to first non-blank char.
+    BottomCursorFirstNonBlank,
+    /// `Ctrl-e` — scroll viewport down N lines; clamp cursor only if it leaves viewport.
+    ScrollLinesDown(usize),
+    /// `Ctrl-y` — scroll viewport up N lines; clamp cursor only if it leaves viewport.
+    ScrollLinesUp(usize),
+    /// `Ctrl-d` — scroll half-page down (and move cursor down by half-page).
+    HalfPageDown(Option<usize>),
+    /// `Ctrl-u` — scroll half-page up (and move cursor up by half-page).
+    HalfPageUp(Option<usize>),
+    /// `Ctrl-f` / `PageDown` — scroll full page down.
+    PageDown(usize),
+    /// `Ctrl-b` / `PageUp` — scroll full page up.
+    PageUp(usize),
+    /// `H` — move cursor to top (or N-th from top) visible line in viewport.
+    CursorToScreenTop(usize),
+    /// `M` — move cursor to middle visible line in viewport.
+    CursorToScreenMiddle,
+    /// `L` — move cursor to bottom (or N-th from bottom) visible line in viewport.
+    CursorToScreenBottom(usize),
 }

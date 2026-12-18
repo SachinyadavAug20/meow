@@ -22,6 +22,7 @@ pub struct CanvasProps {
     pub line_count: usize,
     pub scroll_left: usize,
     pub show_relative: bool,
+    pub show_line_numbers: bool,
     pub theme: Theme,
     pub search_pattern: Option<String>,
     pub font: Font,
@@ -46,6 +47,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
         line_count,
         scroll_left,
         show_relative,
+        show_line_numbers,
         theme,
         search_pattern,
         font,
@@ -73,6 +75,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 line_count,
                 scroll_left,
                 show_relative,
+                show_line_numbers,
             )
         },
         move |bounds,
@@ -92,6 +95,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
             line_count,
             scroll_left,
             show_relative,
+            show_line_numbers,
         ),
               window,
               cx| {
@@ -113,6 +117,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 line_count,
                 scroll_left,
                 show_relative,
+                show_line_numbers,
                 search_pattern.as_deref(),
             );
         },

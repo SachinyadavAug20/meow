@@ -111,6 +111,7 @@ impl EditorView {
                 line_count: s.line_count,
                 scroll_left,
                 show_relative: self.session.workspace.show_relative_numbers,
+                show_line_numbers: self.session.workspace.number,
                 theme: theme.clone(),
                 search_pattern: None,
                 font,

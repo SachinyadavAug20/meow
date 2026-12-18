@@ -3,6 +3,7 @@ use meow_core::{EditorCommand, KeyInput, Mode, Position, Selection};
 use crate::explorer::FileExplorer;
 use crate::explorer_cmd::handle_explorer_key;
 use crate::grep::LiveGrep;
+use crate::session_viewport::ensure_cursor_visible_with_scrolloff;
 use crate::vim::VimEngine;
 use crate::workspace::Workspace;
 
@@ -160,6 +161,13 @@ impl EditorSession {
         outcome.needs_redraw = true;
         self.vim.macro_depth = 0;
         outcome
+    }
+
+    /// Apply scrolloff auto-follow: ensure the cursor stays at least `scrolloff`
+    /// lines from the top/bottom edge of the viewport. Does nothing if an
+    /// explicit ViewportScroll command set `viewport_scroll_dirty`.
+    pub fn apply_scrolloff_auto_follow(&mut self) {
+        let _ = ensure_cursor_visible_with_scrolloff(&mut self.workspace, &mut self.vim);
     }
 
     /// Handle one key press while the live-grep modal is focused.

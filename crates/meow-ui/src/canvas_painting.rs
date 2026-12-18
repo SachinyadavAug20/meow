@@ -1,7 +1,5 @@
 use gpui::px;
-use gpui::{
-    App, Background, BorderStyle, Bounds, Corners, Edges, FontWeight, Hsla, Pixels, Window,
-};
+use gpui::{App, Background, BorderStyle, Bounds, Corners, Edges, Hsla, Pixels, Window};
 
 use meow_core::{HighlightSpan, utf8::clamp_char_boundary};
 
@@ -83,62 +81,6 @@ pub fn measure_cell_metrics(
     let cell_h = (cell_h * line_height).max(12.0);
 
     (cell_w, cell_h)
-}
-
-/// Paint one line number in the gutter, right-aligned.
-///
-/// When `relative` is true and this is not the cursor line, shows the distance
-/// to the cursor line; otherwise shows the absolute 1-based line number.
-#[allow(clippy::too_many_arguments)]
-pub fn paint_line_number(
-    window: &mut Window,
-    cx: &mut App,
-    number: usize,
-    relative: bool,
-    cursor_line: usize,
-    active: bool,
-    origin_x: f32,
-    y: f32,
-    cell_w: f32,
-    theme: &Theme,
-) {
-    let display = if relative && number != cursor_line {
-        number.abs_diff(cursor_line)
-    } else {
-        number
-    };
-    let text = format!("{}", display);
-    let color = if active {
-        theme.gutter_active
-    } else {
-        theme.gutter_fg
-    };
-    // Line numbers always render in regular weight (never bold) so they recede
-    // behind the code; active vs inactive is distinguished by color alone.
-    let weight = FontWeight::NORMAL;
-    // Strictly right-aligned inside the gutter with a 4px inner margin so the
-    // digits never touch the gutter's right edge.
-    let x = origin_x + LINE_NUMBER_WIDTH - 4.0 - (text.chars().count() as f32) * cell_w;
-    let font = gpui::font(theme.code_font.clone());
-    let runs = vec![make_run(
-        &text,
-        &font,
-        color,
-        false,
-        weight == FontWeight::BOLD,
-    )];
-    if let Some((shaped_text, runs)) = sanitize_for_shape(&text, &runs, color) {
-        let shaped =
-            window
-                .text_system()
-                .shape_line(shaped_text, gpui::px(GUTTER_FONT_SIZE), &runs, None);
-        let _ = shaped.paint(
-            gpui::point(px(x), px(y)),
-            gpui::px(GUTTER_FONT_SIZE),
-            window,
-            cx,
-        );
-    }
 }
 
 /// Paint one highlighted line row.

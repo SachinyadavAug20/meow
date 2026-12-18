@@ -49,6 +49,18 @@ pub struct Workspace {
     pub incsearch: bool,
     /// Show absolute line numbers (`:set nu` / `:set nonu`).
     pub number: bool,
+    /// Minimum scroll margin: keeps the cursor at least this many lines away
+    /// from the top/bottom edge during normal cursor movement (`:set so=N`).
+    pub scrolloff: usize,
+    /// Viewport top line (0-based logical), synced bidirectionally with
+    /// EditorView.scroll_top. Updated explicitly by ViewportScroll commands.
+    pub viewport_top: usize,
+    /// Visible row count, updated every frame from EditorView viewport height
+    /// / line_h. Default 30.
+    pub viewport_rows: usize,
+    /// Set to true whenever ViewportScroll explicitly updates viewport_top,
+    /// telling EditorView to apply viewport_top without fighting auto-follow.
+    pub viewport_scroll_dirty: bool,
     /// Resolved git branch name (read once from `.git/HEAD` on workspace open).
     pub git_branch: Option<String>,
     pub status_message: Option<String>,
@@ -76,9 +88,13 @@ impl Workspace {
             active_buffer: 0,
             file_tree: Vec::new(),
             sidebar_open: false,
-            show_relative_numbers: false,
+            show_relative_numbers: true,
             scroll_top: 0,
             scroll_left: 0,
+            scrolloff: 5,
+            viewport_top: 0,
+            viewport_rows: 30,
+            viewport_scroll_dirty: false,
             wrap: true,
             minimap: true,
             ignorecase: false,
@@ -174,12 +190,6 @@ impl Workspace {
     pub fn toggle_sidebar(&mut self) {
         self.sidebar_open = !self.sidebar_open;
     }
-    pub fn toggle_relative_numbers(&mut self) {
-        self.show_relative_numbers = !self.show_relative_numbers;
-    }
-    pub fn set_relative_numbers(&mut self, enabled: bool) {
-        self.show_relative_numbers = enabled;
-    }
     pub fn set_ignorecase(&mut self, enabled: bool) {
         self.ignorecase = enabled;
     }
@@ -191,9 +201,6 @@ impl Workspace {
     }
     pub fn set_incsearch(&mut self, enabled: bool) {
         self.incsearch = enabled;
-    }
-    pub fn set_number(&mut self, enabled: bool) {
-        self.number = enabled;
     }
     pub fn set_status(&mut self, msg: impl Into<String>) {
         self.status_message = Some(msg.into());

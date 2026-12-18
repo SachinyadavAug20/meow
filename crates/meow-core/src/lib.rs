@@ -30,7 +30,7 @@ pub mod wrap_words;
 
 pub use buffer::Buffer;
 pub use buffer_kind::{BufferKind, PreviewMode};
-pub use command::{EditorCommand, MoveDirection};
+pub use command::{EditorCommand, MoveDirection, ViewportScroll};
 pub use config::{AppConfig, Keymap, KeymapConfig, Task, TaskConfig, merge, resolve};
 pub use error::CoreError;
 pub use event::EditorEvent;

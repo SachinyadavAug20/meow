@@ -20,12 +20,6 @@ impl Workspace {
                 let new_pos = buf.insert_str(pos, &text);
                 Some(new_pos)
             }
-            EditorCommand::InsertNewline => {
-                let buf = self.active_buffer_mut()?;
-                let pos = buf.cursor_position();
-                buf.insert_str(pos, "\n");
-                Some(buf.cursor_position())
-            }
             EditorCommand::DeleteBackward => {
                 let buf = self.active_buffer_mut()?;
                 let pos = buf.cursor_position();
@@ -109,6 +103,10 @@ impl Workspace {
             }
             EditorCommand::SetMinimap(enabled) => {
                 self.minimap = enabled;
+                None
+            }
+            EditorCommand::SetScrolloff(value) => {
+                self.set_scrolloff(value);
                 None
             }
             EditorCommand::Undo => {

@@ -168,6 +168,46 @@ pub(crate) fn normal_misc_keys(
                 });
             }
         }
+        KeyInput::Char('s') => {
+            // `s` / [count]s: delete char(s) under cursor and enter Insert.
+            let count = engine.count.unwrap_or(1);
+            engine.count = None;
+            for _ in 0..count {
+                cmds.push(EditorCommand::DeleteChar { after: true });
+            }
+            engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::SetMode(Mode::Insert));
+        }
+        KeyInput::Char('S') => {
+            // `S`: clear line keeping indent, enter Insert at first non-blank
+            // (same as `cc`).
+            engine.operator = None;
+            engine.count = None;
+            cmds.push(EditorCommand::ChangeLine);
+            engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::SetMode(Mode::Insert));
+        }
+        KeyInput::Char('C') => {
+            // `C`: change to EOL = `c$`.
+            engine.operator = None;
+            engine.count = None;
+            cmds.push(EditorCommand::DeleteToEndOfLine);
+            engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::SetMode(Mode::Insert));
+        }
+        KeyInput::Char('D') => {
+            // `D`: delete to EOL = `d$`.
+            engine.operator = None;
+            engine.count = None;
+            cmds.push(EditorCommand::DeleteToEndOfLine);
+        }
+        KeyInput::Char('Y') => {
+            // `Y`: yank to EOL = `y$` (Neovim default since 0.6+).
+            engine.operator = None;
+            engine.count = None;
+            cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
+            cmds.push(EditorCommand::YankMotion(MoveDirection::LineEnd, 1));
+        }
         KeyInput::Char('R') => {
             engine.operator = None;
             engine.count = None;

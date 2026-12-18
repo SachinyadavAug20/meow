@@ -5,10 +5,8 @@ use meow_core::{Mode, Position, Selection};
 use crate::canvas_brackets::paint_matching_brackets;
 use crate::canvas_cursor::{find_cursor_row_idx, row_x_for_col};
 use crate::canvas_cursor_paint::paint_cursor;
-use crate::canvas_painting::{
-    LEFT_PAD, LINE_NUMBER_WIDTH, TOP_PAD, paint_line_number, paint_quad, paint_quad_rgba,
-    paint_row_owned,
-};
+use crate::canvas_gutter::{paint_active_line_highlight, paint_gutter_line_numbers};
+use crate::canvas_painting::{LEFT_PAD, TOP_PAD, paint_quad, paint_row_owned};
 use crate::canvas_row::CanvasRow;
 use crate::canvas_search::paint_search_highlights;
 use crate::theme::Theme;
@@ -47,6 +45,7 @@ impl EditorCanvas {
         line_count: usize,
         scroll_left: usize,
         show_relative: bool,
+        show_line_numbers: bool,
         search_pattern: Option<&str>,
     ) {
         let origin_x = bounds.origin.x.to_f64() as f32;
@@ -55,7 +54,10 @@ impl EditorCanvas {
         let h = bounds.size.height.to_f64() as f32;
         let theme = &self.theme;
         let gutter_x = origin_x;
-        let gutter_w = LINE_NUMBER_WIDTH;
+        // Auto-scale gutter width to fit the largest line number (Neovim
+        // behavior: grows as the file gets longer, never clips).
+        let digits = line_count.to_string().len().max(4);
+        let gutter_w = (digits as f32 + 1.0) * cell_w + 8.0;
         // Horizontal scroll offset (in columns). When wrapping is on the UI
         // layer keeps `scroll_left` at 0, so this term vanishes and lines wrap
         // instead of scrolling horizontally.
@@ -90,38 +92,24 @@ impl EditorCanvas {
         let cursor_row_idx = find_cursor_row_idx(visible_lines, cursor_pos);
         let cursor_row = cursor_row_idx.map(|i| &visible_lines[i]);
 
-        // Active line highlight: the visual row containing the cursor. A
-        // whisper-quiet white overlay (rgba(255,255,255,0.035)) lightens the
-        // cursor line just enough to read as "here" without competing with the
-        // syntax colors, plus a crisp 2px Mint indicator bar in the gutter.
-        if let Some(idx) = cursor_row_idx {
-            let active_y = origin_y + TOP_PAD + (idx as f32) * cell_h;
-            if active_y >= origin_y && active_y < origin_y + h {
-                paint_quad_rgba(
-                    window,
-                    Bounds::new(
-                        gpui::point(px(code_x), px(active_y)),
-                        gpui::size(px(w - gutter_w - LEFT_PAD), px(cell_h)),
-                    ),
-                    gpui::Rgba {
-                        r: 1.0,
-                        g: 1.0,
-                        b: 1.0,
-                        a: 0.035,
-                    },
-                );
-                // Subtle 2px vertical accent bar on the left edge of the
-                // active line in the gutter (Zed/VS Code style).
-                paint_quad(
-                    window,
-                    Bounds::new(
-                        gpui::point(px(gutter_x), px(active_y)),
-                        gpui::size(px(2.0), px(cell_h)),
-                    ),
-                    theme.accent,
-                );
-            }
-        }
+        // Active line highlight: background tint across the code width plus a
+        // 2px accent bar on the gutter's left edge. Painted even on blank
+        // lines so the cursor line is always visible.
+        paint_active_line_highlight(
+            window,
+            cursor_row_idx,
+            visible_lines,
+            cursor_pos,
+            origin_y,
+            cell_h,
+            h,
+            code_x,
+            gutter_x,
+            gutter_w,
+            w,
+            LEFT_PAD,
+            theme,
+        );
 
         // Selection highlight across wrapped visual rows.
         if !selection.is_empty() {
@@ -223,28 +211,24 @@ impl EditorCanvas {
             theme,
         );
 
-        // Gutter line numbers: paint only on the first segment of each logical
-        // line (Neovim behavior — continuation rows leave the gutter blank).
-        let visible_rows = ((h / cell_h).max(1.0)) as usize;
-        for (i, row) in visible_lines.iter().enumerate().take(visible_rows) {
-            if !row.is_first_segment {
-                continue;
-            }
-            let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
-            paint_line_number(
-                window,
-                cx,
-                row.logical_line + 1,
-                show_relative,
-                cursor_pos.line + 1,
-                true, // absolute number on the wrapped line's first segment
-                gutter_x,
-                row_y,
-                cell_w,
-                theme,
-            );
-        }
+        // Gutter line numbers: first segment only (continuation rows blank).
+        paint_gutter_line_numbers(
+            window,
+            cx,
+            visible_lines,
+            cursor_pos,
+            show_relative,
+            show_line_numbers,
+            origin_y,
+            cell_h,
+            h,
+            gutter_x,
+            gutter_w,
+            cell_w,
+            theme,
+        );
 
+        let visible_rows = ((h / cell_h).max(1.0)) as usize;
         // Syntax-highlighted text rows.
         for i in 0..visible_rows {
             if i >= visible_lines.len() {

@@ -14,9 +14,8 @@ impl VimEngine {
                 cmds.push(EditorCommand::SetMode(Mode::Normal));
             }
             KeyInput::Enter => {
-                cmds.push(EditorCommand::InsertNewline);
-                // Smart auto-indent: match previous line's leading whitespace
-                cmds.push(EditorCommand::InsertText("    ".to_string()));
+                // Smart auto-indent: match previous line's leading whitespace.
+                cmds.push(EditorCommand::InsertNewlineAutoIndent);
             }
             KeyInput::Backspace => {
                 cmds.push(EditorCommand::DeleteBackward);
@@ -31,14 +30,30 @@ impl VimEngine {
                 cmds.push(EditorCommand::InsertText(c.to_string()));
             }
             KeyInput::Ctrl('w') => {
-                // Delete word before cursor
-                cmds.push(EditorCommand::MoveCursor(MoveDirection::WordBackward, 1));
-                cmds.push(EditorCommand::DeleteSelection);
+                // Delete word before cursor.
+                cmds.push(EditorCommand::DeleteWordBackward);
             }
             KeyInput::Ctrl('u') => {
-                // Delete to line start
-                cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));
-                cmds.push(EditorCommand::DeleteSelection);
+                // Delete to line start.
+                cmds.push(EditorCommand::DeleteToLineStart);
+            }
+            KeyInput::Ctrl('h') => {
+                // Delete character backward (backspace).
+                cmds.push(EditorCommand::DeleteBackward);
+            }
+            KeyInput::Ctrl('t') => {
+                // Indent current line.
+                cmds.push(EditorCommand::IndentLine);
+            }
+            KeyInput::Ctrl('d') => {
+                // Dedent current line.
+                cmds.push(EditorCommand::DedentLine);
+            }
+            KeyInput::Ctrl('o') => {
+                // Execute one Normal-mode command, then return to Insert mode.
+                self.pending_insert_return = true;
+                self.mode = Mode::Normal;
+                cmds.push(EditorCommand::SetMode(Mode::Normal));
             }
             KeyInput::Home => {
                 cmds.push(EditorCommand::MoveCursor(MoveDirection::LineStart, 1));

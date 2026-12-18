@@ -93,3 +93,110 @@ pub fn find_cursor_row_idx(visible_lines: &[CanvasRow], cursor_pos: Position) ->
 
     last_match
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use meow_core::Position;
+
+    fn blank_row(logical_line: usize) -> CanvasRow {
+        CanvasRow {
+            logical_line,
+            start_char: 0,
+            end_char: 0,
+            text: String::new(),
+            spans: Vec::new(),
+            is_first_segment: true,
+        }
+    }
+
+    fn text_row(logical_line: usize, start_char: usize, end_char: usize, text: &str) -> CanvasRow {
+        CanvasRow {
+            logical_line,
+            start_char,
+            end_char,
+            text: text.to_string(),
+            spans: Vec::new(),
+            is_first_segment: true,
+        }
+    }
+
+    /// Blank line: start_char == end_char == 0, col == 0 must resolve to Some.
+    #[test]
+    fn find_cursor_row_idx_blank_line() {
+        let rows = vec![blank_row(0), blank_row(1), blank_row(2)];
+        let pos = Position { line: 1, col: 0 };
+        assert_eq!(find_cursor_row_idx(&rows, pos), Some(1));
+    }
+
+    /// Insert-mode EOL: col == line_len == end_char must resolve to Some.
+    #[test]
+    fn find_cursor_row_idx_insert_eol() {
+        let rows = vec![text_row(0, 0, 17, "version = \"0.1.0\"")];
+        let pos = Position { line: 0, col: 17 };
+        assert_eq!(find_cursor_row_idx(&rows, pos), Some(0));
+    }
+
+    /// Empty 1-line buffer: blank line with col 0 resolves to Some.
+    #[test]
+    fn find_cursor_row_idx_empty_single_line_buffer() {
+        let rows = vec![blank_row(0)];
+        let pos = Position { line: 0, col: 0 };
+        assert_eq!(find_cursor_row_idx(&rows, pos), Some(0));
+    }
+
+    /// Wrapped continuation rows: cursor on the last segment matches inclusive.
+    #[test]
+    fn find_cursor_row_idx_wrapped_continuation() {
+        let seg0 = CanvasRow {
+            logical_line: 0,
+            start_char: 0,
+            end_char: 10,
+            text: "hello worl".to_string(),
+            spans: Vec::new(),
+            is_first_segment: true,
+        };
+        let seg1 = CanvasRow {
+            logical_line: 0,
+            start_char: 10,
+            end_char: 20,
+            text: "d beautiful".to_string(),
+            spans: Vec::new(),
+            is_first_segment: false,
+        };
+        let rows = vec![seg0, seg1];
+        // Cursor at end of line (col 20) lands on last segment.
+        assert_eq!(
+            find_cursor_row_idx(&rows, Position { line: 0, col: 20 }),
+            Some(1)
+        );
+        // Cursor past end-of-line (transient clamping lag) still lands on last segment.
+        assert_eq!(
+            find_cursor_row_idx(&rows, Position { line: 0, col: 21 }),
+            Some(1)
+        );
+        // Cursor in the middle of the second segment.
+        assert_eq!(
+            find_cursor_row_idx(&rows, Position { line: 0, col: 15 }),
+            Some(1)
+        );
+    }
+
+    /// Cursor on a visible line always returns Some (never None when line is visible).
+    #[test]
+    fn find_cursor_row_idx_never_none_for_visible_line() {
+        let rows = vec![blank_row(0), text_row(1, 0, 5, "hello"), blank_row(2)];
+        assert_eq!(
+            find_cursor_row_idx(&rows, Position { line: 0, col: 0 }),
+            Some(0)
+        );
+        assert_eq!(
+            find_cursor_row_idx(&rows, Position { line: 1, col: 5 }),
+            Some(1)
+        );
+        assert_eq!(
+            find_cursor_row_idx(&rows, Position { line: 2, col: 0 }),
+            Some(2)
+        );
+    }
+}

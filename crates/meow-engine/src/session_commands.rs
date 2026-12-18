@@ -1,9 +1,9 @@
 use meow_core::{EditorCommand, Mode, Position, Selection};
 
-use crate::config::is_meow_config_path;
 use crate::explorer::FileExplorer;
 use crate::grep::LiveGrep;
 use crate::session::SessionOutcome;
+
 use crate::workspace::Workspace;
 
 use super::session::EditorSession;
@@ -17,6 +17,32 @@ impl EditorSession {
         outcome: &mut SessionOutcome,
     ) {
         for cmd in cmds {
+            // Insert-mode-only commands handled via workspace_insert_commands.
+            if matches!(
+                cmd,
+                EditorCommand::InsertNewline
+                    | EditorCommand::InsertNewlineAutoIndent
+                    | EditorCommand::DeleteWordBackward
+                    | EditorCommand::DeleteToLineStart
+                    | EditorCommand::IndentLine
+                    | EditorCommand::DedentLine
+            ) {
+                if let Some(pos) = self.apply_insert_command(&cmd)
+                    && !matches!(self.vim.mode, Mode::Visual | Mode::VisualLine)
+                {
+                    self.selection = Selection::caret(pos);
+                }
+                continue;
+            }
+            // Viewport scroll commands handled via session_viewport.
+            if matches!(cmd, EditorCommand::ViewportScroll(_)) {
+                if let Some(pos) = self.apply_viewport_command(&cmd)
+                    && !matches!(self.vim.mode, Mode::Visual | Mode::VisualLine)
+                {
+                    self.selection = Selection::caret(pos);
+                }
+                continue;
+            }
             match cmd {
                 EditorCommand::Quit { force } => {
                     // Refuse to quit if the active buffer is dirty (unless forced).
@@ -31,42 +57,10 @@ impl EditorSession {
                     outcome.quit = true;
                 }
                 EditorCommand::SaveBuffer => {
-                    let root_dir = self.workspace.root_dir.as_deref();
-                    let path_is_config = self
-                        .workspace
-                        .active_buffer()
-                        .and_then(|b| b.path.as_deref())
-                        .is_some_and(|p| is_meow_config_path(p, root_dir));
-                    let buf = match self.workspace.active_buffer_mut() {
-                        Some(b) => b,
-                        None => continue,
-                    };
-                    if let Err(e) = buf.save() {
-                        self.workspace.set_status(format!("Save failed: {e}"));
-                    } else {
-                        self.workspace.set_status("Saved".to_string());
-                        outcome.saved = true;
-                        if path_is_config {
-                            outcome.config_reload = true;
-                        }
-                    }
+                    self.apply_save_buffer(outcome);
                 }
                 EditorCommand::SaveBufferAs(path) => {
-                    let path_is_config =
-                        is_meow_config_path(&path, self.workspace.root_dir.as_deref());
-                    let buf = match self.workspace.active_buffer_mut() {
-                        Some(b) => b,
-                        None => continue,
-                    };
-                    match buf.save_as(path) {
-                        Ok(()) => {
-                            self.workspace.set_status("Saved".to_string());
-                            if path_is_config {
-                                outcome.config_reload = true;
-                            }
-                        }
-                        Err(e) => self.workspace.set_status(format!("Save failed: {e}")),
-                    }
+                    self.apply_save_buffer_as(path, outcome);
                 }
                 EditorCommand::OpenFile(path) => {
                     self.workspace.open_file(&path);

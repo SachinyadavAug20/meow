@@ -43,8 +43,10 @@ pub fn paint_cursor(
                 .map(|r| cursor_pos.col >= r.end_char)
                 .unwrap_or(false);
             let is_empty_line = cursor_row.map(|r| r.text.is_empty()).unwrap_or(false);
-            if (is_empty_line || at_eol) && cursor_pos.col == 0 {
-                // Paint the full block on the newline cell at col 0.
+            if is_empty_line || at_eol {
+                // Paint the full block on the newline cell. On a blank line
+                // col is 0; at EOL col may be > 0 but row_x_for_col already
+                // returned the exact pixel right edge of the line.
                 paint_quad(
                     window,
                     Bounds::new(
@@ -53,15 +55,19 @@ pub fn paint_cursor(
                     ),
                     cursor_color,
                 );
-                // Repaint the background char under the block so it reads as
-                // a solid block (identical to Neovim/Zed).
+                // Repaint the character under the block in theme.cursor_text
+                // so it reads crystal-clear on the cursor background (Neovim
+                // / Zed style).
                 if let Some(row) = cursor_row
-                    && let Some(ch) = row.text.chars().nth(cursor_pos.col - row.start_char)
+                    && let Some(ch) = row
+                        .text
+                        .chars()
+                        .nth(cursor_pos.col.saturating_sub(row.start_char))
                 {
                     let runs = vec![make_run(
                         &ch.to_string(),
                         font,
-                        theme.background,
+                        theme.cursor_text,
                         false,
                         false,
                     )];
@@ -93,13 +99,16 @@ pub fn paint_cursor(
             );
             if cursor_pos.line < line_count
                 && let Some(row) = cursor_row
-                && let Some(ch) = row.text.chars().nth(cursor_pos.col - row.start_char)
+                && let Some(ch) = row
+                    .text
+                    .chars()
+                    .nth(cursor_pos.col.saturating_sub(row.start_char))
                 && ch != ' '
             {
                 let runs = vec![make_run(
                     &ch.to_string(),
                     font,
-                    theme.background,
+                    theme.cursor_text,
                     false,
                     false,
                 )];

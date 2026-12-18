@@ -91,6 +91,8 @@ pub mod canvas_cursor;
 #[cfg(feature = "gpui")]
 pub mod canvas_cursor_paint;
 #[cfg(feature = "gpui")]
+pub mod canvas_gutter;
+#[cfg(feature = "gpui")]
 pub mod canvas_indent;
 #[cfg(feature = "gpui")]
 pub mod canvas_painting;

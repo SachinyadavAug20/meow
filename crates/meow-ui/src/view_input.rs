@@ -159,6 +159,10 @@ impl EditorView {
         }
         // --- Step 7: VimEngine (Normal / Insert / Visual / VisualLine / Replace) ---
         if let Some(key_input) = crate::keymap::to_key_input(event) {
+            // Sync viewport_rows from the actual visible row count BEFORE
+            // handling the key, so ViewportScroll math uses current rows.
+            self.session.workspace.viewport_rows = self.screen_rows.max(1);
+
             let outcome = self.session.handle_key(key_input.to_core_key());
             if outcome.quit {
                 cx.quit();
@@ -191,6 +195,18 @@ impl EditorView {
                 self.refresh_git_status(cx);
             }
             view_editing::sync_cursor_view(self, window);
+
+            // --- Viewport scroll sync (Phase 3) ---
+            if self.session.workspace.take_viewport_scroll_dirty() {
+                // An explicit ViewportScroll command (zz/zt/zb/Ctrl-e/...) set
+                // viewport_top. Apply it without auto-follow clamp.
+                self.session.workspace.scroll_top = self.session.workspace.viewport_top;
+            } else {
+                // Normal cursor movement: apply scrolloff auto-follow.
+                self.session.apply_scrolloff_auto_follow();
+                // Keep viewport_top in sync with scroll_top.
+                self.session.workspace.viewport_top = self.session.workspace.scroll_top;
+            }
         }
         cx.notify();
     }

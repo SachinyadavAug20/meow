@@ -48,16 +48,10 @@ pub fn normal_motions(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
             )]
         }
         KeyInput::Char('g') => {
-            if engine.count.is_none() {
-                engine.pending = super::PendingKey::G;
-                Vec::new()
-            } else {
-                let count = engine.count.take().unwrap_or(1);
-                vec![EditorCommand::MoveCursor(
-                    MoveDirection::DocumentStart,
-                    count,
-                )]
-            }
+            // Always enter PendingKey::G on the first g, preserving any count.
+            // The second g (gg) resolves the jump in normal_pending.
+            engine.pending = super::PendingKey::G;
+            Vec::new()
         }
         KeyInput::Char('G') => {
             vec![EditorCommand::MoveCursor(MoveDirection::DocumentEnd, count)]

@@ -15,7 +15,9 @@ pub mod operators;
 pub mod registers;
 pub mod replace;
 pub mod scroll;
+pub mod scroll_z;
 pub mod search;
+pub mod setopt;
 pub mod text_objects;
 pub mod visual;
 
@@ -63,6 +65,10 @@ pub enum PendingKey {
     MarkSet,
     /// `` `<char> `` / `'<char>` waiting for the mark name.
     MarkJump,
+    /// `z` waiting for a viewport scroll command (`zz`, `zt`, `zb`, etc.).
+    Z,
+    /// `Z` waiting for `ZZ` (save+quit) or `ZQ` (force quit).
+    BigZ,
     /// `<Space>b` waiting for `n` (next buffer), `p` (previous buffer), or `d` (close buffer).
     LeaderB,
     /// `q<char>` recording a macro into register `char`.
@@ -158,6 +164,9 @@ pub struct VimEngine {
     pub visual_was_linewise: bool,
     /// Last mutating editor command, for `.` repeat.
     pub last_edit: Option<EditorCommand>,
+    /// After a Ctrl-o in Insert mode, return to Insert mode on the next
+    /// Normal-mode key.
+    pub pending_insert_return: bool,
 }
 
 impl Default for VimEngine {
@@ -199,6 +208,7 @@ impl VimEngine {
             autopairs: true,
             visual_was_linewise: false,
             last_edit: None,
+            pending_insert_return: false,
         }
     }
 
@@ -262,6 +272,8 @@ impl VimEngine {
             PendingKey::Comment => "gc".into(),
             PendingKey::MarkSet => "m".into(),
             PendingKey::MarkJump => "`".into(),
+            PendingKey::Z => "z".into(),
+            PendingKey::BigZ => "Z".into(),
             PendingKey::MacroRecord(reg) => format!("q{reg}"),
             PendingKey::MacroPlay => "@".into(),
             PendingKey::Leader => "<Space>".into(),
