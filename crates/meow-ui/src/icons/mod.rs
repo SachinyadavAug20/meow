@@ -84,26 +84,36 @@ pub fn resolve_folder_icon(name: &str, is_open: bool) -> FolderIconSpec {
 
 /// Render a file icon inline at `size_px`, tinted by its semantic color.
 ///
-/// When `selected` is true (Mint `#A6F0C6` selected row), the icon color
-/// overrides to dark ink `#10131B` for crisp WCAG AA+ contrast.
-pub fn render_file_icon(name: &str, size_px: f32, selected: bool, _theme: &Theme) -> gpui::Svg {
+/// When `selected` the icon sits on a solid `theme.accent` fill, so it is
+/// tinted with [`Theme::accent_fg`] — dark ink on bright accents, white ink
+/// on deep accents — for crisp WCAG AA+ contrast in every theme.
+pub fn render_file_icon(name: &str, size_px: f32, selected: bool, theme: &Theme) -> gpui::Svg {
     let spec = resolve_file_icon(name);
-    let color = if selected { 0x10131B } else { spec.color };
+    let color = if selected {
+        theme.accent_fg()
+    } else {
+        spec.color
+    };
     render_svg(spec.path, size_px, color)
 }
 
 /// Render a folder icon inline at `size_px`, tinted by its semantic color.
 ///
-/// When `selected` is true, the icon color overrides to dark ink `#10131B`.
+/// When `selected` the icon sits on a solid `theme.accent` fill, so it is
+/// tinted with [`Theme::accent_fg`].
 pub fn render_folder_icon(
     name: &str,
     is_open: bool,
     size_px: f32,
     selected: bool,
-    _theme: &Theme,
+    theme: &Theme,
 ) -> gpui::Svg {
     let spec = resolve_folder_icon(name, is_open);
-    let color = if selected { 0x10131B } else { spec.color };
+    let color = if selected {
+        theme.accent_fg()
+    } else {
+        spec.color
+    };
     render_svg(spec.path, size_px, color)
 }
 
@@ -143,7 +153,7 @@ pub use chrome::{chevron_down as chevron_down_icon, chevron_right as chevron_rig
 pub use chrome::{chevron_down, chevron_right};
 
 pub use assets::MeowAssets;
-pub use chrome::cat_logo;
+pub use chrome::{cat_logo, cat_logo_for_theme};
 
 #[cfg(test)]
 mod tests {

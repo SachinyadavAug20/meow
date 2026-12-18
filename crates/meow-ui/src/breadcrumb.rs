@@ -182,11 +182,19 @@ pub fn render_breadcrumb(
         .unwrap_or(PreviewMode::Code);
     let mode_pill = if show_preview {
         Some(
+            // Segmented control track: one shared rounded track containing all
+            // three mode pills. Active segment gets the solid accent fill;
+            // inactive segments are transparent with hover lift.
             div()
+                .bg(Background::from(gpui::rgb(theme.bg_panel)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .rounded(gpui::px(7.0))
+                .px(px(2.0))
                 .flex()
                 .items_center()
-                .gap(px(4.0))
-                .child(preview_pill(
+                .gap(px(2.0))
+                .child(segmented_pill(
                     cx,
                     theme,
                     "breadcrumb-pill-code",
@@ -196,7 +204,7 @@ pub fn render_breadcrumb(
                         v.set_preview_mode(PreviewMode::Code, cx);
                     },
                 ))
-                .child(preview_pill(
+                .child(segmented_pill(
                     cx,
                     theme,
                     "breadcrumb-pill-preview",
@@ -206,7 +214,7 @@ pub fn render_breadcrumb(
                         v.set_preview_mode(PreviewMode::Preview, cx);
                     },
                 ))
-                .child(preview_pill(
+                .child(segmented_pill(
                     cx,
                     theme,
                     "breadcrumb-pill-split",
@@ -238,7 +246,7 @@ pub fn render_breadcrumb(
         .child(mode_pill.unwrap_or_else(|| div()))
 }
 
-fn preview_pill<F>(
+fn segmented_pill<F>(
     cx: &mut Context<EditorView>,
     theme: &Theme,
     id: &'static str,
@@ -253,29 +261,31 @@ where
     let mut btn = div()
         .id(id)
         .px(px(8.0))
-        .py(px(4.0))
-        .rounded(gpui::px(6.0))
+        .py(px(2.0))
+        .rounded(gpui::px(5.0))
         .text_xs()
+        .font_weight(if active {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::NORMAL
+        })
         .cursor_pointer()
         .child(label.clone())
         .text_color(if active {
-            gpui::rgb(theme.background)
+            gpui::rgb(theme.accent_fg())
         } else {
-            gpui::rgb(theme.fg_secondary)
+            gpui::rgb(theme.fg_muted)
         })
         .when(active, |this| {
-            // Active pill: solid accent fill with white text.
+            // Active segment: solid accent fill with high-contrast ink.
             this.bg(Background::from(gpui::rgb(theme.accent)))
         })
         .when(!active, |this| {
-            // Inactive pill: subtle accent_soft tint + hairline border on hover.
-            this.bg(Background::from(gpui::rgb(theme.background)))
-                .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
-                .hover(|s| {
-                    s.bg(Background::from(theme.accent_soft()))
-                        .border_color(gpui::rgb(theme.border_subtle))
-                })
+            // Inactive segment: transparent, hover lifts to bg_hover + primary text.
+            this.hover(|s| {
+                s.bg(Background::from(gpui::rgb(theme.bg_hover)))
+                    .text_color(gpui::rgb(theme.fg_primary))
+            })
         });
     btn = btn.on_mouse_down(
         MouseButton::Left,

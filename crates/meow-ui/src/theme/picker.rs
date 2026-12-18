@@ -4,11 +4,11 @@ use crate::modal_shell::{
     result_count_badge, search_header,
 };
 use crate::theme::ThemeEngine;
-use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS};
+use crate::tokens::{RADIUS_SM, SPACE_LG, SPACE_MD, SPACE_XS};
 use crate::view::EditorView;
 use gpui::{
-    Context, Div, InteractiveElement, ParentElement, ScrollHandle, StatefulInteractiveElement,
-    Styled, div, px,
+    Background, Context, Div, FontWeight, InteractiveElement, ParentElement, ScrollHandle,
+    StatefulInteractiveElement, Styled, div, px,
 };
 use meow_core::theme::{ThemeDef, ThemeKind};
 
@@ -53,6 +53,8 @@ pub fn render_theme_picker(
             ThemeKind::Light => "Light",
         };
         let swatches = [def.bg_panel, def.accent, def.syn_keyword, def.syn_string];
+        let ink = theme.accent_fg();
+        let is_active_theme = engine.active_id() == def.id;
         let mut row = modal_row(theme, is_sel)
             .px(px(SPACE_LG))
             .py(px(SPACE_XS))
@@ -61,11 +63,24 @@ pub fn render_theme_picker(
             .gap(px(SPACE_MD))
             .cursor_pointer()
             .text_size(px(13.0))
+            // Fixed-width Dark/Light pill so every theme name starts at the
+            // exact same X coordinate — no vertical misalignment.
             .child(
                 div()
-                    .text_size(px(11.0))
+                    .w(px(42.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(10.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .bg(if is_sel {
+                        Background::from(gpui::rgb(theme.bg_active))
+                    } else {
+                        Background::from(gpui::transparent_black())
+                    })
+                    .rounded(gpui::px(RADIUS_SM))
                     .text_color(if is_sel {
-                        gpui::rgb(0x10131B)
+                        gpui::rgb(ink)
                     } else {
                         gpui::rgb(theme.fg_muted)
                     })
@@ -87,15 +102,26 @@ pub fn render_theme_picker(
                             .border_color(gpui::rgb(theme.bg_panel))
                     })),
             )
-            .child(result_count_badge(
-                i + 1,
-                if def.kind == ThemeKind::Dark {
-                    "dark"
-                } else {
-                    "light"
-                },
-                if is_sel { 0x10131B } else { theme.fg_muted },
-            ));
+            // "Active" badge on the currently applied theme, crisp index
+            // number on every other row — no duplicated "4 dark"/"10 light".
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .text_size(px(10.0))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(if is_active_theme {
+                        gpui::rgb(theme.accent)
+                    } else if is_sel {
+                        gpui::rgb(ink)
+                    } else {
+                        gpui::rgb(theme.fg_muted)
+                    })
+                    .child(if is_active_theme {
+                        "Active".to_string()
+                    } else {
+                        format!("#{}", i + 1)
+                    }),
+            );
         if is_sel {
             row = row.border_l_2().border_color(gpui::rgb(theme.accent));
         }
@@ -128,7 +154,7 @@ pub fn render_theme_picker(
             // Uniform footer bar.
             modal_footer(
                 theme,
-                div().child("↑/↓ to browse  •  ↵ apply  •  Esc cancel"),
+                div().child("↑/↓ to browse  ·  ↵ apply  ·  Esc cancel"),
             ),
         );
 

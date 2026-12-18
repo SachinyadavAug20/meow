@@ -1,17 +1,17 @@
 use gpui::{
-    Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, Window, div, px,
+    Background, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, Window,
+    div, px,
 };
 use meow_engine::workspace::Workspace;
 use std::path::PathBuf;
 
 use crate::icons::render_file_icon;
 use crate::theme::Theme;
-use crate::tokens::{RADIUS_MD, SPACE_XS};
+use crate::tokens::RADIUS_MD;
 use crate::view::EditorView;
 
 /// Single source of truth for the Home Screen file list: MRU recent files
 /// first, then workspace files sorted, deduplicated, capped at 8 entries.
-/// The rendered rows (1..=N) and the digit shortcuts both index into this.
 pub fn home_file_entries(workspace: &Workspace, recent: &[PathBuf]) -> Vec<PathBuf> {
     let mut workspace_files: Vec<PathBuf> =
         workspace.file_tree.iter().flat_map(collect_files).collect();
@@ -141,21 +141,29 @@ where
         .child(icon)
         .child(
             div()
+                .flex_shrink_0()
                 .text_size(px(12.0))
                 .text_color(gpui::rgb(theme.fg_primary))
-                .font_weight(FontWeight::SEMIBOLD)
-                .min_w_0()
+                .font_weight(FontWeight::MEDIUM)
                 .child(label.to_string()),
         );
 
     // Parent directory (only for files inside a subdirectory), rendered in
-    // muted text. Never repeated for a root-level file.
+    // muted text. flex_1 + min_w_0 + ellipsis so long paths truncate cleanly
+    // instead of pushing the keycap off the row. Never repeated for a
+    // root-level file.
     if !parent_dir.is_empty() {
         left = left.child(
             div()
-                .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.fg_muted))
+                .ml(px(8.0))
+                .flex_1()
                 .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_right()
+                .text_size(px(11.0))
+                .text_color(gpui::rgb(theme.fg_muted))
                 .child(parent_dir.to_string()),
         );
     }
@@ -173,13 +181,21 @@ where
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
         .child(left)
         .child(
-            // Monospace numeric shortcut chip 1..8.
+            // 20×20 keycap badge for digit shortcuts 1..8, matching the left
+            // column's shortcut aesthetic: elevated fill, hairline border,
+            // crisp rounded corners, centered mono text.
             div()
+                .w(px(20.0))
+                .h(px(20.0))
+                .flex()
+                .items_center()
+                .justify_center()
                 .flex_shrink_0()
-                .px(px(6.0))
-                .py(px(2.0))
-                .bg(gpui::Background::from(gpui::rgb(theme.bg_hover)))
-                .rounded(gpui::px(SPACE_XS))
+                .ml(px(10.0))
+                .bg(Background::from(gpui::rgb(theme.bg_elevated)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .rounded(gpui::px(5.0))
                 .text_size(px(10.0))
                 .text_color(gpui::rgb(theme.fg_muted))
                 .font_family(theme.code_font.clone())

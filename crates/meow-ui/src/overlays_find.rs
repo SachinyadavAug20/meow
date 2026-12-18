@@ -1,19 +1,20 @@
 //! File picker and Quick Open find widget overlays.
 
-use crate::icons::render_file_icon;
+use crate::icons::{file_search_icon, render_file_icon};
 use crate::modal_shell::{
-    close_modal, modal_card, modal_footer, modal_list, modal_row, modal_shell, query_text_div,
-    result_count_badge, search_header, search_icon_div,
+    close_modal, leading_icon, modal_card, modal_footer, modal_list, modal_row, modal_shell,
+    query_text_div, result_count_badge, search_header,
 };
+use crate::overlays_fuzzy::{fuzzy_match, split_display_path};
 use crate::theme::Theme;
 use crate::view::EditorView;
 use gpui::{
-    Div, InteractiveElement, MouseButton, ParentElement, ScrollHandle, Stateful,
+    Div, FontWeight, InteractiveElement, MouseButton, ParentElement, ScrollHandle, Stateful,
     StatefulInteractiveElement, Styled, div, px,
 };
 use meow_engine::VimEngine;
 use meow_engine::palette::PaletteRegistry;
-use meow_engine::workspace::{FileEntry, Workspace};
+use meow_engine::workspace::Workspace;
 
 /// Centered fuzzy file picker modal, floated with the anchored element.
 ///
@@ -56,11 +57,11 @@ pub fn render_file_picker(
                 let cmd_id = cmd.id.clone();
                 let row = modal_row(theme, is_sel)
                     .id(("cmd-row", i))
-                    .text_color(if is_sel {
-                        gpui::rgb(0x10131B)
+                    .text_color(gpui::rgb(if is_sel {
+                        theme.accent_fg()
                     } else {
-                        gpui::rgb(theme.fg_secondary)
-                    })
+                        theme.fg_secondary
+                    }))
                     .child(cmd.title.clone());
                 row.on_mouse_down(
                     MouseButton::Left,
@@ -72,7 +73,7 @@ pub fn render_file_picker(
             })
             .collect();
         (
-            search_icon_div(theme, ">"),
+            leading_icon(file_search_icon(14.0, theme.accent)),
             "Type a command…",
             rows,
             Some(result_count_badge(match_count, "commands", theme.fg_muted)),
@@ -80,12 +81,12 @@ pub fn render_file_picker(
     } else if is_goto_line_mode {
         let row = modal_row(theme, true)
             .id("goto-line-row")
-            .text_color(gpui::rgb(0x10131B))
+            .text_color(gpui::rgb(theme.accent_fg()))
             .child(format!("Go to line {}", filter))
             .child(
                 div()
                     .flex_1()
-                    .text_color(gpui::rgb(theme.fg_muted))
+                    .text_color(gpui::rgb(theme.accent_fg()))
                     .child("Press Enter to jump"),
             );
         let rows: Vec<Stateful<Div>> = vec![row.on_mouse_down(
@@ -94,7 +95,12 @@ pub fn render_file_picker(
                 mut_cx.stop_propagation();
             }),
         )];
-        (search_icon_div(theme, ":"), "Line number…", rows, None)
+        (
+            leading_icon(file_search_icon(14.0, theme.accent)),
+            "Line number…",
+            rows,
+            None,
+        )
     } else {
         let matches = fuzzy_match(filter, root_dir, &workspace.file_tree);
         let match_count = matches.len();
@@ -115,53 +121,54 @@ pub fn render_file_picker(
                     .ok()
                     .map(|p| p.to_string_lossy().to_string())
                     .unwrap_or_else(|| path.to_string_lossy().to_string());
-                let parent_rel = entry
-                    .path
-                    .parent()
-                    .and_then(|p| p.to_str())
-                    .unwrap_or("")
-                    .to_string();
-                let root_str = root_dir.to_str().unwrap_or("");
-                let parent_rel = if !root_str.is_empty() {
-                    parent_rel
-                        .strip_prefix(root_str)
-                        .unwrap_or(&parent_rel)
-                        .trim_start_matches('/')
-                        .to_string()
-                } else {
-                    parent_rel
-                };
+                // Left column = filename only; right column = muted parent
+                // directory. The full `rel` still drives fuzzy matching above,
+                // so typing "ui/view" keeps matching `crates/meow-ui/src/view.rs`
+                // without the row ever printing the path twice.
+                let (file_name, parent_dir) = split_display_path(&rel);
 
+                let ink = theme.accent_fg();
                 let text_color = if is_sel {
-                    0x10131B
+                    ink
                 } else if is_dir {
                     theme.row_folder
                 } else {
                     theme.row_file
                 };
-                // On the Mint selected row, tint the leading file/folder icon
-                // dark (#10131B) so it doesn't read as faint white-on-mint.
+                // On the selected accent pill the leading icon is tinted with
+                // `accent_fg`, so it never reads as faint ink-on-accent.
                 let name = entry.path.to_str().unwrap_or("file");
                 let row = modal_row(theme, is_sel)
                     .id(("picker-row", i))
                     .text_color(gpui::rgb(text_color))
                     .child(render_file_icon(name, 14.0, is_sel, theme))
-                    .child(div().flex_1().child(rel.clone()))
                     .child(
                         div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(file_name),
+                    )
+                    .child(
+                        div()
+                            // 8px on top of the row's 8px gap = a guaranteed
+                            // 16px gutter between filename and directory.
+                            .ml(px(8.0))
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_right()
                             .text_size(px(11.0))
-                            .text_color(if is_sel {
-                                gpui::rgb(0x10131B)
-                            } else {
-                                gpui::rgb(theme.gutter_fg)
-                            })
-                            .child(parent_rel),
+                            .text_color(gpui::rgb(if is_sel { ink } else { theme.gutter_fg }))
+                            .child(parent_dir),
                     );
 
                 let row = if is_sel {
-                    row.text_color(gpui::rgb(0x10131B))
-                        .border_l(px(2.0))
-                        .border_color(gpui::rgb(theme.accent))
+                    row.border_l(px(2.0)).border_color(gpui::rgb(theme.accent))
                 } else {
                     row
                 };
@@ -176,7 +183,7 @@ pub fn render_file_picker(
             })
             .collect();
         (
-            search_icon_div(theme, ">"),
+            leading_icon(file_search_icon(14.0, theme.accent)),
             "Find a file…",
             rows,
             Some(result_count_badge(match_count, "files", theme.fg_muted)),
@@ -198,7 +205,7 @@ pub fn render_file_picker(
         )
         .child(modal_footer(
             theme,
-            div().child("↑↓ navigate  •  ↵ select  •  > commands  •  : line  •  Esc close"),
+            div().child("↑↓ navigate  ·  ↵ select  ·  > commands  ·  : line  ·  Esc close"),
         ));
 
     modal_shell(cx, card, |this, cx| {
@@ -206,29 +213,10 @@ pub fn render_file_picker(
     })
 }
 
-/// Simple fuzzy filter: case-insensitive substring match over workspace-relative
-/// file paths (so typing `ui/view` finds `crates/meow-ui/src/view.rs`).
-fn fuzzy_match(query: &str, root_dir: &std::path::Path, tree: &[FileEntry]) -> Vec<FileEntry> {
-    let mut matches: Vec<FileEntry> = Vec::new();
-    let q = query.to_lowercase();
-    for entry in tree {
-        let rel = entry
-            .path
-            .strip_prefix(root_dir)
-            .ok()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|| entry.path.to_string_lossy().to_string());
-        if q.is_empty() || rel.to_lowercase().contains(&q) {
-            matches.push(entry.clone());
-        }
-        matches.extend(fuzzy_match(query, root_dir, &entry.children));
-    }
-    matches
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::overlays_fuzzy::{fuzzy_match, split_display_path};
     use meow_engine::workspace::FileEntry;
 
     fn entry(path: &str, is_dir: bool) -> FileEntry {
@@ -270,5 +258,29 @@ mod tests {
         ];
         let matches = fuzzy_match("", root, &tree);
         assert_eq!(matches.len(), 2, "empty query matches all");
+    }
+
+    /// Regression: a row must show the basename on the left and only the
+    /// parent directory on the right — never the full path twice.
+    #[test]
+    fn split_display_path_separates_basename_from_parent_without_duplication() {
+        let (name, parent) = split_display_path("crates/meow-core/src/syntax/rust.rs");
+        assert_eq!(name, "rust.rs");
+        assert_eq!(parent, "crates/meow-core/src/syntax");
+        assert!(
+            !parent.contains(&name),
+            "parent column must not repeat the filename"
+        );
+        assert!(
+            !name.contains('/'),
+            "filename column must not repeat any directory"
+        );
+    }
+
+    #[test]
+    fn split_display_path_handles_root_level_files() {
+        let (name, parent) = split_display_path("README.md");
+        assert_eq!(name, "README.md");
+        assert_eq!(parent, "", "root-level files have no parent column");
     }
 }

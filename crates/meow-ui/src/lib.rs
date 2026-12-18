@@ -23,6 +23,8 @@ pub mod minimap_cache;
 #[cfg(feature = "gpui")]
 pub mod overlays_find;
 #[cfg(feature = "gpui")]
+pub mod overlays_fuzzy;
+#[cfg(feature = "gpui")]
 pub mod preview;
 #[cfg(feature = "gpui")]
 pub mod toast;
@@ -99,6 +101,8 @@ pub mod modal_shell;
 pub mod overlays;
 #[cfg(feature = "gpui")]
 pub mod overlays_grep;
+#[cfg(feature = "gpui")]
+pub mod overlays_grep_rows;
 #[cfg(feature = "gpui")]
 pub mod overlays_palette;
 pub mod sidebar;

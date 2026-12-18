@@ -41,7 +41,7 @@ fn row_base(
         .w_full()
         .min_w_0()
         .h(px(26.0))
-        .pr(px(8.0))
+        .pr(px(10.0))
         // Depth-based indent INSIDE the row (padding, not margin): the row's
         // background/hover always spans the full sidebar width, and `w_full`
         // can never overflow the container the way `ml(depth*16)` did.
@@ -136,6 +136,8 @@ fn row_base(
         };
         el = el.child(
             div()
+                .flex_shrink_0()
+                .ml(px(6.0))
                 .text_size(px(9.0))
                 .text_color(gpui::rgb(badge_color))
                 .font_weight(FontWeight::BOLD)

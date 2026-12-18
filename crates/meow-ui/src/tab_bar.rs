@@ -3,7 +3,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, div, px,
 };
 
-use crate::icons::{close_icon, plus_icon, render_file_icon};
+use crate::icons::{book_open_icon, close_icon, plus_icon, render_file_icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -72,7 +72,11 @@ pub fn render_tab(
 
     // 14px SVG file icon (never the "selected" variant: that ink is meant for
     // accent-filled contexts and disappears against the editor background).
-    if let Some(p) = path {
+    // The Tutor tab gets the book_open icon so it matches the Activity Rail
+    // and reads as intentional rather than a missing icon.
+    if label == "Tutor" {
+        tab = tab.child(book_open_icon(14.0, theme.accent));
+    } else if let Some(p) = path {
         let name = p.to_str().unwrap_or("file");
         tab = tab.child(render_file_icon(name, 14.0, false, theme));
     }

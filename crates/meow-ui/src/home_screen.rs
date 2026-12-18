@@ -4,7 +4,7 @@ use meow_engine::workspace::Workspace;
 use crate::home_screen_actions::{
     HomeShortcut, new_file_button, open_folder_button, shortcut_badge,
 };
-use crate::icons::cat_logo;
+use crate::icons::cat_logo_for_theme;
 use crate::theme::Theme;
 use crate::tokens::{RADIUS_LG, SPACE_MD};
 use crate::view::EditorView;
@@ -83,7 +83,7 @@ fn left_column(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(cat_logo(72.0)),
+                .child(cat_logo_for_theme(72.0, theme)),
         )
         .child(
             div()
@@ -99,9 +99,9 @@ fn left_column(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
                 .child("Code with intention."),
         )
         .child(
-            // Primary Action Row.
+            // Primary Action Row — 4px-grid rhythm: 16px of air above it.
             div()
-                .mt(px(24.0))
+                .mt(px(16.0))
                 .flex()
                 .flex_row()
                 .gap(px(10.0))
@@ -109,9 +109,10 @@ fn left_column(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
                 .child(new_file_button(theme, cx)),
         )
         .child(
-            // Direct Access Shortcuts.
+            // Direct Access Shortcuts — tight 10px offset so the left hero
+            // block reads as one composed unit rather than three loose rows.
             div()
-                .mt(px(14.0))
+                .mt(px(10.0))
                 .flex()
                 .flex_row()
                 .gap(px(10.0))

@@ -233,6 +233,12 @@ pub fn render_image_view(
                 .bg(Background::from(gpui::rgb(theme.border_subtle))),
         )
         .child(render_zoom_group(view, cx, theme, state))
+        .child(
+            div()
+                .w(px(1.0))
+                .h(px(14.0))
+                .bg(Background::from(gpui::rgb(theme.border_subtle))),
+        )
         .child(render_bg_toggle(view, cx, theme, state));
 
     div()

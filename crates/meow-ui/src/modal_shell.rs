@@ -13,8 +13,8 @@ use meow_core::Mode;
 use crate::overlays::modal_backdrop;
 use crate::theme::Theme;
 use crate::tokens::{
-    MODAL_FOOTER_H, MODAL_MAX_H, MODAL_MAX_W_SINGLE, MODAL_MAX_W_SPLIT, MODAL_ROW_H, RADIUS_LG,
-    RADIUS_MD, SPACE_LG, SPACE_MD,
+    MODAL_FOOTER_H, MODAL_HEADER_H, MODAL_MAX_H, MODAL_MAX_W_SINGLE, MODAL_MAX_W_SPLIT,
+    MODAL_ROW_H, RADIUS_LG, RADIUS_MD, SPACE_LG, SPACE_MD,
 };
 
 /// Build the outer dimmed backdrop that centers a modal card over the whole
@@ -57,10 +57,10 @@ pub fn modal_card(theme: &Theme, is_split: bool) -> Div {
 
 /// Uniform search / command header: leading icon, query text (with visible
 /// accent caret or muted placeholder), right-aligned muted result-count badge.
-/// Fixed height `MODAL_ROW_H` with a bottom hairline `border_subtle`.
+/// Fixed height `MODAL_HEADER_H` with a bottom hairline `border_subtle`.
 pub fn search_header(theme: &Theme, leading: Div, query: Div, badge: Option<Div>) -> Div {
     let mut el = div()
-        .h(px(MODAL_ROW_H))
+        .h(px(MODAL_HEADER_H))
         .flex()
         .items_center()
         .gap(px(SPACE_MD))
@@ -75,13 +75,13 @@ pub fn search_header(theme: &Theme, leading: Div, query: Div, badge: Option<Div>
     el
 }
 
-/// Leading search/command icon (magnifying glass / chevron / prompt glyph).
-pub fn search_icon_div(theme: &Theme, glyph: &str) -> Div {
-    div()
-        .text_color(gpui::rgb(theme.mode_command))
-        .font_weight(FontWeight::BOLD)
-        .text_size(px(13.0))
-        .child(glyph.to_string())
+/// Leading header glyph: a 14px Lucide icon tinted `theme.accent`.
+///
+/// Every modal header uses this — a real icon, never a bare text glyph — so
+/// Fuzzy Finder, Live Grep, Theme Picker and Command Palette share one
+/// header language.
+pub fn leading_icon(icon: impl gpui::IntoElement) -> Div {
+    div().flex_shrink_0().child(icon)
 }
 
 /// Query text input display: shows the typed query with a flush geometric
@@ -161,11 +161,15 @@ where
 /// Every row (selected, hovered, idle) shares identical outer geometry so
 /// hover never shifts content. Idle rows use `transparent_black()` (no rounded
 /// corners fighting the card surface), eliminating triangular corner-notch
-/// artifacts. Selected rows use the Mint accent with dark inverted text.
+/// artifacts. Selected rows use a solid `theme.accent` pill with
+/// [`Theme::accent_fg`] ink, so the same selection reads correctly on bright
+/// accents (Meow Mint) and deep accents (GitHub Light blue) alike.
 pub fn modal_row(theme: &Theme, is_sel: bool) -> Div {
+    let ink = theme.accent_fg();
     let mut el = div()
         .w_full()
         .min_w_0()
+        .overflow_hidden()
         .h(px(MODAL_ROW_H))
         .px(px(10.0))
         .flex()
@@ -176,7 +180,7 @@ pub fn modal_row(theme: &Theme, is_sel: bool) -> Div {
         .text_size(px(13.0))
         .rounded(gpui::px(RADIUS_MD))
         .text_color(if is_sel {
-            gpui::rgb(0x10131B)
+            gpui::rgb(ink)
         } else {
             gpui::rgb(theme.fg_secondary)
         })
@@ -222,7 +226,7 @@ pub fn modal_footer(theme: &Theme, hints: Div) -> Div {
 
 /// Build the standard keycap hint string: `↑↓ navigate · ↵ select · Esc close`.
 pub fn default_hints() -> Div {
-    div().child("↑↓ navigate  •  ↵ select  •  Esc close")
+    div().child("↑↓ navigate  ·  ↵ select  ·  Esc close")
 }
 
 /// Close the modal: return to Normal mode.

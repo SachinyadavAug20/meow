@@ -23,6 +23,39 @@ pub fn cat_logo(size_px: f32) -> Svg {
         .text_color(gpui::rgb(0xA6F0C6))
 }
 
+/// Light-theme cat logo — the same geometry as [`CAT_LOGO_SVG`] re-inked for
+/// white/cream surfaces: deep emerald-teal `#0D9488` outline and `/` slash,
+/// slate `#0F172A` `>` chevron. Registered at `icons/cat_logo_light.svg`.
+pub const CAT_LOGO_LIGHT_SVG: &str = concat!(
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 140 130\">",
+    "<path d=\"M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z\" stroke=\"#0D9488\" stroke-width=\"6\" stroke-linejoin=\"round\" fill=\"none\"/>",
+    "<path d=\"M55 58 L72 73 L55 88\" stroke=\"#0F172A\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/>",
+    "<path d=\"M82 88 L101 58\" stroke=\"#0D9488\" stroke-width=\"6\" stroke-linecap=\"round\" fill=\"none\"/>",
+    "</svg>",
+);
+
+/// Render the light-theme cat logo at `size_px`.
+pub fn cat_logo_light(size_px: f32) -> Svg {
+    gpui::svg()
+        .path("icons/cat_logo_light.svg")
+        .w(px(size_px))
+        .h(px(size_px))
+        .flex_shrink_0()
+        .text_color(gpui::rgb(0x0D9488))
+}
+
+/// Render the brand cat logo tinted for `theme`: the verbatim mint mark on
+/// dark themes, the emerald-teal mark on light themes. Using the dark mark on
+/// a white rail made the logo nearly invisible, so every call site goes
+/// through here.
+pub fn cat_logo_for_theme(size_px: f32, theme: &crate::theme::Theme) -> Svg {
+    if theme.is_light() {
+        cat_logo_light(size_px)
+    } else {
+        cat_logo(size_px)
+    }
+}
+
 /// Render a hollow stroke-only SVG via `svg().path()` so GPUI's
 /// `text_color` tints the whole icon via `currentColor` without collapsing
 /// into a solid square. The path is resolved by `MeowAssets`.
@@ -235,5 +268,17 @@ mod tests {
         assert!(CAT_LOGO_SVG.contains("viewBox=\"0 0 140 130\""));
         assert!(CAT_LOGO_SVG.contains("#A6F0C6"));
         assert!(CAT_LOGO_SVG.contains("#F1F4F8"));
+    }
+
+    /// Regression: the light-theme mark must keep identical geometry but use
+    /// light-theme ink (emerald-teal outline, slate chevron) so it stays
+    /// crisp on white/cream surfaces.
+    #[test]
+    fn cat_logo_light_reinks_same_geometry_for_light_surfaces() {
+        assert!(CAT_LOGO_LIGHT_SVG.contains("viewBox=\"0 0 140 130\""));
+        assert!(CAT_LOGO_LIGHT_SVG.contains("#0D9488"));
+        assert!(CAT_LOGO_LIGHT_SVG.contains("#0F172A"));
+        assert!(!CAT_LOGO_LIGHT_SVG.contains("#A6F0C6"));
+        assert!(!CAT_LOGO_LIGHT_SVG.contains("#F1F4F8"));
     }
 }

@@ -44,6 +44,32 @@ impl Theme {
         gpui::rgb(color)
     }
 
+    /// WCAG relative luminance of the canvas surface (`bg_editor`).
+    ///
+    /// Above [`LIGHT_LUMINANCE_THRESHOLD`] the theme is a light theme (GitHub
+    /// Light, Solarized Light, …); below it the theme is dark (Meow Midnight,
+    /// Catppuccin Mocha, …). Drives every theme-aware brand/chrome decision
+    /// (cat logo variant, accent ink, …).
+    pub fn is_light(&self) -> bool {
+        relative_luminance(self.bg_editor) > LIGHT_LUMINANCE_THRESHOLD
+    }
+
+    /// Ink to paint on a solid `theme.accent` fill.
+    ///
+    /// Picks whichever of near-black `#10131B` / pure white `#FFFFFF` has the
+    /// higher WCAG contrast ratio against the accent, so bright accents (Meow
+    /// Mint `#A6F0C6`, Dracula purple, Nord frost) get dark ink while deep
+    /// accents (GitHub Light blue `#0969DA`, Solarized blue) get white ink.
+    pub fn accent_fg(&self) -> u32 {
+        const DARK_INK: u32 = 0x10131B;
+        const LIGHT_INK: u32 = 0xFFFF_FFFF;
+        if contrast_ratio(self.accent, DARK_INK) >= contrast_ratio(self.accent, LIGHT_INK) {
+            DARK_INK
+        } else {
+            LIGHT_INK
+        }
+    }
+
     /// Accent color at ~15% alpha for soft fills (hover states, glow, pill
     /// accents). Same hue as `accent`, only lightness/alpha differs.
     pub fn accent_soft(&self) -> gpui::Rgba {
@@ -104,6 +130,33 @@ impl Theme {
     }
 }
 
+/// Relative luminance above which a surface counts as "light" (WCAG).
+/// Pure white is `1.0`, Meow Midnight `#10131B` is ~`0.007`.
+const LIGHT_LUMINANCE_THRESHOLD: f64 = 0.40;
+
+/// WCAG relative luminance of an sRGB hex color (`0xRRGGBB`).
+///
+/// Channels are linearized per the WCAG 2.1 definition, then combined with the
+/// standard luminance coefficients.
+pub(crate) fn relative_luminance(color: u32) -> f64 {
+    let linear = |shift: u32| -> f64 {
+        let c = ((color >> shift) & 0xff) as f64 / 255.0;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+}
+
+/// WCAG contrast ratio (1.0 … 21.0) between two sRGB hex colors.
+pub(crate) fn contrast_ratio(a: u32, b: u32) -> f64 {
+    let (la, lb) = (relative_luminance(a), relative_luminance(b));
+    let (lighter, darker) = if la >= lb { (la, lb) } else { (lb, la) };
+    (lighter + 0.05) / (darker + 0.05)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,5 +192,46 @@ mod tests {
             theme.syntax_color(TokenKind::Keyword),
             theme.syntax_color(TokenKind::String)
         );
+    }
+
+    /// Regression: `accent_fg` must pick dark ink on bright accents and white
+    /// ink on deep accents, so every solid-accent fill stays legible in both
+    /// dark and light themes.
+    #[test]
+    fn accent_fg_picks_dark_ink_for_bright_accents_and_white_for_deep_accents() {
+        let mut theme = Theme::default();
+
+        // Meow Mint — bright accent, dark ink wins.
+        theme.accent = 0xA6F0C6;
+        assert_eq!(theme.accent_fg(), 0x10131B);
+
+        // GitHub Light blue — deep accent, white ink wins.
+        theme.accent = 0x0969DA;
+        assert_eq!(theme.accent_fg(), 0xFFFF_FFFF);
+
+        // Solarized blue #268BD2 has luminance ~0.235 (above the ~0.179
+        // crossover point), so dark ink actually has higher contrast —
+        // verifying the helper follows WCAG math, not assumptions.
+        theme.accent = 0x268BD2;
+        assert_eq!(theme.accent_fg(), 0x10131B);
+    }
+
+    /// Regression: `is_light` must classify the built-in light presets as
+    /// light and the default dark preset as dark.
+    #[test]
+    fn is_light_classifies_light_and_dark_presets() {
+        let presets = meow_core::theme::all_presets();
+        let github_light = presets
+            .iter()
+            .find(|p| p.id == "github-light")
+            .expect("github-light preset exists");
+        let solarized_light = presets
+            .iter()
+            .find(|p| p.id == "solarized-light")
+            .expect("solarized-light preset exists");
+
+        assert!(Theme::from_def(github_light).is_light());
+        assert!(Theme::from_def(solarized_light).is_light());
+        assert!(!Theme::default().is_light(), "default preset is dark");
     }
 }

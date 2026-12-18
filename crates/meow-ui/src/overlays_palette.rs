@@ -1,6 +1,7 @@
+use crate::icons::code_icon;
 use crate::modal_shell::{
-    close_modal, modal_card, modal_footer, modal_list, modal_row, query_text_div,
-    result_count_badge, search_header, search_icon_div,
+    close_modal, leading_icon, modal_card, modal_footer, modal_list, modal_row, query_text_div,
+    result_count_badge, search_header,
 };
 use crate::theme::Theme;
 use crate::theme::ThemeEngine;
@@ -38,7 +39,7 @@ pub fn render_command_palette(
             // Uniform search header: icon + filter + command count badge.
             search_header(
                 theme,
-                search_icon_div(theme, "⌘"),
+                leading_icon(code_icon(14.0, theme.accent)),
                 query_text_div(theme, filter, "Type a command…"),
                 Some(result_count_badge(
                     matches.len(),
@@ -133,7 +134,13 @@ fn render_command_row(
         row = row.child(
             div()
                 .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.accent))
+                // On the solid accent selected row the state pill must use
+                // `accent_fg`, otherwise accent-on-accent text vanishes.
+                .text_color(gpui::rgb(if is_sel {
+                    theme.accent_fg()
+                } else {
+                    theme.accent
+                }))
                 .font_weight(FontWeight::BOLD)
                 .child(state),
         );
@@ -193,14 +200,21 @@ fn command_state(
 /// badges with 1px hairlines and mono typography. On the selected row the chip
 /// uses the Mint accent with dark inverted text (VS Code-style).
 fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
-    // Keycap border on the Mint selected row: dark #10131B at ~22% alpha so it
-    // reads as a subtle dark-tinted pill rather than a harsh line.
-    let selected_border = {
+    // Keycap chip on the selected (solid accent) row: a translucent dark
+    // tint + dark hairline so the shortcut reads as a raised key on the
+    // pill instead of low-contrast light-on-light text.
+    let on_accent_fill = {
         let mut b = gpui::Hsla::from(gpui::rgb(0x10131B));
-        b.a = 0.22;
+        b.a = 0.14;
         b
     };
-    let unselected_border = gpui::Hsla::from(gpui::rgb(theme.border_subtle));
+    let on_accent_border = {
+        let mut b = gpui::Hsla::from(gpui::rgb(0x10131B));
+        b.a = 0.28;
+        b
+    };
+    let idle_border = gpui::Hsla::from(gpui::rgb(theme.border_subtle));
+    let ink = theme.accent_fg();
 
     shortcut
         .split('+')
@@ -210,25 +224,21 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
                 .px(px(5.0))
                 .py(px(1.5))
                 .bg(if is_active {
-                    Background::from(gpui::rgb(theme.accent)) // Mint #A6F0C6
+                    Background::from(on_accent_fill)
                 } else {
-                    Background::from(gpui::rgb(theme.bg_panel)) // #1B202C
+                    Background::from(gpui::rgb(theme.bg_panel))
                 })
                 .border_1()
                 .border_color(if is_active {
-                    selected_border
+                    on_accent_border
                 } else {
-                    unselected_border
+                    idle_border
                 })
                 .rounded(gpui::px(4.0))
                 .text_size(px(11.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .font_family(theme.code_font.clone())
-                .text_color(if is_active {
-                    gpui::rgb(0x10131B) // dark inverted text on Mint
-                } else {
-                    gpui::rgb(0x9BA5B8) // muted keycap text
-                })
+                .text_color(gpui::rgb(if is_active { ink } else { 0x9BA5B8 }))
                 .child(key.to_string())
         })
         .collect()

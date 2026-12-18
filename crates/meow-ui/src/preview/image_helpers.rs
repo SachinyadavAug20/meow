@@ -17,6 +17,9 @@ pub(crate) const CHECKER_LIGHT_MODE: u32 = 0xF1F5F9;
 use crate::{preview::BgMode, preview::PreviewState, theme::Theme, view::EditorView};
 
 /// A small clickable icon button used in the preview toolbar.
+///
+/// Rendered as a crisp 24×24 hoverable pill so the zoom "-" / "+" targets are
+/// easy to hit and read as a single control family with the fit/bg pills.
 pub(crate) fn icon_button<F>(
     _view: &mut EditorView,
     cx: &mut Context<EditorView>,
@@ -31,12 +34,12 @@ where
     let label = label.to_string();
     let mut btn = div()
         .id(id)
-        .w(px(22.0))
-        .h(px(22.0))
+        .w(px(24.0))
+        .h(px(24.0))
         .flex()
         .items_center()
         .justify_center()
-        .rounded(gpui::px(4.0))
+        .rounded(gpui::px(6.0))
         .text_xs()
         .text_color(gpui::rgb(theme.fg_primary))
         .cursor_pointer()
@@ -131,6 +134,9 @@ pub(crate) fn natural_dimensions(path: &Path) -> Option<(f32, f32)> {
 
 /// Zoom control group: zoom-out button, zoom % pill, zoom-in button, fit
 /// toggle pill. Highlighted when fit mode is active.
+///
+/// All targets are crisp 24×24 hoverable pills with 1px hairline dividers
+/// between them, so the group reads as one cohesive control.
 pub(crate) fn render_zoom_group(
     view: &mut EditorView,
     cx: &mut Context<EditorView>,
@@ -140,7 +146,7 @@ pub(crate) fn render_zoom_group(
     let mut group = div()
         .flex()
         .items_center()
-        .gap(px(5.0))
+        .gap(px(2.0))
         .text_xs()
         .text_color(gpui::rgb(theme.fg_secondary));
 
@@ -154,16 +160,21 @@ pub(crate) fn render_zoom_group(
             v.zoom_preview_out(cx);
         },
     ));
+    group = group.child(divider(theme));
     group = group.child(
         div()
-            .px(px(6.0))
-            .py(px(2.0))
+            .w(px(24.0))
+            .h(px(24.0))
+            .flex()
+            .items_center()
+            .justify_center()
             .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-            .rounded(gpui::px(4.0))
+            .rounded(gpui::px(6.0))
             .text_xs()
-            .text_color(gpui::rgb(theme.fg_secondary))
+            .text_color(gpui::rgb(theme.fg_primary))
             .child(format!("{}%", state.zoom_percent())),
     );
+    group = group.child(divider(theme));
     group = group.child(icon_button(
         view,
         cx,
@@ -174,7 +185,9 @@ pub(crate) fn render_zoom_group(
             v.zoom_preview_in(cx);
         },
     ));
-    // Fit toggle: highlighted (bg_active + accent text) when fit mode is on.
+    group = group.child(divider(theme));
+    // Fit toggle: highlighted with accent_soft fill + accent border + accent
+    // text when fit mode is on; otherwise a quiet hoverable pill.
     let fit_btn = pill_button(
         view,
         cx,
@@ -186,13 +199,23 @@ pub(crate) fn render_zoom_group(
     );
     let fit_btn = if state.fit {
         fit_btn
-            .bg(Background::from(gpui::rgb(theme.bg_active)))
+            .bg(Background::from(theme.accent_soft()))
+            .border_1()
+            .border_color(gpui::rgb(theme.accent))
             .text_color(gpui::rgb(theme.accent))
     } else {
         fit_btn
     };
     group = group.child(fit_btn);
     group
+}
+
+/// 1px vertical hairline divider used between toolbar control groups.
+fn divider(theme: &Theme) -> Div {
+    div()
+        .w(px(1.0))
+        .h(px(14.0))
+        .bg(Background::from(gpui::rgb(theme.border_subtle)))
 }
 
 /// Background toggle pill: cycles through Checker / Dark / Light inspect modes.

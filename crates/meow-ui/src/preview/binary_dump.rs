@@ -1,4 +1,6 @@
-use gpui::{ParentElement, Styled, div, px};
+use gpui::{Background, ParentElement, Styled, div, px};
+
+use crate::theme::Theme;
 
 /// Detect format from magic bytes / extension.
 pub(crate) fn detect_format(path: &std::path::Path) -> String {
@@ -52,15 +54,15 @@ pub(crate) fn format_size(bytes: u64) -> String {
 
 /// Muted column header row for the hex dump: OFFSET, two hex groups, ASCII.
 /// Separated from the dump by a 1px hairline.
-pub(crate) fn binary_header() -> gpui::Div {
+pub(crate) fn binary_header(theme: &Theme) -> gpui::Div {
     div()
         .flex()
         .flex_row()
         .items_start()
         .text_xs()
-        .text_color(gpui::rgb(0x64748B))
+        .text_color(gpui::rgb(theme.fg_muted))
         .border_b_1()
-        .border_color(gpui::rgb(0x272E3A))
+        .border_color(gpui::rgb(theme.border_subtle))
         .pb(px(4.0))
         .child(div().w(px(84.0)).flex_shrink_0().child("OFFSET"))
         .child(
@@ -85,26 +87,37 @@ pub(crate) fn binary_header() -> gpui::Div {
 /// Uses `whitespace_nowrap()` so rows never wrap mid-byte, with fixed-width
 /// monospace columns and horizontal scroll for long files. Left-aligned
 /// inside the centered reading column.
-pub(crate) fn hex_dump(path: &std::path::Path) -> gpui::Div {
+pub(crate) fn hex_dump(path: &std::path::Path, theme: &Theme) -> gpui::Div {
     let mut el = div().flex().flex_col().gap(px(1.0)).whitespace_nowrap();
     let Ok(bytes) = std::fs::read(path) else {
         return el.child("Unable to read file");
     };
     let limit = bytes.len().min(512);
     for (chunk_idx, chunk) in bytes[..limit].chunks(16).enumerate() {
-        el = el.child(hex_row(chunk, chunk_idx * 16));
+        // Subtle zebra tint on alternating rows for effortless scanning.
+        let row = hex_row(chunk, chunk_idx * 16, theme);
+        if chunk_idx % 2 == 1 {
+            el = el.child(
+                div()
+                    .bg(Background::from(gpui::Rgba {
+                        r: 1.0,
+                        g: 1.0,
+                        b: 1.0,
+                        a: 0.015,
+                    }))
+                    .child(row),
+            );
+        } else {
+            el = el.child(row);
+        }
     }
     el
 }
 
-fn hex_row(bytes: &[u8], offset: usize) -> gpui::Div {
-    // Offset column: 8 hex digits, muted mint (#A6F0C6) at 0.7 opacity.
-    let offset_color = gpui::Rgba {
-        r: 0xA6 as f32 / 255.0,
-        g: 0xF0 as f32 / 255.0,
-        b: 0xC6 as f32 / 255.0,
-        a: 0.70,
-    };
+fn hex_row(bytes: &[u8], offset: usize, theme: &Theme) -> gpui::Div {
+    // Offset column: subtle theme.accent so it reads as a structural label,
+    // not data, on both dark and light themes.
+    let offset_color = theme.accent;
 
     let mut row = div()
         .flex()
@@ -118,7 +131,7 @@ fn hex_row(bytes: &[u8], offset: usize) -> gpui::Div {
         div()
             .w(px(84.0))
             .flex_shrink_0()
-            .text_color(offset_color)
+            .text_color(gpui::rgb(offset_color))
             .child(format!("{offset:08X}")),
     );
 
@@ -134,7 +147,7 @@ fn hex_row(bytes: &[u8], offset: usize) -> gpui::Div {
             div()
                 .w(px(26.0))
                 .flex_shrink_0()
-                .text_color(gpui::rgb(0xCBD5E1))
+                .text_color(gpui::rgb(theme.fg_primary))
                 .child(format!("{b:02X}")),
         );
     }
@@ -156,7 +169,7 @@ fn hex_row(bytes: &[u8], offset: usize) -> gpui::Div {
             div()
                 .w(px(26.0))
                 .flex_shrink_0()
-                .text_color(gpui::rgb(0xCBD5E1))
+                .text_color(gpui::rgb(theme.fg_primary))
                 .child(format!("{b:02X}")),
         );
     }
@@ -166,7 +179,7 @@ fn hex_row(bytes: &[u8], offset: usize) -> gpui::Div {
     }
     row = row.child(right);
 
-    // ASCII column: clean #E6EAF2, fixed width so it never collapses.
+    // ASCII column: theme.fg_secondary, fixed width so it never collapses.
     let ascii: String = bytes
         .iter()
         .map(|b| {
@@ -181,7 +194,7 @@ fn hex_row(bytes: &[u8], offset: usize) -> gpui::Div {
         div()
             .w(px(168.0))
             .flex_shrink_0()
-            .text_color(gpui::rgb(0xE6EAF2))
+            .text_color(gpui::rgb(theme.fg_secondary))
             .child(ascii),
     );
 

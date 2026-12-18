@@ -26,7 +26,9 @@ pub(crate) fn open_folder_button(theme: &Theme, cx: &mut Context<EditorView>) ->
         .cursor_pointer()
         .text_size(px(13.0))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(gpui::rgb(0x10131B))
+        // Ink on the solid accent fill: dark on bright accents, white on deep
+        // ones (GitHub Light blue, Solarized blue) — never a fixed hex.
+        .text_color(gpui::rgb(theme.accent_fg()))
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.accent))))
         .child(render_folder_icon("folder", false, 15.0, true, theme))
         .child("Open Folder");

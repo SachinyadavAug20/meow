@@ -81,6 +81,7 @@ fn inline_icon(path: &str) -> Option<String> {
         "icons/file_search.svg" => Some(super::chrome::FILE_SEARCH_SVG.to_string()),
         "icons/plus.svg" => Some(super::chrome::PLUS_SVG.to_string()),
         "icons/cat_logo.svg" => Some(super::chrome::CAT_LOGO_SVG.to_string()),
+        "icons/cat_logo_light.svg" => Some(super::chrome::CAT_LOGO_LIGHT_SVG.to_string()),
         "icons/code.svg" => Some(super::chrome::CODE_SVG.to_string()),
         "icons/book_open.svg" => Some(super::chrome::BOOK_OPEN_SVG.to_string()),
         "icons/power.svg" => Some(super::chrome::POWER_SVG.to_string()),

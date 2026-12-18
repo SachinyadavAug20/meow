@@ -81,18 +81,15 @@ pub fn render_binary_view(
                 .min_h_0()
                 .overflow_y_scroll()
                 .track_scroll(&view.preview_scroll_handle)
-                .bg(Background::from(gpui::rgb(0x0f0f0f)))
+                .bg(Background::from(gpui::rgb(theme.bg_editor)))
                 .child(
-                    // Centered reading column: the hex dump is left-aligned
-                    // inside a bounded, readable measure so long lines never
-                    // ram the viewport edges.
                     div()
                         .max_w(px(820.0))
                         .mx_auto()
                         .px(px(24.0))
                         .py(px(16.0))
-                        .child(binary_dump::binary_header())
-                        .child(binary_dump::hex_dump(path)),
+                        .child(binary_dump::binary_header(theme))
+                        .child(binary_dump::hex_dump(path, theme)),
                 ),
         )
 }
