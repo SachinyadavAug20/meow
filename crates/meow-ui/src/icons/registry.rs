@@ -32,7 +32,7 @@ pub fn resolve_file_icon(path_or_name: &str) -> FileIconSpec {
     if let Some(spec) = compound_match(&lower) {
         return spec;
     }
-    if let Some(ext) = name.split('.').nth_back(1) {
+    if let Some(ext) = name.split('.').nth_back(0) {
         let ext_lower = ext.to_lowercase();
         if let Some(spec) = extension_match(&ext_lower) {
             return spec;

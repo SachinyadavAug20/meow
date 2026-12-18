@@ -63,6 +63,10 @@ pub struct EditorView {
     pub(crate) palette_scroll_handle: ScrollHandle,
     pub(crate) theme_picker_scroll_handle: ScrollHandle,
     pub(crate) file_picker_scroll_handle: ScrollHandle,
+    /// Scroll handle for the active preview viewport (Markdown / Binary Hex /
+    /// zoomed Image). Reset to top whenever the active buffer switches so each
+    /// preview starts at its beginning.
+    pub(crate) preview_scroll_handle: ScrollHandle,
     /// Pending `g` prefix for explorer `gg` (go-to-top) navigation.
     pub(crate) explorer_g_pending: bool,
     /// Dynamic font size in px (default 14.0, clamped 10.0..=26.0). Changing
@@ -165,6 +169,7 @@ impl EditorView {
             palette_scroll_handle: ScrollHandle::new(),
             theme_picker_scroll_handle: ScrollHandle::new(),
             file_picker_scroll_handle: ScrollHandle::new(),
+            preview_scroll_handle: ScrollHandle::new(),
             explorer_g_pending: false,
             font_size: 14.0,
             mouse_drag_start: None,

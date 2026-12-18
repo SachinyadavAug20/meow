@@ -129,6 +129,11 @@ impl EditorCanvas {
         if !selection.is_empty() {
             let sel_start = selection.start();
             let sel_end = selection.end();
+            // `VisualLine` selects the whole logical line (including its
+            // newline); in `Visual` a line's newline counts as selected once
+            // the line lies strictly before the end line, or for empty lines
+            // anywhere in the selected range (Neovim/Zed style).
+            let is_visual_line = matches!(vim_mode, Mode::VisualLine);
             for (i, row) in visible_lines.iter().enumerate() {
                 let l = row.logical_line;
                 if l < sel_start.line || l > sel_end.line {
@@ -138,6 +143,9 @@ impl EditorCanvas {
                 if row_y < origin_y || row_y >= origin_y + h {
                     continue;
                 }
+                let is_empty_line = row.end_char == row.start_char;
+                let newline_inside =
+                    l < sel_end.line || (is_empty_line && l >= sel_start.line && l <= sel_end.line);
                 // Char range of the selection on this logical line.
                 let line_sel_start = if l == sel_start.line {
                     sel_start.col
@@ -151,16 +159,23 @@ impl EditorCanvas {
                 };
                 let overlap_start = row.start_char.max(line_sel_start);
                 let overlap_end = row.end_char.min(line_sel_end);
-                if overlap_start >= overlap_end {
+                let x_start = code_x + (overlap_start - row.start_char) as f32 * cell_w;
+                let x_end = if is_visual_line || newline_inside {
+                    // Paint through the newline cell so empty / full lines are
+                    // unmistakably highlighted.
+                    code_x + ((row.end_char - row.start_char).saturating_add(1) as f32) * cell_w
+                } else {
+                    code_x + (overlap_end - row.start_char) as f32 * cell_w
+                };
+                let width = (x_end - x_start).max(0.0);
+                if width <= 0.0 {
                     continue;
                 }
-                let x_start = code_x + (overlap_start - row.start_char) as f32 * cell_w;
-                let x_end = code_x + (overlap_end - row.start_char) as f32 * cell_w;
                 paint_quad(
                     window,
                     Bounds::new(
                         gpui::point(px(x_start), px(row_y)),
-                        gpui::size(px(x_end - x_start), px(cell_h)),
+                        gpui::size(px(width), px(cell_h)),
                     ),
                     theme.bg_selection,
                 );

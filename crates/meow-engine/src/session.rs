@@ -58,11 +58,29 @@ impl EditorSession {
 
     /// Process a single key input, returning a `SessionOutcome` describing the
     /// tiny UI-level side effects.
-    pub fn handle_key(&mut self, key: KeyInput) -> SessionOutcome {
+    pub fn handle_key(&mut self, mut key: KeyInput) -> SessionOutcome {
         let mut outcome = SessionOutcome::default();
         // Sync workspace settings to the vim engine.
         self.vim.autopairs = self.workspace.autopairs;
         let is_recording = self.vim.recording_macro.is_some();
+
+        // `Space` is the <Leader> key in Normal/Visual/VisualLine mode, but in
+        // every character-input mode (Insert/Replace/Command/Search/Picker/
+        // LiveGrep) it must insert a literal space character. `to_key_input()`
+        // maps the spacebar to `KeyInput::Space`, which only the Normal-mode
+        // leader handling understands, so normalize it here before dispatch.
+        if matches!(
+            self.vim.mode,
+            Mode::Insert
+                | Mode::Replace
+                | Mode::Command
+                | Mode::Search { .. }
+                | Mode::FilePicker
+                | Mode::LiveGrep
+        ) && key == KeyInput::Space
+        {
+            key = KeyInput::Char(' ');
+        }
 
         // --- Global tab-switching keys (work in every mode) ---
         if let KeyInput::Alt(d) = key

@@ -47,6 +47,15 @@ impl EditorView {
         } else {
             0
         };
+        // In Split mode the canvas and preview share the width 50/50, so the
+        // wrap column budget and the text-preview width are halved for each
+        // half. This keeps both sides from fighting over the full window width.
+        let half_avail_w = (avail_w / 2.0).max(40.0);
+        let half_max_cols = if self.session.workspace.wrap {
+            ((half_avail_w / cell_w_measured).floor() as usize).max(20)
+        } else {
+            0
+        };
         let scroll_left = self.session.workspace.scroll_left;
         let wrap = self.session.workspace.wrap;
         let effective_scroll_left = if wrap { 0 } else { scroll_left };
@@ -73,7 +82,7 @@ impl EditorView {
                                 &s,
                                 cursor_visible,
                                 effective_scroll_left,
-                                max_cols,
+                                half_max_cols,
                                 false,
                             );
                             let preview = self
@@ -110,7 +119,7 @@ impl EditorView {
                     self.render_preview_content(window, cx, theme, &s)
                 } else if s.preview_mode != PreviewMode::Code {
                     // Markdown / Mermaid in Preview or Split mode.
-                    let preview = self.render_text_preview(window, cx, theme, &s, avail_w);
+                    let preview = self.render_text_preview(window, cx, theme, &s, half_avail_w);
                     match s.preview_mode {
                         PreviewMode::Preview => preview.flex_1().min_w_0(),
                         PreviewMode::Split => {
@@ -123,7 +132,7 @@ impl EditorView {
                                 &s,
                                 cursor_visible,
                                 effective_scroll_left,
-                                max_cols,
+                                half_max_cols,
                                 false,
                             );
                             div()

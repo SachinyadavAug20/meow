@@ -34,8 +34,11 @@ pub fn render_markdown_preview(
         .map(|(i, block)| render_block(view, window, cx, theme, block, base_dir, i))
         .collect();
 
-    // Outer surface panel (returns `Div` — note: `.id()` would widen this to
-    // `Stateful<Div>`, so the scroll id lives on the inner container below).
+    // Scroll handle for the preview viewport (persisted on `EditorView`, reset
+    // to top on buffer switch). Cloned here so the builder can hold a shared
+    // reference while other arguments mutably borrow `view`.
+    let preview_scroll = view.preview_scroll_handle.clone();
+    // Outer surface panel.
     div()
         .flex_1()
         .min_h_0()
@@ -50,6 +53,7 @@ pub fn render_markdown_preview(
             div()
                 .id("md-preview-scroll")
                 .overflow_y_scroll()
+                .track_scroll(&preview_scroll)
                 .flex_1()
                 .min_h_0()
                 .w_full()

@@ -1,5 +1,5 @@
 use crate::view::EditorView;
-use gpui::Context;
+use gpui::{Context, ScrollHandle};
 use meow_core::Mode;
 use meow_engine::config::resolve_keymaps;
 
@@ -50,6 +50,8 @@ impl EditorView {
         self.session.vim.mode = Mode::Normal;
         self.reveal_active_file_if_explorer();
         self.sync_preview_state(cx);
+        // Reset the preview scroll so each newly opened preview starts at top.
+        self.preview_scroll_handle = ScrollHandle::new();
         cx.notify();
     }
 
@@ -76,6 +78,8 @@ impl EditorView {
         self.sync_scroll(line);
         self.reveal_active_file_if_explorer();
         self.sync_preview_state(cx);
+        // Reset the preview scroll so each newly opened preview starts at top.
+        self.preview_scroll_handle = ScrollHandle::new();
         cx.notify();
     }
 

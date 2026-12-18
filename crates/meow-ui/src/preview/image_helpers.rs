@@ -1,4 +1,6 @@
-use gpui::{Background, Context, Div, InteractiveElement, ParentElement, Styled, div, px};
+use gpui::{
+    Background, Context, Div, InteractiveElement, ParentElement, Stateful, Styled, div, px,
+};
 use image::ImageReader;
 use std::path::Path;
 
@@ -19,14 +21,16 @@ pub(crate) fn icon_button<F>(
     _view: &mut EditorView,
     cx: &mut Context<EditorView>,
     theme: &Theme,
+    id: &'static str,
     label: &str,
     on_click: F,
-) -> Div
+) -> Stateful<Div>
 where
     F: Fn(&mut EditorView, &mut Context<EditorView>) + 'static,
 {
     let label = label.to_string();
     let mut btn = div()
+        .id(id)
         .w(px(22.0))
         .h(px(22.0))
         .flex()
@@ -52,15 +56,17 @@ pub(crate) fn pill_button<F>(
     _view: &mut EditorView,
     cx: &mut Context<EditorView>,
     theme: &Theme,
+    id: &'static str,
     label: &str,
     _active: bool,
     on_click: F,
-) -> Div
+) -> Stateful<Div>
 where
     F: Fn(&mut EditorView, &mut Context<EditorView>) + 'static,
 {
     let label = label.to_string();
     let mut btn = div()
+        .id(id)
         .px(px(8.0))
         .py(px(5.0))
         .rounded(gpui::px(6.0))

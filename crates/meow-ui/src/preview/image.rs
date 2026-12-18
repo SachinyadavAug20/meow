@@ -2,8 +2,8 @@ use std::path::Path;
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    Background, Bounds, Context, Div, ObjectFit, ParentElement, Pixels, Point, Size, Styled,
-    StyledImage, Window, canvas, div, fill, px,
+    Background, Bounds, Context, Div, InteractiveElement, ObjectFit, ParentElement, Pixels, Point,
+    Size, Stateful, StatefulInteractiveElement, Styled, StyledImage, Window, canvas, div, fill, px,
 };
 
 use crate::{
@@ -84,11 +84,10 @@ pub fn render_image_view(
 
     // Foreground image wrapper: centered image with breathing-room padding so
     // `Fit` mode never rams the image flush against the toolbar or status bar.
-    // In manual zoom mode the image sits at natural size × zoom inside this
-    // scrollable wrapper.
+    // In manual zoom mode the wrapper does NOT clamp to the viewport (`size_full`
+    // removed) so it sizes to the zoomed image and the viewport can scroll it.
     let image_wrapper = div()
         .relative()
-        .size_full()
         .flex()
         .items_center()
         .justify_center()
@@ -96,17 +95,23 @@ pub fn render_image_view(
         .overflow_hidden()
         .child(img);
 
+    // Scroll handle for the preview viewport (persisted on `EditorView`,
+    // reset to top on buffer switch). Cloned so the builder can hold a shared
+    // reference.
+    let preview_scroll = view.preview_scroll_handle.clone();
     // Image stage: the viewport behind the image. A `gpui::canvas` painted
     // `.absolute().inset_0()` draws the checkerboard tiles with zero layout
     // impact (it never pushes or shifts the image).
     let viewport = div()
+        .id("img-preview-scroll")
         .absolute()
         .inset_0()
         .size_full()
         .flex_1()
         .min_h_0()
         .w_full()
-        .overflow_hidden()
+        .overflow_y_scroll()
+        .track_scroll(&preview_scroll)
         .bg(Background::from(stage_bg))
         .when(state.bg == BgMode::Checker, |this| {
             this.child(
@@ -200,9 +205,16 @@ fn render_zoom_group(
         .text_xs()
         .text_color(gpui::rgb(theme.fg_secondary));
 
-    group = group.child(icon_button(view, cx, theme, "-", move |v, cx| {
-        v.zoom_preview_out(cx);
-    }));
+    group = group.child(icon_button(
+        view,
+        cx,
+        theme,
+        "img-zoom-out",
+        "-",
+        move |v, cx| {
+            v.zoom_preview_out(cx);
+        },
+    ));
     group = group.child(
         div()
             .px(px(6.0))
@@ -213,13 +225,21 @@ fn render_zoom_group(
             .text_color(gpui::rgb(theme.fg_secondary))
             .child(format!("{}%", state.zoom_percent())),
     );
-    group = group.child(icon_button(view, cx, theme, "+", move |v, cx| {
-        v.zoom_preview_in(cx);
-    }));
+    group = group.child(icon_button(
+        view,
+        cx,
+        theme,
+        "img-zoom-in",
+        "+",
+        move |v, cx| {
+            v.zoom_preview_in(cx);
+        },
+    ));
     group = group.child(pill_button(
         view,
         cx,
         theme,
+        "img-fit-toggle",
         if state.fit { "Fit" } else { "1:1" },
         true,
         move |v, cx| v.toggle_preview_fit(cx),
@@ -232,13 +252,19 @@ fn render_bg_toggle(
     cx: &mut Context<EditorView>,
     theme: &Theme,
     state: &PreviewState,
-) -> Div {
+) -> Stateful<Div> {
     let label = match state.bg {
         BgMode::Checker => "Checker",
         BgMode::Dark => "Dark",
         BgMode::Light => "Light",
     };
-    pill_button(view, cx, theme, label, true, move |v, cx| {
-        v.cycle_preview_bg(cx)
-    })
+    pill_button(
+        view,
+        cx,
+        theme,
+        "img-bg-toggle",
+        label,
+        true,
+        move |v, cx| v.cycle_preview_bg(cx),
+    )
 }

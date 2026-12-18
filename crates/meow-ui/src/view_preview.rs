@@ -168,14 +168,27 @@ impl EditorView {
     }
 
     pub(crate) fn cycle_preview_mode(&mut self, cx: &mut Context<Self>) {
-        let new_mode = self
+        // The active buffer's `preview_mode` is the source of truth; fall back
+        // to it (not `Code`) when `preview_state` has not been synced yet.
+        let current = self
             .preview_state
-            .as_mut()
-            .map(|s| {
-                s.cycle_mode();
-                s.mode
-            })
-            .unwrap_or(PreviewMode::Code);
+            .as_ref()
+            .map(|s| s.mode)
+            .unwrap_or_else(|| {
+                self.session
+                    .workspace
+                    .active_buffer()
+                    .map(|b| b.preview_mode)
+                    .unwrap_or(PreviewMode::Code)
+            });
+        let new_mode = match current {
+            PreviewMode::Code => PreviewMode::Preview,
+            PreviewMode::Preview => PreviewMode::Split,
+            PreviewMode::Split => PreviewMode::Code,
+        };
+        if let Some(s) = self.preview_state.as_mut() {
+            s.mode = new_mode;
+        }
         if let Some(buf) = self.session.workspace.active_buffer_mut() {
             buf.preview_mode = new_mode;
         }
@@ -250,6 +263,14 @@ impl EditorView {
             }
             "0" => {
                 self.zoom_preview_reset(cx);
+                true
+            }
+            "f" => {
+                self.toggle_preview_fit(cx);
+                true
+            }
+            "c" => {
+                self.cycle_preview_bg(cx);
                 true
             }
             _ => false,

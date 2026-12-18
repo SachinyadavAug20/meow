@@ -98,13 +98,13 @@ fn from_file_classifies_kind_and_preview_mode() {
     use meow_core::buffer_kind::{BufferKind, PreviewMode};
     let dir = std::env::temp_dir();
 
-    // PNG -> Image, non-editable so from_file sets preview_mode Code
-    // (the buffer is rendered by a dedicated preview component, not edited).
+    // PNG -> Image, non-editable so from_file sets preview_mode Preview
+    // (rendered by the dedicated preview component, not edited).
     let png = dir.join(format!("meow_test_{}.png", std::process::id()));
     std::fs::write(&png, b"\x89PNG\r\n\x1a\n").expect("write png");
     let buf = Buffer::from_file(&png).expect("read png");
     assert_eq!(buf.kind, BufferKind::Image);
-    assert_eq!(buf.preview_mode, PreviewMode::Code);
+    assert_eq!(buf.preview_mode, PreviewMode::Preview);
     let _ = std::fs::remove_file(&png);
 
     // Markdown -> Markdown, default PreviewMode::Code (opened editable, pill

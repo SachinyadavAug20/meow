@@ -1,6 +1,9 @@
 use crate::{luna, view::EditorView, view_bottom_panel, view_editing};
 use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
-use meow_core::{KeyInput, Mode};
+use meow_core::{
+    KeyInput, Mode,
+    buffer_kind::{BufferKind, PreviewMode},
+};
 impl EditorView {
     /// Handle a key down on the editor canvas.
     ///
@@ -216,6 +219,58 @@ impl EditorView {
         // --- Custom keymaps (.meow/keymaps.toml) ---
         if self.handle_custom_keymaps(keystroke, cx) {
             return;
+        }
+        // --- Preview scroll keys ---
+        // When a non-editable preview (image / PDF / binary) or a Markdown
+        // preview/split viewport is active, route scroll keys to the preview
+        // viewport instead of the vim engine (which would otherwise move the
+        // cursor in a read-only buffer).
+        let is_preview = matches!(
+            self.session.workspace.active_buffer().map(|b| b.kind),
+            Some(BufferKind::Image) | Some(BufferKind::Pdf) | Some(BufferKind::Binary)
+        ) || matches!(
+            self.session
+                .workspace
+                .active_buffer()
+                .map(|b| b.preview_mode),
+            Some(PreviewMode::Preview) | Some(PreviewMode::Split)
+        );
+        if is_preview {
+            match keystroke.key.as_str() {
+                "g" | "home" => {
+                    self.preview_scroll_handle.scroll_to_item(0);
+                    return;
+                }
+                "G" | "end" => {
+                    self.preview_scroll_handle.scroll_to_bottom();
+                    return;
+                }
+                "j" | "down" => {
+                    self.preview_scroll_handle
+                        .scroll_to_item(self.preview_scroll_handle.top_item().saturating_add(1));
+                    return;
+                }
+                "k" | "up" => {
+                    self.preview_scroll_handle
+                        .scroll_to_item(self.preview_scroll_handle.top_item().saturating_sub(1));
+                    return;
+                }
+                "escape" | "q" => {
+                    if self.session.workspace.sidebar_open {
+                        self.session.vim.mode = Mode::FileExplorer;
+                        if let Some(explorer) = &mut self.session.explorer
+                            && let Some(buf) = self.session.workspace.active_buffer()
+                            && let Some(path) = buf.path.as_deref()
+                        {
+                            explorer.reveal_path(path);
+                        }
+                    } else {
+                        self.close_buffer(cx);
+                    }
+                    return;
+                }
+                _ => {}
+            }
         }
         if let Some(key_input) = crate::keymap::to_key_input(event) {
             let outcome = self.session.handle_key(key_input.to_core_key());

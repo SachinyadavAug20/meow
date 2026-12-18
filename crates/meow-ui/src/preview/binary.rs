@@ -4,7 +4,10 @@
 /// of the first 512 bytes, plus an "Open as Text" button.
 use std::path::Path;
 
-use gpui::{Background, Context, Div, InteractiveElement, ParentElement, Styled, div, px};
+use gpui::{
+    Background, Context, Div, InteractiveElement, ParentElement, StatefulInteractiveElement,
+    Styled, div, px,
+};
 
 use crate::{preview::PreviewState, theme::Theme, view::EditorView};
 
@@ -69,9 +72,11 @@ pub fn render_binary_view(
         )
         .child(
             div()
+                .id("bin-preview-scroll")
                 .flex_1()
                 .min_h_0()
-                .overflow_hidden()
+                .overflow_y_scroll()
+                .track_scroll(&view.preview_scroll_handle)
                 .bg(Background::from(gpui::rgb(0x0f0f0f)))
                 .justify_center()
                 .child(hex_dump(path)),

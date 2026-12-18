@@ -65,7 +65,12 @@ impl BufferKind {
     /// cycled via the breadcrumb pill or Ctrl+Shift+V).
     pub fn default_preview_mode(self) -> PreviewMode {
         match self {
-            BufferKind::Image | BufferKind::Svg => PreviewMode::Preview,
+            // Non-editable media buffers open directly into their rendered
+            // preview; the breadcrumb pill / Ctrl+Shift+V can still cycle to
+            // Code or Split.
+            BufferKind::Image | BufferKind::Svg | BufferKind::Pdf | BufferKind::Binary => {
+                PreviewMode::Preview
+            }
             _ => PreviewMode::Code,
         }
     }
