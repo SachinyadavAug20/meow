@@ -85,15 +85,16 @@ fn render_command_groups(
     }
 
     let mut out: Vec<Div> = Vec::new();
-    for (category, items) in groups.into_iter() {
-        // Category heading pill: `.flex_shrink_0()` is mandatory so GPUI
-        // flexbox never compresses it inside the scrollable modal_list.
+    for (group_idx, (category, items)) in groups.into_iter().enumerate() {
+        // First category header gets tighter top margin; subsequent headers
+        // get a full `mt(10.0)` gap. Uniform `mb(3.0)` below every header.
+        let is_first = group_idx == 0;
         out.push(
             div()
                 .flex_shrink_0()
                 .px(px(14.0))
-                .pt(px(10.0))
-                .pb(px(4.0))
+                .mt(if is_first { px(4.0) } else { px(10.0) })
+                .mb(px(3.0))
                 .text_size(px(10.5))
                 .text_color(gpui::rgb(0x6E788C))
                 .font_weight(FontWeight::SEMIBOLD)

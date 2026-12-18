@@ -99,6 +99,9 @@ pub fn render_status_bar(
             .child(render_file_icon(filename, 12.0, false, theme).text_color(gpui::rgb(file_color)))
             .child(
                 div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_ellipsis()
                     .text_color(gpui::rgb(theme.foreground))
                     .child(filename.to_string()),
             )
@@ -149,6 +152,7 @@ pub fn render_status_bar(
         .min_w_0()
         .overflow_hidden()
         .px(px(10.0))
+        .pr(px(12.0))
         .gap(px(10.0))
         .text_size(px(11.5))
         .child(left)

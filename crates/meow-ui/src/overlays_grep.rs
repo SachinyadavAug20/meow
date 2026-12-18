@@ -172,6 +172,7 @@ fn context_line(
             .min_w_0()
             .overflow_hidden()
             .whitespace_nowrap()
+            .text_ellipsis()
             .child(crate::overlays_grep_rows::highlight_match(
                 line,
                 &m.match_range,

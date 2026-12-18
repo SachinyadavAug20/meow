@@ -53,6 +53,12 @@ pub fn normal_operators(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Ed
         };
         // Remember the last mutating command for `.` repeat.
         engine.last_edit = Some(cmd.clone());
+        // Begin dot recording for change operations (captures the delete +
+        // subsequent insert text as one atomic change).
+        if matches!(op, Operator::Change) {
+            engine.dot_begin();
+            engine.dot_record_cmd(cmd.clone());
+        }
         return Some(vec![cmd]);
     }
 
@@ -102,12 +108,17 @@ pub fn normal_operators(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Ed
                 // enter Insert at the start of the (now empty) line.
                 engine.operator = None;
                 engine.count = None;
-                vec![
+                let cmds = vec![
                     EditorCommand::BeginUndoTransaction,
                     EditorCommand::MoveCursor(MoveDirection::LineStart, 1),
                     EditorCommand::ChangeLine,
                     EditorCommand::SetMode(Mode::Insert),
-                ]
+                ];
+                engine.dot_begin();
+                for cmd in &cmds {
+                    engine.dot_record_cmd(cmd.clone());
+                }
+                cmds
             } else {
                 engine.operator = Some(Operator::Change);
                 Vec::new()
@@ -180,11 +191,9 @@ pub fn normal_operators(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Ed
         }
         KeyInput::Char('.') => {
             engine.operator = None;
-            engine.count = None;
-            if let Some(edit) = &engine.last_edit {
-                return Some(vec![edit.clone()]);
-            }
-            Vec::new()
+            let count = engine.count.take();
+            // Replay the last change inside one atomic undo transaction.
+            return Some(engine.dot_repeat(count));
         }
         KeyInput::Char('r') => {
             engine.operator = None;

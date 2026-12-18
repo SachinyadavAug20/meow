@@ -55,6 +55,8 @@ pub(crate) fn normal_misc_keys(
             engine.operator = None;
             engine.count = None;
             engine.mode = Mode::Insert;
+            engine.dot_begin();
+            engine.dot_record_cmd(EditorCommand::OpenLineBelow);
             cmds.push(EditorCommand::BeginUndoTransaction);
             cmds.push(EditorCommand::OpenLineBelow);
             cmds.push(EditorCommand::SetMode(Mode::Insert));
@@ -63,6 +65,8 @@ pub(crate) fn normal_misc_keys(
             engine.operator = None;
             engine.count = None;
             engine.mode = Mode::Insert;
+            engine.dot_begin();
+            engine.dot_record_cmd(EditorCommand::OpenLineAbove);
             cmds.push(EditorCommand::BeginUndoTransaction);
             cmds.push(EditorCommand::OpenLineAbove);
             cmds.push(EditorCommand::SetMode(Mode::Insert));
@@ -178,9 +182,10 @@ pub(crate) fn normal_misc_keys(
             // `s` / [count]s: delete char(s) under cursor and enter Insert.
             let count = engine.count.unwrap_or(1);
             engine.count = None;
-            cmds.push(EditorCommand::BeginUndoTransaction);
+            engine.dot_begin();
             for _ in 0..count {
                 cmds.push(EditorCommand::DeleteChar { after: true });
+                engine.dot_record_cmd(EditorCommand::DeleteChar { after: true });
             }
             engine.mode = Mode::Insert;
             cmds.push(EditorCommand::SetMode(Mode::Insert));
@@ -190,7 +195,8 @@ pub(crate) fn normal_misc_keys(
             // (same as `cc`).
             engine.operator = None;
             engine.count = None;
-            cmds.push(EditorCommand::BeginUndoTransaction);
+            engine.dot_begin();
+            engine.dot_record_cmd(EditorCommand::ChangeLine);
             cmds.push(EditorCommand::ChangeLine);
             engine.mode = Mode::Insert;
             cmds.push(EditorCommand::SetMode(Mode::Insert));
@@ -199,7 +205,8 @@ pub(crate) fn normal_misc_keys(
             // `C`: change to EOL = `c$`.
             engine.operator = None;
             engine.count = None;
-            cmds.push(EditorCommand::BeginUndoTransaction);
+            engine.dot_begin();
+            engine.dot_record_cmd(EditorCommand::DeleteToEndOfLine);
             cmds.push(EditorCommand::DeleteToEndOfLine);
             engine.mode = Mode::Insert;
             cmds.push(EditorCommand::SetMode(Mode::Insert));

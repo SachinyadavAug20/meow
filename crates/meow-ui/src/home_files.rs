@@ -1,3 +1,7 @@
+use crate::icons::render_file_icon;
+use crate::theme::Theme;
+use crate::tokens::RADIUS_MD;
+use crate::view::EditorView;
 use gpui::{
     Background, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, Window,
     div, px,
@@ -5,24 +9,88 @@ use gpui::{
 use meow_engine::workspace::Workspace;
 use std::path::PathBuf;
 
-use crate::icons::render_file_icon;
-use crate::theme::Theme;
-use crate::tokens::RADIUS_MD;
-use crate::view::EditorView;
+/// Returns `true` if `path` is a transient image artifact (screenshot, etc.)
+/// that should be de-prioritized in the Home Screen recent files list.
+fn is_image_artifact(path: &std::path::Path) -> bool {
+    matches!(
+        path.extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase()
+            .as_str(),
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg"
+    )
+}
+
+/// Returns `true` if `path` is a real source/markdown/config file worth
+/// surfacing on the Home Screen.
+fn is_source_file(path: &std::path::Path) -> bool {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(
+        ext.as_str(),
+        "rs" | "toml"
+            | "md"
+            | "markdown"
+            | "json"
+            | "yaml"
+            | "yml"
+            | "go"
+            | "py"
+            | "ts"
+            | "tsx"
+            | "js"
+            | "jsx"
+            | "c"
+            | "h"
+            | "cpp"
+            | "hpp"
+            | "lock"
+            | "txt"
+            | "gitignore"
+    )
+}
 
 /// Single source of truth for the Home Screen file list: MRU recent files
 /// first, then workspace files sorted, deduplicated, capped at 8 entries.
+///
+/// Image artifacts (`docs/screenshots/*.png`, etc.) are de-prioritized behind
+/// real source/markdown/config files so the Home Screen surfaces `Cargo.toml`,
+/// `README.md`, `src/main.rs`, `AGENTS.md`, etc.
 pub fn home_file_entries(workspace: &Workspace, recent: &[PathBuf]) -> Vec<PathBuf> {
     let mut workspace_files: Vec<PathBuf> =
         workspace.file_tree.iter().flat_map(collect_files).collect();
     workspace_files.sort();
     let mut entries: Vec<PathBuf> = Vec::with_capacity(8);
+
+    // First pass: source/markdown/config files (real project files).
     for path in recent.iter().chain(workspace_files.iter()) {
-        if !entries.contains(path) {
-            entries.push(path.clone());
-        }
         if entries.len() == 8 {
             break;
+        }
+        if !entries.contains(path) && is_source_file(path) {
+            entries.push(path.clone());
+        }
+    }
+    // Second pass: image artifacts and misc files.
+    for path in recent.iter().chain(workspace_files.iter()) {
+        if entries.len() == 8 {
+            break;
+        }
+        if !entries.contains(path) && is_image_artifact(path) {
+            entries.push(path.clone());
+        }
+    }
+    // Third pass: anything still not added (non-source, non-image files).
+    for path in recent.iter().chain(workspace_files.iter()) {
+        if entries.len() == 8 {
+            break;
+        }
+        if !entries.contains(path) {
+            entries.push(path.clone());
         }
     }
     entries
@@ -226,75 +294,4 @@ pub(crate) fn collect_files(entry: &meow_engine::workspace::FileEntry) -> Vec<st
         out.extend(collect_files(child));
     }
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use meow_engine::workspace::FileEntry;
-
-    fn file(path: &str) -> FileEntry {
-        FileEntry {
-            path: PathBuf::from(path),
-            name: path.to_string(),
-            is_dir: false,
-            open: false,
-            children: Vec::new(),
-        }
-    }
-
-    fn workspace_with(paths: &[&str]) -> Workspace {
-        let mut ws = Workspace::new();
-        ws.file_tree = paths.iter().map(|p| file(p)).collect();
-        ws
-    }
-
-    #[test]
-    fn digit_keys_map_to_zero_based_row_indices() {
-        assert_eq!(home_digit_index('1'), Some(0));
-        assert_eq!(home_digit_index('8'), Some(7));
-        assert_eq!(home_digit_index('0'), None);
-        assert_eq!(home_digit_index('9'), None);
-    }
-
-    #[test]
-    fn digit_one_resolves_to_first_rendered_entry() {
-        let ws = workspace_with(&["/repo/b.rs", "/repo/a.rs"]);
-        let recent = vec![PathBuf::from("/repo/z.png")];
-        let entries = home_file_entries(&ws, &recent);
-        // Row 1 renders entries[0]; digit '1' must open exactly that path.
-        let idx = home_digit_index('1').unwrap();
-        assert_eq!(entries.get(idx), Some(&PathBuf::from("/repo/z.png")));
-        // Row 8 renders entries[7] — index out of range stays safe.
-        let idx8 = home_digit_index('8').unwrap();
-        assert!(entries.get(idx8).is_none() || entries.len() == 8);
-    }
-
-    #[test]
-    fn entries_are_recent_first_then_sorted_workspace_deduped_capped() {
-        let ws = workspace_with(&["/repo/c.rs", "/repo/a.rs", "/repo/b.rs"]);
-        let recent = vec![
-            PathBuf::from("/repo/b.rs"),
-            PathBuf::from("/repo/b.rs"),
-            PathBuf::from("/old.rs"),
-        ];
-        let entries = home_file_entries(&ws, &recent);
-        assert_eq!(
-            entries,
-            vec![
-                PathBuf::from("/repo/b.rs"),
-                PathBuf::from("/old.rs"),
-                PathBuf::from("/repo/a.rs"),
-                PathBuf::from("/repo/c.rs"),
-            ]
-        );
-    }
-
-    #[test]
-    fn entries_are_capped_at_eight() {
-        let paths: Vec<String> = (0..12).map(|i| format!("/repo/f{i:02}.rs")).collect();
-        let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
-        let ws = workspace_with(&refs);
-        assert_eq!(home_file_entries(&ws, &[]).len(), 8);
-    }
 }

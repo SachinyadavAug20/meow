@@ -1,8 +1,7 @@
 use crate::vim::VimEngine;
 use crate::workspace::Workspace;
 use crate::workspace_edits::apply_edit;
-use crate::workspace_search::find_next_match;
-use meow_core::{Buffer, EditorCommand, Mode, Position, Selection};
+use meow_core::{Buffer, EditorCommand, Mode, MoveDirection, Position, Selection};
 use std::path::Path;
 
 impl Workspace {
@@ -121,6 +120,12 @@ impl Workspace {
                 }
                 None
             }
+            EditorCommand::EndUndoTransaction => {
+                if let Some(buf) = self.active_buffer_mut() {
+                    buf.commit_transaction();
+                }
+                None
+            }
             EditorCommand::SetMode(mode) => {
                 let was_input = matches!(vim.mode, Mode::Insert | Mode::Replace);
                 vim.mode = mode;
@@ -162,6 +167,29 @@ impl Workspace {
                 for _ in 0..count {
                     pos = buf.move_cursor(pos, dir);
                 }
+                // Sticky desired_col: vertical motions preserve desired_col
+                // across blank/shorter lines ($ sets usize::MAX).
+                let is_vert = matches!(
+                    dir,
+                    MoveDirection::Up
+                        | MoveDirection::Down
+                        | MoveDirection::HalfPageUp
+                        | MoveDirection::HalfPageDown
+                        | MoveDirection::PageUp
+                        | MoveDirection::PageDown
+                );
+                if is_vert {
+                    if let Some(d) = vim.desired_col {
+                        let m = buf.line_len(pos.line).unwrap_or(0).saturating_sub(1);
+                        pos.col = if d == usize::MAX { m } else { d.min(m) };
+                    }
+                } else {
+                    vim.desired_col = Some(if dir == MoveDirection::LineEnd {
+                        usize::MAX
+                    } else {
+                        pos.col
+                    });
+                }
                 buf.set_cursor_position(pos);
                 let sel = if matches!(vim.mode, Mode::Visual | Mode::VisualLine) {
                     let start = selection.anchor.line.min(pos.line);
@@ -184,35 +212,6 @@ impl Workspace {
                 };
                 *selection = sel;
                 Some(pos)
-            }
-            EditorCommand::FindNext { forward } => {
-                let buf = self.active_buffer_mut()?;
-                let pattern = if matches!(vim.mode, Mode::Search { .. }) {
-                    vim.search_buf.as_str()
-                } else {
-                    vim.last_search
-                        .as_ref()
-                        .map(|(p, _)| p.as_str())
-                        .unwrap_or("")
-                };
-                if pattern.is_empty() {
-                    return None;
-                }
-                let pos = buf.cursor_position();
-                let case_override = if matches!(vim.mode, Mode::Search { .. }) {
-                    vim.search_force_ic
-                } else {
-                    None
-                };
-                let new_pos = find_next_match(buf, pattern, pos, forward, case_override)?;
-                buf.set_cursor_position(new_pos);
-                let sel = if matches!(vim.mode, Mode::Visual | Mode::VisualLine) {
-                    Selection::new(selection.anchor, new_pos)
-                } else {
-                    Selection::caret(new_pos)
-                };
-                *selection = sel;
-                Some(new_pos)
             }
             _ => apply_edit(self, vim, selection, cmd),
         }

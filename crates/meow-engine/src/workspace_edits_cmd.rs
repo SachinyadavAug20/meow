@@ -1,4 +1,4 @@
-use crate::vim::{VimEngine, text_objects};
+use crate::vim::{RegisterKind, VimEngine, text_objects};
 use crate::workspace::Workspace;
 use crate::workspace_edits::apply_linewise_delete;
 use crate::workspace_number::{comment_prefix, substitute_line};
@@ -52,12 +52,16 @@ pub(crate) fn apply_motion_cmd(
         buf.delete_range(start_char.min(end_char), start_char.max(end_char));
     }
     let reg_name = vim.pending_register.take();
-    let linewise = linewise || dir == MoveDirection::LineEnd;
-    vim.store_register(reg_name, text.clone(), linewise);
+    let linewise_kind = if linewise || dir == MoveDirection::LineEnd {
+        RegisterKind::Linewise
+    } else {
+        RegisterKind::Charwise
+    };
+    vim.store_register(reg_name, text.clone(), linewise_kind);
     // Yank also updates the "0 register.
     if kind == 1 && reg_name.is_none() {
         vim.registers.yank.text = text;
-        vim.registers.yank.linewise = linewise;
+        vim.registers.yank.kind = linewise_kind;
     }
     match kind {
         0 => {
@@ -106,7 +110,7 @@ pub(crate) fn apply_text_object(
                 vim.store_register(
                     reg_name,
                     line_str[range.start..range.end].to_string(),
-                    false,
+                    RegisterKind::Charwise,
                 );
                 vim.mode = Mode::Normal;
             }
@@ -115,7 +119,7 @@ pub(crate) fn apply_text_object(
                 vim.store_register(
                     reg_name,
                     line_str[range.start..range.end].to_string(),
-                    false,
+                    RegisterKind::Charwise,
                 );
                 vim.mode = Mode::Normal;
             }
@@ -160,12 +164,12 @@ pub(crate) fn apply_text_object(
         'd' => {
             buf.delete_range(start_char, end_char);
             let reg_name = vim.pending_register.take();
-            vim.store_register(reg_name, removed.clone(), false);
+            vim.store_register(reg_name, removed.clone(), RegisterKind::Charwise);
             vim.mode = Mode::Normal;
         }
         'y' => {
             let reg_name = vim.pending_register.take();
-            vim.store_register(reg_name, removed.clone(), false);
+            vim.store_register(reg_name, removed.clone(), RegisterKind::Charwise);
             vim.mode = Mode::Normal;
         }
         'c' => {

@@ -1,12 +1,9 @@
-use meow_core::{EditorCommand, Mode, Position, Selection};
-
+use super::session::EditorSession;
 use crate::explorer::FileExplorer;
 use crate::grep::LiveGrep;
 use crate::session::SessionOutcome;
-
 use crate::workspace::Workspace;
-
-use super::session::EditorSession;
+use meow_core::{EditorCommand, Mode, Position, Selection};
 
 impl EditorSession {
     /// Execute a list of editor commands, updating workspace, vim state, and
@@ -105,6 +102,11 @@ impl EditorSession {
                         buf.begin_transaction();
                     }
                 }
+                EditorCommand::EndUndoTransaction => {
+                    if let Some(buf) = self.workspace.active_buffer_mut() {
+                        buf.commit_transaction();
+                    }
+                }
                 EditorCommand::Undo => {
                     if let Some(b) = self.workspace.active_buffer_mut() {
                         b.undo();
@@ -134,6 +136,22 @@ impl EditorSession {
                         && let Some(buf) = self.workspace.active_buffer_mut()
                     {
                         buf.end_insert_session();
+                        // Finalize dot recording: capture the insert text that
+                        // followed the change operator as one `LastChange`.
+                        self.vim.dot_end_insert();
+                        // Neovim: Esc from Insert steps cursor left 1 col,
+                        // clamped to last char on non-empty lines, 0 on empty.
+                        let pos = buf.cursor_position();
+                        let line_len = buf.line_len(pos.line).unwrap_or(0);
+                        let new_col = if line_len == 0 {
+                            0
+                        } else {
+                            pos.col.saturating_sub(1).min(line_len.saturating_sub(1))
+                        };
+                        buf.set_cursor_position(Position {
+                            line: pos.line,
+                            col: new_col,
+                        });
                     }
                     match mode {
                         Mode::FileExplorer => {

@@ -111,7 +111,7 @@ fn build_row(
                 } else {
                     FontWeight::NORMAL
                 })
-                .text_color(gpui::rgb(if is_sel { ink } else { theme.gutter_fg }))
+                .text_color(gpui::rgb(if is_sel { ink } else { theme.fg_secondary }))
                 .child(label),
         );
 

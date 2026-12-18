@@ -1,5 +1,6 @@
-use crate::vim::VimEngine;
+use crate::vim::{RegisterKind, VimEngine};
 use crate::workspace::Workspace;
+use crate::workspace_search::find_next_match;
 use meow_core::{EditorCommand, Mode, Position, Selection};
 
 pub(crate) fn apply_cmd_ext2(
@@ -73,7 +74,7 @@ pub(crate) fn apply_cmd_ext2(
                 yank_text.push_str(&buf.line_str(i).unwrap_or_default());
             }
             vim.register.text = yank_text;
-            vim.register.linewise = true;
+            vim.register.kind = RegisterKind::Linewise;
             let start_char = buf.pos_to_char(Position {
                 line: start_line,
                 col: 0,
@@ -121,9 +122,38 @@ pub(crate) fn apply_cmd_ext2(
                 text.push_str(&buf.line_str(i).unwrap_or_default());
             }
             vim.register.text = text;
-            vim.register.linewise = true;
+            vim.register.kind = RegisterKind::Linewise;
             vim.mode = Mode::Normal;
             None
+        }
+        EditorCommand::FindNext { forward } => {
+            let buf = workspace.active_buffer_mut()?;
+            let pattern = if matches!(vim.mode, Mode::Search { .. }) {
+                vim.search_buf.as_str()
+            } else {
+                vim.last_search
+                    .as_ref()
+                    .map(|(p, _)| p.as_str())
+                    .unwrap_or("")
+            };
+            if pattern.is_empty() {
+                return None;
+            }
+            let pos = buf.cursor_position();
+            let case_override = if matches!(vim.mode, Mode::Search { .. }) {
+                vim.search_force_ic
+            } else {
+                None
+            };
+            let new_pos = find_next_match(buf, pattern, pos, forward, case_override)?;
+            buf.set_cursor_position(new_pos);
+            let sel = if matches!(vim.mode, Mode::Visual | Mode::VisualLine) {
+                Selection::new(selection.anchor, new_pos)
+            } else {
+                Selection::caret(new_pos)
+            };
+            *selection = sel;
+            Some(new_pos)
         }
         _ => None,
     }

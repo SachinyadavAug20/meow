@@ -250,6 +250,12 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                 target,
             };
             engine.last_edit = Some(cmd.clone());
+            // Begin dot recording for change text-objects (`ciw`, `ci"`, etc.)
+            // so `.` can replay the delete + subsequent insert text.
+            if matches!(op, Some(super::Operator::Change)) {
+                engine.dot_begin();
+                engine.dot_record_cmd(cmd.clone());
+            }
             return Some(vec![cmd]);
         }
         PendingKey::Register => {

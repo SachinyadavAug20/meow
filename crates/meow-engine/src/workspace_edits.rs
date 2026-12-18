@@ -1,4 +1,4 @@
-use crate::vim::{Operator, VimEngine};
+use crate::vim::{Operator, RegisterKind, VimEngine};
 use crate::workspace::Workspace;
 use crate::workspace_commands_cmd::apply_cmd_ext;
 use crate::workspace_commands_cmd2::apply_cmd_ext2;
@@ -200,7 +200,7 @@ pub(crate) fn apply_linewise_delete(
         yank_text.push_str(&buf.line_str(i).unwrap_or_default());
     }
     let reg_name = vim.pending_register.take();
-    vim.store_register(reg_name, yank_text, true);
+    vim.store_register(reg_name, yank_text, RegisterKind::Linewise);
 
     let new_cursor = if start_line == 0 && end_line == line_count {
         // Deleting the entire buffer (only-line, or `dG`-style delete-all).

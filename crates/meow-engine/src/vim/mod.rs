@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 pub mod command;
 pub mod count;
+pub mod dot_repeat;
 pub mod file_picker;
 pub mod insert;
 pub mod jumplist;
@@ -84,22 +85,10 @@ pub enum PendingKey {
 }
 
 // ---------------------------------------------------------------------------
-// Yank/delete register
+// Yank/delete register (defined in registers.rs)
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Default)]
-pub struct Register {
-    pub text: String,
-    pub linewise: bool,
-}
-
-/// Named registers (`"a`–`"z`), the yank register (`"0`), and the black-hole
-/// register (`"_`). The unnamed register (`""`) lives on `VimEngine.register`.
-#[derive(Debug, Clone, Default)]
-pub struct Registers {
-    pub yank: Register,
-    pub named: HashMap<char, Register>,
-}
+pub use registers::{Register, RegisterKind, Registers};
 
 /// Jump list for `Ctrl-o` (back) / `Ctrl-i` (forward) navigation.
 #[derive(Debug, Clone, Default)]
@@ -164,9 +153,23 @@ pub struct VimEngine {
     pub visual_was_linewise: bool,
     /// Last mutating editor command, for `.` repeat.
     pub last_edit: Option<EditorCommand>,
+    /// Dot-recording state: accumulating a `LastChange` for `.` repeat.
+    pub dot_recording: bool,
+    /// Commands accumulated during dot recording.
+    pub dot_commands: Vec<EditorCommand>,
+    /// Insert text captured during dot recording.
+    pub dot_insert_text: String,
+    /// Count captured at dot-recording start.
+    pub dot_count: usize,
+    /// The finalized `LastChange` ready for `.` replay.
+    pub dot_change: Option<crate::vim::dot_repeat::LastChange>,
     /// After a Ctrl-o in Insert mode, return to Insert mode on the next
     /// Normal-mode key.
     pub pending_insert_return: bool,
+    /// Sticky desired column (`curswant`): preserved across vertical motions
+    /// over blank/short lines. `None` means not yet set. `Some(usize::MAX)`
+    /// means "stick to end of line" (set by `$`).
+    pub desired_col: Option<usize>,
 }
 
 impl Default for VimEngine {
@@ -208,7 +211,13 @@ impl VimEngine {
             autopairs: true,
             visual_was_linewise: false,
             last_edit: None,
+            dot_recording: false,
+            dot_commands: Vec::new(),
+            dot_insert_text: String::new(),
+            dot_count: 1,
+            dot_change: None,
             pending_insert_return: false,
+            desired_col: None,
         }
     }
 

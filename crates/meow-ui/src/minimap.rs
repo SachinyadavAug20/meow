@@ -11,17 +11,13 @@ pub const MINIMAP_WIDTH: f32 = 56.0;
 
 /// Height of each code line bar painted on the minimap.
 const BAR_HEIGHT: f32 = 2.0;
-
 /// Vertical gap between adjacent line bars.
 const BAR_GAP: f32 = 1.0;
-
 /// Pitch from one line bar to the next (height + gap).
 const BAR_PITCH: f32 = BAR_HEIGHT + BAR_GAP;
-
 /// Alpha applied to minimap micro-line bars. 0.65 keeps the bars clearly
 /// visible against the editor surface in both dark and light themes.
 const MINIMAP_BAR_ALPHA: f32 = 0.65;
-
 /// Maximum number of bars painted on the minimap. Large files are sampled
 /// with a stride so even a 50,000-line file paints at most 250 bars (< 0.2ms).
 const MAX_MINIMAP_BARS: usize = 250;
@@ -180,19 +176,27 @@ pub fn render_minimap(
                         });
                     }
 
-                    // Viewport slider: uses the SAME slot_h scale as the painted
-                    // bars so the slider aligns pixel-for-pixel with the visible
-                    // code lines, like Zed and VS Code.
+                    // Viewport slider: crisp `theme.accent` fill at 0.14 alpha
+                    // with a 1px `theme.accent` border at 0.40 alpha on the top
+                    // and bottom edges, so the active window region is always
+                    // immediately visible on both dark and light themes — even
+                    // on short files.
                     if line_count > 0 {
                         let view_start = (scroll_top as f32 / stride as f32) * slot_h;
                         let view_end = ((scroll_top + screen_rows) as f32 / stride as f32) * slot_h;
                         let view_h = (view_end - view_start).max(6.0);
-                        let c = theme.fg_muted;
-                        let slider_rgba = gpui::Rgba {
+                        let c = theme.accent;
+                        let slider_fill = gpui::Rgba {
                             r: ((c >> 16) & 0xff) as f32 / 255.0,
                             g: ((c >> 8) & 0xff) as f32 / 255.0,
                             b: (c & 0xff) as f32 / 255.0,
-                            a: 0.12,
+                            a: 0.14,
+                        };
+                        let slider_border = gpui::Rgba {
+                            r: ((c >> 16) & 0xff) as f32 / 255.0,
+                            g: ((c >> 8) & 0xff) as f32 / 255.0,
+                            b: (c & 0xff) as f32 / 255.0,
+                            a: 0.40,
                         };
                         window.paint_quad(gpui::PaintQuad {
                             bounds: Bounds::new(
@@ -200,9 +204,14 @@ pub fn render_minimap(
                                 size(px(MINIMAP_WIDTH), px(view_h)),
                             ),
                             corner_radii: Corners::all(px(2.0)),
-                            background: Background::from(slider_rgba),
-                            border_widths: Edges::default(),
-                            border_color: Hsla::default(),
+                            background: Background::from(slider_fill),
+                            border_widths: gpui::Edges {
+                                top: px(1.0),
+                                bottom: px(1.0),
+                                left: gpui::px(0.0),
+                                right: gpui::px(0.0),
+                            },
+                            border_color: slider_border.into(),
                             border_style: gpui::BorderStyle::default(),
                         });
                     }

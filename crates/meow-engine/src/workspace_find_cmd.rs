@@ -1,4 +1,4 @@
-use crate::vim::VimEngine;
+use crate::vim::{RegisterKind, VimEngine};
 use crate::workspace::Workspace;
 use meow_core::{Buffer, Mode, Position};
 
@@ -142,7 +142,7 @@ pub(crate) fn apply_find_operator(
         .take(target.col.saturating_add(1).saturating_sub(pos.col))
         .collect();
     let reg_name = vim.pending_register.take();
-    vim.store_register(reg_name, text, false);
+    vim.store_register(reg_name, text, RegisterKind::Charwise);
     match op {
         crate::vim::Operator::Delete | crate::vim::Operator::Change => {
             buf.delete_range(start_char, end_char);

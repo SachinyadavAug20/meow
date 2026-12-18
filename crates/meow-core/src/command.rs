@@ -130,6 +130,8 @@ pub enum EditorCommand {
     /// edits are grouped into one atomic undo step. Plain `i`/`a` entry is
     /// still begun by `SetMode(Insert)` via `begin_insert_session`.
     BeginUndoTransaction,
+    /// Commit the current undo transaction.
+    EndUndoTransaction,
     /// Set a status message.
     StatusMessage(String),
     /// Show file info (`:file` / `g<C-g>`).

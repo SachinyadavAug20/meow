@@ -27,6 +27,7 @@ impl EditorSession {
             KeyInput::Esc | KeyInput::Ctrl('[') => {
                 // Commit the replace session as one atomic undo step.
                 buf.end_insert_session();
+                self.vim.dot_end_insert();
                 cmds.push(EditorCommand::SetMode(Mode::Normal));
                 self.vim.mode = Mode::Normal;
             }

@@ -6,6 +6,8 @@ pub mod canvas_editor;
 pub mod find_widget;
 #[cfg(feature = "gpui")]
 pub mod home_files;
+#[cfg(test)]
+mod home_files_tests;
 #[cfg(feature = "gpui")]
 pub mod home_screen;
 pub mod home_screen_actions;

@@ -1,4 +1,4 @@
-use crate::vim::VimEngine;
+use crate::vim::{RegisterKind, VimEngine};
 use crate::workspace::Workspace;
 use meow_core::{Buffer, Position};
 
@@ -105,12 +105,12 @@ pub(crate) fn apply_put(
 ) -> Option<Position> {
     let buf = workspace.active_buffer_mut()?;
     let pos = buf.cursor_position();
-    let (text, linewise) = vim.paste_register();
+    let (text, kind) = vim.paste_register();
     if text.is_empty() {
         return Some(buf.cursor_position());
     }
 
-    if linewise {
+    if matches!(kind, RegisterKind::Linewise) {
         // Paste whole line(s) below (`p`) or above (`P`) the current line.
         // `text` is the yanked line(s) without a trailing newline.
         let (insert_pos, target_line, surround) = if after {
@@ -201,10 +201,13 @@ pub(crate) fn apply_delete_char(
     let line_str = buf.line_str(pos.line).unwrap_or_default();
     let removed: String = line_str.chars().skip(col).take(1).collect();
     let reg_name = vim.pending_register.take();
-    vim.store_register(reg_name, removed, false);
+    vim.store_register(reg_name, removed, RegisterKind::Charwise);
     buf.delete_range(char_idx, char_idx + 1);
+    // Re-read line length after deletion so `x` on the last char clamps left
+    // onto the new last char (never past EOL).
+    let new_line_len = buf.line_len(pos.line).unwrap_or(0);
     let new_col = if after {
-        pos.col.min(line_len.saturating_sub(1))
+        pos.col.min(new_line_len.saturating_sub(1))
     } else {
         pos.col.saturating_sub(1)
     };

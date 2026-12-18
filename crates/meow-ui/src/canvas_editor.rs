@@ -145,9 +145,20 @@ impl EditorCanvas {
                 };
                 let overlap_start = row.start_char.max(line_sel_start);
                 let overlap_end = row.end_char.min(line_sel_end);
-                let (x_start, _) =
-                    row_x_for_col(code_x, row, shaped_lines.get(i), overlap_start, cell_w);
-                let x_end = if is_visual_line || newline_inside {
+                // In VisualLine mode the highlight spans the full visible row
+                // width (code_x to canvas right edge), including blank lines
+                // inside the selection — Neovim behavior. Charwise Visual
+                // stays tight to glyph bounds.
+                let x_start = if is_visual_line {
+                    code_x
+                } else {
+                    let (x, _) =
+                        row_x_for_col(code_x, row, shaped_lines.get(i), overlap_start, cell_w);
+                    x
+                };
+                let x_end = if is_visual_line {
+                    origin_x + w
+                } else if newline_inside {
                     // Paint through the newline cell so empty / full lines are
                     // unmistakably highlighted.
                     let (_x, w) = row_x_for_col(

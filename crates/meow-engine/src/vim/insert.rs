@@ -28,6 +28,7 @@ impl VimEngine {
             }
             KeyInput::Char(c) => {
                 cmds.push(EditorCommand::InsertText(c.to_string()));
+                self.dot_record_insert(&c.to_string());
             }
             KeyInput::Ctrl('w') => {
                 // Delete word before cursor.

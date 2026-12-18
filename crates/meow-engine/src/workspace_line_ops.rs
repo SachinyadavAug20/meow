@@ -1,4 +1,4 @@
-use crate::vim::VimEngine;
+use crate::vim::{RegisterKind, VimEngine};
 use crate::workspace::Workspace;
 use meow_core::Position;
 
@@ -115,7 +115,7 @@ pub(crate) fn apply_change_line(
     let line_str = buf.line_str(line).unwrap_or_default();
     let line_len_chars = line_str.chars().count();
 
-    vim.store_register(None, line_str.clone(), true);
+    vim.store_register(None, line_str.clone(), RegisterKind::Linewise);
 
     if line_len_chars > 0 {
         let start = buf.pos_to_char(Position { line, col: 0 });
