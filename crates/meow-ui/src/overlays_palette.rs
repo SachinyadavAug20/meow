@@ -86,8 +86,11 @@ fn render_command_groups(
 
     let mut out: Vec<Div> = Vec::new();
     for (category, items) in groups.into_iter() {
+        // Category heading pill: `.flex_shrink_0()` is mandatory so GPUI
+        // flexbox never compresses it inside the scrollable modal_list.
         out.push(
             div()
+                .flex_shrink_0()
                 .px(px(14.0))
                 .pt(px(10.0))
                 .pb(px(4.0))

@@ -13,7 +13,6 @@ use crate::{
     theme::Theme,
     view::EditorView,
 };
-use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Div, FontWeight, InteractiveElement, ParentElement, StatefulInteractiveElement,
     Styled, div, px, relative,
@@ -73,8 +72,20 @@ pub(crate) fn render_block(
             if code.trim().is_empty() {
                 return div();
             }
-            let highlighter = meow_engine::syntax::Highlighter::default();
             let lang_label = if lang.is_empty() { "text" } else { lang };
+
+            // Mermaid blocks dispatch ONLY to the diagram renderer — never
+            // dump the raw source above the diagram (users have Code/Split
+            // modes to edit source; mermaid_error_card already shows raw
+            // source on parse failure).
+            if lang.trim().eq_ignore_ascii_case("mermaid") {
+                return render_mermaid(view, window, cx, theme, code, "mermaid")
+                    .w_full()
+                    .min_w_0()
+                    .mb(px(16.0));
+            }
+
+            let highlighter = meow_engine::syntax::Highlighter::default();
             div()
                 .w_full()
                 .min_w_0()
@@ -87,8 +98,15 @@ pub(crate) fn render_block(
                 .rounded(gpui::px(6.0))
                 .overflow_hidden()
                 .mb(px(16.0))
+                // Language label bar with proper horizontal/top padding so the
+                // language name never touches the card border.
                 .child(
                     div()
+                        .px(px(14.0))
+                        .pt(px(8.0))
+                        .pb(px(4.0))
+                        .border_b_1()
+                        .border_color(gpui::rgb(theme.border_subtle))
                         .text_xs()
                         .text_color(gpui::rgb(theme.fg_muted))
                         .child(lang_label.to_string()),
@@ -106,9 +124,6 @@ pub(crate) fn render_block(
                         .line_height(relative(1.5))
                         .child(highlight_code(&highlighter, lang, code, theme)),
                 )
-                .when(lang == "mermaid", |this| {
-                    this.child(render_mermaid(view, window, cx, theme, code, "mermaid"))
-                })
         }
         MarkdownBlock::Blockquote { blocks } => {
             let inner: Vec<Div> = blocks

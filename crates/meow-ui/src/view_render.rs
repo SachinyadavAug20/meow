@@ -93,8 +93,12 @@ impl Render for EditorView {
         let (cell_w_measured, cell_h_measured) = match &self.cell_metrics_cache {
             Some((cached_key, (w, h))) if cached_key == &key => (*w, *h),
             _ => {
-                let (w, h) =
-                    canvas_painting::measure_cell_metrics(window, self.font_size, self.line_height);
+                let (w, h) = canvas_painting::measure_cell_metrics(
+                    window,
+                    &self.theme.code_font,
+                    self.font_size,
+                    self.line_height,
+                );
                 self.cell_metrics_cache = Some((key.clone(), (w, h)));
                 (w, h)
             }
@@ -126,6 +130,8 @@ impl Render for EditorView {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::handle_mouse_up))
             .relative()
             .size_full()
+            .min_w_0()
+            .overflow_hidden()
             .bg(Background::from(gpui::rgb(theme.bg_editor)))
             .p(px(6.0))
             .gap(px(6.0))

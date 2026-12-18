@@ -55,7 +55,8 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
 
     gpui::canvas(
         move |_bounds, window, _cx| {
-            let (cell_w, cell_h) = measure_cell_metrics(window, font_size, line_height);
+            let (cell_w, cell_h) =
+                measure_cell_metrics(window, &theme.code_font, font_size, line_height);
             (
                 cell_w,
                 cell_h,

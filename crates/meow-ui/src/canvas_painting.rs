@@ -3,10 +3,8 @@ use gpui::{
     App, Background, BorderStyle, Bounds, Corners, Edges, FontWeight, Hsla, Pixels, Window,
 };
 
-use meow_core::{HighlightSpan, Mode, Position, utf8::clamp_char_boundary};
-use meow_engine::syntax::Highlighter;
+use meow_core::{HighlightSpan, utf8::clamp_char_boundary};
 
-use crate::canvas_row::CanvasRow;
 use crate::canvas_text::{make_run, sanitize_for_shape};
 use crate::theme::Theme;
 
@@ -51,6 +49,11 @@ pub fn paint_quad_rgba(window: &mut Window, bounds: Bounds<Pixels>, color: gpui:
 
 /// Measure the cell width/height for the active font size and line height.
 ///
+/// `font_family` is the active theme's `code_font` (e.g. "JetBrainsMono Nerd
+/// Font"), never a hardcoded fallback — measuring with the wrong font makes
+/// `col * cell_w` drift from the shaped glyph positions by ~8px by column 49,
+/// producing ghost double characters and misaligned cursors.
+///
 /// This is the single source of truth for `(cell_w, cell_h)`. Both
 /// `view_render.rs` and `canvas.rs` / `canvas_editor.rs` must call it with the
 /// same `font_size` and `line_height` so the row count the canvas paints
@@ -58,9 +61,14 @@ pub fn paint_quad_rgba(window: &mut Window, bounds: Bounds<Pixels>, color: gpui:
 /// line).
 ///
 /// `cell_h` is `(ascent + |descent|) * line_height`, floored at 12.0px.
-pub fn measure_cell_metrics(window: &Window, font_size: f32, line_height: f32) -> (f32, f32) {
+pub fn measure_cell_metrics(
+    window: &Window,
+    font_family: &str,
+    font_size: f32,
+    line_height: f32,
+) -> (f32, f32) {
     let text_system = window.text_system();
-    let font = gpui::font("FiraCode Nerd Font");
+    let font = gpui::font(font_family.to_string());
     let font_id = text_system.resolve_font(&font);
     let font_size_px = gpui::px(font_size);
 
@@ -165,7 +173,7 @@ pub fn paint_row_owned(
             runs.push(make_run(
                 segment,
                 font,
-                Highlighter::color_for(span.kind),
+                theme.syntax_color(span.kind),
                 span.kind == meow_core::TokenKind::Comment,
                 false,
             ));
@@ -203,95 +211,4 @@ pub fn paint_row_owned(
         scroll_left,
         theme,
     );
-}
-
-/// Paint the text cursor for the given Vim mode.
-///
-/// `cursor_row` is the `CanvasRow` (visual segment) containing the cursor, so
-/// the cursor can paint the character under it even when the line is wrapped.
-#[allow(clippy::too_many_arguments)]
-pub fn paint_cursor(
-    window: &mut Window,
-    cx: &mut App,
-    cursor_x: f32,
-    cursor_y: f32,
-    cell_w: f32,
-    cell_h: f32,
-    vim_mode: Mode,
-    cursor_visible: bool,
-    line_count: usize,
-    cursor_row: Option<&CanvasRow>,
-    cursor_pos: Position,
-    theme: &Theme,
-    font: &gpui::Font,
-) {
-    if !cursor_visible {
-        return;
-    }
-    let cursor_color = theme.cursor;
-    match vim_mode {
-        Mode::Normal | Mode::Visual | Mode::VisualLine => {
-            paint_quad(
-                window,
-                Bounds::new(
-                    gpui::point(px(cursor_x), px(cursor_y)),
-                    gpui::size(px(cell_w), px(cell_h)),
-                ),
-                cursor_color,
-            );
-            if cursor_pos.line < line_count
-                && let Some(row) = cursor_row
-                && let Some(ch) = row.text.chars().nth(cursor_pos.col - row.start_char)
-                && ch != ' '
-            {
-                let runs = vec![make_run(
-                    &ch.to_string(),
-                    font,
-                    theme.background,
-                    false,
-                    false,
-                )];
-                if let Some((text, runs)) =
-                    sanitize_for_shape(&ch.to_string(), &runs, theme.background)
-                {
-                    let shaped =
-                        window
-                            .text_system()
-                            .shape_line(text, gpui::px(FONT_SIZE), &runs, None);
-                    let _ = shaped.paint(
-                        gpui::point(px(cursor_x), px(cursor_y)),
-                        gpui::px(cell_h),
-                        window,
-                        cx,
-                    );
-                }
-            }
-        }
-        Mode::Insert | Mode::Replace => {
-            let width = if matches!(vim_mode, Mode::Replace) {
-                cell_w
-            } else {
-                2.0
-            };
-            let height = if matches!(vim_mode, Mode::Replace) {
-                2.0
-            } else {
-                cell_h
-            };
-            let y_offset = if matches!(vim_mode, Mode::Replace) {
-                cursor_y + cell_h - 2.0
-            } else {
-                cursor_y
-            };
-            paint_quad(
-                window,
-                Bounds::new(
-                    gpui::point(px(cursor_x), px(y_offset)),
-                    gpui::size(px(width), px(height)),
-                ),
-                cursor_color,
-            );
-        }
-        _ => {}
-    }
 }

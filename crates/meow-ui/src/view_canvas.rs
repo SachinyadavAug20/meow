@@ -92,30 +92,31 @@ impl EditorView {
                 gpui::px(self.font_size),
             ));
         }
-        let mut editor_area =
-            div()
-                .flex()
-                .flex_row()
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .child(canvas::render_canvas(canvas::CanvasProps {
-                    visible_lines: visual_rows,
-                    shaped_lines,
-                    cursor_pos: s.cursor_pos,
-                    selection: self.session.selection,
-                    scroll_top: self.session.workspace.scroll_top,
-                    vim_mode: self.session.vim.mode,
-                    cursor_visible,
-                    line_count: s.line_count,
-                    scroll_left,
-                    show_relative: self.session.workspace.show_relative_numbers,
-                    theme: theme.clone(),
-                    search_pattern: None,
-                    font,
-                    font_size: self.font_size,
-                    line_height: self.line_height,
-                }));
+        let mut editor_area = div()
+            .flex()
+            .flex_row()
+            .flex_1()
+            .min_h_0()
+            .min_w_0()
+            .overflow_hidden()
+            .w_full()
+            .child(canvas::render_canvas(canvas::CanvasProps {
+                visible_lines: visual_rows,
+                shaped_lines,
+                cursor_pos: s.cursor_pos,
+                selection: self.session.selection,
+                scroll_top: self.session.workspace.scroll_top,
+                vim_mode: self.session.vim.mode,
+                cursor_visible,
+                line_count: s.line_count,
+                scroll_left,
+                show_relative: self.session.workspace.show_relative_numbers,
+                theme: theme.clone(),
+                search_pattern: None,
+                font,
+                font_size: self.font_size,
+                line_height: self.line_height,
+            }));
         editor_area = editor_area.on_mouse_down(
             MouseButton::Left,
             cx.listener(EditorView::handle_mouse_down),

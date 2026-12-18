@@ -146,6 +146,8 @@ pub fn render_status_bar(
         .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .items_center()
+        .min_w_0()
+        .overflow_hidden()
         .px(px(10.0))
         .gap(px(10.0))
         .text_size(px(11.5))

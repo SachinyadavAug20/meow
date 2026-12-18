@@ -146,6 +146,7 @@ pub fn render_tab_bar_container(theme: &Theme) -> Div {
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .overflow_x_hidden()
+        .min_w_0()
         .flex()
         .flex_row()
         .items_center()

@@ -144,9 +144,9 @@ where
     I::Item: gpui::IntoElement,
 {
     div()
+        .w_full()
         .flex_1()
         .min_h_0()
-        .overflow_hidden()
         .flex()
         .flex_col()
         .px(px(6.0))
@@ -170,7 +170,12 @@ pub fn modal_row(theme: &Theme, is_sel: bool) -> Div {
         .w_full()
         .min_w_0()
         .overflow_hidden()
+        // `.flex_shrink_0() + .min_h()` is mandatory: without it GPUI flexbox
+        // compresses rows inside a scrollable modal_list to ~8px, crushing all
+        // 43 command rows into an overlapping unreadable stack.
+        .flex_shrink_0()
         .h(px(MODAL_ROW_H))
+        .min_h(px(MODAL_ROW_H))
         .px(px(10.0))
         .flex()
         .flex_row()

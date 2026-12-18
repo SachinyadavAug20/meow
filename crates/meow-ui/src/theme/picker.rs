@@ -73,17 +73,33 @@ pub fn render_theme_picker(
                     .justify_center()
                     .text_size(px(10.0))
                     .font_weight(FontWeight::MEDIUM)
+                    // Selected-row badge: subtle translucent ink fill, NEVER a
+                    // solid dark #10131B box that would be unreadable on dark
+                    // themes. Uses ink-colored text so it always contrasts.
                     .bg(if is_sel {
-                        Background::from(gpui::rgb(theme.bg_active))
+                        let fill = if ink == 0x10131B {
+                            // Dark accent -> white translucent fill.
+                            gpui::Rgba {
+                                r: 1.0,
+                                g: 1.0,
+                                b: 1.0,
+                                a: 0.20,
+                            }
+                        } else {
+                            // Bright accent -> dark translucent fill.
+                            gpui::Rgba {
+                                r: 16.0 / 255.0,
+                                g: 19.0 / 255.0,
+                                b: 27.0 / 255.0,
+                                a: 0.14,
+                            }
+                        };
+                        Background::from(fill)
                     } else {
                         Background::from(gpui::transparent_black())
                     })
                     .rounded(gpui::px(RADIUS_SM))
-                    .text_color(if is_sel {
-                        gpui::rgb(ink)
-                    } else {
-                        gpui::rgb(theme.fg_muted)
-                    })
+                    .text_color(gpui::rgb(ink))
                     .child(kind_pill),
             )
             .child(div().flex_1().child(def.name.clone()))
@@ -104,17 +120,35 @@ pub fn render_theme_picker(
             )
             // "Active" badge on the currently applied theme, crisp index
             // number on every other row — no duplicated "4 dark"/"10 light".
+            // Renders as a visible pill on BOTH selected and unselected rows:
+            // selected rows use a dark translucent pill + accent_fg text;
+            // unselected rows use accent_soft pill + accent text.
             .child(
                 div()
                     .flex_shrink_0()
+                    .px(px(6.0))
+                    .py(px(1.5))
+                    .rounded(gpui::px(RADIUS_SM))
                     .text_size(px(10.0))
                     .font_weight(FontWeight::BOLD)
+                    .bg(if is_sel {
+                        // Selected row: dark translucent pill.
+                        gpui::Background::from(gpui::Rgba {
+                            r: 16.0 / 255.0,
+                            g: 19.0 / 255.0,
+                            b: 27.0 / 255.0,
+                            a: 0.16,
+                        })
+                    } else {
+                        // Unselected row: accent-tinted soft pill.
+                        gpui::Background::from(theme.accent_soft())
+                    })
                     .text_color(if is_active_theme {
                         gpui::rgb(theme.accent)
                     } else if is_sel {
                         gpui::rgb(ink)
                     } else {
-                        gpui::rgb(theme.fg_muted)
+                        gpui::rgb(theme.accent)
                     })
                     .child(if is_active_theme {
                         "Active".to_string()

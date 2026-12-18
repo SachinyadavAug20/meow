@@ -9,12 +9,10 @@ use crate::icons::{chevron_right, render_file_icon};
 use crate::theme::Theme;
 use crate::view::EditorView;
 
-/// Slim breadcrumb bar (24px) showing the relative path from workspace root.
-/// Hidden entirely when there is no active file buffer (Home Screen, scratch,
-/// Tutor) — no more stray "No workspace" strip.
-///
-/// Directory segments are clickable: clicking one opens the Explorer,
-/// expands all ancestor directories, and selects that folder.
+/// Slim breadcrumb bar showing the relative path from workspace root.
+/// Hidden on Home Screen / scratch / Tutor buffers with no file path.
+/// Directory segments are clickable; clicking one opens the Explorer,
+/// expands ancestor directories, and selects that folder.
 pub fn render_breadcrumb(
     workspace: &meow_engine::workspace::Workspace,
     theme: &Theme,
@@ -38,7 +36,6 @@ pub fn render_breadcrumb(
     } else {
         active_path.to_path_buf()
     };
-
     // When a workspace root is known, render clickable directory segments plus
     // the file name. Otherwise (file opened directly, no root) show just the
     // file name so the breadcrumb bar — and the preview pill — still appear.
@@ -230,6 +227,9 @@ pub fn render_breadcrumb(
     };
 
     // `justify_between()`: path segments on the left, mode pill on the right.
+    // The left path container must not expand past the window width (long
+    // paths would clip the right-side pill). The pill is `.flex_shrink_0()`
+    // so [Code | Preview | Split] is ALWAYS 100% visible.
     div()
         .h(px(28.0))
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
@@ -242,8 +242,8 @@ pub fn render_breadcrumb(
         .pr(px(12.0))
         .text_xs()
         .text_color(gpui::rgb(theme.fg_muted))
-        .child(bar)
-        .child(mode_pill.unwrap_or_else(|| div()))
+        .child(div().flex_1().min_w_0().overflow_hidden().child(bar))
+        .child(mode_pill.unwrap_or_else(|| div()).flex_shrink_0())
 }
 
 fn segmented_pill<F>(

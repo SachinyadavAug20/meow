@@ -1,0 +1,95 @@
+use gpui::ShapedLine;
+
+use crate::canvas_row::CanvasRow;
+use meow_core::Position;
+
+/// Safely convert a character column index to a UTF-8 byte offset within `text`,
+/// clamped to `text.len()` so it never panics on multi-byte characters or
+/// out-of-range columns.
+fn col_to_byte_offset(text: &str, char_col: usize) -> usize {
+    text.char_indices()
+        .nth(char_col)
+        .map(|(byte_idx, _)| byte_idx)
+        .unwrap_or_else(|| text.len().min(char_col))
+}
+
+/// Return the pixel X and glyph width for an absolute character column on a
+/// visual row, pixel-locked to the shaped glyph geometry via
+/// `ShapedLine::x_for_index`. This eliminates the drift between `col * cell_w`
+/// and the actual shaped glyph position that caused ghost double characters
+/// and misaligned bracket highlights.
+///
+/// Returns `(x_px, glyph_w_px)`. Falls back to `cell_w` grid math for empty
+/// lines or rows without a shaped line.
+pub fn row_x_for_col(
+    code_x: f32,
+    row: &CanvasRow,
+    shaped: Option<&ShapedLine>,
+    abs_col: usize,
+    cell_w: f32,
+) -> (f32, f32) {
+    let local_col = abs_col.saturating_sub(row.start_char);
+    if let Some(shaped) = shaped
+        && !shaped.text.is_empty()
+    {
+        let byte_start = col_to_byte_offset(&shaped.text, local_col);
+        let x = code_x + shaped.x_for_index(byte_start).to_f64() as f32;
+        let char_count = shaped.text.chars().count();
+        let w = if local_col < char_count {
+            let byte_end = col_to_byte_offset(&shaped.text, local_col + 1);
+            let w = (shaped.x_for_index(byte_end) - shaped.x_for_index(byte_start)).to_f64() as f32;
+            w.max(cell_w * 0.5)
+        } else {
+            cell_w
+        };
+        (x, w)
+    } else {
+        (code_x + local_col as f32 * cell_w, cell_w)
+    }
+}
+
+/// Find the visual row index that contains the cursor, for the cursorline
+/// highlight, cursor paint, and bracket highlight.
+///
+/// Unlike the old `position()` scan, this treats the **last segment of each
+/// logical line** (which includes ALL single-row lines and ALL empty lines) as
+/// matching `cursor_pos.col <= r.end_char` (inclusive). So:
+/// - Blank/empty lines (`start_char == 0, end_char == 0, col == 0`) always
+///   resolve to `Some(idx)` — the cursor never vanishes when moving across
+///   empty lines.
+/// - Insert mode at EOL (`col == line_len == r.end_char`) always resolves to
+///   `Some(idx)` — the beam never vanishes while typing at end of line.
+/// - Wrapped multi-segment lines route `col == seg0.end_char` to segment 1,
+///   and `col == last_seg.end_char` to the last segment.
+///
+/// Falls back to the last visible segment of `cursor_pos.line` if the column
+/// is slightly clamped, so a visible cursor line can NEVER lose its cursor or
+/// active-line highlight.
+pub fn find_cursor_row_idx(visible_lines: &[CanvasRow], cursor_pos: Position) -> Option<usize> {
+    let mut last_match: Option<usize> = None;
+
+    for (i, r) in visible_lines.iter().enumerate() {
+        if r.logical_line != cursor_pos.line {
+            continue;
+        }
+        last_match = Some(i); // remember the last segment of this logical line
+
+        let is_last_segment =
+            i + 1 == visible_lines.len() || visible_lines[i + 1].logical_line != r.logical_line;
+
+        if is_last_segment {
+            // Last segment (incl. all single-row lines and ALL empty lines):
+            // inclusive <= so EOL and blank lines match.
+            if cursor_pos.col >= r.start_char && cursor_pos.col <= r.end_char {
+                return Some(i);
+            }
+        } else {
+            // Non-last wrapped segment: exclusive <.
+            if cursor_pos.col >= r.start_char && cursor_pos.col < r.end_char {
+                return Some(i);
+            }
+        }
+    }
+
+    last_match
+}

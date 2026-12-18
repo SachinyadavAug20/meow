@@ -40,6 +40,12 @@ fn row_base(
     let mut el = div()
         .w_full()
         .min_w_0()
+        // `.overflow_hidden()` is mandatory so long filenames hard-clip with
+        // ellipsis instead of pushing the row wider than the sidebar.
+        .overflow_hidden()
+        // `.relative()` so absolute-positioned indent guide lines position
+        // within this row's bounds.
+        .relative()
         .h(px(26.0))
         .pr(px(10.0))
         // Depth-based indent INSIDE the row (padding, not margin): the row's
@@ -62,9 +68,10 @@ fn row_base(
         .bg(gpui::transparent_black())
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));
 
-    // Indent guide lines: subtle 1px vertical lines at 50% opacity for each
-    // ancestor depth, matching VS Code and Zed.
-    for _ in 0..depth {
+    // Crisp 1px vertical indent guides: one full-height line per ancestor
+    // depth, painted with theme.border_subtle at 50% alpha. Positioned
+    // absolutely so they never affect layout (zero layout shift).
+    for d in 0..depth {
         let c = theme.border_subtle;
         let rgba = gpui::Rgba {
             r: ((c >> 16) & 0xff) as f32 / 255.0,
@@ -74,10 +81,12 @@ fn row_base(
         };
         el = el.child(
             div()
+                .absolute()
+                .top_0()
+                .bottom_0()
                 .w(px(1.0))
-                .h(px(12.0))
-                .bg(Background::from(rgba))
-                .mr(px(2.0)),
+                .left(px(8.0 + d as f32 * 16.0 + 6.0))
+                .bg(Background::from(rgba)),
         );
     }
 

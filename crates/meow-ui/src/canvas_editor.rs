@@ -3,9 +3,11 @@ use gpui::{Bounds, Pixels, ShapedLine, Window, px};
 use meow_core::{Mode, Position, Selection};
 
 use crate::canvas_brackets::paint_matching_brackets;
+use crate::canvas_cursor::{find_cursor_row_idx, row_x_for_col};
+use crate::canvas_cursor_paint::paint_cursor;
 use crate::canvas_painting::{
-    LEFT_PAD, LINE_NUMBER_WIDTH, TOP_PAD, paint_cursor, paint_line_number, paint_quad,
-    paint_quad_rgba, paint_row_owned,
+    LEFT_PAD, LINE_NUMBER_WIDTH, TOP_PAD, paint_line_number, paint_quad, paint_quad_rgba,
+    paint_row_owned,
 };
 use crate::canvas_row::CanvasRow;
 use crate::canvas_search::paint_search_highlights;
@@ -85,11 +87,7 @@ impl EditorCanvas {
 
         // Find the visual row that contains the cursor (for the cursorline
         // highlight, cursor paint, and bracket highlight).
-        let cursor_row_idx = visible_lines.iter().position(|r| {
-            r.logical_line == cursor_pos.line
-                && cursor_pos.col >= r.start_char
-                && cursor_pos.col < r.end_char
-        });
+        let cursor_row_idx = find_cursor_row_idx(visible_lines, cursor_pos);
         let cursor_row = cursor_row_idx.map(|i| &visible_lines[i]);
 
         // Active line highlight: the visual row containing the cursor. A
@@ -159,13 +157,23 @@ impl EditorCanvas {
                 };
                 let overlap_start = row.start_char.max(line_sel_start);
                 let overlap_end = row.end_char.min(line_sel_end);
-                let x_start = code_x + (overlap_start - row.start_char) as f32 * cell_w;
+                let (x_start, _) =
+                    row_x_for_col(code_x, row, shaped_lines.get(i), overlap_start, cell_w);
                 let x_end = if is_visual_line || newline_inside {
                     // Paint through the newline cell so empty / full lines are
                     // unmistakably highlighted.
-                    code_x + ((row.end_char - row.start_char).saturating_add(1) as f32) * cell_w
+                    let (_x, w) = row_x_for_col(
+                        code_x,
+                        row,
+                        shaped_lines.get(i),
+                        row.end_char.saturating_add(1),
+                        cell_w,
+                    );
+                    _x + w
                 } else {
-                    code_x + (overlap_end - row.start_char) as f32 * cell_w
+                    let (x, _) =
+                        row_x_for_col(code_x, row, shaped_lines.get(i), overlap_end, cell_w);
+                    x
                 };
                 let width = (x_end - x_start).max(0.0);
                 if width <= 0.0 {
@@ -205,6 +213,7 @@ impl EditorCanvas {
             cursor_pos,
             vim_mode,
             visible_lines,
+            shaped_lines,
             code_x,
             cell_w,
             cell_h,
@@ -264,7 +273,8 @@ impl EditorCanvas {
         // Cursor.
         if let Some(idx) = cursor_row_idx {
             let row = &visible_lines[idx];
-            let cursor_x = code_x + (cursor_pos.col - row.start_char) as f32 * cell_w;
+            let (cursor_x, _cursor_w) =
+                row_x_for_col(code_x, row, shaped_lines.get(idx), cursor_pos.col, cell_w);
             let cursor_y = origin_y + TOP_PAD + (idx as f32) * cell_h;
             paint_cursor(
                 window,

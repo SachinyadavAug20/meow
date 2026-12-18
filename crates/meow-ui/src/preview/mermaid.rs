@@ -6,7 +6,7 @@
 ///
 /// On parse failure, renders an error card followed by the raw source block
 /// so the user can see what went wrong.
-use gpui::{Background, Context, Div, ParentElement, Styled, Window, div, px};
+use gpui::{Background, Context, Div, ParentElement, Styled, Window, div, px, relative};
 
 use crate::{
     preview::mermaid_class::render_class_diagram,
@@ -81,7 +81,7 @@ fn mermaid_error_card(theme: &Theme, msg: &str, code: &str) -> Div {
                                 div()
                                     .font_family(theme.code_font.clone())
                                     .text_size(px(12.0))
-                                    .line_height(px(1.45))
+                                    .line_height(relative(1.45))
                                     .text_color(gpui::rgb(theme.fg_primary))
                                     .child(render_code_spans(theme, code)),
                             ),
