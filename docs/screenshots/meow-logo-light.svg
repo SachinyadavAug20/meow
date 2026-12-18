@@ -1,8 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 130" aria-label="meow">
-  <!-- Cat-terminal mark (140x130): cat head outline + terminal prompt + cursor -->
   <path d="M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z" stroke="#171B24" stroke-width="6" stroke-linejoin="round" fill="none"/>
   <path d="M55 58 L72 73 L55 88" stroke="#171B24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   <path d="M82 88 L101 58" stroke="#10B981" stroke-width="6" stroke-linecap="round" fill="none"/>
-  <!-- meow wordmark (light mode, midnight) -->
   <text x="176" y="82" font-family="Inter, system-ui, sans-serif" font-size="52" font-weight="700" fill="#171B24" letter-spacing="-0.03em">meow</text>
 </svg>

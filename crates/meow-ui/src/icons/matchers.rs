@@ -3,14 +3,15 @@
 
 use crate::icons::FileIconSpec;
 use crate::icons::svg_code::PHP_COLOR;
+use crate::icons::svg_code::{LangIcon, RUBY_COLOR, lang_svg_path};
 use crate::icons::svg_files_ops::{
     ARCHIVE_COLOR, BUILD_COLOR, CHANGELOG_COLOR, CI_COLOR, DOCKER_COLOR, GIT_COLOR, LICENSE_COLOR,
     MARKDOWN_COLOR, NIX_COLOR, README_COLOR, TXT_COLOR,
 };
 use crate::icons::svg_files_ops::{FilesOpsIcon, files_ops_svg_path};
 use crate::icons::svg_web_data::{
-    CARGO_TOML_COLOR, ENV_COLOR, INI_COLOR, JS_COLOR, LOCK_COLOR, PACKAGE_JSON_COLOR, TOML_COLOR,
-    TS_COLOR, TS_DOT_DTS_COLOR, TSCONFIG_COLOR, TSX_COLOR, XML_COLOR,
+    CARGO_TOML_COLOR, ENV_COLOR, INI_COLOR, JS_COLOR, LOCK_COLOR, PACKAGE_JSON_COLOR,
+    TAILWIND_COLOR, TOML_COLOR, TS_COLOR, TS_DOT_DTS_COLOR, TSCONFIG_COLOR, TSX_COLOR, XML_COLOR,
 };
 use crate::icons::svg_web_data::{WebDataIcon, web_data_svg_path};
 
@@ -42,8 +43,8 @@ pub fn exact_filename_match(lower: &str) -> Option<FileIconSpec> {
         "go.sum" => Some(file_spec(web_data_svg_path(WebDataIcon::Lock), LOCK_COLOR)),
         "pyproject.toml" => Some(file_spec(web_data_svg_path(WebDataIcon::Toml), TOML_COLOR)),
         "requirements.txt" => Some(file_spec(files_ops_svg_path(FilesOpsIcon::Txt), TXT_COLOR)),
-        "gemfile" => Some(file_spec(web_data_svg_path(WebDataIcon::Toml), TOML_COLOR)),
-        "rakefile" => Some(file_spec(web_data_svg_path(WebDataIcon::Toml), TOML_COLOR)),
+        "gemfile" => Some(file_spec(lang_svg_path(LangIcon::Ruby), RUBY_COLOR)),
+        "rakefile" => Some(file_spec(lang_svg_path(LangIcon::Ruby), RUBY_COLOR)),
         "pom.xml" => Some(file_spec(web_data_svg_path(WebDataIcon::Xml), XML_COLOR)),
         "build.gradle" => Some(file_spec(
             files_ops_svg_path(FilesOpsIcon::Build),
@@ -149,6 +150,12 @@ pub fn compound_match(lower: &str) -> Option<FileIconSpec> {
     }
     if lower.ends_with(".stories.tsx") {
         return Some(file_spec(web_data_svg_path(WebDataIcon::Tsx), TSX_COLOR));
+    }
+    if lower.starts_with("tailwind.config.") {
+        return Some(file_spec(
+            web_data_svg_path(WebDataIcon::Tailwind),
+            TAILWIND_COLOR,
+        ));
     }
     if lower.ends_with(".config.ts")
         || lower.ends_with(".config.js")

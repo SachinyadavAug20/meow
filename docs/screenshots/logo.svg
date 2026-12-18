@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" aria-label="meow app icon">
-  <!-- Rounded midnight badge with subtle border -->
   <rect x="2" y="2" width="136" height="136" rx="30" fill="#171B24" stroke="#2A3142" stroke-width="2"/>
-  <!-- Centered cat-terminal mark -->
   <path d="M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z" stroke="#A6F0C6" stroke-width="6" stroke-linejoin="round" fill="none"/>
   <path d="M55 58 L72 73 L55 88" stroke="#F1F4F8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   <path d="M82 88 L101 58" stroke="#A6F0C6" stroke-width="6" stroke-linecap="round" fill="none"/>

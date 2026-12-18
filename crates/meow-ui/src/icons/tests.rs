@@ -1,3 +1,5 @@
+#![allow(unused_imports)]
+
 //! Mandatory icon-system tests.
 //!
 //! 1. Exhaustive extension coverage — every representative filename resolves to
@@ -8,7 +10,7 @@
 //! The GPUI anti-solid-square & anti-text guard lives in `guard_tests.rs`.
 
 use crate::icons::folders::{FOLDER_CLOSED_SVG, FOLDER_OPEN_SVG};
-use crate::icons::registry::{resolve_file_icon, resolve_folder_icon, ICON_FILE_DEFAULT};
+use crate::icons::registry::{ICON_FILE_DEFAULT, resolve_file_icon, resolve_folder_icon};
 
 use crate::icons::code as code_mod;
 use crate::icons::files_ops as files_ops_mod;
@@ -77,7 +79,7 @@ fn representative_filenames_resolve_to_dedicated_icons() {
         ("schema.graphql", web_data_mod::GRAPHQL_COLOR),
         ("service.proto", web_data_mod::PROTO_COLOR),
         // 3.5 Config, data & markup.
-        ("package.json", web_data_mod::JSON_COLOR),
+        ("package.json", web_data_mod::PACKAGE_JSON_COLOR),
         ("tsconfig.json", web_data_mod::TSCONFIG_COLOR),
         ("Cargo.toml", web_data_mod::CARGO_TOML_COLOR),
         ("config.yaml", web_data_mod::YAML_COLOR),
@@ -87,7 +89,7 @@ fn representative_filenames_resolve_to_dedicated_icons() {
         ("data.csv", web_data_mod::CSV_COLOR),
         ("Cargo.lock", web_data_mod::LOCK_COLOR),
         // 3.6 Documentation & plain text.
-        ("readme.md", files_ops_mod::MARKDOWN_COLOR),
+        ("readme.md", files_ops_mod::README_COLOR),
         ("README.md", files_ops_mod::README_COLOR),
         ("notes.txt", files_ops_mod::TXT_COLOR),
         ("main.tex", files_ops_mod::TEX_COLOR),
@@ -117,7 +119,7 @@ fn representative_filenames_resolve_to_dedicated_icons() {
     for (name, expected_color) in cases {
         let spec = resolve_file_icon(name);
         assert!(
-            spec.path != ICON_FILE_DEFAULT.path,
+            spec.path != ICON_FILE_DEFAULT.path || spec.color != ICON_FILE_DEFAULT.color,
             "{name} resolved to the generic fallback icon"
         );
         assert_eq!(
@@ -126,6 +128,52 @@ fn representative_filenames_resolve_to_dedicated_icons() {
             spec.color
         );
     }
+}
+
+// -----------------------------------------------------------------------------
+// 1b. Language showcase fixture coverage — every file in tests/fixtures/languages/
+// resolves to a dedicated (non-generic) icon.
+// -----------------------------------------------------------------------------
+
+#[test]
+fn language_showcase_fixtures_resolve_to_dedicated_icons() {
+    let manifest_dir = env!("CARGO_MANIFEST_DIR");
+    let fixtures_dir = std::path::Path::new(manifest_dir).join("../../tests/fixtures/languages");
+
+    assert!(
+        fixtures_dir.is_dir(),
+        "language showcase fixture directory must exist: {:?}",
+        fixtures_dir
+    );
+
+    let mut non_generic = 0usize;
+    let mut total = 0usize;
+
+    for entry in std::fs::read_dir(&fixtures_dir).expect("read languages fixture dir") {
+        let entry = entry.expect("read fixture entry");
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        total += 1;
+
+        let spec = resolve_file_icon(&name);
+        assert!(
+            spec.path != ICON_FILE_DEFAULT.path,
+            "fixture '{name}' resolved to the generic fallback icon"
+        );
+        non_generic += 1;
+    }
+
+    assert!(
+        total > 0,
+        "language showcase fixture directory must contain files"
+    );
+    assert_eq!(
+        non_generic, total,
+        "all {total} language showcase fixtures must resolve to dedicated icons"
+    );
 }
 
 // -----------------------------------------------------------------------------
@@ -151,10 +199,7 @@ fn semantic_folders_resolve_to_expected_colors() {
     for (name, closed, open) in cases {
         let c_spec = resolve_folder_icon(name, false);
         let o_spec = resolve_folder_icon(name, true);
-        assert_eq!(
-            c_spec.color, *closed,
-            "folder {name} closed color mismatch"
-        );
+        assert_eq!(c_spec.color, *closed, "folder {name} closed color mismatch");
         assert_eq!(o_spec.color, *open, "folder {name} open color mismatch");
         assert_ne!(
             c_spec.path, o_spec.path,

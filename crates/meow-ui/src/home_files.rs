@@ -64,6 +64,9 @@ pub fn home_file_entries(workspace: &Workspace, recent: &[PathBuf]) -> Vec<PathB
     let mut workspace_files: Vec<PathBuf> =
         workspace.file_tree.iter().flat_map(collect_files).collect();
     workspace_files.sort();
+    // Filter out recent entries that no longer exist on disk (e.g. deleted
+    // or mistyped files) so they don't appear as phantom MRU entries.
+    let recent: Vec<PathBuf> = recent.iter().filter(|p| p.exists()).cloned().collect();
     let mut entries: Vec<PathBuf> = Vec::with_capacity(8);
 
     // First pass: source/markdown/config files (real project files).

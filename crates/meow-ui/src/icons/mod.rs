@@ -25,6 +25,7 @@ pub mod svg_files_ops_glyphs;
 pub mod svg_folders;
 pub mod svg_web_data;
 pub mod svg_web_data_glyphs;
+pub mod tests;
 
 // Re-export the concrete SVG modules under short, stable names.
 pub use svg_code as code;
@@ -154,13 +155,3 @@ pub use chrome::{chevron_down, chevron_right};
 
 pub use assets::MeowAssets;
 pub use chrome::{cat_logo, cat_logo_for_theme};
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn default_icon_is_muted() {
-        assert_eq!(ICON_FILE_DEFAULT.color, 0x8993A5);
-    }
-}

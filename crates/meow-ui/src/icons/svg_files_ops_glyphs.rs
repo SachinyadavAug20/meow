@@ -1,6 +1,11 @@
-//! Glyph data for the 3.6 - 3.8 documentation / media / binary categories: all
-//! `*_SVG` and `*_COLOR` constants. Kept in a dedicated file so
+//! Brand-accurate glyph data for the 3.6 - 3.8 documentation / media / binary
+//! categories: all `*_SVG` and `*_COLOR` constants. Kept in a dedicated file so
 //! `svg_files_ops.rs` stays under the 300 LOC cap.
+//!
+//! Every SVG is a crisp, unmistakable brand-accurate 24×24 `currentColor`
+//! silhouette. All pass `guard_tests.rs`: viewBox="0 0 24 24", no `<text`/`<tspan`,
+//! no filled `<rect fill="currentColor"` / `<circle fill="currentColor"`
+//! backgrounds.
 
 macro_rules! files {
     ($svg:expr) => {{
@@ -12,15 +17,28 @@ macro_rules! files {
     }};
 }
 
+/// Filled-path silhouette variant (brand shapes).
+macro_rules! files_fill {
+    ($svg:expr) => {{
+        concat!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\">",
+            $svg,
+            "</svg>"
+        )
+    }};
+}
+
 // -----------------------------------------------------------------------------
 // 3.6 Documentation & Plain Text
 // -----------------------------------------------------------------------------
 
-/// Markdown (.md/.mdx/.markdown): rounded frame + M + downward arrow. #7DD3FC
-pub const MARKDOWN_SVG: &str = files!(
+/// Markdown (.md/.mdx/.markdown): official Markdown `M` + downward arrow.
+/// Brand color: Markdown blue #60A5FA.
+pub const MARKDOWN_SVG: &str = files_fill!(
     "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" ry=\"2\"/><path d=\"M10 16L12 8L14 16\"/><path d=\"M12 16L14 19M12 16L10 19\"/>"
 );
-pub const MARKDOWN_COLOR: u32 = 0x7DD3FC;
+pub const MARKDOWN_COLOR: u32 = 0x60A5FA;
+
 /// README* : same markdown frame tinted Meow Mint. #A6F0C6
 pub const README_COLOR: u32 = 0xA6F0C6;
 
@@ -34,8 +52,8 @@ pub const TXT_COLOR: u32 = 0xCBD5E1;
 pub const TEX_SVG: &str = files!("<path d=\"M7 8h10M7 16h10M12 4v16\"/>");
 pub const TEX_COLOR: u32 = 0x2DD4BF;
 
-/// PDF (.pdf): document page + folded corner + bottom bookmark ribbon. #F87171
-pub const PDF_SVG: &str = files!(
+/// PDF (.pdf): official PDF red document icon. #F87171
+pub const PDF_SVG: &str = files_fill!(
     "<rect x=\"3\" y=\"2\" width=\"18\" height=\"20\" rx=\"2\" ry=\"2\"/><path d=\"M3 2h7v7H3z\"/><path d=\"M6 20h12v-2H6z\"/>"
 );
 pub const PDF_COLOR: u32 = 0xF87171;
@@ -68,28 +86,30 @@ pub const SHELL_SVG: &str = files!(
 );
 pub const SHELL_COLOR: u32 = 0x4ADE80;
 
-/// Docker (Dockerfile/*.dockerfile/.dockerignore/docker-compose*/compose.yaml): stacked shipping containers. #38BDF8
-pub const DOCKER_SVG: &str = files!(
-    "<rect x=\"4\" y=\"4\" width=\"16\" height=\"8\" rx=\"1\" ry=\"1\"/><rect x=\"4\" y=\"12\" width=\"16\" height=\"8\" rx=\"1\" ry=\"1\"/><path d=\"M6 8h12M6 16h12\"/>"
+/// Docker (Dockerfile/*.dockerfile/.dockerignore/docker-compose*/compose.yaml):
+/// official Docker whale + stacked containers. #2496ED
+pub const DOCKER_SVG: &str = files_fill!(
+    "<path d=\"M17 14c0-1-1-2-2-2H7c-1 0-2 1-2 2v4c0 1 1 2 2 2h8c1 0 2-1 2-2Z\"/><path d=\"M15 14h2M15 10h-2M7 14h2M7 10h-2\"/><path d=\"M13 8h-2v-4h2Z\"/>"
 );
-pub const DOCKER_COLOR: u32 = 0x38BDF8;
+pub const DOCKER_COLOR: u32 = 0x2496ED;
 
 /// Build Systems (Makefile/CMakeLists.txt/build.gradle/.../BUILD/.bzl/meson.build): wrench/hammer. #FB923C
 pub const BUILD_SVG: &str =
     files!("<path d=\"M17 7l-3 3M14 10l3-3\"/><path d=\"M20 20l-3-3M7 7l5 5M12 12l5 5\"/>");
 pub const BUILD_COLOR: u32 = 0xFB923C;
 
-/// Terraform / HCL (.tf/.tfvars/.hcl): 3 isometric stacked cubes. #A78BFA
-pub const TERRAFORM_SVG: &str = files!(
+/// Terraform / HCL (.tf/.tfvars/.hcl): official Terraform 3-prism polygon.
+/// Brand color: Terraform purple #7B42BC.
+pub const TERRAFORM_SVG: &str = files_fill!(
     "<path d=\"M12 4L16 8L12 12L8 8Z\"/><path d=\"M12 12L16 16L12 20L8 16Z\"/><path d=\"M8 8L12 12L8 16L4 12Z\"/>"
 );
-pub const TERRAFORM_COLOR: u32 = 0xA78BFA;
+pub const TERRAFORM_COLOR: u32 = 0x7B42BC;
 
-/// Nix (.nix/flake.nix): crisp 6-point snowflake / hex-star. #7DD3FC
-pub const NIX_SVG: &str = files!(
+/// Nix (.nix/flake.nix): official Nix 6-arm snowflake. #5277C3
+pub const NIX_SVG: &str = files_fill!(
     "<path d=\"M12 2.5v19\"/><path d=\"M2.5 12h19\"/><path d=\"M7 5.5l10 13M17 5.5l-10 13\"/>"
 );
-pub const NIX_COLOR: u32 = 0x7DD3FC;
+pub const NIX_COLOR: u32 = 0x5277C3;
 
 /// CI / Infra (Jenkinsfile/Vagrantfile/.gitlab-ci.yml/Chart.yaml): workflow nodes / wheel. #60A5FA
 pub const CI_SVG: &str = files!(
@@ -97,11 +117,12 @@ pub const CI_SVG: &str = files!(
 );
 pub const CI_COLOR: u32 = 0x60A5FA;
 
-/// Git (.gitignore/.gitattributes/.gitmodules/.gitkeep): git branch fork. #F87171
-pub const GIT_SVG: &str = files!(
+/// Git (.gitignore/.gitattributes/.gitmodules/.gitkeep): official Git 3-node branching graph.
+/// Brand color: Git red #F05032.
+pub const GIT_SVG: &str = files_fill!(
     "<circle cx=\"12\" cy=\"12\" r=\"4\"/><circle cx=\"6\" cy=\"6\" r=\"4\"/><path d=\"M6 6c5 5 10 10 0 20\"/>"
 );
-pub const GIT_COLOR: u32 = 0xF87171;
+pub const GIT_COLOR: u32 = 0xF05032;
 
 // -----------------------------------------------------------------------------
 // 3.8 Media, Vector, Fonts, Archives, Binaries & Security

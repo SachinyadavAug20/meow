@@ -35,7 +35,7 @@ Designed as a daily-driver editor for developers who want a distraction-free, ke
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/editor_dark.png" width="700" alt="Editor — Catppuccin Mocha" />
+  <img src="docs/screenshots/editor_dark.png" width="700" alt="Editor — Meow Midnight" />
 </p>
 
 <table>
@@ -52,12 +52,12 @@ Designed as a daily-driver editor for developers who want a distraction-free, ke
   <tr>
     <td><b>Theme Picker</b></td>
     <td><b>Command Palette</b></td>
-    <td></td>
+    <td><b>Home Explorer</b></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/theme_picker.png" width="220" alt="Theme Picker"/></td>
     <td><img src="docs/screenshots/command_palette.png" width="220" alt="Command Palette"/></td>
-    <td></td>
+    <td><img src="docs/screenshots/home_explorer.png" width="220" alt="Home Explorer"/></td>
   </tr>
   <tr>
     <td><b>Markdown Preview</b></td>
@@ -79,11 +79,13 @@ Screenshots are auto-regenerated on every visual QA run via `python3 scripts/vis
 
 | Feature | Description |
 |---------|-------------|
-| **Native Vim modal engine** | Normal / Insert / Visual / Command / Explorer / FilePicker / LiveGrep modes, verified against `nvim --headless` oracle (63/63 parity cases). |
+| **Native Vim modal engine** | Normal / Insert / Visual / Command / Explorer / FilePicker / LiveGrep modes, verified against `nvim --headless` oracle (63/63 parity cases). Transactional undo/redo grouped per change, `.` dot-repeat with count override, Neovim register semantics (`"0` yank-only, `"_` black-hole, `"a`-`"Z` append). |
+| **Viewport scroll** | `zz`/`zt`/`zb`/`Ctrl-e`/`Ctrl-y`/`H`/`M`/`L` viewport commands with sticky `desired_col` (`curswant`) preserved across blank/short lines. |
 | **Floating 3-panel UI** | Activity rail, collapsible file explorer, and main canvas with soft wrap, line numbers, relative line numbers, and minimap. |
 | **Async multicore Live Grep** | Filesystem walk + scan runs off the UI thread on GPUI's background executor with Rayon parallelism; debounced, never blocks rendering. |
 | **Fuzzy Finder** | Workspace-relative path matching so `ui/view` finds `crates/meow-ui/src/view.rs`; MRU file integration on the Home Screen. |
-| **10-Theme Engine** | Catppuccin Mocha, One Dark Pro, Dracula, Tokyo Night Storm, GitHub Dark, Nord, Gruvbox Dark, Rosé Pine Moon, GitHub Light, Solarized Light. Plus VS Code `.json` theme import and per-channel overrides. |
+| **Official language icons** | Brand-accurate 24×24 SVG glyphs for 35+ languages and 20+ file types, rendered crisply at 14–16px in Explorer, Tab Bar, Breadcrumb, and Status Bar. |
+| **11-Theme Engine** | Catppuccin Mocha, One Dark Pro, Dracula, Tokyo Night Storm, GitHub Dark, Nord, Gruvbox Dark, Rosé Pine Moon, GitHub Light, Solarized Light, Meow Midnight. Plus VS Code `.json` theme import and per-channel overrides. |
 | **Nerd Font defaults** | Auto-detects JetBrainsMono Nerd Font (and alternates) with dynamic font size (`Ctrl+=/-/0`) and line height. |
 | **Lazy `.meow/` ecosystem** | Workspace-scoped `config.toml`, `tasks.toml`, `keymaps.toml`, `ignore` created only on explicit user action; global config at `~/.config/meow/config.toml`. |
 | **XDG session state** | MRU files and last workspace in `~/.local/state/meow/state.toml` — never inside the repo. |

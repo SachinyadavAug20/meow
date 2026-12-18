@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="meow-showcase">
+    <target name="greet">
+        <echo message="Hello, Meow!" />
+    </target>
+</project>

@@ -163,7 +163,7 @@ pub fn render_file_picker(
                             .text_ellipsis()
                             .text_right()
                             .text_size(px(11.0))
-                            .text_color(gpui::rgb(if is_sel { ink } else { theme.gutter_fg }))
+                            .text_color(gpui::rgb(if is_sel { ink } else { theme.fg_secondary }))
                             .child(parent_dir),
                     );
 

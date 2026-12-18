@@ -47,21 +47,25 @@ mod home_files_tests {
     #[test]
     fn entries_are_recent_first_then_sorted_workspace_deduped_capped() {
         let ws = workspace_with(&["/repo/c.rs", "/repo/a.rs", "/repo/b.rs"]);
+        let tmp_dir = std::env::temp_dir();
+        let old_rs = tmp_dir.join(format!("meow_test_{}.rs", std::process::id()));
+        std::fs::write(&old_rs, "fn main() {}").expect("write temp file");
         let recent = vec![
             PathBuf::from("/repo/b.rs"),
             PathBuf::from("/repo/b.rs"),
-            PathBuf::from("/old.rs"),
+            old_rs.clone(),
         ];
         let entries = home_file_entries(&ws, &recent);
         assert_eq!(
             entries,
             vec![
-                PathBuf::from("/repo/b.rs"),
-                PathBuf::from("/old.rs"),
+                old_rs.clone(),
                 PathBuf::from("/repo/a.rs"),
+                PathBuf::from("/repo/b.rs"),
                 PathBuf::from("/repo/c.rs"),
             ]
         );
+        let _ = std::fs::remove_file(&old_rs);
     }
 
     #[test]
@@ -76,8 +80,11 @@ mod home_files_tests {
     #[test]
     fn image_artifacts_deprioritized_behind_source_files() {
         let ws = workspace_with(&["/repo/main.rs", "/repo/lib.rs"]);
+        let tmp_dir = std::env::temp_dir();
+        let png = tmp_dir.join(format!("meow_test_{}.png", std::process::id()));
+        std::fs::write(&png, b"fake png").expect("write temp png");
         let recent = vec![
-            PathBuf::from("/repo/docs/screenshots/editor.png"),
+            png.clone(),
             PathBuf::from("/repo/docs/screenshots/home.jpg"),
         ];
         let entries = home_file_entries(&ws, &recent);
@@ -85,22 +92,56 @@ mod home_files_tests {
         let lib_path = PathBuf::from("/repo/lib.rs");
         assert!(entries.iter().any(|e| e == &main_path));
         assert!(entries.iter().any(|e| e == &lib_path));
+        // The existing png should not come before source files.
         let main_idx = entries.iter().position(|e| e == &main_path).unwrap();
-        let png_path = PathBuf::from("/repo/docs/screenshots/editor.png");
-        let png_idx = entries.iter().position(|e| e == &png_path);
+        let png_idx = entries.iter().position(|e| e == &png);
         match png_idx {
             Some(i) => assert!(i > main_idx, "png should come after main.rs"),
             None => {} // excluded by cap is fine
         }
+        let _ = std::fs::remove_file(&png);
     }
 
     /// Image artifacts alone are still included (nothing else to show).
     #[test]
     fn image_artifacts_included_when_no_source_files() {
         let ws = workspace_with(&[]);
-        let recent = vec![PathBuf::from("/repo/docs/screenshots/editor.png")];
+        let tmp_dir = std::env::temp_dir();
+        let png = tmp_dir.join(format!("meow_test_{}.png", std::process::id()));
+        std::fs::write(&png, b"fake png").expect("write temp png");
+        let recent = vec![png.clone()];
         let entries = home_file_entries(&ws, &recent);
-        let png_path = PathBuf::from("/repo/docs/screenshots/editor.png");
-        assert_eq!(entries, vec![png_path]);
+        assert_eq!(entries, vec![png.clone()]);
+        let _ = std::fs::remove_file(&png);
+    }
+
+    /// Non-existent MRU paths are filtered out so deleted/typo files never
+    /// appear as phantom entries alongside real files.
+    #[test]
+    fn nonexistent_recent_entries_are_filtered_out() {
+        let ws = workspace_with(&["/repo/main.rs"]);
+        // Create a temporary file that exists, and a path that doesn't.
+        let tmp_dir = std::env::temp_dir();
+        let existing = tmp_dir.join(format!("meow_test_{}.rs", std::process::id()));
+        std::fs::write(&existing, "fn main() {}").expect("write temp file");
+        let nonexistent = PathBuf::from("/repo/nonexistent_file.rs");
+
+        let recent = vec![
+            nonexistent.clone(),
+            existing.clone(),
+            PathBuf::from("/repo/main.rs"),
+        ];
+        let entries = home_file_entries(&ws, &recent);
+
+        // The nonexistent path must not appear.
+        assert!(
+            !entries.iter().any(|e| *e == nonexistent),
+            "nonexistent path should be filtered out"
+        );
+        // The existing temp file and main.rs should appear.
+        assert!(entries.iter().any(|e| e == &existing));
+        assert!(entries.iter().any(|e| *e == PathBuf::from("/repo/main.rs")));
+
+        let _ = std::fs::remove_file(&existing);
     }
 }
