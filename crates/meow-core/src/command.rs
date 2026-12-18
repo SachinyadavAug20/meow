@@ -124,6 +124,12 @@ pub enum EditorCommand {
     Redo,
     /// Undo all changes on the current line (`U`).
     LineUndo,
+    /// Begin a nestable undo transaction. Emitted by the Vim engine before an
+    /// insert-mode entry that is preceded by a buffer mutation (e.g. `o`, `O`,
+    /// `cc`, `C`, `s`, `c<motion>`) so the mutation and subsequent insert-mode
+    /// edits are grouped into one atomic undo step. Plain `i`/`a` entry is
+    /// still begun by `SetMode(Insert)` via `begin_insert_session`.
+    BeginUndoTransaction,
     /// Set a status message.
     StatusMessage(String),
     /// Show file info (`:file` / `g<C-g>`).

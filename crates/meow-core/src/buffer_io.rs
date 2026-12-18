@@ -23,9 +23,4 @@ impl Buffer {
         self.dirty = false;
         Ok(())
     }
-
-    pub(crate) fn push_edit(&mut self, record: crate::undo::EditRecord) {
-        self.undo_stack.push(record);
-        self.redo_stack.clear();
-    }
 }

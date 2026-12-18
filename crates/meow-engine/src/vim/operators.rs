@@ -103,6 +103,7 @@ pub fn normal_operators(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Ed
                 engine.operator = None;
                 engine.count = None;
                 vec![
+                    EditorCommand::BeginUndoTransaction,
                     EditorCommand::MoveCursor(MoveDirection::LineStart, 1),
                     EditorCommand::ChangeLine,
                     EditorCommand::SetMode(Mode::Insert),

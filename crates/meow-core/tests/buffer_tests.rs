@@ -124,3 +124,78 @@ fn from_file_classifies_kind_and_preview_mode() {
     assert_eq!(buf.preview_mode, PreviewMode::Preview);
     let _ = std::fs::remove_file(&svg);
 }
+
+/// Multiple inserts within one transaction group into a single undo step:
+/// one `undo()` reverts the whole group.
+#[test]
+fn transaction_groups_multiple_inserts() {
+    let mut buf = Buffer::empty();
+    buf.begin_transaction();
+    buf.insert_str(Position::origin(), "hello");
+    buf.insert_str(Position { line: 0, col: 5 }, " world");
+    buf.commit_transaction();
+
+    // One undo entry exists.
+    assert_eq!(buf.line_str(0).as_deref(), Some("hello world"));
+
+    buf.undo();
+    assert_eq!(buf.line_str(0).as_deref(), Some(""));
+    assert_eq!(buf.cursor_position(), Position::origin());
+
+    buf.redo();
+    assert_eq!(buf.line_str(0).as_deref(), Some("hello world"));
+    assert_eq!(buf.cursor_position(), Position { line: 0, col: 11 });
+}
+
+/// Insert followed by backspace (delete) within one transaction must not
+/// corrupt the buffer on undo — the classic Neovim undo bug.
+#[test]
+fn insert_then_backspace_no_corruption() {
+    let mut buf = Buffer::empty();
+    buf.begin_transaction();
+    buf.insert_str(Position::origin(), "abc"); // "abc"
+    buf.delete_range(2, 3); // "ab"  (remove 'c')
+    buf.insert_str(Position { line: 0, col: 2 }, "d"); // "abd"
+    buf.commit_transaction();
+
+    assert_eq!(buf.line_str(0).as_deref(), Some("abd"));
+
+    // One `undo` restores the exact original empty buffer (no corruption).
+    buf.undo();
+    assert_eq!(buf.line_str(0).as_deref(), Some(""));
+    assert_eq!(buf.cursor_position(), Position::origin());
+
+    buf.redo();
+    assert_eq!(buf.line_str(0).as_deref(), Some("abd"));
+}
+
+/// An insert session with no edits pushes zero undo entries (`i` then `Esc`).
+#[test]
+fn empty_insert_session_no_undo_entry() {
+    let mut buf = Buffer::empty();
+    buf.begin_transaction();
+    // No edits recorded.
+    buf.commit_transaction();
+
+    assert!(buf.undo().is_none());
+    assert!(buf.redo().is_none());
+    assert_eq!(buf.line_str(0).as_deref(), Some(""));
+}
+
+/// Undoing back to the saved revision clears `dirty`.
+#[test]
+fn dirty_cleared_on_undo_to_saved_state() {
+    let mut buf = Buffer::empty();
+    buf.saved_revision = buf.revision; // simulate a successful save
+    assert!(!buf.dirty);
+
+    buf.begin_transaction();
+    buf.insert_str(Position::origin(), "hello");
+    buf.commit_transaction();
+    assert!(buf.dirty);
+
+    // Undo back to saved revision.
+    buf.undo();
+    assert!(!buf.dirty);
+    assert_eq!(buf.line_str(0).as_deref(), Some(""));
+}

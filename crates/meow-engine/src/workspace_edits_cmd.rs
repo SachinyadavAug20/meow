@@ -44,6 +44,11 @@ pub(crate) fn apply_motion_cmd(
         end_char = end_char.saturating_add(1);
     }
     if kind != 1 {
+        // Group change operations (kind==2) into a single undo transaction so
+        // `c<motion>` / `ciw` + typing + `<Esc>` undoes in one `u`.
+        if kind == 2 {
+            buf.begin_transaction();
+        }
         buf.delete_range(start_char.min(end_char), start_char.max(end_char));
     }
     let reg_name = vim.pending_register.take();

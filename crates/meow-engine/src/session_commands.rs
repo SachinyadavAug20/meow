@@ -100,6 +100,11 @@ impl EditorSession {
                 EditorCommand::SetMinimap(enabled) => {
                     self.workspace.minimap = enabled;
                 }
+                EditorCommand::BeginUndoTransaction => {
+                    if let Some(buf) = self.workspace.active_buffer_mut() {
+                        buf.begin_transaction();
+                    }
+                }
                 EditorCommand::Undo => {
                     if let Some(b) = self.workspace.active_buffer_mut() {
                         b.undo();
@@ -121,12 +126,9 @@ impl EditorSession {
                         self.vim.search_origin = buf.cursor_position();
                     }
                     // Group an entire insert-mode session into a single undo step.
-                    if !was_input
-                        && matches!(mode, Mode::Insert)
-                        && let Some(buf) = self.workspace.active_buffer_mut()
-                    {
-                        buf.begin_insert_session();
-                    }
+                    // `BeginUndoTransaction` (emitted before insert entry by the
+                    // Vim engine) starts the transaction; `end_insert_session`
+                    // below commits it on exit to Normal mode.
                     if was_input
                         && matches!(mode, Mode::Normal)
                         && let Some(buf) = self.workspace.active_buffer_mut()

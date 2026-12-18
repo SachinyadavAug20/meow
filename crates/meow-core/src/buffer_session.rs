@@ -1,48 +1,21 @@
 use crate::{Buffer, Position};
 
 impl Buffer {
-    /// Begin an insert-mode undo session. Subsequent buffer mutations are
-    /// accumulated into a single undo record until `end_insert_session` is
-    /// called.
+    /// Begin a nestable undo transaction. All buffer mutations between this
+    /// and the matching `commit_transaction` are grouped into a single atomic
+    /// undo step. Call before entering Insert/Replace mode or before any
+    /// compound edit (e.g. `o`/`O` inserting a newline + indent, `ciw`
+    /// deleting + inserting).
     pub fn begin_insert_session(&mut self) {
-        self.insert_session = true;
-        self.session_start = self.pos_to_char_inclusive(self.cursor);
-        self.session_inserted = String::new();
-        self.session_removed = String::new();
+        self.begin_transaction();
     }
 
-    /// End the current insert session, pushing one merged undo record for all
-    /// mutations that happened during it. Returns the current cursor position.
-    ///
-    /// The merged record is clamped to valid buffer bounds so `undo`/`redo` can
-    /// never panic on a char-range-out-of-bounds, even when the session
-    /// interleaved inserts with deletes (backspace) at a moving cursor.
+    /// Commit the current insert/edit session. If any edits were recorded,
+    /// pushes one `UndoTransaction` to the undo stack; if none (e.g. `i` then
+    /// `Esc`), pushes nothing. Called on `Esc`/`Ctrl-[`/`Ctrl-c`, buffer
+    /// switch, save, or focus loss.
     pub fn end_insert_session(&mut self) -> Option<Position> {
-        if !self.insert_session {
-            return Some(self.cursor);
-        }
-        self.insert_session = false;
-        let len = self.rope.len_chars();
-        let char_start = self.session_start.min(len);
-        let inserted_len = self.session_inserted.chars().count();
-        let char_end = char_start + inserted_len.min(len.saturating_sub(char_start));
-        if !self.session_inserted.is_empty() || !self.session_removed.is_empty() {
-            let inserted = std::mem::take(&mut self.session_inserted);
-            let removed = std::mem::take(&mut self.session_removed);
-            // Truncate `inserted` to what actually fits in the buffer so undo's
-            // removal stays in bounds.
-            let inserted: String = inserted.chars().take(char_end - char_start).collect();
-            self.push_edit(crate::undo::EditRecord {
-                char_start,
-                char_end,
-                inserted,
-                removed,
-                cursor: self.cursor,
-            });
-        } else {
-            self.session_inserted = String::new();
-            self.session_removed = String::new();
-        }
+        self.commit_transaction();
         Some(self.cursor)
     }
 }

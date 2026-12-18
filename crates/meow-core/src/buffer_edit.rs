@@ -1,4 +1,7 @@
-use crate::{EditRecord, Position};
+use crate::{
+    Position,
+    undo::{AtomicEdit, UndoTransaction},
+};
 
 use super::Buffer;
 
@@ -14,6 +17,71 @@ impl Buffer {
             self.line_undo_original = Some((self.cursor.line, line_text));
         }
     }
+
+    /// Begin a nestable transaction block. When `tx_depth` transitions
+    /// `0 -> 1`, capture `cursor_before` and `rev_before` into `active_tx`.
+    /// Nested calls only increment the depth; the outermost `commit_transaction`
+    /// finalizes and pushes the transaction.
+    pub fn begin_transaction(&mut self) {
+        if self.tx_depth == 0 {
+            self.active_tx = Some(UndoTransaction {
+                edits: Vec::new(),
+                cursor_before: self.cursor,
+                cursor_after: self.cursor,
+                rev_before: self.revision,
+                rev_after: self.revision,
+            });
+        }
+        self.tx_depth += 1;
+    }
+
+    /// Commit one level of transaction nesting. When `tx_depth` reaches `0`,
+    /// take `active_tx`, stamp `cursor_after` and `rev_after`, clear the redo
+    /// stack, push to the undo stack, and update `dirty`. If the transaction
+    /// recorded no edits (e.g. `i` then `Esc`), push nothing.
+    pub fn commit_transaction(&mut self) {
+        if self.tx_depth == 0 {
+            return;
+        }
+        self.tx_depth -= 1;
+        if self.tx_depth == 0
+            && let Some(mut tx) = self.active_tx.take()
+            && !tx.edits.is_empty()
+        {
+            tx.cursor_after = self.cursor;
+            self.revision += 1;
+            tx.rev_after = self.revision;
+            self.redo_stack.clear();
+            self.undo_stack.push(tx);
+            self.dirty = self.revision != self.saved_revision;
+        }
+    }
+
+    /// Record a single atomic edit. If inside a transaction (`tx_depth > 0`),
+    /// accumulate it into `active_tx`. Otherwise, immediately push a
+    /// single-edit transaction to the undo stack.
+    fn record_atomic_edit(&mut self, edit: AtomicEdit) {
+        if self.tx_depth > 0 {
+            if let Some(tx) = &mut self.active_tx {
+                tx.edits.push(edit);
+            }
+            return;
+        }
+        let mut tx = UndoTransaction {
+            edits: vec![edit],
+            cursor_before: self.cursor,
+            cursor_after: self.cursor,
+            rev_before: self.revision,
+            rev_after: self.revision,
+        };
+        tx.cursor_after = self.cursor;
+        self.revision += 1;
+        tx.rev_after = self.revision;
+        self.redo_stack.clear();
+        self.undo_stack.push(tx);
+        self.dirty = self.revision != self.saved_revision;
+    }
+
     /// Insert a character at `pos`, moving the cursor after it.
     pub fn insert_char(&mut self, pos: Position, ch: char) -> Position {
         self.save_line_undo_snapshot();
@@ -22,12 +90,10 @@ impl Buffer {
         self.dirty = true;
         self.revision += 1;
         self.cursor = self.char_to_pos(char_idx + 1);
-        self.push_edit(EditRecord {
+        self.record_atomic_edit(AtomicEdit {
             char_start: char_idx,
-            char_end: char_idx,
-            inserted: ch.to_string(),
             removed: String::new(),
-            cursor: self.cursor,
+            inserted: ch.to_string(),
         });
         self.cursor
     }
@@ -41,18 +107,11 @@ impl Buffer {
         self.revision += 1;
         let end = char_idx + s.chars().count();
         self.cursor = self.char_to_pos(end);
-        if self.insert_session {
-            self.session_inserted.push_str(s);
-            self.session_start = self.session_start.min(char_idx);
-        } else {
-            self.push_edit(EditRecord {
-                char_start: char_idx,
-                char_end: char_idx,
-                inserted: s.to_string(),
-                removed: String::new(),
-                cursor: self.cursor,
-            });
-        }
+        self.record_atomic_edit(AtomicEdit {
+            char_start: char_idx,
+            removed: String::new(),
+            inserted: s.to_string(),
+        });
         self.cursor
     }
 
@@ -73,18 +132,11 @@ impl Buffer {
         self.dirty = true;
         self.revision += 1;
         self.cursor = self.char_to_pos(char_start);
-        if self.insert_session {
-            self.session_removed.push_str(&removed);
-            self.session_start = self.session_start.min(char_start);
-        } else {
-            self.push_edit(EditRecord {
-                char_start,
-                char_end,
-                inserted: String::new(),
-                removed,
-                cursor: self.cursor,
-            });
-        }
+        self.record_atomic_edit(AtomicEdit {
+            char_start,
+            removed,
+            inserted: String::new(),
+        });
         self.cursor
     }
 
@@ -106,49 +158,70 @@ impl Buffer {
         self.revision += 1;
         let end = char_start + s.chars().count();
         self.cursor = self.char_to_pos(end);
-        self.push_edit(EditRecord {
+        self.record_atomic_edit(AtomicEdit {
             char_start,
-            char_end,
-            inserted: s.to_string(),
             removed,
-            cursor: self.cursor,
+            inserted: s.to_string(),
         });
         self.cursor
     }
 
-    /// Undo the last edit, returning the new cursor position if any.
+    /// Undo one `UndoTransaction`: pop from the undo stack, apply its edits in
+    /// reverse (remove inserted text, re-insert removed text), restore the
+    /// pre-edit cursor, push onto the redo stack, and restore the pre-edit
+    /// revision. `dirty` is derived from `revision != saved_revision`.
     pub fn undo(&mut self) -> Option<Position> {
-        let record = self.undo_stack.pop()?;
-        // Apply the inverse: re-insert removed text, remove inserted text.
-        let char_start = record.char_start;
-        // First remove inserted text (which was inserted at char_start)
-        if !record.inserted.is_empty() {
-            let inserted_len = record.inserted.chars().count();
-            self.rope.remove(char_start..char_start + inserted_len);
+        let tx = self.undo_stack.pop()?;
+        for edit in tx.edits.iter().rev() {
+            let inserted_len = edit.inserted.chars().count();
+            let len = self.rope.len_chars();
+            let start = edit.char_start.min(len);
+            let end = (start + inserted_len).min(len);
+            if inserted_len > 0 {
+                self.rope.remove(start..end);
+            }
+            if !edit.removed.is_empty() {
+                let insert_at = start.min(self.rope.len_chars());
+                self.rope.insert(insert_at, &edit.removed);
+            }
         }
-        // Then insert removed text at char_start
-        if !record.removed.is_empty() {
-            self.rope.insert(char_start, &record.removed);
-        }
-        self.redo_stack.push(record);
-        self.dirty = true;
-        self.revision += 1;
-        self.cursor = self.char_to_pos(char_start);
+        let rev_before = tx.rev_before;
+        let cursor_before = tx.cursor_before;
+        self.redo_stack.push(tx);
+        self.revision = rev_before;
+        self.dirty = self.revision != self.saved_revision;
+        // `cursor_before` was captured via `set_cursor_position` (inclusive
+        // EOL allowed), so restore with `inclusive_eol = true`.
+        self.cursor = self.clamp_pos(cursor_before, true);
         Some(self.cursor)
     }
 
-    /// Redo the last undone edit.
+    /// Redo one `UndoTransaction`: pop from the redo stack, apply its edits
+    /// forward (remove removed text, insert inserted text), restore the
+    /// post-edit cursor, push onto the undo stack, and advance the revision.
     pub fn redo(&mut self) -> Option<Position> {
-        let record = self.redo_stack.pop()?;
-        let char_start = record.char_start;
-        let removed_len = record.removed.chars().count();
-        let inserted_len = record.inserted.chars().count();
-        self.rope.remove(char_start..char_start + removed_len);
-        self.rope.insert(char_start, &record.inserted);
-        self.undo_stack.push(record);
-        self.dirty = true;
-        self.revision += 1;
-        self.cursor = self.char_to_pos(char_start + inserted_len);
+        let tx = self.redo_stack.pop()?;
+        for edit in tx.edits.iter() {
+            let removed_len = edit.removed.chars().count();
+            let len = self.rope.len_chars();
+            let start = edit.char_start.min(len);
+            let end = (start + removed_len).min(len);
+            if removed_len > 0 {
+                self.rope.remove(start..end);
+            }
+            if !edit.inserted.is_empty() {
+                let insert_at = start.min(self.rope.len_chars());
+                self.rope.insert(insert_at, &edit.inserted);
+            }
+        }
+        let rev_after = tx.rev_after;
+        let cursor_after = tx.cursor_after;
+        self.undo_stack.push(tx);
+        self.revision = rev_after;
+        self.dirty = self.revision != self.saved_revision;
+        // `cursor_after` was captured via `set_cursor_position` (inclusive EOL
+        // allowed), so restore with `inclusive_eol = true`.
+        self.cursor = self.clamp_pos(cursor_after, true);
         Some(self.cursor)
     }
 
@@ -180,12 +253,10 @@ impl Buffer {
         self.dirty = true;
         self.revision += 1;
         // Push an undo record so `u` can undo the `U`.
-        self.push_edit(EditRecord {
+        self.record_atomic_edit(AtomicEdit {
             char_start: start_char,
-            char_end: end_char,
-            inserted: snap_text,
             removed,
-            cursor: self.cursor,
+            inserted: snap_text,
         });
         self.cursor = self.char_to_pos(start_char);
         Some(self.cursor)

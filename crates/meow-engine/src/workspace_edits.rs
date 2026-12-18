@@ -189,6 +189,8 @@ pub(crate) fn apply_linewise_delete(
         return None;
     }
 
+    buf.begin_transaction();
+
     // Yank the deleted lines' contents (linewise; paste re-adds newlines).
     let mut yank_text = String::new();
     for i in start_line..end_line {
@@ -242,5 +244,6 @@ pub(crate) fn apply_linewise_delete(
     };
 
     buf.set_cursor_position(new_cursor);
+    buf.commit_transaction();
     Some(buf.cursor_position())
 }

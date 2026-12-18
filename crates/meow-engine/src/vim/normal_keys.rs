@@ -20,6 +20,7 @@ pub(crate) fn normal_misc_keys(
             engine.operator = None;
             engine.count = None;
             engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::BeginUndoTransaction);
             cmds.push(EditorCommand::SetMode(Mode::Insert));
         }
         KeyInput::Char('a') => {
@@ -29,6 +30,7 @@ pub(crate) fn normal_misc_keys(
             // Append after the cursor: `RightInclusive` may reach one past the
             // last character so text is inserted at end of line.
             cmds.push(EditorCommand::MoveCursor(MoveDirection::RightInclusive, 1));
+            cmds.push(EditorCommand::BeginUndoTransaction);
             cmds.push(EditorCommand::SetMode(Mode::Insert));
         }
         KeyInput::Char('I') => {
@@ -37,6 +39,7 @@ pub(crate) fn normal_misc_keys(
             engine.mode = Mode::Insert;
             // Insert at the first non-blank character of the line.
             cmds.push(EditorCommand::MoveCursor(MoveDirection::FirstNonBlank, 1));
+            cmds.push(EditorCommand::BeginUndoTransaction);
             cmds.push(EditorCommand::SetMode(Mode::Insert));
         }
         KeyInput::Char('A') => {
@@ -45,12 +48,14 @@ pub(crate) fn normal_misc_keys(
             engine.mode = Mode::Insert;
             // Append at end of line (inclusive end = one past last char).
             cmds.push(EditorCommand::MoveCursor(MoveDirection::LineEnd, 1));
+            cmds.push(EditorCommand::BeginUndoTransaction);
             cmds.push(EditorCommand::SetMode(Mode::Insert));
         }
         KeyInput::Char('o') => {
             engine.operator = None;
             engine.count = None;
             engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::BeginUndoTransaction);
             cmds.push(EditorCommand::OpenLineBelow);
             cmds.push(EditorCommand::SetMode(Mode::Insert));
         }
@@ -58,6 +63,7 @@ pub(crate) fn normal_misc_keys(
             engine.operator = None;
             engine.count = None;
             engine.mode = Mode::Insert;
+            cmds.push(EditorCommand::BeginUndoTransaction);
             cmds.push(EditorCommand::OpenLineAbove);
             cmds.push(EditorCommand::SetMode(Mode::Insert));
         }
@@ -172,6 +178,7 @@ pub(crate) fn normal_misc_keys(
             // `s` / [count]s: delete char(s) under cursor and enter Insert.
             let count = engine.count.unwrap_or(1);
             engine.count = None;
+            cmds.push(EditorCommand::BeginUndoTransaction);
             for _ in 0..count {
                 cmds.push(EditorCommand::DeleteChar { after: true });
             }
@@ -183,6 +190,7 @@ pub(crate) fn normal_misc_keys(
             // (same as `cc`).
             engine.operator = None;
             engine.count = None;
+            cmds.push(EditorCommand::BeginUndoTransaction);
             cmds.push(EditorCommand::ChangeLine);
             engine.mode = Mode::Insert;
             cmds.push(EditorCommand::SetMode(Mode::Insert));
@@ -191,6 +199,7 @@ pub(crate) fn normal_misc_keys(
             // `C`: change to EOL = `c$`.
             engine.operator = None;
             engine.count = None;
+            cmds.push(EditorCommand::BeginUndoTransaction);
             cmds.push(EditorCommand::DeleteToEndOfLine);
             engine.mode = Mode::Insert;
             cmds.push(EditorCommand::SetMode(Mode::Insert));

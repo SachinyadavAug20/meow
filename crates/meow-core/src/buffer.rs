@@ -2,7 +2,7 @@ use crate::{
     BufferId, MoveDirection, Position,
     buffer_kind::{BufferKind, PreviewMode},
     language::Language,
-    undo::UndoStack,
+    undo::{UndoStack, UndoTransaction},
 };
 use ropey::Rope;
 use std::path::PathBuf;
@@ -26,15 +26,15 @@ pub struct Buffer {
     pub revision: usize,
     pub undo_stack: UndoStack,
     pub redo_stack: UndoStack,
-    /// While true, buffer mutations are accumulated into a single undo record
-    /// instead of being pushed individually (insert-mode sessions).
-    pub insert_session: bool,
-    /// Character index where the current insert session began.
-    pub session_start: usize,
-    /// Text inserted during the current insert session, in order.
-    pub session_inserted: String,
-    /// Text removed during the current insert session, in order.
-    pub session_removed: String,
+    /// Revision at the last successful `save()`; `dirty` is derived from
+    /// `revision != saved_revision`. Updated to `self.revision` on every save.
+    pub saved_revision: usize,
+    /// Depth of nested transaction blocks. When `> 0`, mutations accumulate
+    /// into `active_tx` instead of being pushed to `undo_stack` individually.
+    pub tx_depth: usize,
+    /// The transaction currently being built, when `tx_depth > 0`. Captures
+    /// `cursor_before` and `rev_before` at `begin_transaction` time.
+    pub active_tx: Option<UndoTransaction>,
     /// Snapshot of the current line's original text before the most recent
     /// edits on that line, used by `U` (line undo). `None` when no edits have
     /// been made to the current line since the last `U` or since the snapshot
@@ -58,10 +58,9 @@ impl Buffer {
             revision: 0,
             undo_stack: UndoStack::default(),
             redo_stack: UndoStack::default(),
-            insert_session: false,
-            session_start: 0,
-            session_inserted: String::new(),
-            session_removed: String::new(),
+            saved_revision: 0,
+            tx_depth: 0,
+            active_tx: None,
             line_undo_original: None,
         }
     }
@@ -93,10 +92,9 @@ impl Buffer {
                 revision: 0,
                 undo_stack: UndoStack::default(),
                 redo_stack: UndoStack::default(),
-                insert_session: false,
-                session_start: 0,
-                session_inserted: String::new(),
-                session_removed: String::new(),
+                saved_revision: 0,
+                tx_depth: 0,
+                active_tx: None,
                 line_undo_original: None,
             });
         }
@@ -119,10 +117,9 @@ impl Buffer {
                 revision: 0,
                 undo_stack: UndoStack::default(),
                 redo_stack: UndoStack::default(),
-                insert_session: false,
-                session_start: 0,
-                session_inserted: String::new(),
-                session_removed: String::new(),
+                saved_revision: 0,
+                tx_depth: 0,
+                active_tx: None,
                 line_undo_original: None,
             });
         }
@@ -141,10 +138,9 @@ impl Buffer {
             revision: 0,
             undo_stack: UndoStack::default(),
             redo_stack: UndoStack::default(),
-            insert_session: false,
-            session_start: 0,
-            session_inserted: String::new(),
-            session_removed: String::new(),
+            saved_revision: 0,
+            tx_depth: 0,
+            active_tx: None,
             line_undo_original: None,
         })
     }

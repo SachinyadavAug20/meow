@@ -43,7 +43,7 @@ pub use position::{BufferId, Position, Selection};
 pub use scroll::compute_scroll_top;
 pub use syntax::{HighlightSpan, NativeHighlighter, SyntaxHighlighter, TokenKind};
 pub use theme::{ThemeDef, ThemeKind, all_presets};
-pub use undo::EditRecord;
+pub use undo::{AtomicEdit, UndoTransaction};
 
 #[cfg(test)]
 mod markdown_tests;
