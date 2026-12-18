@@ -19,6 +19,8 @@ pub fn render_sidebar_container(theme: &Theme) -> Div {
         .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .flex_col()
+        .flex_1()
+        .h_full()
         .min_h_0()
         .overflow_hidden()
 }
@@ -35,6 +37,7 @@ pub fn render_sidebar_header(
         .to_uppercase();
     div()
         .h(px(38.0))
+        .flex_shrink_0()
         .px(px(10.0))
         .py(px(8.0))
         .flex()
@@ -150,22 +153,30 @@ pub fn render_sidebar(
                 .id("explorer-scroll")
                 .flex_1()
                 .min_h_0()
+                .w_full()
+                .h_full()
                 .overflow_y_scroll()
                 .scrollbar_width(gpui::px(6.0))
                 .track_scroll(scroll_handle)
                 .px(px(6.0))
                 .py(px(4.0))
-                .gap(px(1.0))
-                .child(div().id("explorer-scroll-content").children(
-                    crate::sidebar_rows::render_explorer_items(
-                        &items,
-                        selected,
-                        active_path,
-                        git_status,
-                        theme,
-                        cx,
-                    ),
-                )),
+                .child(
+                    div()
+                        .id("explorer-scroll-content")
+                        .flex()
+                        .flex_col()
+                        .w_full()
+                        .gap(px(1.0))
+                        .pb(px(12.0))
+                        .children(crate::sidebar_rows::render_explorer_items(
+                            &items,
+                            selected,
+                            active_path,
+                            git_status,
+                            theme,
+                            cx,
+                        )),
+                ),
         )
         .child(if let Some(explorer) = explorer {
             if explorer.prompt.is_some() {
