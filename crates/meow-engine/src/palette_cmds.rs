@@ -17,7 +17,7 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "explorer.toggle",
         "View: Toggle Explorer",
         "View",
-        Some("Ctrl+B"),
+        Some("Ctrl+F"),
     ),
     (
         "markdown.toggle-preview",

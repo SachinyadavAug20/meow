@@ -14,7 +14,7 @@ pub(crate) const CHECKER_LIGHT: u32 = 0x202532;
 /// Solid light background for the `Light` inspect mode (`#F1F5F9`).
 pub(crate) const CHECKER_LIGHT_MODE: u32 = 0xF1F5F9;
 
-use crate::{theme::Theme, view::EditorView};
+use crate::{preview::BgMode, preview::PreviewState, theme::Theme, view::EditorView};
 
 /// A small clickable icon button used in the preview toolbar.
 pub(crate) fn icon_button<F>(
@@ -123,4 +123,97 @@ pub(crate) fn natural_dimensions(path: &Path) -> Option<(f32, f32)> {
             .ok()
             .map(|(w, h)| (w as f32, h as f32))
     }
+}
+
+// -----------------------------------------------------------------------------
+// Preview control groups (zoom %, fit toggle, background cycle)
+// -----------------------------------------------------------------------------
+
+/// Zoom control group: zoom-out button, zoom % pill, zoom-in button, fit
+/// toggle pill. Highlighted when fit mode is active.
+pub(crate) fn render_zoom_group(
+    view: &mut EditorView,
+    cx: &mut Context<EditorView>,
+    theme: &Theme,
+    state: &PreviewState,
+) -> Div {
+    let mut group = div()
+        .flex()
+        .items_center()
+        .gap(px(5.0))
+        .text_xs()
+        .text_color(gpui::rgb(theme.fg_secondary));
+
+    group = group.child(icon_button(
+        view,
+        cx,
+        theme,
+        "img-zoom-out",
+        "-",
+        move |v, cx| {
+            v.zoom_preview_out(cx);
+        },
+    ));
+    group = group.child(
+        div()
+            .px(px(6.0))
+            .py(px(2.0))
+            .bg(Background::from(gpui::rgb(theme.bg_elevated)))
+            .rounded(gpui::px(4.0))
+            .text_xs()
+            .text_color(gpui::rgb(theme.fg_secondary))
+            .child(format!("{}%", state.zoom_percent())),
+    );
+    group = group.child(icon_button(
+        view,
+        cx,
+        theme,
+        "img-zoom-in",
+        "+",
+        move |v, cx| {
+            v.zoom_preview_in(cx);
+        },
+    ));
+    // Fit toggle: highlighted (bg_active + accent text) when fit mode is on.
+    let fit_btn = pill_button(
+        view,
+        cx,
+        theme,
+        "img-fit-toggle",
+        if state.fit { "Fit" } else { "1:1" },
+        state.fit,
+        move |v, cx| v.toggle_preview_fit(cx),
+    );
+    let fit_btn = if state.fit {
+        fit_btn
+            .bg(Background::from(gpui::rgb(theme.bg_active)))
+            .text_color(gpui::rgb(theme.accent))
+    } else {
+        fit_btn
+    };
+    group = group.child(fit_btn);
+    group
+}
+
+/// Background toggle pill: cycles through Checker / Dark / Light inspect modes.
+pub(crate) fn render_bg_toggle(
+    view: &mut EditorView,
+    cx: &mut Context<EditorView>,
+    theme: &Theme,
+    state: &PreviewState,
+) -> Stateful<Div> {
+    let label = match state.bg {
+        BgMode::Checker => "Checker",
+        BgMode::Dark => "Dark",
+        BgMode::Light => "Light",
+    };
+    pill_button(
+        view,
+        cx,
+        theme,
+        "img-bg-toggle",
+        label,
+        true,
+        move |v, cx| v.cycle_preview_bg(cx),
+    )
 }

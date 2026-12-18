@@ -50,7 +50,7 @@ pub fn render_binary_view(
                 .border_color(gpui::rgb(theme.border_subtle))
                 .flex()
                 .items_center()
-                .px(px(10.0))
+                .px(px(24.0))
                 .gap(px(8.0))
                 .child(
                     div()

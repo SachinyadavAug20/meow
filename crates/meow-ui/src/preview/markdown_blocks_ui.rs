@@ -15,7 +15,8 @@ use crate::{
 };
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    Background, Div, FontWeight, InteractiveElement, ParentElement, Styled, div, px, relative,
+    Background, Div, FontWeight, InteractiveElement, ParentElement, StatefulInteractiveElement,
+    Styled, div, px, relative,
 };
 use meow_core::MarkdownBlock;
 
@@ -27,7 +28,7 @@ pub(crate) fn render_block(
     theme: &Theme,
     block: &MarkdownBlock,
     base_dir: Option<&std::path::Path>,
-    _index: usize,
+    block_index: usize,
 ) -> Div {
     match block {
         MarkdownBlock::Heading { level, spans } => {
@@ -65,7 +66,7 @@ pub(crate) fn render_block(
             .flex_col()
             .mb(px(16.0))
             .text_size(px(15.0))
-            .line_height(relative(1.65))
+            .line_height(relative(1.6))
             .text_color(gpui::rgb(theme.fg_primary))
             .child(render_spans(theme, spans)),
         MarkdownBlock::CodeBlock { lang, code } => {
@@ -84,8 +85,7 @@ pub(crate) fn render_block(
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
                 .rounded(gpui::px(6.0))
-                .px(px(16.0))
-                .py(px(12.0))
+                .overflow_hidden()
                 .mb(px(16.0))
                 .child(
                     div()
@@ -95,11 +95,15 @@ pub(crate) fn render_block(
                 )
                 .child(
                     div()
+                        .id(("md-code-scroll", block_index))
                         .w_full()
                         .min_w_0()
+                        .overflow_x_scroll()
+                        .px(px(14.0))
+                        .py(px(10.0))
                         .font_family(theme.code_font.clone())
                         .text_size(px(12.0))
-                        .line_height(relative(1.45))
+                        .line_height(relative(1.5))
                         .child(highlight_code(&highlighter, lang, code, theme)),
                 )
                 .when(lang == "mermaid", |this| {
@@ -187,7 +191,7 @@ pub(crate) fn render_block(
                         .flex_col()
                         .gap(px(4.0))
                         .text_size(px(13.0))
-                        .line_height(relative(1.5))
+                        .line_height(relative(1.6))
                         .text_color(gpui::rgb(theme.fg_primary))
                         .child(render_spans(theme, &item.spans)),
                 );

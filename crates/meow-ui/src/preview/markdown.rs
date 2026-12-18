@@ -1,18 +1,21 @@
 use std::path::Path;
 
 use gpui::{
-    Background, Context, Div, InteractiveElement, ParentElement, StatefulInteractiveElement,
-    Styled, Window, div, px,
+    Context, Div, InteractiveElement, ParentElement, StatefulInteractiveElement, Styled, Window,
+    div, px,
 };
 
 use crate::{preview::markdown_blocks_ui::render_block, theme::Theme, view::EditorView};
 
 /// Render a Markdown buffer's rich preview (or the preview half of Split mode).
+///
 /// Content is laid out in a centered, fixed-width reading column so paragraphs
-/// never collapse to a sliver (the old `min_w_0` + `mx_auto` inside
-/// `overflow_y_scroll` shrank the column to ~10px and wrapped headings one
-/// letter per line). The column width is derived from the available viewport
-/// width and clamped so text never overflows the right edge.
+/// never collapse to a sliver. The column width is derived from the available
+/// viewport width and clamped so text never overflows the right edge.
+///
+/// The scroll container sits cleanly edge-to-edge on `theme.bg_editor` —
+/// `main_panel()` already owns the outer panel surface, border, and radius, so
+/// no redundant nested rounded border box is needed here.
 #[allow(clippy::too_many_arguments)]
 pub fn render_markdown_preview(
     view: &mut EditorView,
@@ -38,45 +41,38 @@ pub fn render_markdown_preview(
     // to top on buffer switch). Cloned here so the builder can hold a shared
     // reference while other arguments mutably borrow `view`.
     let preview_scroll = view.preview_scroll_handle.clone();
-    // Outer surface panel.
-    div()
-        .flex_1()
-        .min_h_0()
-        .w_full()
-        .bg(Background::from(gpui::rgb(theme.bg_editor)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(10.0))
-        .overflow_hidden()
-        .child(
-            // Scrollable preview viewport.
-            div()
-                .id("md-preview-scroll")
-                .overflow_y_scroll()
-                .track_scroll(&preview_scroll)
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .child(
-                    // Full-width centering wrapper: the explicit-width column
-                    // sits centered inside it, never shrinking below `col_w`
-                    // and never overflowing the scroll container's right edge.
-                    div()
-                        .w_full()
-                        .flex()
-                        .justify_center()
-                        .px(px(32.0))
-                        .py(px(28.0))
-                        .child(
-                            div()
-                                .w(px(col_w))
-                                .flex_shrink_0()
-                                .flex()
-                                .flex_col()
-                                .gap(px(14.0))
-                                .pb(px(96.0))
-                                .children(children),
-                        ),
-                ),
-        )
+
+    // Scrollable preview viewport: bounded height via flex_1/min_h_0/h_full,
+    // direct child of main_panel which already provides the surface + border.
+    div().flex_1().min_h_0().h_full().w_full().child(
+        div()
+            .id("md-preview-scroll")
+            .overflow_y_scroll()
+            .track_scroll(&preview_scroll)
+            .flex_1()
+            .min_h_0()
+            .h_full()
+            .w_full()
+            .child(
+                // Full-width centering wrapper: the explicit-width column sits
+                // centered inside it, never shrinking below `col_w` and never
+                // overflowing the scroll container's right edge.
+                div()
+                    .w_full()
+                    .flex()
+                    .justify_center()
+                    .px(px(32.0))
+                    .py(px(28.0))
+                    .child(
+                        div()
+                            .w(px(col_w))
+                            .flex_shrink_0()
+                            .flex()
+                            .flex_col()
+                            .gap(px(14.0))
+                            .pb(px(96.0))
+                            .children(children),
+                    ),
+            ),
+    )
 }

@@ -1,9 +1,6 @@
 use crate::{luna, view::EditorView, view_editing};
 use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
-use meow_core::{
-    KeyInput, Mode,
-    buffer_kind::{BufferKind, PreviewMode},
-};
+use meow_core::{KeyInput, Mode};
 impl EditorView {
     /// Handle a key down on the editor canvas.
     ///
@@ -109,22 +106,41 @@ impl EditorView {
         if self.handle_custom_keymaps(keystroke, cx) {
             return;
         }
-        // --- Preview scroll keys ---
-        // When a non-editable preview (image / PDF / binary) or a Markdown
-        // preview/split viewport is active, route scroll keys to the preview
-        // viewport instead of the vim engine (which would otherwise move the
-        // cursor in a read-only buffer).
-        let is_preview = matches!(
-            self.session.workspace.active_buffer().map(|b| b.kind),
-            Some(BufferKind::Image) | Some(BufferKind::Pdf) | Some(BufferKind::Binary)
-        ) || matches!(
-            self.session
-                .workspace
-                .active_buffer()
-                .map(|b| b.preview_mode),
-            Some(PreviewMode::Preview) | Some(PreviewMode::Split)
-        );
-        if is_preview {
+        // --- Preview keys ---
+        // When a non-editable preview (image / PDF / binary) or a Markdown /
+        // Mermaid / SVG preview (PreviewMode::Preview) viewport is active,
+        // route scroll and zoom keys to the preview viewport instead of the
+        // vim engine (which would otherwise move the cursor in a read-only
+        // buffer). This runs BEFORE `session.handle_key` so keystrokes never
+        // leak into the hidden text buffer while in Preview mode.
+        if self.is_preview_active() {
+            // Image / SVG zoom keys (only for image and SVG previews).
+            if self.is_image_or_svg_preview() {
+                match keystroke.key.as_str() {
+                    "=" | "plus" => {
+                        self.zoom_preview_in(cx);
+                        return;
+                    }
+                    "minus" => {
+                        self.zoom_preview_out(cx);
+                        return;
+                    }
+                    "0" => {
+                        self.zoom_preview_reset(cx);
+                        return;
+                    }
+                    "f" => {
+                        self.toggle_preview_fit(cx);
+                        return;
+                    }
+                    "c" => {
+                        self.cycle_preview_bg(cx);
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+
             // Ctrl+D / Ctrl+U page-scroll the preview viewport.
             if keystroke.modifiers.control {
                 match keystroke.key.as_str() {

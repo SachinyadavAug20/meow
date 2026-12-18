@@ -82,12 +82,19 @@ fn row_base(
             .flex_1()
             .min_w_0()
             .overflow_hidden()
+            .overflow_x_hidden()
             .whitespace_nowrap()
+            .text_ellipsis()
             .pr(px(8.0))
             .child(item.name.clone())
     };
 
     // Folder icon (open when expanded) + chevron twistie, or file SVG icon.
+    // On dark selected rows (bg #242B3B), icons use `selected = false` so they
+    // stay visible (mint/accent) rather than being painted dark ink #10131B
+    // which would be nearly invisible on the dark background. `selected = true`
+    // dark ink is reserved strictly for bright Meow Mint pill backgrounds like
+    // Command Palette, Fuzzy Finder, and Theme Picker.
     if is_dir {
         let twistie = if item.expanded {
             chevron_down(12.0, theme.row_folder)
@@ -98,13 +105,13 @@ fn row_base(
         el = el
             .child(twistie.flex_shrink_0())
             .child(
-                render_folder_icon(folder_name, item.expanded, 15.0, is_sel, theme).flex_shrink_0(),
+                render_folder_icon(folder_name, item.expanded, 15.0, false, theme).flex_shrink_0(),
             )
             .child(div().font_weight(FontWeight::MEDIUM).child(name_label()));
     } else {
         let name = item.path.to_str().unwrap_or("file");
         el = el
-            .child(render_file_icon(name, 15.0, is_sel, theme).flex_shrink_0())
+            .child(render_file_icon(name, 15.0, false, theme).flex_shrink_0())
             .child(name_label());
     }
 

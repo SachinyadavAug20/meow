@@ -1,6 +1,7 @@
+use crate::icons::search_icon;
 use crate::modal_shell::{
     close_modal, modal_card, modal_footer, modal_list, modal_row, query_text_div,
-    result_count_badge, search_header, search_icon_div,
+    result_count_badge, search_header,
 };
 use crate::theme::ThemeEngine;
 use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS};
@@ -96,7 +97,7 @@ pub fn render_theme_picker(
             // Uniform search header: icon + filter + theme count badge.
             search_header(
                 theme,
-                search_icon_div(theme, "🎨"),
+                div().child(search_icon(14.0, theme.fg_muted)),
                 query_text_div(theme, filter, "Search themes…"),
                 Some(result_count_badge(matches.len(), "themes", theme.fg_muted)),
             ),

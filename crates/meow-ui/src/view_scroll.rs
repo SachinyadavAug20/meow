@@ -95,7 +95,7 @@ impl EditorView {
 
     /// `true` when the active buffer is an Image or SVG preview (which support
     /// Ctrl+wheel zoom).
-    fn is_image_or_svg_preview(&self) -> bool {
+    pub(crate) fn is_image_or_svg_preview(&self) -> bool {
         matches!(
             self.session.workspace.active_buffer().map(|b| b.kind),
             Some(BufferKind::Image) | Some(BufferKind::Svg)
@@ -124,9 +124,20 @@ impl EditorView {
     ///
     /// `dy_px > 0.0` scrolls down (reveals lower content); `dy_px < 0.0`
     /// scrolls up. The result is clamped to `[-max.height, 0.0]`.
+    ///
+    /// If `max.height <= 0` (first frame before layout), still calls
+    /// `cx.notify()` so the next frame re-measures and scrolling becomes
+    /// active once the viewport has a size.
     pub(crate) fn scroll_preview_by(&mut self, dy_px: f32, cx: &mut Context<Self>) {
         let current = self.preview_scroll_handle.offset();
         let max = self.preview_scroll_handle.max_offset();
+        // First-frame guard: if the scroll viewport hasn't been laid out yet,
+        // max.height is 0.0. We still notify so the next frame picks up the
+        // scroll once the viewport has a real size.
+        if max.height <= gpui::px(0.0) {
+            cx.notify();
+            return;
+        }
         let next_y =
             compute_scroll_offset(current.y.to_f64() as f32, max.height.to_f64() as f32, dy_px);
         self.preview_scroll_handle

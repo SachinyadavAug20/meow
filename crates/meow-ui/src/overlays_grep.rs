@@ -159,9 +159,11 @@ pub fn render_grep(
                 .child(
                     // Preview pane: highlighted match line.
                     div()
-                        .w(px(320.0))
+                        .flex_1()
                         .min_h_0()
                         .overflow_hidden()
+                        .min_w_0()
+                        .pr(px(14.0))
                         .px(px(12.0))
                         .children(match preview {
                             Some((start, lines, m)) => {
@@ -182,6 +184,10 @@ pub fn render_grep(
                                     let line_num = start + j;
                                     let is_match = line_num == m.line_num;
                                     let mut el = div()
+                                        .min_w_0()
+                                        .overflow_x_hidden()
+                                        .whitespace_nowrap()
+                                        .text_ellipsis()
                                         .px(px(SPACE_MD))
                                         .py(px(SPACE_XS))
                                         .flex()
@@ -195,6 +201,10 @@ pub fn render_grep(
                                             highlight_match(line, &m.match_range, theme)
                                         } else {
                                             div()
+                                                .min_w_0()
+                                                .overflow_x_hidden()
+                                                .whitespace_nowrap()
+                                                .text_ellipsis()
                                                 .text_color(gpui::rgb(theme.row_file))
                                                 .child(line.clone())
                                         });
