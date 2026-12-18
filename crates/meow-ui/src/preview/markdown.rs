@@ -29,7 +29,7 @@ pub fn render_markdown_preview(
 ) -> Div {
     // Explicit, non-shrinkable column width: wide enough to read, narrow enough
     // to stay comfortable, and clamped so it always fits inside the viewport.
-    let col_w = (avail_w - 64.0).clamp(320.0, 780.0);
+    let col_w = (avail_w - 32.0).clamp(280.0, 820.0);
     let children: Vec<Div> = doc
         .blocks
         .iter()
@@ -61,8 +61,8 @@ pub fn render_markdown_preview(
                     .w_full()
                     .flex()
                     .justify_center()
-                    .px(px(32.0))
-                    .py(px(28.0))
+                    .px(px(24.0))
+                    .py(px(18.0))
                     .child(
                         div()
                             .w(px(col_w))
@@ -70,7 +70,7 @@ pub fn render_markdown_preview(
                             .flex()
                             .flex_col()
                             .gap(px(14.0))
-                            .pb(px(96.0))
+                            .pb(px(48.0))
                             .children(children),
                     ),
             ),

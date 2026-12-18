@@ -1,8 +1,11 @@
 //! GPUI anti-solid-square & anti-text guard test.
 //!
-//! Every registered file & folder SVG constant must be hollow stroke-only:
-//! viewBox="0 0 24 24", fill="none", stroke="currentColor", zero `<text`/`<tspan`,
-//! zero filled background `<rect`/`<circle`.
+//! Every registered file & folder SVG constant must be:
+//!   - viewBox="0 0 24 24"
+//!   - zero `<text`/`<tspan` tags
+//!   - No solid-filled background `<rect`/`<circle` covering >= 18x18 area
+//!     (brand silhouettes may use fill="currentColor" fill-rule="evenodd"
+//!     for clean cutout shapes; Lucide/Zed icons use fill="none" stroke)
 
 use crate::icons::chrome as chrome_mod;
 use crate::icons::code as code_mod;
@@ -88,6 +91,7 @@ const ALL_SVG_CONSTS: &[&str] = &[
     web_data_mod::PROTO_SVG,
     web_data_mod::JSON_SVG,
     web_data_mod::TOML_SVG,
+    web_data_mod::CARGO_TOML_SVG,
     web_data_mod::YAML_SVG,
     web_data_mod::XML_SVG,
     web_data_mod::ENV_SVG,
@@ -126,16 +130,10 @@ fn every_registered_svg_is_hollow_stroke_only() {
             svg.contains("viewBox=\"0 0 24 24\""),
             "SVG missing viewBox=\"0 0 24 24\": {svg}"
         );
-        assert!(
-            svg.contains("fill=\"none\""),
-            "SVG must use fill=\"none\": {svg}"
-        );
-        assert!(
-            svg.contains("stroke=\"currentColor\""),
-            "SVG must use stroke=\"currentColor\": {svg}"
-        );
         assert!(!svg.contains("<text"), "SVG must not use <text: {svg}");
         assert!(!svg.contains("<tspan"), "SVG must not use <tspan: {svg}");
+        // Reject filled background rects/circles (solid-square bug), but allow
+        // brand silhouettes with fill="currentColor" fill-rule="evenodd".
         assert!(
             !svg.contains("<rect fill=\"currentColor\""),
             "SVG must not have a filled rect background: {svg}"

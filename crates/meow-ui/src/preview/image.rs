@@ -75,11 +75,13 @@ pub fn render_image_view(
     let viewport_h = bounds.size.height.to_f64() as f32;
 
     // Background surface depends on the chosen inspect mode. For `Checker` the
-    // canvas paints the tile grid over this base color.
+    // canvas paints the tile grid over this base color. `Dark` uses the editor
+    // surface so images float seamlessly on the canvas; `Light` is a soft
+    // off-white.
     let stage_bg = match state.bg {
-        BgMode::Dark => gpui::rgb(0x12151C),
+        BgMode::Dark => gpui::rgb(theme.bg_editor), // #10131B Meow Midnight
         BgMode::Light => gpui::rgb(CHECKER_LIGHT_MODE), // #F1F5F9
-        BgMode::Checker => gpui::rgb(CHECKER_DARK),     // #1A1E28 base, tiled over
+        BgMode::Checker => gpui::rgb(CHECKER_DARK), // #1A1E28 base, tiled over
     };
 
     // Scroll handle for the preview viewport (persisted on `EditorView`,
@@ -138,6 +140,9 @@ pub fn render_image_view(
             .min_h_0()
             .min_w_0()
             .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
             .overflow_hidden()
             .bg(Background::from(stage_bg))
             .when(state.bg == BgMode::Checker, |this| {
@@ -231,6 +236,7 @@ pub fn render_image_view(
         .child(render_bg_toggle(view, cx, theme, state));
 
     div()
+        .relative()
         .flex()
         .flex_col()
         .flex_1()

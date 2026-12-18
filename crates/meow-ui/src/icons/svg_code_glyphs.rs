@@ -110,15 +110,16 @@ pub const OBJC_COLOR: u32 = 0x38BDF8;
 // 3.2 Scripting, Dynamic, Functional & Scientific Languages
 // -----------------------------------------------------------------------------
 
-/// Python (.py/.pyi/.pyw): twin interlocking rounded snake-loop brackets. #FDE68A
-pub const PYTHON_SVG: &str =
-    code!("<path d=\"M6 10Q8 6 12 6T18 10\"/><path d=\"M18 14Q16 18 12 18T6 14\"/>");
-pub const PYTHON_COLOR: u32 = 0xFDE68A;
-/// Python notebook (.ipynb): same loops + badge dot. #FDE68A
-pub const IPYNB_SVG: &str = code!(
-    "<path d=\"M6 10Q8 6 12 6T18 10\"/><path d=\"M18 14Q16 18 12 18T6 14\"/><circle cx=\"20\" cy=\"4\" r=\"1.5\"/>"
+/// Python (.py/.pyi/.pyw): official twin-interlocking-snakes silhouette. #FACC15
+pub const PYTHON_SVG: &str = code!(
+    "<path d=\"M4 8c0-2.2 1.8-4 4-4s4 1.8 4 4c0 1.1-1.8 2-4 2s-4-0.9-4-2ZM20 16c0-2.2-1.8-4-4-4s-4 1.8-4 4c0 1.1 1.8 2 4 2s4-0.9 4-2Z\"/>"
 );
-pub const IPYNB_COLOR: u32 = 0xFDE68A;
+pub const PYTHON_COLOR: u32 = 0xFACC15;
+/// Python notebook (.ipynb): same loops + badge dot. #FACC15
+pub const IPYNB_SVG: &str = code!(
+    "<path d=\"M4 8c0-2.2 1.8-4 4-4s4 1.8 4 4c0 1.1-1.8 2-4 2s-4-0.9-4-2ZM20 16c0-2.2-1.8-4-4-4s-4 1.8-4 4c0 1.1 1.8 2 4 2s4-0.9 4-2Z\"/><circle cx=\"20\" cy=\"4\" r=\"1.5\"/>"
+);
+pub const IPYNB_COLOR: u32 = 0xFACC15;
 
 /// Ruby (.rb/.erb/.gemspec): faceted gem/diamond outline. #FB7185
 pub const RUBY_SVG: &str = code!(

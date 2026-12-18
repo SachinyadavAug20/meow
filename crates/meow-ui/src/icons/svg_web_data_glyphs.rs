@@ -122,7 +122,10 @@ pub const TOML_SVG: &str = web!(
 );
 pub const TOML_COLOR: u32 = 0xCBD5E1;
 
-/// Cargo.toml: TOML brackets tinted rust. #F59E7A
+/// Cargo.toml: isometric package / shipping crate cube. #F59E7A
+pub const CARGO_TOML_SVG: &str = web!(
+    "<path d=\"M12 4L18 8L12 12L6 8Z\"/><path d=\"M12 12L18 16L12 20L6 16Z\"/><path d=\"M6 8L12 12L6 16L0 12Z\"/><path d=\"M12 8V12M12 12V16\"/>"
+);
 pub const CARGO_TOML_COLOR: u32 = 0xF59E7A;
 
 /// package.json: JSON braces tinted emerald. #4ADE80

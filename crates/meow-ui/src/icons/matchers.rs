@@ -26,7 +26,7 @@ fn file_spec(path: &'static str, color: u32) -> FileIconSpec {
 pub fn exact_filename_match(lower: &str) -> Option<FileIconSpec> {
     match lower {
         "cargo.toml" => Some(file_spec(
-            web_data_svg_path(WebDataIcon::Toml),
+            web_data_svg_path(WebDataIcon::CargoToml),
             CARGO_TOML_COLOR,
         )),
         "cargo.lock" => Some(file_spec(web_data_svg_path(WebDataIcon::Lock), LOCK_COLOR)),

@@ -6,6 +6,7 @@ use meow_core::Language;
 use std::path::Path;
 
 use crate::icons::git_branch_icon;
+use crate::icons::render_file_icon;
 use crate::theme::Theme;
 use crate::view::EditorView;
 
@@ -96,13 +97,7 @@ pub fn render_status_bar(
             div().w(px(6.0)).h(px(6.0))
         };
         left = left
-            .child(
-                div()
-                    .w(px(10.0))
-                    .h(px(10.0))
-                    .bg(Background::from(gpui::rgb(file_color)))
-                    .rounded(gpui::px(2.0)),
-            )
+            .child(render_file_icon(filename, 12.0, false, theme).text_color(gpui::rgb(file_color)))
             .child(
                 div()
                     .text_color(gpui::rgb(theme.foreground))

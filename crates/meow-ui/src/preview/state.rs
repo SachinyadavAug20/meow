@@ -3,8 +3,8 @@ use meow_core::buffer_kind::{BufferKind, PreviewMode};
 /// Background style for transparent-image inspection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BgMode {
-    #[default]
     Checker,
+    #[default]
     Dark,
     Light,
 }
@@ -27,7 +27,7 @@ impl PreviewState {
             mode: PreviewMode::Code,
             zoom: 1.0,
             fit: true,
-            bg: BgMode::Checker,
+            bg: BgMode::Dark,
         }
     }
 
@@ -108,7 +108,7 @@ mod tests {
         assert_eq!(s.mode, PreviewMode::Code);
         assert_eq!(s.zoom, 1.0);
         assert!(s.fit);
-        assert_eq!(s.bg, BgMode::Checker);
+        assert_eq!(s.bg, BgMode::Dark);
         assert_eq!(s.zoom_percent(), 100);
     }
 
@@ -186,13 +186,13 @@ mod tests {
     #[test]
     fn preview_state_cycle_bg() {
         let mut s = PreviewState::new(BufferKind::Image);
-        assert_eq!(s.bg, BgMode::Checker);
-        s.cycle_bg();
         assert_eq!(s.bg, BgMode::Dark);
         s.cycle_bg();
         assert_eq!(s.bg, BgMode::Light);
         s.cycle_bg();
         assert_eq!(s.bg, BgMode::Checker);
+        s.cycle_bg();
+        assert_eq!(s.bg, BgMode::Dark);
     }
 
     #[test]

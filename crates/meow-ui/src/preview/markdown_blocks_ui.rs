@@ -64,9 +64,9 @@ pub(crate) fn render_block(
             .min_w_0()
             .flex()
             .flex_col()
-            .mb(px(16.0))
-            .text_size(px(15.0))
-            .line_height(relative(1.6))
+            .mb(px(14.0))
+            .text_size(px(14.0))
+            .line_height(relative(1.55))
             .text_color(gpui::rgb(theme.fg_primary))
             .child(render_spans(theme, spans)),
         MarkdownBlock::CodeBlock { lang, code } => {
@@ -141,7 +141,7 @@ pub(crate) fn render_block(
                 .flex()
                 .flex_col()
                 .gap(px(4.0))
-                .mb(px(12.0));
+                .mb(px(10.0));
             for (i, item) in items.iter().enumerate() {
                 let marker = if *ordered {
                     format!("{}.", i + 1)
@@ -152,8 +152,9 @@ pub(crate) fn render_block(
                     .flex()
                     .flex_row()
                     .items_start()
-                    .gap(px(8.0))
-                    .text_size(px(13.0))
+                    .gap(px(6.0))
+                    .text_size(px(14.0))
+                    .line_height(relative(1.55))
                     .text_color(gpui::rgb(theme.fg_primary));
                 if let Some(checked) = item.checked {
                     let mut chk = div()
@@ -181,17 +182,21 @@ pub(crate) fn render_block(
                     row = row.child(
                         div()
                             .w(px(16.0))
+                            .flex_shrink_0()
+                            .pt(px(1.0))
                             .child(marker)
                             .text_color(gpui::rgb(theme.fg_muted)),
                     );
                 }
+                // Single inline text body — no flex_col gap, so wrapped lines
+                // stay tight with consistent line height (no giant vertical
+                // gaps between wrapped lines of the same bullet item).
                 row = row.child(
                     div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.0))
-                        .text_size(px(13.0))
-                        .line_height(relative(1.6))
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(px(14.0))
+                        .line_height(relative(1.55))
                         .text_color(gpui::rgb(theme.fg_primary))
                         .child(render_spans(theme, &item.spans)),
                 );
