@@ -24,9 +24,11 @@ pub(crate) fn handle_palette_key(
                 return true;
             }
             KeyInput::Enter => {
+                // Execute against the FILTERED list so the highlighted row is
+                // the command that runs (not an unfiltered index).
                 let id = view
                     .palette
-                    .commands
+                    .filter(&view.palette_filter)
                     .get(view.palette_selected)
                     .map(|c| c.id.clone())
                     .unwrap_or_default();
@@ -41,11 +43,11 @@ pub(crate) fn handle_palette_key(
                 view.palette_set_filter(filter, cx);
                 return true;
             }
-            KeyInput::Down => {
+            KeyInput::Down | KeyInput::Ctrl('j') | KeyInput::Ctrl('n') => {
                 view.palette_move(1, cx);
                 return true;
             }
-            KeyInput::Up => {
+            KeyInput::Up | KeyInput::Ctrl('k') | KeyInput::Ctrl('p') => {
                 view.palette_move(-1, cx);
                 return true;
             }
@@ -79,15 +81,14 @@ impl EditorView {
     }
 
     pub(crate) fn palette_move(&mut self, delta: isize, cx: &mut Context<Self>) {
-        let n = self.palette.commands.len();
-        if n == 0 {
-            return;
+        // Wrap against the FILTERED list so the selection always lands on a
+        // row that is actually rendered.
+        let n = self.palette.filter(&self.palette_filter).len();
+        self.palette_selected = wrapped_index(self.palette_selected, delta, n);
+        if n > 0 {
+            self.palette_scroll_handle
+                .scroll_to_item(self.palette_selected);
         }
-        let cur = self.palette_selected as isize;
-        let next = (cur + delta).rem_euclid(n as isize) as usize;
-        self.palette_selected = next;
-        self.palette_scroll_handle
-            .scroll_to_item(self.palette_selected);
         cx.notify();
     }
 
@@ -248,5 +249,43 @@ impl EditorView {
             }
             _ => {}
         }
+    }
+}
+
+/// Wrap `cur + delta` into `0..n` (clamping `cur` first). Returns `0` when the
+/// list is empty. Pure so the wrap rule is unit-testable.
+pub(crate) fn wrapped_index(cur: usize, delta: isize, n: usize) -> usize {
+    if n == 0 {
+        return 0;
+    }
+    let cur = cur.min(n - 1) as isize;
+    (cur + delta).rem_euclid(n as isize) as usize
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wrapped_index;
+
+    #[test]
+    fn wrap_forward_past_the_end_lands_on_zero() {
+        assert_eq!(wrapped_index(4, 1, 5), 0);
+    }
+
+    #[test]
+    fn wrap_backward_past_the_start_lands_on_the_last() {
+        assert_eq!(wrapped_index(0, -1, 5), 4);
+    }
+
+    #[test]
+    fn selection_out_of_range_snaps_into_the_list() {
+        // e.g. the selection was 7 before the filter narrowed the list to 3:
+        // clamp to the last row (2), then +1 wraps to the top (0).
+        assert_eq!(wrapped_index(7, 1, 3), 0);
+        assert_eq!(wrapped_index(7, -1, 3), 1);
+    }
+
+    #[test]
+    fn empty_list_returns_zero() {
+        assert_eq!(wrapped_index(2, 1, 0), 0);
     }
 }

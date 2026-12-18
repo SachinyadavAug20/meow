@@ -265,7 +265,12 @@ impl EditorView {
                     preview_meta.as_deref(),
                 )
             }
-            None => view_layout::home_panel(&self.session.workspace, theme, cx),
+            None => view_layout::home_panel(
+                &self.session.workspace,
+                self.state_store.recent_files(),
+                theme,
+                cx,
+            ),
         }
     }
 }

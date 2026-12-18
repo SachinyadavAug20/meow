@@ -1,7 +1,6 @@
 use gpui::{Context, Keystroke, Window};
 use meow_core::Mode;
 use meow_engine::NVIM_TUTOR_TEXT;
-use std::path::PathBuf;
 
 use crate::view::EditorView;
 
@@ -130,9 +129,12 @@ impl EditorView {
                 cx.quit();
             }
             key if key.len() == 1 && key.chars().next().is_some_and(|c| c.is_ascii_digit()) => {
-                // Open MRU/project file by index.
-                if let Some(idx) = key.chars().next().and_then(|c| c.to_digit(10)) {
-                    self.open_mru_file(idx as usize, cx);
+                // Open the file rendered on the matching Home Screen row:
+                // digit '1' -> row 1 -> index 0 of home_file_entries().
+                if let Some(ch) = key.chars().next()
+                    && let Some(idx) = crate::home_files::home_digit_index(ch)
+                {
+                    self.open_home_entry(idx, cx);
                 }
             }
             _ => {}
@@ -176,27 +178,14 @@ impl EditorView {
         cx.notify();
     }
 
-    /// Open an MRU/project file by index (0-based into the combined file list).
-    ///
-    /// Ordering matches the Home Screen card: MRU recent files from
-    /// `state_store` first, then workspace files. Delegates to `open_file`.
-    pub(crate) fn open_mru_file(&mut self, idx: usize, cx: &mut Context<Self>) {
-        // MRU recent files (newest first) from session state.
-        let mut files: Vec<PathBuf> = self.state_store.recent_files().to_vec();
-        // Then workspace files not already in the MRU list.
-        let workspace_files: Vec<_> = self
-            .session
-            .workspace
-            .file_tree
-            .iter()
-            .flat_map(crate::home_files::collect_files)
-            .collect();
-        for f in workspace_files {
-            if !files.contains(&f) {
-                files.push(f);
-            }
-        }
-        if let Some(path) = files.get(idx).cloned() {
+    /// Open the Home Screen entry at `idx` (0-based into
+    /// `home_file_entries()`), the exact list the card renders.
+    pub(crate) fn open_home_entry(&mut self, idx: usize, cx: &mut Context<Self>) {
+        let entries = crate::home_files::home_file_entries(
+            &self.session.workspace,
+            self.state_store.recent_files(),
+        );
+        if let Some(path) = entries.get(idx).cloned() {
             self.session.workspace.home_screen = false;
             self.open_file(path, cx);
         }

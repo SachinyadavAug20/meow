@@ -41,7 +41,11 @@ fn row_base(
         .w_full()
         .min_w_0()
         .h(px(26.0))
-        .px(px(8.0))
+        .pr(px(8.0))
+        // Depth-based indent INSIDE the row (padding, not margin): the row's
+        // background/hover always spans the full sidebar width, and `w_full`
+        // can never overflow the container the way `ml(depth*16)` did.
+        .pl(px(8.0 + depth as f32 * 16.0))
         .py(px(1.0))
         .flex()
         .flex_row()
@@ -51,9 +55,10 @@ fn row_base(
         .rounded(gpui::px(6.0))
         .text_sm()
         .text_color(gpui::rgb(color))
-        // Depth-based indent: 16px per nesting level, so tree depth reads as
-        // structure, not decoration.
-        .ml(px(depth as f32 * 16.0))
+        // Reserve the 2px selection bar on EVERY row (transparent) so rows
+        // never shift horizontally when they become active.
+        .border_l_2()
+        .border_color(gpui::transparent_black())
         .bg(gpui::transparent_black())
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));
 
@@ -110,7 +115,10 @@ fn row_base(
             .child(
                 render_folder_icon(folder_name, item.expanded, 15.0, false, theme).flex_shrink_0(),
             )
-            .child(div().font_weight(FontWeight::MEDIUM).child(name_label()));
+            // Folder labels shrink and ellipsize like file labels: the
+            // wrapper itself must be the flex item (`flex_1`/`min_w_0`), not a
+            // fixed-width div around a shrinkable one.
+            .child(name_label().font_weight(FontWeight::MEDIUM));
     } else {
         let name = item.path.to_str().unwrap_or("file");
         el = el
@@ -140,10 +148,11 @@ fn row_base(
     } else if is_active {
         // Highlight the file that's currently open in the editor with a soft
         // bg_active surface, a crisp 2px left accent bar, and brighter
-        // font-medium text so you can see where you are in the tree at a glance.
+        // font-medium text so you can see where you are in the tree at a
+        // glance. The bar's width was already reserved transparently in the
+        // base style, so only the COLOR changes here — no layout shift.
         el = el
             .bg(Background::from(gpui::rgb(theme.bg_active)))
-            .border_l_2()
             .border_color(gpui::rgb(theme.accent))
             .font_weight(FontWeight::MEDIUM)
             .text_color(gpui::rgb(theme.fg_primary));

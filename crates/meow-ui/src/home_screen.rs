@@ -1,16 +1,21 @@
-use gpui::{
-    Div, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Styled, Window,
-    div, px,
-};
+use gpui::{Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled, div, px};
 use meow_engine::workspace::Workspace;
 
-use crate::icons::{cat_logo, plus_icon, render_folder_icon};
+use crate::home_screen_actions::{
+    HomeShortcut, new_file_button, open_folder_button, shortcut_badge,
+};
+use crate::icons::cat_logo;
 use crate::theme::Theme;
-use crate::tokens::{RADIUS_LG, RADIUS_MD, RADIUS_SM, SPACE_MD};
+use crate::tokens::{RADIUS_LG, SPACE_MD};
 use crate::view::EditorView;
 
-/// "Recent & Workspace Files" section header.
-pub fn recent_files_header(theme: &Theme) -> Div {
+/// "Recent & Workspace Files" section header with a live file count badge.
+pub fn recent_files_header(theme: &Theme, count: usize) -> Div {
+    let badge = if count == 1 {
+        "1 file".to_string()
+    } else {
+        format!("{count} files")
+    };
     div()
         .flex()
         .items_center()
@@ -22,7 +27,7 @@ pub fn recent_files_header(theme: &Theme) -> Div {
         .text_color(gpui::rgb(theme.fg_muted))
         .font_weight(FontWeight::SEMIBOLD)
         .child("RECENT & WORKSPACE FILES")
-        .child(div().text_size(px(11.0)).child("0 files"))
+        .child(div().text_size(px(11.0)).child(badge))
 }
 
 /// Render the Home Screen dashboard as a balanced two-column layout:
@@ -36,6 +41,7 @@ pub fn recent_files_header(theme: &Theme) -> Div {
 /// brand + CTAs sit in the middle of the screen instead of the top 30%.
 pub fn render_home_screen(
     workspace: &Workspace,
+    recent: &[std::path::PathBuf],
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
 ) -> impl IntoElement {
@@ -58,7 +64,7 @@ pub fn render_home_screen(
                 .w_full()
                 .min_w_0()
                 .child(left_column(theme, cx))
-                .child(right_column(workspace, theme, cx)),
+                .child(right_column(workspace, recent, theme, cx)),
         )
 }
 
@@ -109,110 +115,41 @@ fn left_column(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
                 .flex()
                 .flex_row()
                 .gap(px(10.0))
-                .child(shortcut_badge(theme, "f", "Find file"))
-                .child(shortcut_badge(theme, "g", "Live grep"))
-                .child(shortcut_badge(theme, "T", "Tutor")),
+                .child(shortcut_badge(
+                    theme,
+                    cx,
+                    "home-chip-find",
+                    "f",
+                    "Find file",
+                    HomeShortcut::FindFile,
+                ))
+                .child(shortcut_badge(
+                    theme,
+                    cx,
+                    "home-chip-grep",
+                    "g",
+                    "Live grep",
+                    HomeShortcut::LiveGrep,
+                ))
+                .child(shortcut_badge(
+                    theme,
+                    cx,
+                    "home-chip-tutor",
+                    "T",
+                    "Tutor",
+                    HomeShortcut::Tutor,
+                )),
         )
-}
-
-/// Primary button: Open Folder (mint fill, dark semibold text).
-fn open_folder_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> impl IntoElement {
-    let mut btn = div()
-        .id("home-btn-open-folder")
-        .flex()
-        .items_center()
-        .justify_center()
-        .gap(px(8.0))
-        .px(px(18.0))
-        .py(px(10.0))
-        .bg(gpui::Background::from(gpui::rgb(theme.accent)))
-        .rounded(gpui::px(RADIUS_MD))
-        .cursor_pointer()
-        .text_size(px(13.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(gpui::rgb(0x10131B))
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.accent))))
-        .child(render_folder_icon("folder", false, 15.0, true, theme))
-        .child("Open Folder");
-
-    let handler = move |this: &mut EditorView,
-                        _event: &gpui::MouseDownEvent,
-                        _window: &mut Window,
-                        cx: &mut gpui::Context<EditorView>| {
-        this.open_file_picker(cx);
-        cx.notify();
-    };
-    btn.interactivity()
-        .on_mouse_down(MouseButton::Left, cx.listener(handler));
-    btn
-}
-
-/// Secondary button: New File (elevated surface, 1px border). Renders a single
-/// `+` icon once — never `+ + New File`.
-fn new_file_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> impl IntoElement {
-    let mut btn = div()
-        .id("home-btn-new-file")
-        .flex()
-        .items_center()
-        .justify_center()
-        .gap(px(6.0))
-        .px(px(16.0))
-        .py(px(10.0))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(RADIUS_MD))
-        .cursor_pointer()
-        .text_size(px(13.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(gpui::rgb(theme.fg_primary))
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
-        .child(plus_icon(14.0).text_color(gpui::rgb(theme.fg_primary)))
-        .child("New File");
-
-    let handler = move |this: &mut EditorView,
-                        _event: &gpui::MouseDownEvent,
-                        _window: &mut Window,
-                        cx: &mut gpui::Context<EditorView>| {
-        this.new_scratch(cx);
-        this.session.vim.mode = meow_core::Mode::Normal;
-        cx.notify();
-    };
-    btn.interactivity()
-        .on_mouse_down(MouseButton::Left, cx.listener(handler));
-    btn
-}
-
-/// Direct-access shortcut badge: muted icon chip with a single-letter label.
-fn shortcut_badge(theme: &Theme, key: &str, label: &str) -> impl IntoElement {
-    let key = key.to_string();
-    let label = label.to_string();
-    div()
-        .flex()
-        .items_center()
-        .gap(px(6.0))
-        .px(px(10.0))
-        .py(px(6.0))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(RADIUS_SM))
-        .cursor_pointer()
-        .text_size(px(12.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(gpui::rgb(theme.fg_secondary))
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
-        .child(
-            div()
-                .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.fg_muted))
-                .child(key),
-        )
-        .child(label)
 }
 
 /// Right Workspace History Column (flexible, min 360px).
-fn right_column(workspace: &Workspace, theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
+fn right_column(
+    workspace: &Workspace,
+    recent: &[std::path::PathBuf],
+    theme: &Theme,
+    cx: &mut gpui::Context<EditorView>,
+) -> Div {
+    let count = crate::home_files::home_file_entries(workspace, recent).len();
     div()
         .flex()
         .flex_col()
@@ -229,7 +166,9 @@ fn right_column(workspace: &Workspace, theme: &Theme, cx: &mut gpui::Context<Edi
                 .border_color(gpui::rgb(theme.border_subtle))
                 .rounded(gpui::px(RADIUS_LG))
                 .p(px(14.0))
-                .child(recent_files_header(theme))
-                .child(crate::home_files::recent_files_card(workspace, cx, theme)),
+                .child(recent_files_header(theme, count))
+                .child(crate::home_files::recent_files_card(
+                    workspace, recent, cx, theme,
+                )),
         )
 }

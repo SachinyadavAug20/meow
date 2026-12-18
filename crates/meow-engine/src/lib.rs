@@ -11,6 +11,7 @@ pub mod palette_cmds;
 pub mod session;
 pub mod session_commands;
 pub mod session_insert;
+pub mod session_modes;
 pub mod state_store;
 pub mod syntax;
 pub mod vim;

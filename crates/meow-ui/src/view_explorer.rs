@@ -12,12 +12,33 @@ impl EditorView {
     /// open.
     pub(crate) fn handle_explorer_key(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) {
         let key = keystroke.key.as_str();
+        let shift = keystroke.modifiers.shift;
+        let ctrl = keystroke.modifiers.control;
 
         // --- `gg` / `G` navigation -------------------------------------------
+        // Shift+G jumps to the bottom BEFORE the pending-`g` check, so a
+        // shifted `g` (arriving as key=="g" + modifiers.shift on Wayland)
+        // never starts a `gg` sequence.
+        if key == "g"
+            && shift
+            && self
+                .session
+                .explorer
+                .as_ref()
+                .is_some_and(|e| !e.items.is_empty())
+        {
+            if let Some(e) = &mut self.session.explorer {
+                e.selected = e.items.len() - 1;
+            }
+            self.explorer_scroll_selected();
+            cx.notify();
+            return;
+        }
         // A lone `g` opens a pending-`g` state; a second `g` jumps to the top.
         // Any other key while pending is processed normally (the `g` is dropped
         // so `gj`/`gk` behave like `j`/`k`).
         if key == "g"
+            && !shift
             && self
                 .session
                 .explorer
@@ -65,7 +86,9 @@ impl EditorView {
                     cx.notify();
                 }
             }
-            "ctrl+d" | "page-down" => {
+            // GPUI sends `d`/`u` with `modifiers.control` (never the literal
+            // strings "ctrl+d"/"ctrl+u") and "pagedown"/"pageup".
+            "d" if ctrl => {
                 if let Some(e) = &mut self.session.explorer
                     && !e.items.is_empty()
                 {
@@ -75,7 +98,24 @@ impl EditorView {
                     cx.notify();
                 }
             }
-            "ctrl+u" | "page-up" => {
+            "u" if ctrl => {
+                if let Some(e) = &mut self.session.explorer {
+                    e.selected = e.selected.saturating_sub(12);
+                    self.explorer_scroll_selected();
+                    cx.notify();
+                }
+            }
+            "pagedown" => {
+                if let Some(e) = &mut self.session.explorer
+                    && !e.items.is_empty()
+                {
+                    let page = 12usize;
+                    e.selected = (e.selected + page).min(e.items.len().saturating_sub(1));
+                    self.explorer_scroll_selected();
+                    cx.notify();
+                }
+            }
+            "pageup" => {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = e.selected.saturating_sub(12);
                     self.explorer_scroll_selected();
@@ -83,20 +123,13 @@ impl EditorView {
                 }
             }
             "enter" | "l" | "right" => {
-                let path = if let Some(e) = &self.session.explorer {
-                    if e.items.is_empty() {
-                        None
-                    } else {
-                        let item = &e.items[e.selected];
-                        if item.is_dir {
-                            None
-                        } else {
-                            Some(item.path.clone())
-                        }
-                    }
-                } else {
-                    None
-                };
+                let path = self
+                    .session
+                    .explorer
+                    .as_ref()
+                    .and_then(|e| e.items.get(e.selected))
+                    .filter(|item| !item.is_dir)
+                    .map(|item| item.path.clone());
                 if let Some(path) = path {
                     self.open_file(path, cx);
                     self.session.vim.mode = Mode::Normal;
@@ -109,13 +142,13 @@ impl EditorView {
                 cx.notify();
             }
             "h" | "left" => {
-                if let Some(e) = &mut self.session.explorer {
-                    if e.items[e.selected].is_dir {
-                        e.toggle_dir();
-                        self.explorer_scroll_selected();
-                    } else {
-                        self.session.vim.mode = Mode::Normal;
-                    }
+                if let Some(e) = &mut self.session.explorer
+                    && e.items.get(e.selected).is_some_and(|item| item.is_dir)
+                {
+                    e.toggle_dir();
+                    self.explorer_scroll_selected();
+                } else {
+                    self.session.vim.mode = Mode::Normal;
                 }
                 cx.notify();
             }

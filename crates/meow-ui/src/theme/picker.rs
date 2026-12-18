@@ -27,16 +27,26 @@ pub fn render_theme_picker(
 ) -> Div {
     let theme = engine.current_theme();
     let q = filter.to_lowercase();
-    let matches: Vec<&ThemeDef> = engine
+    // (index in `engine.available`, definition) so a click on a *filtered*
+    // row previews/commits the right theme — `theme_picker_select` indexes
+    // the unfiltered list.
+    let matches: Vec<(usize, &ThemeDef)> = engine
         .available
         .iter()
-        .filter(|t| {
+        .enumerate()
+        .filter(|(_, t)| {
             q.is_empty() || t.name.to_lowercase().contains(&q) || t.id.to_lowercase().contains(&q)
         })
         .collect();
-    let sel = selected.min(matches.len().saturating_sub(1));
+    // `theme_picker_selected` indexes the UNFILTERED theme list; map it onto
+    // the filtered rows so the highlight sits on the right row (0 when the
+    // selected theme is filtered out).
+    let sel = matches
+        .iter()
+        .position(|(idx, _)| *idx == selected)
+        .unwrap_or(0);
 
-    let rows = matches.iter().enumerate().map(|(i, def)| {
+    let rows = matches.iter().map(|&(i, def)| {
         let is_sel = i == sel;
         let kind_pill = match def.kind {
             ThemeKind::Dark => "Dark",
@@ -89,7 +99,13 @@ pub fn render_theme_picker(
         if is_sel {
             row = row.border_l_2().border_color(gpui::rgb(theme.accent));
         }
-        row
+        // Click a row: select (live-preview) and commit that theme.
+        row.id(("theme-row", i))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.theme_picker_select(i, cx);
+                this.theme_picker_commit(cx);
+                cx.stop_propagation();
+            }))
     });
 
     let card = modal_card(theme, false)

@@ -45,8 +45,6 @@ pub fn render_breadcrumb(
     let mut bar = div()
         .h(px(28.0))
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
-        .border_b_1()
-        .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .items_center()
         .gap(px(5.0))

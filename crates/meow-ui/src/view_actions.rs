@@ -3,7 +3,6 @@ use gpui::{Context, ScrollHandle};
 use meow_core::Mode;
 use meow_engine::config::resolve_keymaps;
 
-use meow_engine::explorer::{ExplorerAction, FileExplorer};
 use meow_engine::grep::LiveGrep;
 use std::path::PathBuf;
 impl EditorView {
@@ -92,7 +91,30 @@ impl EditorView {
             .push(meow_core::Buffer::empty());
         self.session.workspace.active_buffer = self.session.workspace.buffers.len() - 1;
         self.session.vim.mode = Mode::Insert;
+        self.sync_preview_state(cx);
         cx.notify();
+    }
+
+    /// Close the buffer tab at `idx` (any tab, not just the active one),
+    /// respecting the dirty-buffer guard. Used by the tab bar's ✕ button and
+    /// middle-click. Re-syncs the preview state so a closed image/markdown
+    /// tab never leaves a stale preview behind.
+    pub(crate) fn close_buffer_at(&mut self, idx: usize, cx: &mut Context<Self>) {
+        if idx >= self.session.workspace.buffers.len() {
+            return;
+        }
+        // Check dirty guard on the targeted buffer.
+        if self.session.workspace.buffers[idx].dirty {
+            self.session
+                .workspace
+                .set_status("No write since last change (use :q! to override)");
+            return;
+        }
+        if self.session.workspace.close_buffer_at(idx) {
+            self.reveal_active_file_if_explorer();
+            self.sync_preview_state(cx);
+            cx.notify();
+        }
     }
 
     /// Open the fuzzy file picker.
@@ -170,101 +192,6 @@ impl EditorView {
             }
         })
         .detach();
-    }
-
-    /// Toggle the explorer sidebar.
-    ///
-    /// Intuitive 3-state behavior:
-    ///  1. Sidebar closed (`!sidebar_open`): open it, initialize `FileExplorer`
-    ///     if needed, set `Mode::FileExplorer`, and reveal the active file.
-    ///  2. Sidebar open but user is in a file or on the Home Screen
-    ///     (`sidebar_open && vim.mode != Mode::FileExplorer`): keep the sidebar
-    ///     open, switch focus to `Mode::FileExplorer`, and reveal the active
-    ///     file.
-    ///  3. Sidebar open and already focused
-    ///     (`sidebar_open && vim.mode == Mode::FileExplorer`): close the sidebar
-    ///     and return to `Mode::Normal`.
-    pub(crate) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
-        let sidebar_open = self.session.workspace.sidebar_open;
-        let already_focused = self.session.vim.mode == Mode::FileExplorer;
-
-        let (_new_open, new_mode) = Self::sidebar_transition(sidebar_open, self.session.vim.mode);
-
-        match (sidebar_open, already_focused) {
-            // State 1 — closed: open, init explorer, focus it, reveal active file.
-            (false, _) => {
-                self.session.workspace.toggle_sidebar();
-                if let Some(root) = self.session.workspace.root_dir.as_deref()
-                    && self.session.explorer.is_none()
-                {
-                    self.session.explorer = Some(FileExplorer::new(root));
-                }
-                self.session.vim.mode = new_mode;
-                self.reveal_active_file_if_explorer();
-            }
-            // State 2 — open but focused elsewhere: switch to explorer, reveal.
-            (true, false) => {
-                self.session.vim.mode = new_mode;
-                self.reveal_active_file_if_explorer();
-            }
-            // State 3 — open and already focused: close sidebar, back to Normal.
-            (true, true) => {
-                self.session.workspace.toggle_sidebar();
-                self.session.vim.mode = new_mode;
-            }
-        }
-        cx.notify();
-    }
-
-    /// Reveal the active buffer's file in the explorer when the sidebar is open
-    /// (Neo-tree `follow_current_file` behavior).
-    fn reveal_active_file_if_explorer(&mut self) {
-        if !self.session.workspace.sidebar_open {
-            return;
-        }
-        let Some(explorer) = &mut self.session.explorer else {
-            return;
-        };
-        let Some(buf) = self.session.workspace.active_buffer() else {
-            return;
-        };
-        let Some(path) = buf.path.as_deref() else {
-            return;
-        };
-        explorer.reveal_path(path);
-    }
-
-    /// Select explorer item `idx` (clamped).
-    pub(crate) fn explorer_select(&mut self, idx: usize, cx: &mut Context<Self>) {
-        if let Some(e) = &mut self.session.explorer {
-            e.selected = idx.min(e.items.len().saturating_sub(1));
-            cx.notify();
-        }
-    }
-
-    /// Toggle the selected explorer directory.
-    pub(crate) fn explorer_toggle_dir(&mut self, cx: &mut Context<Self>) {
-        if let Some(e) = &mut self.session.explorer {
-            e.toggle_dir();
-            cx.notify();
-        }
-    }
-
-    /// Begin the inline "New file" prompt on the explorer.
-    pub(crate) fn explorer_new_file(&mut self, cx: &mut Context<Self>) {
-        if let Some(e) = &mut self.session.explorer {
-            e.start_prompt(ExplorerAction::Create);
-            cx.notify();
-        }
-    }
-
-    /// Collapse every expanded directory in the explorer.
-    pub(crate) fn explorer_collapse_all(&mut self, cx: &mut Context<Self>) {
-        if let Some(e) = &mut self.session.explorer {
-            e.expanded.clear();
-            e.refresh();
-            cx.notify();
-        }
     }
 
     /// Load custom keymaps from `.meow/keymaps.toml` files.

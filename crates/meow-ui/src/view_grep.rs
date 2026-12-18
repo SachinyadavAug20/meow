@@ -18,66 +18,91 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         let key = keystroke.key.as_str();
-        let grep = match self.session.grep.as_mut() {
-            Some(g) => g,
-            None => return,
-        };
+        let ctrl = keystroke.modifiers.control;
+        let alt = keystroke.modifiers.alt;
 
         match key {
             "escape" => {
                 self.session.vim.mode = Mode::Normal;
                 cx.notify();
+                return;
             }
             "enter" => {
-                if let Some(m) = grep.selected_match() {
-                    let path = m.path.clone();
-                    let line = m.line_num;
-                    let col = m.col;
+                let target = self
+                    .session
+                    .grep
+                    .as_ref()
+                    .and_then(|g| g.selected_match())
+                    .map(|m| (m.path.clone(), m.line_num, m.col));
+                if let Some((path, line, col)) = target {
                     self.session.vim.mode = Mode::Normal;
                     self.open_file_at(path, line, col, cx);
                 }
+                return;
             }
             "backspace" => {
-                grep.query.pop();
+                if let Some(grep) = self.session.grep.as_mut() {
+                    grep.query.pop();
+                }
                 self.grep_generation += 1;
                 cx.notify();
                 self.spawn_debounced_grep_search(cx);
+                return;
             }
-            "space" => {
-                grep.query.push(' ');
-                self.grep_generation += 1;
-                cx.notify();
-                self.spawn_debounced_grep_search(cx);
-            }
-            key if key.len() == 1 => {
-                let c = key.chars().next().unwrap();
-                grep.query.push(c);
-                self.grep_generation += 1;
-                cx.notify();
-                self.spawn_debounced_grep_search(cx);
-            }
-            "up" | "k" if keystroke.modifiers.control => {
-                grep.navigate(-1);
-                self.grep_scroll_handle.scroll_to_item(grep.selected);
-                cx.notify();
-            }
-            "down" | "j" if keystroke.modifiers.control => {
-                grep.navigate(1);
-                self.grep_scroll_handle.scroll_to_item(grep.selected);
-                cx.notify();
-            }
+            // Navigation BEFORE printable input so Ctrl+J/Ctrl+K never type
+            // `j`/`k` into the query.
             "up" => {
-                grep.navigate(-1);
-                self.grep_scroll_handle.scroll_to_item(grep.selected);
-                cx.notify();
+                self.grep_navigate(-1, cx);
+                return;
             }
             "down" => {
-                grep.navigate(1);
-                self.grep_scroll_handle.scroll_to_item(grep.selected);
-                cx.notify();
+                self.grep_navigate(1, cx);
+                return;
             }
+            _ if ctrl && matches!(key, "j" | "n") => {
+                self.grep_navigate(1, cx);
+                return;
+            }
+            _ if ctrl && matches!(key, "k" | "p") => {
+                self.grep_navigate(-1, cx);
+                return;
+            }
+            // Any other Ctrl/Alt chord is ignored — never inserted as text.
+            _ if ctrl || alt => return,
             _ => {}
         }
+
+        // Printable text: `key_char` carries uppercase (S) and shifted
+        // symbols (_, :, (, )); fall back to the spacebar, then to a bare
+        // single-char key.
+        let text = keystroke
+            .key_char
+            .as_deref()
+            .filter(|t| !t.is_empty())
+            .or_else(|| (key == "space").then_some(" "))
+            .or_else(|| (key.len() == 1).then_some(key));
+        let Some(text) = text else { return };
+        let mut typed = false;
+        if let Some(grep) = self.session.grep.as_mut() {
+            for c in text.chars().filter(|c| !c.is_control()) {
+                grep.query.push(c);
+                typed = true;
+            }
+        }
+        if typed {
+            self.grep_generation += 1;
+            cx.notify();
+            self.spawn_debounced_grep_search(cx);
+        }
+    }
+
+    /// Move the live-grep selection and scroll it into view.
+    fn grep_navigate(&mut self, delta: isize, cx: &mut Context<Self>) {
+        if let Some(grep) = self.session.grep.as_mut() {
+            grep.navigate(delta);
+            self.grep_scroll_handle.scroll_to_item(grep.selected);
+        }
+        cx.notify();
     }
 
     /// Spawn a 45ms-debounced async live-grep search. Captures the current
@@ -94,6 +119,13 @@ impl EditorView {
             .as_ref()
             .map(|g| g.query.clone())
             .unwrap_or_default();
+        // Reuse the workspace index's cached file list when ready (same as
+        // `start_live_grep`) so grep skips the redundant directory walk.
+        let indexed_files = if self.session.workspace.index.is_ready() {
+            self.session.workspace.index.files()
+        } else {
+            Vec::new()
+        };
         let weak = cx.entity().downgrade();
 
         cx.spawn(async move |_this, cx| {
@@ -107,8 +139,12 @@ impl EditorView {
                 .background_executor()
                 .spawn(async move {
                     let mut grep = LiveGrep::new(&root_dir);
-                    grep.set_query(query.clone());
-                    grep.search();
+                    grep.set_query(query);
+                    if indexed_files.is_empty() {
+                        grep.search();
+                    } else {
+                        grep.search_files(indexed_files);
+                    }
                     grep
                 })
                 .await;

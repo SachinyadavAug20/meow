@@ -68,7 +68,6 @@ pub fn render_status_bar(
                 .flex()
                 .items_center()
                 .gap(px(6.0))
-                .cursor_pointer()
                 .child(
                     div()
                         .w(px(6.0))

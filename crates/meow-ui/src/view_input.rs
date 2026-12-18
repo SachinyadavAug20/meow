@@ -71,7 +71,9 @@ impl EditorView {
             }
         }
         // Editing keys (Ctrl+Z/C/X/A/D, Alt+Up/Down, Shift+Alt+Down).
-        if self.handle_editing_keys(keystroke, cx) {
+        // Buffer-editing chords never fire while a text-input modal owns the
+        // keyboard (e.g. Ctrl+D must page the file picker, not add a cursor).
+        if !self.is_text_input_modal_open() && self.handle_editing_keys(keystroke, cx) {
             return;
         }
         // --- Step 3: Active Text-Input Modals & Prompts (HIGHEST PRIORITY) ---
@@ -93,21 +95,21 @@ impl EditorView {
             } else if matches!(self.session.vim.mode, Mode::LiveGrep) {
                 self.handle_live_grep_key(keystroke, window, cx);
                 return;
-            } else if matches!(self.session.vim.mode, Mode::Command)
-                || matches!(self.session.vim.mode, Mode::Search { .. })
-            {
-                // Command bar / Search widget: handled by the same text-input
-                // rules — Esc closes, Enter confirms, everything else types.
-                self.handle_command_search_key(event, cx);
-                return;
+            } else if matches!(self.session.vim.mode, Mode::Command | Mode::Search { .. }) {
+                // Command bar (`:`) and search widget (`/` `?`): fall through
+                // to the Vim engine (step 7), skipping the
+                // explorer/home/preview interceptors, so typing, Backspace,
+                // Enter and Escape behave exactly like Vim.
             } else if self
                 .session
                 .explorer
                 .as_ref()
                 .is_some_and(|e| e.prompt.is_some())
             {
-                // Explorer inline prompt: handled by the explorer itself.
-                // Fall through to explorer handler which knows about prompts.
+                // Explorer inline prompt: dedicated handler so prompt keys
+                // never leak into the Vim engine's normal mode.
+                self.handle_explorer_prompt_key(event, cx);
+                return;
             }
         }
         // --- Step 4: Active File Explorer (only when no inline prompt is open) ---
@@ -122,7 +124,9 @@ impl EditorView {
             return;
         }
         // --- Step 5: Home Screen — MUST intercept BEFORE VimEngine! ---
-        if self.session.workspace.home_screen {
+        if self.session.workspace.home_screen
+            && !matches!(self.session.vim.mode, Mode::Command | Mode::Search { .. })
+        {
             self.handle_home_key(keystroke, window, cx);
             // Ensure focus is re-established on the root container so the
             // next key event is never lost.
@@ -138,8 +142,11 @@ impl EditorView {
             return;
         }
         // --- Step 6: Active Preview — ONLY when no modal/prompt/search/command bar ---
-        if self.session.vim.mode == Mode::Normal && self.is_preview_active() {
-            self.handle_preview_keys(keystroke, cx);
+        if self.session.vim.mode == Mode::Normal
+            && !self.is_text_input_modal_open()
+            && self.is_preview_active()
+            && self.handle_preview_keys(keystroke, cx)
+        {
             return;
         }
         // --- Clipboard sync: before a paste ---
@@ -186,97 +193,6 @@ impl EditorView {
             view_editing::sync_cursor_view(self, window);
         }
         cx.notify();
-    }
-
-    /// Handle keyboard input for Command bar (`:`) and Search widget (`/` /
-    /// `?`). Esc closes, Enter confirms, everything else types into the
-    /// input buffer.
-    fn handle_command_search_key(&mut self, _event: &KeyDownEvent, cx: &mut Context<Self>) {
-        // Command bar / Search widget text input is handled by the Vim
-        // engine's command/search mode. The key event is forwarded to the
-        // engine via the normal dispatch path below. We return early here
-        // to prevent preview/explorer keys from interfering.
-        //
-        // The actual character insertion happens in VimEngine's Command
-        // and Search modes, which receive the key through step 7.
-        cx.notify();
-    }
-
-    /// Handle preview viewport keys (only when no modal/prompt/search/command bar is open).
-    fn handle_preview_keys(&mut self, keystroke: &gpui::Keystroke, cx: &mut Context<Self>) {
-        let key = keystroke.key.as_str();
-        // Image / SVG zoom keys (only for image and SVG previews).
-        if self.is_image_or_svg_preview() {
-            match key {
-                "=" | "plus" => {
-                    self.zoom_preview_in(cx);
-                }
-                "minus" => {
-                    self.zoom_preview_out(cx);
-                }
-                "0" => {
-                    self.zoom_preview_reset(cx);
-                }
-                "f" => {
-                    self.toggle_preview_fit(cx);
-                }
-                "c" => {
-                    self.cycle_preview_bg(cx);
-                }
-                _ => {}
-            }
-        }
-
-        // Ctrl+D / Ctrl+U page-scroll the preview viewport.
-        if keystroke.modifiers.control {
-            match key {
-                "d" => {
-                    let viewport_h = self.screen_rows as f32 * self.cell_h;
-                    self.scroll_preview_by(viewport_h * 0.5, cx);
-                }
-                "u" => {
-                    let viewport_h = self.screen_rows as f32 * self.cell_h;
-                    self.scroll_preview_by(-viewport_h * 0.5, cx);
-                }
-                _ => {}
-            }
-        }
-        match key {
-            "PageDown" => {
-                let viewport_h = self.screen_rows as f32 * self.cell_h;
-                self.scroll_preview_by(viewport_h * 0.5, cx);
-            }
-            "PageUp" => {
-                let viewport_h = self.screen_rows as f32 * self.cell_h;
-                self.scroll_preview_by(-viewport_h * 0.5, cx);
-            }
-            "g" | "home" => {
-                self.scroll_preview_to_top(cx);
-            }
-            "G" | "end" => {
-                self.scroll_preview_to_bottom(cx);
-            }
-            "j" | "down" => {
-                self.scroll_preview_by(56.0, cx);
-            }
-            "k" | "up" => {
-                self.scroll_preview_by(-56.0, cx);
-            }
-            "escape" | "q" => {
-                if self.session.workspace.sidebar_open {
-                    self.session.vim.mode = Mode::FileExplorer;
-                    if let Some(explorer) = &mut self.session.explorer
-                        && let Some(buf) = self.session.workspace.active_buffer()
-                        && let Some(path) = buf.path.as_deref()
-                    {
-                        explorer.reveal_path(path);
-                    }
-                } else {
-                    self.close_buffer(cx);
-                }
-            }
-            _ => {}
-        }
     }
 }
 

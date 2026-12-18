@@ -1,6 +1,6 @@
 use gpui::{
-    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled,
-    div, px, transparent_black,
+    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement,
+    StatefulInteractiveElement, Styled, div, px,
 };
 
 use crate::icons::{close_icon, plus_icon, render_file_icon};
@@ -13,12 +13,18 @@ use meow_engine::git_status::{GitFileState, GitStatus};
 pub const TAB_BAR_HEIGHT: f32 = crate::tokens::TAB_BAR_H;
 pub const TAB_CLOSE_SIZE: f32 = 12.0;
 
-/// Style a single buffer tab (no click handling).
+/// Style a single buffer tab.
 ///
 /// Layout: `[14px file_icon] [gap 6px] [filename] [gap 8px] [12px close ×]`,
 /// left-aligned with `px(12.0)` horizontal padding and `h_full()` height.
-/// The active tab gets a crisp 2px `theme.accent` top bar and a subtle 1px
-/// right `theme.border_subtle` hairline separating it from its neighbor.
+/// The active tab gets a crisp 2px `theme.accent` bar painted *absolutely* on
+/// its top edge (so it never shifts the tab's content the way `border_t_2`
+/// would) plus a subtle 1px right `theme.border_subtle` hairline separating
+/// it from its neighbor.
+///
+/// The ✕ button carries its own id and click handler so it closes *this* tab
+/// (`idx`) instead of falling through to the tab-switch handler.
+#[allow(clippy::too_many_arguments)]
 pub fn render_tab(
     label: &str,
     path: Option<&std::path::Path>,
@@ -26,6 +32,8 @@ pub fn render_tab(
     dirty: bool,
     theme: &Theme,
     git_state: Option<GitFileState>,
+    idx: usize,
+    cx: &mut Context<EditorView>,
 ) -> Div {
     let mut tab = div()
         .px(px(12.0))
@@ -38,26 +46,35 @@ pub fn render_tab(
 
     if active {
         tab = tab
+            .relative()
             .bg(Background::from(gpui::rgb(theme.bg_editor)))
             .text_color(gpui::rgb(theme.tab_active_text))
-            .border_t_2()
-            .border_color(gpui::rgb(theme.accent))
             // Crisp 1px right divider separating the active tab from its
             // neighbor.
             .border_r_1()
-            .border_color(gpui::rgb(theme.border_subtle));
+            .border_color(gpui::rgb(theme.border_subtle))
+            // 2px mint indicator painted over the top edge — absolute, so the
+            // filename/icon row stays vertically aligned with inactive tabs.
+            .child(
+                div()
+                    .absolute()
+                    .top(px(0.0))
+                    .left(px(0.0))
+                    .w_full()
+                    .h(px(2.0))
+                    .bg(Background::from(gpui::rgb(theme.accent))),
+            );
     } else {
         tab = tab
             .text_color(gpui::rgb(theme.tab_inactive_text))
-            .border_t_2()
-            .border_color(transparent_black())
             .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));
     }
 
-    // 14px SVG file icon (dark ink on the active tab for contrast).
+    // 14px SVG file icon (never the "selected" variant: that ink is meant for
+    // accent-filled contexts and disappears against the editor background).
     if let Some(p) = path {
         let name = p.to_str().unwrap_or("file");
-        tab = tab.child(render_file_icon(name, 14.0, active, theme));
+        tab = tab.child(render_file_icon(name, 14.0, false, theme));
     }
 
     tab = tab.child(label.to_string());
@@ -91,9 +108,10 @@ pub fn render_tab(
         );
     }
 
-    // Close button: 12px × inside the tab flow, with stop_propagation so it
-    // doesn't trigger the tab switch on click.
+    // Close button: 12px × inside the tab flow, with its own id + handler so
+    // clicking it closes THIS tab and stops propagation to the tab switch.
     let close_btn = div()
+        .id(("tab-close", idx))
         .w(px(TAB_CLOSE_SIZE))
         .h(px(TAB_CLOSE_SIZE))
         .flex()
@@ -107,7 +125,11 @@ pub fn render_tab(
         .hover(|s| {
             s.bg(Background::from(gpui::rgb(theme.bg_elevated)))
                 .text_color(gpui::rgb(theme.accent))
-        });
+        })
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.close_buffer_at(idx, cx);
+            cx.stop_propagation();
+        }));
 
     tab.child(close_btn)
 }
@@ -148,7 +170,8 @@ pub fn render_tab_bar(
         let path = b.path.as_deref();
         let dirty = b.dirty;
         let git_state = path.and_then(|p| git_status.state_for(p));
-        let mut tab = render_tab(&label, path, active, dirty, theme, git_state).id(("tab", i));
+        let mut tab =
+            render_tab(&label, path, active, dirty, theme, git_state, i, cx).id(("tab", i));
 
         // Left-click: switch to this buffer.
         tab.interactivity()
@@ -160,11 +183,12 @@ pub fn render_tab_bar(
                 }
             }));
 
-        // Middle-click on the tab: close it (respecting dirty-buffer guard).
+        // Middle-click on the tab: close THAT tab (not the active one),
+        // respecting the dirty-buffer guard.
         tab.interactivity().on_mouse_down(
             MouseButton::Middle,
             cx.listener(move |this, _, _, cx| {
-                this.close_buffer(cx);
+                this.close_buffer_at(i, cx);
                 cx.stop_propagation();
             }),
         );
@@ -174,6 +198,7 @@ pub fn render_tab_bar(
     // Trailing `+` new-tab button following the tab sequence.
     container = container.child(
         div()
+            .id("tab-new")
             .size(px(26.0))
             .ml(px(6.0))
             .flex()
@@ -182,7 +207,11 @@ pub fn render_tab_bar(
             .cursor_pointer()
             .rounded(gpui::px(6.0))
             .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_panel))))
-            .child(plus_icon(14.0).text_color(gpui::rgb(theme.tab_inactive_text))),
+            .child(plus_icon(14.0).text_color(gpui::rgb(theme.tab_inactive_text)))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.new_scratch(cx);
+                cx.stop_propagation();
+            })),
     );
     container
 }

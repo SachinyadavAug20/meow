@@ -235,45 +235,4 @@ impl EditorView {
     pub(crate) fn pdf_prev_page(&mut self, _cx: &mut Context<Self>) {}
 
     pub(crate) fn pdf_next_page(&mut self, _cx: &mut Context<Self>) {}
-
-    /// Handle image-zoom keys (`+`/`-`/`=` zoom, `0` reset to Fit) when an
-    /// image or SVG preview buffer is active. Returns `true` if the key was
-    /// consumed.
-    pub(crate) fn handle_image_zoom_key(
-        &mut self,
-        keystroke: &gpui::Keystroke,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let is_image_view = matches!(
-            self.session.workspace.active_buffer().map(|b| b.kind),
-            Some(meow_core::buffer_kind::BufferKind::Image)
-                | Some(meow_core::buffer_kind::BufferKind::Svg)
-        );
-        if !is_image_view {
-            return false;
-        }
-        match keystroke.key.as_str() {
-            "=" | "plus" => {
-                self.zoom_preview_in(cx);
-                true
-            }
-            "minus" => {
-                self.zoom_preview_out(cx);
-                true
-            }
-            "0" => {
-                self.zoom_preview_reset(cx);
-                true
-            }
-            "f" => {
-                self.toggle_preview_fit(cx);
-                true
-            }
-            "c" => {
-                self.cycle_preview_bg(cx);
-                true
-            }
-            _ => false,
-        }
-    }
 }

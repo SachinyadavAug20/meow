@@ -8,6 +8,7 @@ pub mod find_widget;
 pub mod home_files;
 #[cfg(feature = "gpui")]
 pub mod home_screen;
+pub mod home_screen_actions;
 #[cfg(feature = "gpui")]
 pub mod icons;
 pub mod keymap;
@@ -45,6 +46,7 @@ pub mod view_content;
 pub mod view_editing;
 #[cfg(feature = "gpui")]
 pub mod view_explorer;
+pub mod view_explorer_prompt;
 #[cfg(feature = "gpui")]
 pub mod view_grep;
 #[cfg(feature = "gpui")]
@@ -61,10 +63,12 @@ pub mod view_mouse;
 pub mod view_palette;
 #[cfg(feature = "gpui")]
 pub mod view_preview;
+pub mod view_preview_keys;
 #[cfg(feature = "gpui")]
 pub mod view_qa;
 #[cfg(feature = "gpui")]
 pub mod view_scroll;
+pub mod view_sidebar;
 #[cfg(feature = "gpui")]
 pub mod view_snapshot;
 #[cfg(feature = "gpui")]

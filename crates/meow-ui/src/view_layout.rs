@@ -163,7 +163,12 @@ pub fn search_match_info(
 /// void). The home content is centered; the status bar sits at the bottom and
 /// always spans 100% of the Main Panel width (`flex_shrink_0`, never inside an
 /// `items_center()` container that would shrink it).
-pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorView>) -> Div {
+pub fn home_panel(
+    workspace: &Workspace,
+    recent: &[std::path::PathBuf],
+    theme: &Theme,
+    cx: &mut Context<EditorView>,
+) -> Div {
     div()
         .flex()
         .flex_col()
@@ -174,13 +179,9 @@ pub fn home_panel(workspace: &Workspace, theme: &Theme, cx: &mut Context<EditorV
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .child(
             // Centered home content that fills the available height.
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .child(home_screen::render_home_screen(workspace, theme, cx)),
+            div().flex().flex_col().flex_1().min_h_0().w_full().child(
+                home_screen::render_home_screen(workspace, recent, theme, cx),
+            ),
         )
         .child(
             // Status bar: always full width of the Main Panel, pinned to the

@@ -65,12 +65,15 @@ fn buffer_not_under_root_yields_empty() {
 }
 
 #[test]
-fn file_at_root_yields_empty_segments() {
+fn file_at_root_yields_no_directory_segments() {
     let root = Path::new("/repo");
     let buf = Path::new("/repo/view.rs");
     let comps = components_under(root, buf);
-    assert!(
-        comps.is_empty(),
+    // Only the file name comes back — zero DIRECTORY segments, which is the
+    // `n == 0` branch in `render_breadcrumb` (it renders just the file name).
+    assert_eq!(
+        comps,
+        vec!["view.rs".to_string()],
         "file at root yields zero directory segments"
     );
 }

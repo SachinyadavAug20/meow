@@ -147,27 +147,113 @@ pub(crate) fn word_under_cursor(buf: &Buffer, pos: Position) -> Option<String> {
     Some(chars[start..end].iter().collect())
 }
 
-/// Fuzzy-find the first file (case-insensitive substring on the file name)
-/// under the file tree, searching directories first.
-pub(crate) fn find_fuzzy_file(workspace: &Workspace, query: &str) -> Option<PathBuf> {
+/// Fuzzy-match workspace files by workspace-relative path
+/// (case-insensitive substring), directories excluded.
+///
+/// Single source of truth for the fuzzy file picker: the rows rendered by the
+/// picker and the path opened on `Enter` must always come from this list, in
+/// the same order (depth-first, parents before children).
+pub fn fuzzy_match_files(workspace: &Workspace, query: &str) -> Vec<PathBuf> {
     let q = query.to_lowercase();
+    let root = workspace
+        .root_dir
+        .as_deref()
+        .unwrap_or(std::path::Path::new(""));
+    let mut out = Vec::new();
     for entry in &workspace.file_tree {
-        if let Some(p) = find_fuzzy_file_entry(entry, &q) {
-            return Some(p);
-        }
+        collect_fuzzy_files(entry, root, &q, &mut out);
     }
-    None
+    out
 }
 
-fn find_fuzzy_file_entry(entry: &FileEntry, q: &str) -> Option<PathBuf> {
-    let name = entry.name.to_lowercase();
-    if (q.is_empty() || name.contains(q)) && !entry.is_dir {
-        return Some(entry.path.clone());
+fn collect_fuzzy_files(entry: &FileEntry, root: &std::path::Path, q: &str, out: &mut Vec<PathBuf>) {
+    let rel = entry
+        .path
+        .strip_prefix(root)
+        .unwrap_or(&entry.path)
+        .to_string_lossy()
+        .to_lowercase();
+    if (q.is_empty() || rel.contains(q)) && !entry.is_dir {
+        out.push(entry.path.clone());
     }
     for child in &entry.children {
-        if let Some(p) = find_fuzzy_file_entry(child, q) {
-            return Some(p);
+        collect_fuzzy_files(child, root, q, out);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::workspace::FileEntry;
+
+    fn file(path: &str) -> FileEntry {
+        FileEntry {
+            path: PathBuf::from(path),
+            name: std::path::Path::new(path)
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .to_string(),
+            is_dir: false,
+            open: false,
+            children: Vec::new(),
         }
     }
-    None
+
+    fn dir(path: &str, children: Vec<FileEntry>) -> FileEntry {
+        let mut d = file(path);
+        d.is_dir = true;
+        d.children = children;
+        d
+    }
+
+    fn workspace(tree: Vec<FileEntry>) -> Workspace {
+        let mut ws = Workspace::new();
+        ws.root_dir = Some(PathBuf::from("/workspace"));
+        ws.file_tree = tree;
+        ws
+    }
+
+    #[test]
+    fn matches_workspace_relative_path() {
+        let ws = workspace(vec![file("/workspace/crates/meow-ui/src/view.rs")]);
+        assert_eq!(
+            fuzzy_match_files(&ws, "meow-ui/src"),
+            vec![PathBuf::from("/workspace/crates/meow-ui/src/view.rs")]
+        );
+    }
+
+    #[test]
+    fn excludes_directories() {
+        let ws = workspace(vec![
+            dir("/workspace/crates", vec![file("/workspace/crates/lib.rs")]),
+            dir("/workspace/target", vec![]),
+        ]);
+        assert_eq!(
+            fuzzy_match_files(&ws, ""),
+            vec![PathBuf::from("/workspace/crates/lib.rs")],
+            "directories must never be picker rows"
+        );
+        assert!(
+            fuzzy_match_files(&ws, "crates")
+                .iter()
+                .all(|p| !p.ends_with("crates")),
+            "a matching directory must not appear in the list"
+        );
+    }
+
+    #[test]
+    fn empty_query_lists_all_files_in_order() {
+        let ws = workspace(vec![
+            file("/workspace/a.rs"),
+            dir("/workspace/sub", vec![file("/workspace/sub/b.rs")]),
+        ]);
+        assert_eq!(
+            fuzzy_match_files(&ws, ""),
+            vec![
+                PathBuf::from("/workspace/a.rs"),
+                PathBuf::from("/workspace/sub/b.rs")
+            ]
+        );
+    }
 }

@@ -4,10 +4,10 @@ use gpui::{
 };
 use meow_engine::{grep::GrepMatch, workspace::Workspace};
 
-use crate::icons::render_file_icon;
+use crate::icons::{render_file_icon, search_icon};
 use crate::modal_shell::{
     close_modal, modal_card, modal_footer, modal_list, modal_row, modal_shell, query_text_div,
-    result_count_badge, search_header, search_icon_div,
+    result_count_badge, search_header,
 };
 use crate::theme::Theme;
 use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS};
@@ -69,10 +69,12 @@ pub fn render_grep(
             } else {
                 "  ".to_string()
             })
+            // 12px file icon — `selected = false` so it stays visible (mint)
+            // on the dark selected row instead of dark ink on dark ink.
             .child(render_file_icon(
                 m.path.to_str().unwrap_or("file"),
                 12.0,
-                is_sel,
+                false,
                 theme,
             ))
             .child(
@@ -115,10 +117,10 @@ pub fn render_grep(
 
     let card = modal_card(theme, true)
         .child(
-            // Uniform search header: icon + query + count / searching badge.
+            // Uniform search header: real search icon + query + count badge.
             search_header(
                 theme,
-                search_icon_div(theme, "🔍"),
+                div().child(search_icon(14.0, theme.fg_muted)),
                 query_text_div(theme, &grep.query, "Grep workspace…"),
                 Some(result_count_badge(
                     match_count,
@@ -139,12 +141,14 @@ pub fn render_grep(
                 .flex()
                 .flex_row()
                 .child(
-                    // Results list: 420px wide.
+                    // Results list: fixed 380px left pane. `flex_shrink_0`
+                    // (instead of the old `flex_1`) keeps the list from
+                    // collapsing or fighting the preview pane for width.
                     div()
-                        .w(px(420.0))
+                        .w(px(380.0))
+                        .flex_shrink_0()
                         .border_r_1()
                         .border_color(gpui::rgb(theme.border))
-                        .flex_1()
                         .min_h_0()
                         .overflow_hidden()
                         .flex()
@@ -157,14 +161,16 @@ pub fn render_grep(
                         ),
                 )
                 .child(
-                    // Preview pane: highlighted match line.
+                    // Preview pane: highlighted match line. Left/right padding
+                    // set separately — a later `.px()` would have silently
+                    // overwritten `.pr()`.
                     div()
                         .flex_1()
                         .min_h_0()
                         .overflow_hidden()
                         .min_w_0()
+                        .pl(px(12.0))
                         .pr(px(14.0))
-                        .px(px(12.0))
                         .children(match preview {
                             Some((start, lines, m)) => {
                                 let mut out: Vec<Div> = Vec::new();
@@ -183,11 +189,29 @@ pub fn render_grep(
                                 for (j, line) in lines.iter().enumerate() {
                                     let line_num = start + j;
                                     let is_match = line_num == m.line_num;
+                                    // The line-number gutter never shrinks;
+                                    // the code text is the flexible, clamping
+                                    // child (`flex_1`/`min_w_0`/ellipsis) so
+                                    // long lines can't push the pane wide.
+                                    let content = if is_match {
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .overflow_hidden()
+                                            .whitespace_nowrap()
+                                            .child(highlight_match(line, &m.match_range, theme))
+                                    } else {
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .overflow_x_hidden()
+                                            .whitespace_nowrap()
+                                            .text_ellipsis()
+                                            .child(line.clone())
+                                    };
                                     let mut el = div()
                                         .min_w_0()
                                         .overflow_x_hidden()
-                                        .whitespace_nowrap()
-                                        .text_ellipsis()
                                         .px(px(SPACE_MD))
                                         .py(px(SPACE_XS))
                                         .flex()
@@ -196,18 +220,12 @@ pub fn render_grep(
                                         .gap(px(SPACE_LG))
                                         .text_xs()
                                         .text_color(gpui::rgb(theme.row_file))
-                                        .child(format!("{:>4}  ", line_num + 1))
-                                        .child(if is_match {
-                                            highlight_match(line, &m.match_range, theme)
-                                        } else {
+                                        .child(
                                             div()
-                                                .min_w_0()
-                                                .overflow_x_hidden()
-                                                .whitespace_nowrap()
-                                                .text_ellipsis()
-                                                .text_color(gpui::rgb(theme.row_file))
-                                                .child(line.clone())
-                                        });
+                                                .flex_shrink_0()
+                                                .child(format!("{:>4}  ", line_num + 1)),
+                                        )
+                                        .child(content);
                                     if is_match {
                                         el = el
                                             .bg(theme.accent_soft())

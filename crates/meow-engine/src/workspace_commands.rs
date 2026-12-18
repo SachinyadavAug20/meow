@@ -242,6 +242,10 @@ impl Workspace {
             self.home_screen = true;
             return true;
         }
+        if self.active_buffer > idx {
+            // The active tab shifted left with the removed entry.
+            self.active_buffer -= 1;
+        }
         if self.active_buffer >= self.buffers.len() {
             self.active_buffer = self.buffers.len() - 1;
         }

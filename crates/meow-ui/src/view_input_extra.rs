@@ -79,11 +79,6 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) -> bool {
         let ctrl = keystroke.modifiers.control;
-        // Image/SVG zoom when viewing an image preview (`+`/`-`/`=` zoom,
-        // `0` reset to Fit, `f` toggle fit, `c` cycle bg).
-        if self.handle_image_zoom_key(keystroke, cx) {
-            return true;
-        }
         // Font zoom (Ctrl++/-/0).
         if ctrl && self.handle_font_zoom(keystroke, cx) {
             return true;
@@ -136,6 +131,7 @@ impl EditorView {
             } else {
                 self.session.workspace.next_buffer();
             }
+            self.sync_preview_state(cx);
             view_editing::sync_cursor_view(self, window);
             cx.notify();
             return true;
@@ -153,6 +149,7 @@ impl EditorView {
             if idx < self.session.workspace.buffers.len() {
                 self.session.workspace.active_buffer = idx;
                 self.session.workspace.home_screen = false;
+                self.sync_preview_state(cx);
                 view_editing::sync_cursor_view(self, window);
             }
             cx.notify();
@@ -233,40 +230,55 @@ impl EditorView {
         true
     }
 
-    /// Handle Fuzzy Finder / Quick Open navigation (`j`/`k`/`↑`/`↓`/page).
+    /// Handle Fuzzy Finder / Quick Open navigation.
     ///
-    /// Returns `true` if the key was consumed (selection moved and scrolled
-    /// into view). All other keys (query chars, backspace, enter) return
-    /// `false` so the engine handles them via [`crate::meow_engine::EditorSession::handle_key`].
+    /// Consumes ONLY navigation keys: `↑`/`↓`, `PageUp`/`PageDown`, and
+    /// `Ctrl+J/K/N/P/D/U` (checked via `modifiers.control`). Bare `j`, `k`
+    /// and `G` are deliberately NOT consumed so filenames like `keymap.rs`,
+    /// `Cargo.lock` or `json` stay typeable. All other keys return `false`
+    /// so the engine handles them via
+    /// [`meow_engine::session::EditorSession::handle_key`].
     ///
     /// The picker renders at most 14 rows, so the selection is clamped to
-    /// `0..=13` to match the engine's existing clamp in
-    /// [`crate::meow_engine::EditorSession::handle_file_picker_key`].
+    /// `0..=13` to match the engine's clamp in `handle_file_picker_key`.
     pub(crate) fn handle_file_picker_nav(
         &mut self,
         keystroke: &Keystroke,
         cx: &mut Context<Self>,
     ) -> bool {
         let key = keystroke.key.as_str();
+        let ctrl = keystroke.modifiers.control;
         let sel = &mut self.session.vim.file_picker_selected;
         let consumed = match key {
-            "j" | "down" => {
+            "down" => {
                 *sel = (*sel + 1).min(13);
                 true
             }
-            "k" | "up" => {
+            "up" => {
                 *sel = sel.saturating_sub(1);
                 true
             }
-            "G" => {
-                *sel = 13;
-                true
-            }
-            "ctrl+d" | "page-down" => {
+            "pagedown" => {
                 *sel = (*sel + 7).min(13);
                 true
             }
-            "ctrl+u" | "page-up" => {
+            "pageup" => {
+                *sel = sel.saturating_sub(7);
+                true
+            }
+            "j" | "n" if ctrl => {
+                *sel = (*sel + 1).min(13);
+                true
+            }
+            "k" | "p" if ctrl => {
+                *sel = sel.saturating_sub(1);
+                true
+            }
+            "d" if ctrl => {
+                *sel = (*sel + 7).min(13);
+                true
+            }
+            "u" if ctrl => {
                 *sel = sel.saturating_sub(7);
                 true
             }

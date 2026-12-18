@@ -231,7 +231,10 @@ fn rail_button(
                         cx: &mut gpui::Context<EditorView>| {
         match dest {
             RailDest::Explorer => {
-                this.session.workspace.toggle_sidebar();
+                // The view-level toggle owns the 3-state behavior (open +
+                // init explorer + focus, focus, close) — the raw workspace
+                // flag toggle would open an uninitialized sidebar.
+                this.toggle_sidebar(cx);
             }
             RailDest::LiveGrep => {
                 this.open_live_grep(cx);
