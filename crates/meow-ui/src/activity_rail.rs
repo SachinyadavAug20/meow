@@ -1,6 +1,6 @@
 use gpui::{
     Background, Context, Div, InteractiveElement, IntoElement, MouseButton, ParentElement, Styled,
-    Window, div, px,
+    Window, div, px, transparent_black,
 };
 
 use crate::icons::{
@@ -183,10 +183,12 @@ fn rail_button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(gpui::px(6.0))
+        .rounded(gpui::px(8.0))
         .cursor_pointer()
         .flex_shrink_0()
         .relative()
+        .border_l_2()
+        .border_color(transparent_black())
         .child(icon(icon_color));
 
     // Soft rounded highlight on hover / active.

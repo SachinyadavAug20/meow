@@ -112,7 +112,7 @@ pub fn render_theme_picker(
             // Uniform footer bar.
             modal_footer(
                 theme,
-                div().child("↑/↓ or j/k to browse  •  ↵ apply  •  Esc cancel"),
+                div().child("↑/↓ to browse  •  ↵ apply  •  Esc cancel"),
             ),
         );
 

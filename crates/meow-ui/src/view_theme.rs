@@ -93,7 +93,9 @@ impl EditorView {
                 self.theme_picker_move(-1, cx);
                 true
             }
-            KeyInput::Char(c) if c.is_ascii_alphanumeric() || c == ' ' || c == '-' || c == '_' => {
+            KeyInput::Char(c) if !c.is_control() => {
+                // Every printable character types into the filter buffer —
+                // j, k, g, G, q, f, c, +, -, 0, ., /, :, > etc. all type.
                 self.theme_picker_filter.push(c);
                 let filter = self.theme_picker_filter.clone();
                 self.theme_picker_set_filter(filter, cx);

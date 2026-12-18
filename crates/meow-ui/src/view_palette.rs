@@ -33,25 +33,20 @@ pub(crate) fn handle_palette_key(
                 view.palette_execute(&id, cx);
                 return true;
             }
-            KeyInput::Char('j') | KeyInput::Down => {
-                view.palette_move(1, cx);
-                return true;
-            }
-            KeyInput::Char('k') | KeyInput::Up => {
-                view.palette_move(-1, cx);
-                return true;
-            }
-            KeyInput::Char(c)
-                if c.is_ascii_alphanumeric()
-                    || c == ' '
-                    || c == '-'
-                    || c == '_'
-                    || c == ':'
-                    || c == '.' =>
-            {
+            KeyInput::Char(c) if !c.is_control() => {
+                // Every printable character types into the filter buffer —
+                // j, k, g, G, q, f, c, +, -, 0, ., /, :, > etc. all type.
                 view.palette_filter.push(c);
                 let filter = view.palette_filter.clone();
                 view.palette_set_filter(filter, cx);
+                return true;
+            }
+            KeyInput::Down => {
+                view.palette_move(1, cx);
+                return true;
+            }
+            KeyInput::Up => {
+                view.palette_move(-1, cx);
                 return true;
             }
             KeyInput::Backspace => {

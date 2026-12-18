@@ -194,13 +194,15 @@ pub fn to_key_input(event: &KeyDownEvent) -> Option<KeyInputView> {
         return None;
     }
 
-    // When ctrl or alt is held, use the base key name for notation.
+    // When ctrl or alt is held, use key_char for the base character so
+    // shifted punctuation (:, >, <, ?, _, +, etc.) is preserved correctly
+    // on Linux/Wayland.
     if ctrl || alt {
-        let base = if keystroke.key.is_empty() {
-            keystroke.key_char.as_deref().unwrap_or("")
-        } else {
-            &keystroke.key
-        };
+        let base = keystroke
+            .key_char
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .unwrap_or(keystroke.key.as_str());
         if base.len() == 1 {
             let c = base.chars().next().unwrap();
             let key = if c == '<' {

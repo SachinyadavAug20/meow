@@ -1,6 +1,6 @@
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled,
-    div, px,
+    div, px, transparent_black,
 };
 
 use crate::icons::{close_icon, plus_icon, render_file_icon};
@@ -49,6 +49,8 @@ pub fn render_tab(
     } else {
         tab = tab
             .text_color(gpui::rgb(theme.tab_inactive_text))
+            .border_t_2()
+            .border_color(transparent_black())
             .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));
     }
 
@@ -117,7 +119,9 @@ pub fn render_tab_bar_container(theme: &Theme) -> Div {
         .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
+        .overflow_x_hidden()
         .flex()
+        .flex_row()
         .items_center()
         .pl(px(12.0))
         .pr(px(6.0))

@@ -38,11 +38,13 @@ fn row_base(
     };
 
     let mut el = div()
-        .h(px(ROW_HEIGHT))
-        .mx(px(6.0))
+        .w_full()
+        .min_w_0()
+        .h(px(26.0))
         .px(px(8.0))
-        .py(px(2.0))
+        .py(px(1.0))
         .flex()
+        .flex_row()
         .items_center()
         .gap(px(6.0))
         .cursor_pointer()
@@ -52,7 +54,8 @@ fn row_base(
         // Depth-based indent: 16px per nesting level, so tree depth reads as
         // structure, not decoration.
         .ml(px(depth as f32 * 16.0))
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))));
+        .bg(gpui::transparent_black())
+        .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));
 
     // Indent guide lines: subtle 1px vertical lines at 50% opacity for each
     // ancestor depth, matching VS Code and Zed.
@@ -133,7 +136,7 @@ fn row_base(
     }
 
     if is_sel {
-        el = el.bg(Background::from(gpui::rgb(theme.row_selected_bg)));
+        el = el.bg(Background::from(gpui::rgb(theme.bg_active)));
     } else if is_active {
         // Highlight the file that's currently open in the editor with a soft
         // bg_active surface, a crisp 2px left accent bar, and brighter

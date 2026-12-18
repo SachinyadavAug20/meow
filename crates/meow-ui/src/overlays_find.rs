@@ -198,7 +198,7 @@ pub fn render_file_picker(
         )
         .child(modal_footer(
             theme,
-            div().child("↑↓ navigate  •  ↵ select  •  `>` commands  •  `:` line  •  Esc close"),
+            div().child("↑↓ navigate  •  ↵ select  •  > commands  •  : line  •  Esc close"),
         ));
 
     modal_shell(cx, card, |this, cx| {

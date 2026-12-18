@@ -84,14 +84,21 @@ pub fn search_icon_div(theme: &Theme, glyph: &str) -> Div {
         .child(glyph.to_string())
 }
 
-/// Query text input display: shows the typed query with an accent caret, or a
-/// muted placeholder when empty.
+/// Query text input display: shows the typed query with a flush geometric
+/// caret, or a muted placeholder when empty.
+///
+/// The caret is a 1.5px × 15px accent-colored rectangle placed flush (1px
+/// gap) after the last character — no fake pipe cursor that floats the cursor
+/// far from the text.
 pub fn query_text_div(theme: &Theme, query: &str, placeholder: &str) -> Div {
     let has_text = !query.is_empty();
-    let text = if has_text {
-        format!("{} |", query)
-    } else {
-        placeholder.to_string()
+    let make_caret = || {
+        div()
+            .w(px(1.5))
+            .h(px(15.0))
+            .flex_shrink_0()
+            .rounded(gpui::px(1.0))
+            .bg(Background::from(gpui::rgb(theme.accent)))
     };
     div()
         .text_color(if has_text {
@@ -100,8 +107,24 @@ pub fn query_text_div(theme: &Theme, query: &str, placeholder: &str) -> Div {
             gpui::rgb(theme.fg_muted)
         })
         .flex_1()
+        .min_w_0()
+        .overflow_hidden()
+        .flex()
+        .flex_row()
+        .items_center()
         .text_size(px(13.0))
-        .child(text)
+        .when(has_text, |this| {
+            this.child(div().whitespace_nowrap().child(query.to_string()))
+                .child(div().ml(px(1.0)).flex_shrink_0().child(make_caret()))
+        })
+        .when(!has_text, |this| {
+            this.child(make_caret()).child(
+                div()
+                    .ml(px(3.0))
+                    .whitespace_nowrap()
+                    .child(placeholder.to_string()),
+            )
+        })
 }
 
 /// Right-aligned result-count badge (e.g. "47 files"). `text_color` lets a
@@ -114,7 +137,7 @@ pub fn result_count_badge(count: usize, label: &str, text_color: u32) -> Div {
 }
 
 /// List container for modal rows: fills remaining height, vertical scroll,
-/// clips rows so the footer is never overlapped.
+/// clips rows so the footer is never overlapped. Uniform inner inset padding.
 pub fn modal_list<I>(children: I) -> Div
 where
     I: IntoIterator,
@@ -126,30 +149,32 @@ where
         .overflow_hidden()
         .flex()
         .flex_col()
+        .px(px(6.0))
+        .py(px(6.0))
+        .gap(px(2.0))
         .children(children)
 }
 
 /// A single modal row. `is_sel` applies the selected surface + left accent bar;
 /// hover is applied by the caller via `.hover(...)`.
 ///
-/// The selected row is painted solid Mint (#A6F0C6) with rounded corners and a
-/// horizontal margin so it reads as a lifted pill; typography and icons invert
-/// to dark (#10131B) for high contrast on dark themes.
+/// Every row (selected, hovered, idle) shares identical outer geometry so
+/// hover never shifts content. Idle rows use `transparent_black()` (no rounded
+/// corners fighting the card surface), eliminating triangular corner-notch
+/// artifacts. Selected rows use the Mint accent with dark inverted text.
 pub fn modal_row(theme: &Theme, is_sel: bool) -> Div {
     let mut el = div()
+        .w_full()
+        .min_w_0()
         .h(px(MODAL_ROW_H))
-        .when(is_sel, |this| this.mx(px(6.0)))
-        .px(px(SPACE_LG))
+        .px(px(10.0))
         .flex()
+        .flex_row()
         .items_center()
         .gap(px(SPACE_MD))
         .cursor_pointer()
         .text_size(px(13.0))
-        .rounded(if is_sel {
-            gpui::px(7.0)
-        } else {
-            gpui::px(RADIUS_MD)
-        })
+        .rounded(gpui::px(RADIUS_MD))
         .text_color(if is_sel {
             gpui::rgb(0x10131B)
         } else {
@@ -158,9 +183,12 @@ pub fn modal_row(theme: &Theme, is_sel: bool) -> Div {
         .bg(if is_sel {
             Background::from(gpui::rgb(theme.accent))
         } else {
-            Background::from(gpui::rgb(theme.bg_panel))
+            Background::from(gpui::transparent_black())
         });
-    if !is_sel {
+    if is_sel {
+        el = el.border_l(px(2.0)).border_color(gpui::rgb(theme.accent));
+    } else {
+        el = el.border_l(px(2.0)).border_color(gpui::transparent_black());
         el = el.hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));
     }
     el

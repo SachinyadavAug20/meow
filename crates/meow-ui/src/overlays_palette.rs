@@ -57,7 +57,7 @@ pub fn render_command_palette(
             // Uniform footer bar.
             modal_footer(
                 theme,
-                div().child("↑/↓ or j/k to browse  •  ↵ or click to run  •  Esc to close"),
+                div().child("↑/↓ to browse  •  ↵ or click to run  •  Esc to close"),
             ),
         );
 

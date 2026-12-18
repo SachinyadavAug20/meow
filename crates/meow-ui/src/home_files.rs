@@ -5,10 +5,10 @@ use meow_engine::workspace::Workspace;
 
 use crate::icons::render_file_icon;
 use crate::theme::Theme;
-use crate::tokens::{RADIUS_SM, SPACE_XS};
+use crate::tokens::{RADIUS_MD, SPACE_XS};
 use crate::view::EditorView;
 
-/// Recent / project files card: up to 8 files, 36px rows.
+/// Recent / project files card: up to 8 files, 34px rows.
 pub fn recent_files_card(
     workspace: &Workspace,
     cx: &mut gpui::Context<EditorView>,
@@ -84,7 +84,7 @@ pub fn recent_files_card(
         })
 }
 
-/// A single recent file row: 36px height, icon + filename + optional parent
+/// A single recent file row: 34px height, icon + filename + optional parent
 /// path segment + right-edge monospace numeric shortcut chip.
 #[allow(clippy::too_many_arguments)]
 pub fn mru_row<F>(
@@ -134,9 +134,9 @@ where
         .items_center()
         .justify_between()
         .px(px(10.0))
-        .h(px(36.0))
+        .h(px(34.0))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-        .rounded(gpui::px(RADIUS_SM))
+        .rounded(gpui::px(RADIUS_MD))
         .cursor_pointer()
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
         .child(left)
