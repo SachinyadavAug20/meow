@@ -1,4 +1,4 @@
-use crate::{luna, view::EditorView, view_bottom_panel, view_editing};
+use crate::{luna, view::EditorView, view_editing};
 use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::{
     KeyInput, Mode,
@@ -25,7 +25,6 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         let keystroke = &event.keystroke;
-        let ctrl = keystroke.modifiers.control;
         // --- Step 1: Establish focus first so keys are NEVER lost ---
         if !self.focused {
             window.focus(&self.focus_handle);
@@ -37,118 +36,8 @@ impl EditorView {
             return;
         }
         // --- Step 2: Global chords that work EVERYWHERE ---
-        // Image/SVG zoom when viewing an image preview (`+`/`-`/`=` zoom,
-        // `0` reset to Fit).
-        if self.handle_image_zoom_key(keystroke, cx) {
+        if self.handle_global_chords(keystroke, window, cx) {
             return;
-        }
-        // Font zoom (Ctrl++/-/0).
-        if ctrl && self.handle_font_zoom(keystroke, cx) {
-            return;
-        }
-        // Ctrl+p -> Quick Open (`>` switches, `:N` jumps to line N).
-        if keystroke.key == "p" && ctrl {
-            if keystroke.modifiers.shift {
-                self.palette_open(cx);
-            } else {
-                self.session.workspace.home_screen = false;
-                self.session.vim.mode = meow_core::Mode::FilePicker;
-                self.session.vim.command_buf.clear();
-                cx.notify();
-            }
-            return;
-        }
-        // Ctrl+Shift+V -> toggle preview mode for Markdown / SVG buffer.
-        if keystroke.key == "v" && ctrl && keystroke.modifiers.shift {
-            self.cycle_preview_mode(cx);
-            return;
-        }
-        // Ctrl+g -> Go to Line (opens Quick Open pre-filled with `:`).
-        if keystroke.key == "g" && ctrl {
-            self.session.workspace.home_screen = false;
-            self.session.vim.mode = meow_core::Mode::FilePicker;
-            self.session.vim.command_buf = ":".to_string();
-            cx.notify();
-            return;
-        }
-        // Ctrl+f -> toggle Explorer sidebar (1-press toggle).
-        if keystroke.key == "f" && ctrl {
-            self.toggle_sidebar(cx);
-            return;
-        }
-        // Ctrl+j -> toggle bottom console/tasks drawer.
-        if keystroke.key == "j" && ctrl {
-            view_bottom_panel::toggle_bottom_panel(self, cx);
-            return;
-        }
-        // Ctrl+l -> toggle the Luna AI dock.
-        if keystroke.key == "l" && ctrl {
-            luna::toggle_luna(self);
-            cx.notify();
-            return;
-        }
-        // Ctrl+Tab / Ctrl+Shift+Tab -> next/prev tab.
-        if keystroke.key == "tab" && ctrl {
-            if keystroke.modifiers.shift {
-                self.session.workspace.prev_buffer();
-            } else {
-                self.session.workspace.next_buffer();
-            }
-            view_editing::sync_cursor_view(self, window);
-            cx.notify();
-            return;
-        }
-        // Alt+1..9 -> switch tab 1..9.
-        if keystroke.modifiers.alt
-            && let Some(key_char) = keystroke.key_char.as_deref()
-            && key_char.len() == 1
-            && key_char
-                .chars()
-                .next()
-                .is_some_and(|c| c.is_ascii_digit() && c != '0')
-        {
-            let idx = key_char.chars().next().unwrap().to_digit(10).unwrap() as usize - 1;
-            if idx < self.session.workspace.buffers.len() {
-                self.session.workspace.active_buffer = idx;
-                self.session.workspace.home_screen = false;
-                view_editing::sync_cursor_view(self, window);
-            }
-            cx.notify();
-            return;
-        }
-        // Ctrl+w / Ctrl+q -> close tab / quit cleanly.
-        if ctrl {
-            match keystroke.key.as_str() {
-                "w" => {
-                    self.close_buffer(cx);
-                    return;
-                }
-                "q" => {
-                    // Never silently discard unsaved work. If any buffer is
-                    // dirty, refuse to quit and show a clear message.
-                    if let Some(dirty_buf) = self.session.workspace.buffers.iter().find(|b| b.dirty)
-                    {
-                        self.session.workspace.set_status(format!(
-                            "Unsaved changes in {} — save with :w or force quit with :qa!",
-                            dirty_buf.title()
-                        ));
-                        return;
-                    }
-                    cx.quit();
-                    return;
-                }
-                "t" if keystroke.modifiers.shift => {
-                    // Ctrl+Shift+T -> reopen closed tab.
-                    self.reopen_closed_tab(cx);
-                    return;
-                }
-                "/" => {
-                    // Ctrl+/ -> toggle line comment for the current line(s).
-                    self.toggle_line_comment(cx);
-                    return;
-                }
-                _ => {}
-            }
         }
         // Editing keys (Ctrl+Z/C/X/A/D, Alt+Up/Down, Shift+Alt+Down).
         if self.handle_editing_keys(keystroke, cx) {
@@ -236,23 +125,47 @@ impl EditorView {
             Some(PreviewMode::Preview) | Some(PreviewMode::Split)
         );
         if is_preview {
+            // Ctrl+D / Ctrl+U page-scroll the preview viewport.
+            if keystroke.modifiers.control {
+                match keystroke.key.as_str() {
+                    "d" => {
+                        let viewport_h = self.screen_rows as f32 * self.cell_h;
+                        self.scroll_preview_by(viewport_h * 0.5, cx);
+                        return;
+                    }
+                    "u" => {
+                        let viewport_h = self.screen_rows as f32 * self.cell_h;
+                        self.scroll_preview_by(-viewport_h * 0.5, cx);
+                        return;
+                    }
+                    _ => {}
+                }
+            }
             match keystroke.key.as_str() {
+                "PageDown" => {
+                    let viewport_h = self.screen_rows as f32 * self.cell_h;
+                    self.scroll_preview_by(viewport_h * 0.5, cx);
+                    return;
+                }
+                "PageUp" => {
+                    let viewport_h = self.screen_rows as f32 * self.cell_h;
+                    self.scroll_preview_by(-viewport_h * 0.5, cx);
+                    return;
+                }
                 "g" | "home" => {
-                    self.preview_scroll_handle.scroll_to_item(0);
+                    self.scroll_preview_to_top(cx);
                     return;
                 }
                 "G" | "end" => {
-                    self.preview_scroll_handle.scroll_to_bottom();
+                    self.scroll_preview_to_bottom(cx);
                     return;
                 }
                 "j" | "down" => {
-                    self.preview_scroll_handle
-                        .scroll_to_item(self.preview_scroll_handle.top_item().saturating_add(1));
+                    self.scroll_preview_by(56.0, cx);
                     return;
                 }
                 "k" | "up" => {
-                    self.preview_scroll_handle
-                        .scroll_to_item(self.preview_scroll_handle.top_item().saturating_sub(1));
+                    self.scroll_preview_by(-56.0, cx);
                     return;
                 }
                 "escape" | "q" => {

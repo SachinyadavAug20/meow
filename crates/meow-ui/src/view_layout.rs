@@ -82,6 +82,7 @@ pub fn main_panel(
         .flex_1()
         .flex_col()
         .min_w(px(0.0))
+        .min_h_0()
         .h_full()
         .overflow_hidden()
         .bg(Background::from(gpui::rgb(theme.bg_editor)))

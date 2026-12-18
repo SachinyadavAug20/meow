@@ -74,6 +74,7 @@ pub fn render_markdown_preview(
                                 .flex()
                                 .flex_col()
                                 .gap(px(14.0))
+                                .pb(px(96.0))
                                 .children(children),
                         ),
                 ),

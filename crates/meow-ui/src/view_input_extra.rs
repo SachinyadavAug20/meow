@@ -1,9 +1,8 @@
 //! Extra EditorView input handling — Quick Open prefix resolution and
 //! git-status refresh. Kept separate so `view_input.rs` stays under 300 LOC.
 
-use crate::keymap::to_key_input;
-use crate::view::EditorView;
-use gpui::{Context, KeyDownEvent, Keystroke, Window};
+use crate::{luna, view::EditorView, view_bottom_panel, view_editing};
+use gpui::{Context, Keystroke, Window};
 use meow_core::{KeyInput, Mode};
 
 impl EditorView {
@@ -70,6 +69,132 @@ impl EditorView {
         .detach();
     }
 
+    /// Global chords that work everywhere (font zoom, Ctrl+p/f/g/j/l/Tab,
+    /// Alt+1..9, Ctrl+w/q/t//, image zoom). Returns `true` if the key was
+    /// consumed.
+    pub(crate) fn handle_global_chords(
+        &mut self,
+        keystroke: &gpui::Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let ctrl = keystroke.modifiers.control;
+        // Image/SVG zoom when viewing an image preview (`+`/`-`/`=` zoom,
+        // `0` reset to Fit, `f` toggle fit, `c` cycle bg).
+        if self.handle_image_zoom_key(keystroke, cx) {
+            return true;
+        }
+        // Font zoom (Ctrl++/-/0).
+        if ctrl && self.handle_font_zoom(keystroke, cx) {
+            return true;
+        }
+        // Ctrl+p -> Quick Open (`>` switches, `:N` jumps to line N).
+        if keystroke.key == "p" && ctrl {
+            if keystroke.modifiers.shift {
+                self.palette_open(cx);
+            } else {
+                self.session.workspace.home_screen = false;
+                self.session.vim.mode = meow_core::Mode::FilePicker;
+                self.session.vim.command_buf.clear();
+                cx.notify();
+            }
+            return true;
+        }
+        // Ctrl+Shift+V -> toggle preview mode for Markdown / SVG buffer.
+        if keystroke.key == "v" && ctrl && keystroke.modifiers.shift {
+            self.cycle_preview_mode(cx);
+            return true;
+        }
+        // Ctrl+g -> Go to Line (opens Quick Open pre-filled with `:`).
+        if keystroke.key == "g" && ctrl {
+            self.session.workspace.home_screen = false;
+            self.session.vim.mode = meow_core::Mode::FilePicker;
+            self.session.vim.command_buf = ":".to_string();
+            cx.notify();
+            return true;
+        }
+        // Ctrl+f -> toggle Explorer sidebar (1-press toggle).
+        if keystroke.key == "f" && ctrl {
+            self.toggle_sidebar(cx);
+            return true;
+        }
+        // Ctrl+j -> toggle bottom console/tasks drawer.
+        if keystroke.key == "j" && ctrl {
+            view_bottom_panel::toggle_bottom_panel(self, cx);
+            return true;
+        }
+        // Ctrl+l -> toggle the Luna AI dock.
+        if keystroke.key == "l" && ctrl {
+            luna::toggle_luna(self);
+            cx.notify();
+            return true;
+        }
+        // Ctrl+Tab / Ctrl+Shift+Tab -> next/prev tab.
+        if keystroke.key == "tab" && ctrl {
+            if keystroke.modifiers.shift {
+                self.session.workspace.prev_buffer();
+            } else {
+                self.session.workspace.next_buffer();
+            }
+            view_editing::sync_cursor_view(self, window);
+            cx.notify();
+            return true;
+        }
+        // Alt+1..9 -> switch tab 1..9.
+        if keystroke.modifiers.alt
+            && let Some(key_char) = keystroke.key_char.as_deref()
+            && key_char.len() == 1
+            && key_char
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_digit() && c != '0')
+        {
+            let idx = key_char.chars().next().unwrap().to_digit(10).unwrap() as usize - 1;
+            if idx < self.session.workspace.buffers.len() {
+                self.session.workspace.active_buffer = idx;
+                self.session.workspace.home_screen = false;
+                view_editing::sync_cursor_view(self, window);
+            }
+            cx.notify();
+            return true;
+        }
+        // Ctrl+w / Ctrl+q -> close tab / quit cleanly.
+        if ctrl {
+            match keystroke.key.as_str() {
+                "w" => {
+                    self.close_buffer(cx);
+                    return true;
+                }
+                "q" => {
+                    // Never silently discard unsaved work. If any buffer is
+                    // dirty, refuse to quit and show a clear message.
+                    if let Some(dirty_buf) = self.session.workspace.buffers.iter().find(|b| b.dirty)
+                    {
+                        self.session.workspace.set_status(format!(
+                            "Unsaved changes in {} — save with :w or force quit with :qa!",
+                            dirty_buf.title()
+                        ));
+                        return true;
+                    }
+                    cx.quit();
+                    return true;
+                }
+                "t" if keystroke.modifiers.shift => {
+                    // Ctrl+Shift+T -> reopen closed tab.
+                    self.reopen_closed_tab(cx);
+                    return true;
+                }
+                "/" => {
+                    // Ctrl+/ -> toggle line comment for the current line(s).
+                    self.toggle_line_comment(cx);
+                    return true;
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
     /// Check custom keymap bindings (.meow/keymaps.toml) before dispatching to
     /// the vim engine. Returns `true` if a custom command was matched and run.
     pub(crate) fn handle_custom_keymaps(
@@ -106,79 +231,6 @@ impl EditorView {
         self.execute_custom_command(&command, cx);
         cx.notify();
         true
-    }
-
-    /// Theme Picker modal input (takes priority when open). Returns `true` if
-    /// the key was consumed.
-    pub(crate) fn handle_theme_picker_key(
-        &mut self,
-        event: &KeyDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        if !self.theme_picker_open {
-            return false;
-        }
-        let key = to_key_input(event).map(|k| k.to_core_key());
-        let Some(key) = key else {
-            return false;
-        };
-        match key {
-            KeyInput::Esc | KeyInput::Ctrl('[') => {
-                self.theme_picker_cancel(cx);
-                window.focus(&self.focus_handle);
-                true
-            }
-            KeyInput::Enter => {
-                self.theme_picker_commit(cx);
-                window.focus(&self.focus_handle);
-                true
-            }
-            KeyInput::Char('j') | KeyInput::Down => {
-                self.theme_picker_move(1, cx);
-                true
-            }
-            KeyInput::Char('k') | KeyInput::Up => {
-                self.theme_picker_move(-1, cx);
-                true
-            }
-            KeyInput::Char(c) if c.is_ascii_alphanumeric() || c == ' ' || c == '-' || c == '_' => {
-                self.theme_picker_filter.push(c);
-                let filter = self.theme_picker_filter.clone();
-                self.theme_picker_set_filter(filter, cx);
-                true
-            }
-            KeyInput::Backspace => {
-                self.theme_picker_filter.pop();
-                let filter = self.theme_picker_filter.clone();
-                self.theme_picker_set_filter(filter, cx);
-                true
-            }
-            _ => false,
-        }
-    }
-
-    /// Handle font zoom (Ctrl++/-/0). Returns `true` if the key was consumed.
-    pub(crate) fn handle_font_zoom(
-        &mut self,
-        keystroke: &Keystroke,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        match keystroke.key.as_str() {
-            "=" | "plus" => {
-                self.set_font_size(self.font_size + 1.0, cx);
-                true
-            }
-            "minus" => {
-                self.set_font_size(self.font_size - 1.0, cx);
-                true
-            }
-            "0" => {
-                self.set_font_size(14.0, cx);
-                true
-            }
-            _ => false,
-        }
     }
 
     /// Handle Fuzzy Finder / Quick Open navigation (`j`/`k`/`↑`/`↓`/page).

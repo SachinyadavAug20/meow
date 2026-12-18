@@ -96,7 +96,10 @@ pub fn render_grep(
                     .child(format!("{rel}:{}", m.line_num + 1)),
             );
         if is_sel {
-            el = el.bg(Background::from(gpui::rgb(theme.search_match)));
+            el = el
+                .bg(Background::from(gpui::rgb(theme.search_match)))
+                .border_l(px(2.0))
+                .border_color(gpui::rgb(theme.accent));
         }
         let path = m.path.clone();
         let line = m.line_num;
@@ -159,6 +162,7 @@ pub fn render_grep(
                         .w(px(320.0))
                         .min_h_0()
                         .overflow_hidden()
+                        .px(px(12.0))
                         .children(match preview {
                             Some((start, lines, m)) => {
                                 let mut out: Vec<Div> = Vec::new();

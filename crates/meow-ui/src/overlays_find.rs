@@ -100,6 +100,10 @@ pub fn render_file_picker(
         let match_count = matches.len();
         let rows: Vec<Stateful<Div>> = matches
             .into_iter()
+            // Files only: hide bare directories so every row has a true file
+            // icon, crisp filename, and muted right-aligned directory path
+            // (like Zed / VS Code / Telescope).
+            .filter(|entry| !entry.is_dir)
             .enumerate()
             .take(14)
             .map(|(i, entry)| {

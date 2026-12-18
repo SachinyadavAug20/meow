@@ -73,6 +73,7 @@ pub fn render_image_view(
             .max_w_full()
             .max_h_full()
             .object_fit(ObjectFit::Contain)
+            .flex_shrink_0()
     } else {
         let w = px(nat_w * state.zoom);
         let h = px(nat_h * state.zoom);
@@ -80,38 +81,46 @@ pub fn render_image_view(
             .w(w)
             .h(h)
             .object_fit(ObjectFit::Contain)
+            .flex_shrink_0()
     };
-
-    // Foreground image wrapper: centered image with breathing-room padding so
-    // `Fit` mode never rams the image flush against the toolbar or status bar.
-    // In manual zoom mode the wrapper does NOT clamp to the viewport (`size_full`
-    // removed) so it sizes to the zoomed image and the viewport can scroll it.
-    let image_wrapper = div()
-        .relative()
-        .flex()
-        .items_center()
-        .justify_center()
-        .p(px(32.0))
-        .overflow_hidden()
-        .child(img);
 
     // Scroll handle for the preview viewport (persisted on `EditorView`,
     // reset to top on buffer switch). Cloned so the builder can hold a shared
     // reference.
     let preview_scroll = view.preview_scroll_handle.clone();
-    // Image stage: the viewport behind the image. A `gpui::canvas` painted
-    // `.absolute().inset_0()` draws the checkerboard tiles with zero layout
-    // impact (it never pushes or shifts the image).
-    let viewport = div()
-        .id("img-preview-scroll")
-        .absolute()
-        .inset_0()
+
+    // Centering wrapper: holds the image dead-center when smaller than the
+    // viewport (`min_w_full().min_h_full()` + flex centering), and grows to the
+    // zoomed image size when larger so `overflow_scroll()` can pan it.
+    let image_wrapper = div()
+        .min_w_full()
+        .min_h_full()
+        .p(px(32.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(img);
+
+    // Scrollable image layer: the viewport that pans the zoomed image.
+    let scroll_layer = div()
+        .id("image-preview-scroll")
         .size_full()
+        .overflow_scroll()
+        .track_scroll(&preview_scroll)
+        .child(image_wrapper);
+
+    // Image stage: the viewport behind the scroll layer. The background color
+    // is set by stage_bg; when `BgMode::Checker` a `gpui::canvas` painted
+    // `.absolute().inset_0()` draws the checkerboard tiles with zero layout
+    // impact (it never pushes or shifts the image, and never intercepts
+    // clicks — wheel events pass through to the scroll layer).
+    let viewport = div()
+        .relative()
         .flex_1()
         .min_h_0()
-        .w_full()
-        .overflow_y_scroll()
-        .track_scroll(&preview_scroll)
+        .min_w_0()
+        .size_full()
+        .overflow_hidden()
         .bg(Background::from(stage_bg))
         .when(state.bg == BgMode::Checker, |this| {
             this.child(
@@ -126,7 +135,7 @@ pub fn render_image_view(
                 .size_full(),
             )
         })
-        .child(image_wrapper);
+        .child(scroll_layer);
 
     // Floating bottom-right control pill: metadata + zoom + background toggle,
     // anchored over the viewport so it never collides with the image.
@@ -145,6 +154,7 @@ pub fn render_image_view(
         .gap(px(10.0))
         .text_xs()
         .text_color(gpui::rgb(theme.fg_secondary))
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(div().text_color(gpui::rgb(theme.fg_muted)).child(format!(
             "{:.0}×{:.0}  •  {}  •  {}",
             nat_w, nat_h, format_label, file_size
@@ -235,15 +245,24 @@ fn render_zoom_group(
             v.zoom_preview_in(cx);
         },
     ));
-    group = group.child(pill_button(
+    // Fit toggle: highlighted (bg_active + accent text) when fit mode is on.
+    let fit_btn = pill_button(
         view,
         cx,
         theme,
         "img-fit-toggle",
         if state.fit { "Fit" } else { "1:1" },
-        true,
+        state.fit,
         move |v, cx| v.toggle_preview_fit(cx),
-    ));
+    );
+    let fit_btn = if state.fit {
+        fit_btn
+            .bg(Background::from(gpui::rgb(theme.bg_active)))
+            .text_color(gpui::rgb(theme.accent))
+    } else {
+        fit_btn
+    };
+    group = group.child(fit_btn);
     group
 }
 

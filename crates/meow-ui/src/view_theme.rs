@@ -1,5 +1,6 @@
-use crate::view::EditorView;
-use gpui::Context;
+use crate::{keymap::to_key_input, view::EditorView};
+use gpui::{Context, KeyDownEvent, Keystroke, Window};
+use meow_core::KeyInput;
 
 impl EditorView {
     /// Open the live-preview Theme Picker modal.
@@ -56,5 +57,78 @@ impl EditorView {
         self.theme_picker_filter = filter;
         self.theme_picker_selected = 0;
         cx.notify();
+    }
+
+    /// Theme Picker modal input (takes priority when open). Returns `true` if
+    /// the key was consumed.
+    pub(crate) fn handle_theme_picker_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.theme_picker_open {
+            return false;
+        }
+        let key = to_key_input(event).map(|k| k.to_core_key());
+        let Some(key) = key else {
+            return false;
+        };
+        match key {
+            KeyInput::Esc | KeyInput::Ctrl('[') => {
+                self.theme_picker_cancel(cx);
+                window.focus(&self.focus_handle);
+                true
+            }
+            KeyInput::Enter => {
+                self.theme_picker_commit(cx);
+                window.focus(&self.focus_handle);
+                true
+            }
+            KeyInput::Char('j') | KeyInput::Down => {
+                self.theme_picker_move(1, cx);
+                true
+            }
+            KeyInput::Char('k') | KeyInput::Up => {
+                self.theme_picker_move(-1, cx);
+                true
+            }
+            KeyInput::Char(c) if c.is_ascii_alphanumeric() || c == ' ' || c == '-' || c == '_' => {
+                self.theme_picker_filter.push(c);
+                let filter = self.theme_picker_filter.clone();
+                self.theme_picker_set_filter(filter, cx);
+                true
+            }
+            KeyInput::Backspace => {
+                self.theme_picker_filter.pop();
+                let filter = self.theme_picker_filter.clone();
+                self.theme_picker_set_filter(filter, cx);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Handle font zoom (Ctrl++/-/0). Returns `true` if the key was consumed.
+    pub(crate) fn handle_font_zoom(
+        &mut self,
+        keystroke: &Keystroke,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match keystroke.key.as_str() {
+            "=" | "plus" => {
+                self.set_font_size(self.font_size + 1.0, cx);
+                true
+            }
+            "minus" => {
+                self.set_font_size(self.font_size - 1.0, cx);
+                true
+            }
+            "0" => {
+                self.set_font_size(14.0, cx);
+                true
+            }
+            _ => false,
+        }
     }
 }
