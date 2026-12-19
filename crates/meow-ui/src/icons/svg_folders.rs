@@ -2,13 +2,13 @@ use gpui::{Styled, Svg, px};
 
 /// Folder icon geometry — sleek modern minimal rounded folder outline
 /// (closed = clean notched tab; open = angled front flap), hollow stroke-only,
-/// viewBox="0 0 24 24", stroke="currentColor", stroke-width="1.75".
+/// viewBox="0 0 24 24", stroke="#000000", stroke-width="2".
 /// Every semantic folder reuses these two shapes, tinted by its semantic color,
 /// so the Explorer tree reads as one cohesive family.
 macro_rules! folder {
     ($svg:expr) => {{
         concat!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",
             $svg,
             "</svg>"
         )
@@ -182,7 +182,7 @@ mod tests {
     fn folder_svgs_are_hollow_stroke_only() {
         for svg in [FOLDER_CLOSED_SVG, FOLDER_OPEN_SVG] {
             assert!(svg.contains("fill=\"none\""), "{svg}");
-            assert!(svg.contains("stroke=\"currentColor\""), "{svg}");
+            assert!(svg.contains("stroke=\"#000000\""), "{svg}");
             assert!(!svg.contains("<text"), "{svg}");
             assert!(svg.contains("viewBox=\"0 0 24 24\""), "{svg}");
         }

@@ -144,4 +144,27 @@ mod home_files_tests {
 
         let _ = std::fs::remove_file(&existing);
     }
+
+    /// Directory entries (which pass `.exists()` but fail `.is_file()`) are
+    /// filtered out so they never appear as phantom recent files.
+    #[test]
+    fn directory_recent_entries_are_filtered_out() {
+        let ws = workspace_with(&["/repo/main.rs"]);
+        let tmp_dir = std::env::temp_dir();
+        let subdir = tmp_dir.join(format!("meow_test_dir_{}", std::process::id()));
+        std::fs::create_dir_all(&subdir).expect("create temp dir");
+
+        let recent = vec![subdir.clone(), PathBuf::from("/repo/main.rs")];
+        let entries = home_file_entries(&ws, &recent);
+
+        // The directory must not appear even though `.exists()` is true.
+        assert!(
+            !entries.iter().any(|e| *e == subdir),
+            "directory should be filtered out by is_file()"
+        );
+        // main.rs should still appear.
+        assert!(entries.iter().any(|e| *e == PathBuf::from("/repo/main.rs")));
+
+        let _ = std::fs::remove_dir(&subdir);
+    }
 }

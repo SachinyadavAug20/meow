@@ -1,4 +1,5 @@
 use crate::view::EditorView;
+use crate::view_scroll::{EXPLORER_SCROLLOFF, explorer_scroll_target};
 use gpui::{Context, Keystroke, ScrollStrategy};
 use meow_core::Mode;
 
@@ -30,7 +31,7 @@ impl EditorView {
             if let Some(e) = &mut self.session.explorer {
                 e.selected = e.items.len() - 1;
                 let selected = e.selected;
-                self.scroll_explorer_to(selected, ScrollStrategy::Top);
+                self.scroll_explorer_to(selected, ScrollStrategy::Center);
             }
             cx.notify();
             return;
@@ -51,7 +52,7 @@ impl EditorView {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = 0;
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Center);
                 }
                 cx.notify();
                 return;
@@ -68,16 +69,20 @@ impl EditorView {
             "j" | "down" => {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = (e.selected + 1).min(e.items.len().saturating_sub(1));
+                    let total = e.items.len();
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
+                    let target = explorer_scroll_target(selected, true, total, EXPLORER_SCROLLOFF);
+                    self.scroll_explorer_to(target, ScrollStrategy::Bottom);
                 }
                 cx.notify();
             }
             "k" | "up" => {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = e.selected.saturating_sub(1);
+                    let total = e.items.len();
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
+                    let target = explorer_scroll_target(selected, false, total, EXPLORER_SCROLLOFF);
+                    self.scroll_explorer_to(target, ScrollStrategy::Top);
                 }
                 cx.notify();
             }
@@ -87,7 +92,7 @@ impl EditorView {
                 {
                     e.selected = e.items.len() - 1;
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Center);
                     cx.notify();
                 }
             }
@@ -99,16 +104,20 @@ impl EditorView {
                 {
                     let page = 12usize;
                     e.selected = (e.selected + page).min(e.items.len().saturating_sub(1));
+                    let total = e.items.len();
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
+                    let target = explorer_scroll_target(selected, true, total, EXPLORER_SCROLLOFF);
+                    self.scroll_explorer_to(target, ScrollStrategy::Bottom);
                     cx.notify();
                 }
             }
             "u" if ctrl => {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = e.selected.saturating_sub(12);
+                    let total = e.items.len();
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
+                    let target = explorer_scroll_target(selected, false, total, EXPLORER_SCROLLOFF);
+                    self.scroll_explorer_to(target, ScrollStrategy::Top);
                     cx.notify();
                 }
             }
@@ -118,16 +127,20 @@ impl EditorView {
                 {
                     let page = 12usize;
                     e.selected = (e.selected + page).min(e.items.len().saturating_sub(1));
+                    let total = e.items.len();
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
+                    let target = explorer_scroll_target(selected, true, total, EXPLORER_SCROLLOFF);
+                    self.scroll_explorer_to(target, ScrollStrategy::Bottom);
                     cx.notify();
                 }
             }
             "pageup" => {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = e.selected.saturating_sub(12);
+                    let total = e.items.len();
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
+                    let target = explorer_scroll_target(selected, false, total, EXPLORER_SCROLLOFF);
+                    self.scroll_explorer_to(target, ScrollStrategy::Top);
                     cx.notify();
                 }
             }

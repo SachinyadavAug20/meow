@@ -2,15 +2,15 @@
 //! categories: all `*_SVG` and `*_COLOR` constants. Kept in a dedicated file so
 //! `svg_files_ops.rs` stays under the 300 LOC cap.
 //!
-//! Every SVG is a crisp, unmistakable brand-accurate 24×24 `currentColor`
-//! silhouette. All pass `guard_tests.rs`: viewBox="0 0 24 24", no `<text`/`<tspan`,
-//! no filled `<rect fill="currentColor"` / `<circle fill="currentColor"`
+//! Every SVG is a crisp, unmistakable brand-accurate 24×24 stroke-only or
+//! filled-path silhouette. All pass `guard_tests.rs`: viewBox="0 0 24 24",
+//! no `<text`/`<tspan`, no filled `<rect fill="#000000"` / `<circle fill="#000000"`
 //! backgrounds.
 
 macro_rules! files {
     ($svg:expr) => {{
         concat!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",
             $svg,
             "</svg>"
         )
@@ -21,7 +21,7 @@ macro_rules! files {
 macro_rules! files_fill {
     ($svg:expr) => {{
         concat!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"#000000\">",
             $svg,
             "</svg>"
         )
@@ -29,11 +29,12 @@ macro_rules! files_fill {
 }
 
 /// Dedicated macro for filled Simple Icons brand silhouettes: single `<svg>`
-/// tag with `fill="currentColor"`, no nested `<svg>`, no `fill="none"`.
+/// tag with explicit `fill="#000000"` (not `currentColor`), no nested
+/// `<svg>`, no `fill="none"`.
 macro_rules! brand_icon {
     ($inner:expr) => {{
         concat!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"#000000\">",
             $inner,
             "</svg>"
         )

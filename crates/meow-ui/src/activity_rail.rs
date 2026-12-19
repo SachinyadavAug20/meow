@@ -137,7 +137,7 @@ fn render_rail_spacer() -> Div {
 fn render_rail_theme_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl IntoElement {
     div()
         .id("rail-btn-theme")
-        .w_full()
+        .w(px(RAIL_WIDTH))
         .h(px(RAIL_SETTINGS_H))
         .border_t_1()
         .border_color(gpui::rgb(theme.border_subtle))

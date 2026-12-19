@@ -565,6 +565,59 @@ def _region_stats(
     return (sr / n, sg / n, sb / n, min(minc), max(maxc))
 
 
+def _terminate_proc_group(proc: subprocess.Popen, grace_s: float = 1.5) -> None:
+    """Terminate only the child's own process group, never the parent's.
+
+    Uses ``start_new_session=True`` so the child is in a separate process group.
+    We only signal the child's PGID if it differs from ours, then wait/reap to
+    avoid zombies. Falls back to SIGKILL on the child PGID if SIGTERM is too
+    slow.
+    """
+    try:
+        child_pgid = os.getpgid(proc.pid)
+    except ProcessLookupError:
+        # Already gone.
+        try:
+            proc.wait(timeout=1)
+        except Exception:
+            pass
+        return
+    my_pgid = os.getpgid(os.getpid())
+    if child_pgid != my_pgid:
+        try:
+            os.killpg(child_pgid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            proc.wait(timeout=grace_s)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(child_pgid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                pass
+    else:
+        # Same process group — should never happen with start_new_session=True,
+        # but be defensive: just terminate the proc directly.
+        try:
+            proc.terminate()
+            proc.wait(timeout=grace_s)
+        except subprocess.TimeoutExpired:
+            try:
+                proc.kill()
+                proc.wait(timeout=3)
+            except Exception:
+                pass
+    # Always reap to avoid zombies.
+    try:
+        proc.wait()
+    except Exception:
+        pass
+
+
 def run_scenario(
     name: str,
     args: list[str],
@@ -581,8 +634,16 @@ def run_scenario(
 
     log(f"launching: {' '.join(cmd)}  MEOW_QA_ACTION={qa_action!r}")
     started = time.monotonic()
-    proc = subprocess.Popen(cmd, env=env, cwd=REPO_ROOT,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    # start_new_session=True isolates the child in its own process group so
+    # that killing the child's PGID never signals the user's terminal.
+    proc = subprocess.Popen(
+        cmd,
+        env=env,
+        cwd=REPO_ROOT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        start_new_session=True,
+    )
     pid = proc.pid
 
     geometry = find_meow_window(pid)
@@ -597,68 +658,56 @@ def run_scenario(
     black_void_ok = True
     assertion_ok = True
     assertion_msg = ""
+    scenario_error = ""
 
-    if geometry is not None:
-        x, y, w, h = geometry
-        window_size = f"{w}x{h}"
-        # Settle the frame for every scenario: poll Hyprland until the window
-        # reports full-tile dimensions or stable geometry across two polls,
-        # up to a 3.0s timeout. This prevents capturing a pre-tiled 954x516
-        # frame or a solid-black first buffer (the 08_theme_picker flake).
-        settled = wait_for_settled_frame(pid)
-        if settled is not None:
-            x, y, w, h = settled
-            window_size = f"{w}x{h}"
-        time.sleep(FRAME_SETTLE_S)
-        if capture and shot_tool == "grim":
-            # Remove any stale frame so png_ok can't be satisfied by an old PNG.
-            if png_path.exists():
-                png_path.unlink()
-            # Capture, re-capturing up to BLANK_RECAPTURE_ATTEMPTS times if the
-            # frame is a solid/blank black buffer (unpainted first frame).
-            captured = False
-            for attempt in range(1, BLANK_RECAPTURE_ATTEMPTS + 1):
-                geom = f"{x},{y} {w}x{h}"
-                try:
-                    subprocess.run(
-                        ["grim", "-g", geom, str(png_path)],
-                        check=True,
-                        capture_output=True,
-                        timeout=10,
-                    )
-                except subprocess.CalledProcessError as exc:
-                    log(f"  grim failed for {name}: {exc.stderr.decode(errors='ignore').strip()}")
-                    break
-                if not is_blank_frame(png_path):
-                    captured = True
-                    break
-                log(f"  {name}: blank/solid frame on attempt {attempt}, re-capturing")
-                time.sleep(BLANK_RECAPTURE_WAIT_S)
-        elif capture and shot_tool is not None:
-            log(f"  '{shot_tool}' capture not implemented; saving placeholder")
-            png_path.write_bytes(b"")
-            captured = True
-
-    # Terminate: SIGTERM then fallback SIGKILL.
     try:
-        proc.send_signal(signal.SIGTERM)
-        proc.wait(timeout=TERM_GRACE_S)
-        responsive = True
-    except subprocess.TimeoutExpired:
-        log(f"  {name}: did not exit on SIGTERM within {TERM_GRACE_S}s -> SIGKILL")
-        try:
-            proc.send_signal(signal.SIGKILL)
-            proc.wait(timeout=3)
-        except subprocess.TimeoutExpired:
-            log(f"  {name}: SIGKILL did not terminate process!")
-    except Exception as exc:  # pragma: no cover - defensive
-        log(f"  {name}: terminate error: {exc}")
+        if geometry is not None:
+            x, y, w, h = geometry
+            window_size = f"{w}x{h}"
+            settled = wait_for_settled_frame(pid)
+            if settled is not None:
+                x, y, w, h = settled
+                window_size = f"{w}x{h}"
+            time.sleep(FRAME_SETTLE_S)
+            if capture and shot_tool == "grim":
+                if png_path.exists():
+                    png_path.unlink()
+                captured = False
+                for attempt in range(1, BLANK_RECAPTURE_ATTEMPTS + 1):
+                    geom = f"{x},{y} {w}x{h}"
+                    try:
+                        subprocess.run(
+                            ["grim", "-g", geom, str(png_path)],
+                            check=True,
+                            capture_output=True,
+                            timeout=10,
+                        )
+                    except subprocess.CalledProcessError as exc:
+                        log(f"  grim failed for {name}: {exc.stderr.decode(errors='ignore').strip()}")
+                        break
+                    if not is_blank_frame(png_path):
+                        captured = True
+                        break
+                    log(f"  {name}: blank/solid frame on attempt {attempt}, re-capturing")
+                    time.sleep(BLANK_RECAPTURE_WAIT_S)
+            elif capture and shot_tool is not None:
+                log(f"  '{shot_tool}' capture not implemented; saving placeholder")
+                png_path.write_bytes(b"")
+                captured = True
 
-    _, stderr = proc.communicate()
-    stderr_text = stderr.decode(errors="replace")
-    if "panicked at" in stderr_text:
-        panic_detected = True
-        log(f"  {name}: PANIC detected in stderr!")
+        _, stderr = proc.communicate()
+        stderr_text = stderr.decode(errors="replace")
+        if "panicked at" in stderr_text:
+            panic_detected = True
+            log(f"  {name}: PANIC detected in stderr!")
+        responsive = True
+    except Exception as exc:  # pragma: no cover - defensive
+        scenario_error = f"{exc}"
+        log(f"  {name}: scenario error: {scenario_error}")
+    finally:
+        # Always reap the child process group — never leave orphans that could
+        # pile up and trigger the OOM killer on 7 GB RAM.
+        _terminate_proc_group(proc)
 
     png_ok = False
     if capture and png_path is not None and captured and png_path.exists():
@@ -669,17 +718,12 @@ def run_scenario(
             png_ok = True
         else:
             log(f"  {name}: PNG empty or solid color ({png_path.stat().st_size} bytes)")
-        # Black-void assertion on home-screen captures.
         if name in ("01_home", "02_home_explorer") and png_ok:
             black_void_fraction_val = black_void_fraction(png_path)
             black_void_ok = black_void_fraction_val <= BLACK_VOID_MAX_FRACTION
             if not black_void_ok:
                 log(f"  {name}: BLACK VOID DETECTED — {black_void_fraction_val:.0%} of right strip is pure black")
 
-        # --- Automated pixel assertions ---
-        # Assertion A: full-height editor canvas — bottom 30% of the editor
-        # area must contain non-background text pixels (proves the 29-line cap
-        # is fixed).
         if name in ("03_editor_rust", "07_tutor") and png_ok:
             stats = _region_stats(png_path, 0.15, 0.65, 0.55, 0.90)
             if stats is None:
@@ -687,7 +731,6 @@ def run_scenario(
                 assertion_msg = "Assertion A: could not sample editor region"
             else:
                 _mr, _mg, _mb, cmin, cmax = stats
-                # Background is uniform; text creates per-channel variation.
                 if max(cmax - cmin, 0) < 25:
                     assertion_ok = False
                     assertion_msg = (
@@ -695,9 +738,6 @@ def run_scenario(
                         "(29-line cap still present?)"
                     )
 
-        # Assertion B: centered modal visibility — the center 40%x40% must
-        # differ significantly from a pure-backdrop corner (proves modals are
-        # dead-center, not pushed off-screen).
         if name in ("05_fuzzy_finder", "06_live_grep", "08_theme_picker", "10_command_palette") and png_ok:
             center = _region_stats(png_path, 0.30, 0.30, 0.70, 0.70)
             corner = _region_stats(png_path, 0.0, 0.0, 0.10, 0.10)
@@ -717,14 +757,7 @@ def run_scenario(
                         f"(delta {dist:.0f}) — modal off-screen?"
                     )
 
-        # Assertion C: home screen actually painted — sample the center
-        # 50%x50% region and FAIL if fewer than 1.5% of pixels differ from the
-        # panel background (proving the logo, title, action pills, and
-        # recent-files card are actually painted, not blank).
         if name in ("01_home", "02_home_explorer") and png_ok:
-            # For 02_home_explorer, the 248px Explorer sidebar + 48px rail
-            # push the main panel right; sample the main-panel center instead
-            # of the raw window center so we don't sample the dark sidebar.
             if name == "02_home_explorer":
                 cx0, cx1 = 0.32, 0.82
             else:
@@ -745,12 +778,6 @@ def run_scenario(
                     f" {HOME_CENTER_NONBG_MIN_FRACTION:.1%}) — home screen blank?"
                 )
 
-        # Assertion G: status bar pinned at bottom — sample a thin strip near the
-        # bottom of the window and assert it differs from the panel background
-        # (proving the status bar is at the bottom, not mid-screen, and there's
-        # no bottom void). The unified Main Panel now keeps the status bar for
-        # every file type, including Image, SVG, PDF, Binary, and Markdown
-        # Preview/Split views.
         if name in (
             "02_home_explorer", "03_editor_rust", "04_editor_visual",
             "07_tutor", "09_light_theme",
@@ -762,8 +789,6 @@ def run_scenario(
                 assertion_msg = "Assertion G: could not sample bottom status bar region"
             else:
                 _mr, _mg, _mb, cmin, cmax = stats
-                # Status bar has text and varied colors; uniform background
-                # means it's missing or not at the bottom.
                 if max(cmax - cmin, 0) < 15:
                     assertion_ok = False
                     assertion_msg = (
@@ -771,8 +796,6 @@ def run_scenario(
                         "background — status bar not at bottom or bottom void?"
                     )
 
-        # Assertion D: Markdown preview renders non-blank content — center
-        # region must differ from panel background.
         if name == "11_markdown_preview" and png_ok:
             stats = _region_stats(png_path, 0.20, 0.20, 0.80, 0.80)
             if stats is None:
@@ -787,8 +810,6 @@ def run_scenario(
                         "background — preview not rendered?"
                     )
 
-        # Assertion E: Image preview renders non-blank content — center
-        # region must differ from panel background.
         if name == "12_image_preview" and png_ok:
             stats = _region_stats(png_path, 0.20, 0.20, 0.80, 0.80)
             if stats is None:
@@ -803,8 +824,6 @@ def run_scenario(
                         "background — image not rendered?"
                     )
 
-        # Assertion F: Binary preview renders hex dump — center region must
-        # differ from panel background (proving the hex + ASCII dump painted).
         if name == "13_binary_preview" and png_ok:
             stats = _region_stats(png_path, 0.20, 0.20, 0.80, 0.80)
             if stats is None:
@@ -832,6 +851,7 @@ def run_scenario(
         "black_void_fraction": black_void_fraction_val,
         "assertion_ok": assertion_ok,
         "assertion_msg": assertion_msg,
+        "error": scenario_error,
     }
 
 
@@ -840,17 +860,17 @@ def headless_startup_check(release: bool, bin_path: Path) -> dict:
     cmd = [str(bin_path), "Cargo.lock"]
     env = dict(os.environ)
     started = time.monotonic()
+    # start_new_session=True isolates the child in its own process group.
     proc = subprocess.Popen(cmd, env=env, cwd=REPO_ROOT,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            start_new_session=True)
     geometry = find_meow_window(proc.pid)
     startup_ms = (time.monotonic() - started) * 1000.0
     try:
-        proc.send_signal(signal.SIGTERM)
-        proc.wait(timeout=TERM_GRACE_S)
+        _, stderr = proc.communicate(timeout=TERM_GRACE_S)
         responsive = True
     except subprocess.TimeoutExpired:
-        proc.send_signal(signal.SIGKILL)
-        proc.wait(timeout=3)
+        _terminate_proc_group(proc)
         responsive = False
     _, stderr = proc.communicate()
     panic = "panicked at" in stderr.decode(errors="replace")
@@ -873,6 +893,7 @@ def headless_startup_check(release: bool, bin_path: Path) -> dict:
         "black_void_fraction": 0.0,
         "assertion_ok": True,
         "assertion_msg": "",
+        "error": "",
     }
 
 

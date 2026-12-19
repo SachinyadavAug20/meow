@@ -2,28 +2,30 @@
 //! `*_SVG` and `*_COLOR` constants. Kept in a dedicated file so `svg_code.rs`
 //! stays under the 300 LOC cap.
 //!
-//! Every SVG is a crisp, unmistakable brand-accurate 24×24 `currentColor`
-//! silhouette (Simple Icons / Devicon / VS Code Material Icon geometry),
-//! hollow stroke-only or filled-path silhouettes that read cleanly at 14–16px.
-//! All pass `guard_tests.rs`: viewBox="0 0 24 24", no `<text`/`<tspan`, no
-//! filled `<rect fill="currentColor"` / `<circle fill="currentColor"`
+//! Every SVG is a crisp, unmistakable brand-accurate 24×24 stroke-only or
+//! filled-path silhouette that reads cleanly at 14–16px. All pass
+//! `guard_tests.rs`: viewBox="0 0 24 24", no `<text`/`<tspan`, no
+//! filled `<rect fill="#000000"` / `<circle fill="#000000"`
 //! backgrounds.
 
 macro_rules! code {
     ($svg:expr) => {{
         concat!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",
             $svg,
             "</svg>"
         )
     }};
 }
 
-/// Filled-path silhouette variant (brand shapes that need `fill="currentColor"`).
+/// Filled-path silhouette variant (brand shapes that need explicit `#000000`
+/// fill so GPUI's `usvg` rasterizer produces an opaque alpha mask that
+/// `text_color` can tint — `fill="currentColor"` is not resolved by `usvg`
+/// and yields invisible icons).
 macro_rules! code_fill {
     ($svg:expr) => {{
         concat!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"#000000\">",
             $svg,
             "</svg>"
         )
@@ -31,11 +33,12 @@ macro_rules! code_fill {
 }
 
 /// Dedicated macro for filled Simple Icons brand silhouettes: single `<svg>`
-/// tag with `fill="currentColor"`, no nested `<svg>`, no `fill="none"`.
+/// tag with explicit `fill="#000000"` (not `currentColor`), no nested
+/// `<svg>`, no `fill="none"`.
 macro_rules! brand_icon {
     ($inner:expr) => {{
         concat!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"#000000\">",
             $inner,
             "</svg>"
         )

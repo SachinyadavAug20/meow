@@ -57,8 +57,9 @@ pub fn cat_logo_for_theme(size_px: f32, theme: &crate::theme::Theme) -> Svg {
 }
 
 /// Render a hollow stroke-only SVG via `svg().path()` so GPUI's
-/// `text_color` tints the whole icon via `currentColor` without collapsing
-/// into a solid square. The path is resolved by `MeowAssets`.
+/// `text_color` tints the whole icon. The path is resolved by `MeowAssets`.
+/// Stroke uses explicit `#000000` (not `currentColor`) so `usvg` always
+/// produces an opaque alpha mask that `text_color` can tint.
 fn chrome_svg(path: &'static str, size_px: f32, color: u32) -> Svg {
     gpui::svg()
         .path(path)
@@ -70,13 +71,13 @@ fn chrome_svg(path: &'static str, size_px: f32, color: u32) -> Svg {
 
 // -----------------------------------------------------------------------------
 // Lucide 24x24 UI chrome icons — hollow stroke-only, viewBox="0 0 24 24",
-// stroke="currentColor", stroke-width="1.75", round caps/joins.
+// stroke="#000000", stroke-width="2", round caps/joins.
 // -----------------------------------------------------------------------------
 
 macro_rules! chrome {
     ($svg:expr) => {{
         concat!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",
             $svg,
             "</svg>"
         )
@@ -255,8 +256,8 @@ mod tests {
                 "{svg} must use fill=\"none\""
             );
             assert!(
-                svg.contains("stroke=\"currentColor\""),
-                "{svg} must use stroke=\"currentColor\""
+                svg.contains("stroke=\"#000000\""),
+                "{svg} must use stroke=\"#000000\""
             );
             assert!(!svg.contains("<text"), "{svg} must not use <text");
             assert!(svg.contains("viewBox=\"0 0 24 24\""), "{svg} viewBox");

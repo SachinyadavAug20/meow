@@ -42,7 +42,8 @@ pub fn render_tab(
         .items_center()
         .gap(px(6.0))
         .text_sm()
-        .cursor_pointer();
+        .cursor_pointer()
+        .min_w_0();
 
     if active {
         tab = tab
@@ -81,7 +82,16 @@ pub fn render_tab(
         tab = tab.child(render_file_icon(name, 14.0, false, theme));
     }
 
-    tab = tab.child(label.to_string());
+    // Filename label: wraps with ellipsis so long filenames don't push the
+    // close button off the tab on narrow windows.
+    tab = tab.child(
+        div()
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .child(label.to_string()),
+    );
 
     // Git status badge: M / U / D.
     if let Some(state) = git_state {
@@ -139,13 +149,15 @@ pub fn render_tab(
 }
 
 /// Top buffer tab bar container.
+///
+/// Tabs shrink with `.min_w_0()` and filenames ellipsis so the active tab's
+/// `×` close button stays visible on narrow windows.
 pub fn render_tab_bar_container(theme: &Theme) -> Div {
     div()
         .h(px(TAB_BAR_HEIGHT))
         .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .overflow_x_hidden()
         .min_w_0()
         .flex()
         .flex_row()

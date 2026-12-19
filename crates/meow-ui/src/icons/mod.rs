@@ -1,9 +1,10 @@
 //! Modular file & folder icon system for Meow Editor.
 //!
 //! Every icon is a minimal geometric SVG: viewBox="0 0 24 24",
-//! fill="none", stroke="currentColor", stroke-width="1.75", round
-//! caps/joins, coordinates inside [2.5, 21.5], zero `<text>`, zero filled
-//! background boxes. Color is applied via GPUI `text_color` (currentColor).
+//! fill="none", stroke="#000000", stroke-width="2", round caps/joins,
+//! coordinates inside [2.5, 21.5], zero `<text>`, zero filled
+//! background boxes. Filled brand silhouettes use fill="#000000".
+//! Color is applied via GPUI `text_color` (tints the opaque alpha mask).
 //!
 //! Public entrypoints:
 //!   - resolve_file_icon(name) -> FileIconSpec
@@ -119,8 +120,8 @@ pub fn render_folder_icon(
 }
 
 /// Render an inline hollow-stroke SVG via `svg().path()` so GPUI's
-/// `text_color` tints the whole icon via `currentColor` without collapsing
-/// into a solid square. The path is resolved by `MeowAssets` (see
+/// `text_color` tints the opaque alpha mask without collapsing into a
+/// solid square. The path is resolved by `MeowAssets` (see
 /// `icons::assets`), which returns the inline SVG source for every icon path.
 fn render_svg(path: &'static str, size_px: f32, color: u32) -> gpui::Svg {
     gpui::svg()

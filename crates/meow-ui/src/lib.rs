@@ -68,6 +68,7 @@ pub mod view_palette;
 #[cfg(feature = "gpui")]
 pub mod view_preview;
 pub mod view_preview_keys;
+pub mod view_preview_scroll;
 #[cfg(feature = "gpui")]
 pub mod view_qa;
 #[cfg(feature = "gpui")]

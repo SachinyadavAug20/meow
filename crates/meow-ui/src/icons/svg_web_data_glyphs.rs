@@ -2,15 +2,15 @@
 //! `*_SVG` and `*_COLOR` constants. Kept in a dedicated file so
 //! `svg_web_data.rs` stays under the 300 LOC cap.
 //!
-//! Every SVG is a crisp, unmistakable brand-accurate 24×24 `currentColor`
-//! silhouette. All pass `guard_tests.rs`: viewBox="0 0 24 24", no `<text`/`<tspan`,
-//! no filled `<rect fill="currentColor"` / `<circle fill="currentColor"`
+//! Every SVG is a crisp, unmistakable brand-accurate 24×24 stroke-only or
+//! filled-path silhouette. All pass `guard_tests.rs`: viewBox="0 0 24 24",
+//! no `<text`/`<tspan`, no filled `<rect fill="#000000"` / `<circle fill="#000000"`
 //! backgrounds.
 
 macro_rules! web {
     ($svg:expr) => {{
         concat!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",
             $svg,
             "</svg>"
         )
@@ -21,7 +21,7 @@ macro_rules! web {
 macro_rules! web_fill {
     ($svg:expr) => {{
         concat!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\">",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"#000000\">",
             $svg,
             "</svg>"
         )

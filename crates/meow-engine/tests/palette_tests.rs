@@ -38,3 +38,15 @@ fn palette_find_by_id() {
     assert!(registry.find("theme.select").is_some());
     assert!(registry.find("does-not-exist").is_none());
 }
+
+#[test]
+fn palette_empty_registry_filter_does_not_panic() {
+    // Simulates the Command Palette opening on the Home Screen with no
+    // active buffer and no registered commands. filter("") must return an
+    // empty vec without panicking, and filter with any query must also be safe.
+    let registry = PaletteRegistry { commands: vec![] };
+    assert!(registry.filter("").is_empty());
+    assert!(registry.filter("theme").is_empty());
+    assert!(registry.find("anything").is_none());
+    assert_eq!(registry.ids(), Vec::<String>::new());
+}

@@ -1,17 +1,10 @@
 //! GPUI anti-solid-square & anti-text guard test.
 //!
-//! Every registered file & folder SVG constant must be:
-//!   - Exactly ONE `<svg` opening tag (no nested `<svg><svg`!)
-//!   - viewBox="0 0 24 24", width="24", height="24"
-//!   - xmlns="http://www.w3.org/2000/svg"
-//!   - zero `<text`/`<tspan` tags
-//!   - non-empty `d="..."` on every `<path` (real path commands: M, L, C, A, Z, etc.)
-//!   - No solid-filled background `<rect`/`<circle` covering >= 18x18 area
-//!     (brand silhouettes may use fill="currentColor" fill-rule="evenodd"
-//!     for clean cutout shapes; Lucide/Zed icons use fill="none" stroke)
-//!   - Valid fill/stroke pairing: either fill="currentColor" (filled Simple Icons)
-//!     OR fill="none" stroke="currentColor" (Lucide-style stroke icons) — NEVER
-//!     fill="none" on a filled Simple Icons path!
+//! Every registered SVG must have exactly one `<svg` tag, viewBox="0 0 24 24",
+//! width/height="24", xmlns, no `<text`/`<tspan`, non-empty `d="..."` on every
+//! `<path`, and valid fill/stroke pairing (fill="#000000" OR
+//! fill="none" stroke="#000000"). Never `currentColor` — usvg does not resolve
+//! it, producing invisible icons. No solid-filled background rects/circles.
 
 use crate::icons::chrome as chrome_mod;
 use crate::icons::code as code_mod;
@@ -128,19 +121,25 @@ const ALL_SVG_CONSTS: &[&str] = &[
     files_ops_mod::BINARY_SVG,
     files_ops_mod::KEY_SVG,
 ];
-/// Check whether an SVG string uses fill="currentColor" (filled silhouette mode).
+/// Check whether an SVG string uses explicit `fill="#000000"` (filled silhouette mode).
 #[allow(dead_code)]
 fn is_fill_mode(svg: &str) -> bool {
-    svg.contains("fill=\"currentColor\"")
+    svg.contains("fill=\"#000000\"")
 }
-/// Check whether an SVG string uses fill="none" stroke="currentColor" (stroked outline mode).
+/// Check whether an SVG string uses fill="none" stroke="#000000" (stroked outline mode).
 #[allow(dead_code)]
 fn is_stroke_mode(svg: &str) -> bool {
-    svg.contains("fill=\"none\"") && svg.contains("stroke=\"currentColor\"")
+    svg.contains("fill=\"none\"") && svg.contains("stroke=\"#000000\"")
 }
 #[test]
 fn every_registered_svg_has_valid_structure() {
     for svg in ALL_SVG_CONSTS {
+        // Zero occurrences of `currentColor` — usvg does not resolve it and
+        // produces invisible icons.
+        assert!(
+            !svg.contains("currentColor"),
+            "SVG must not contain currentColor: {svg}"
+        );
         // Exactly ONE `<svg` opening tag — no nested `<svg><svg`!
         let svg_open_count = svg.match_indices("<svg").count();
         assert!(
@@ -151,7 +150,6 @@ fn every_registered_svg_has_valid_structure() {
             !svg.contains("<svg><svg"),
             "SVG must not contain nested <svg><svg>: {svg}"
         );
-
         // Required attributes.
         assert!(
             svg.contains("xmlns=\"http://www.w3.org/2000/svg\""),
@@ -169,25 +167,23 @@ fn every_registered_svg_has_valid_structure() {
             svg.contains("viewBox=\"0 0 24 24\""),
             "SVG missing viewBox=\"0 0 24 24\": {svg}"
         );
-
         // No text elements.
         assert!(!svg.contains("<text"), "SVG must not use <text: {svg}");
         assert!(!svg.contains("<tspan"), "SVG must not use <tspan: {svg}");
-
-        // Valid fill/stroke pairing: fill mode OR stroke mode, never fill="none" alone.
+        // Valid fill/stroke pairing: fill="#000000" mode OR
+        // fill="none" stroke="#000000" mode, never fill="none" alone.
         assert!(
             is_fill_mode(svg) || is_stroke_mode(svg),
-            "SVG must use fill=\"currentColor\" or fill=\"none\" stroke=\"currentColor\": {svg}"
+            "SVG must use fill=\"#000000\" or fill=\"none\" stroke=\"#000000\": {svg}"
         );
-
         // Reject filled background rects/circles (solid-square bug), but allow
-        // brand silhouettes with fill="currentColor" fill-rule="evenodd".
+        // brand silhouettes with fill="#000000" fill-rule="evenodd".
         assert!(
-            !svg.contains("<rect fill=\"currentColor\""),
+            !svg.contains("<rect fill=\"#000000\""),
             "SVG must not have a filled rect background: {svg}"
         );
         assert!(
-            !svg.contains("<circle fill=\"currentColor\""),
+            !svg.contains("<circle fill=\"#000000\""),
             "SVG must not have a filled circle background: {svg}"
         );
     }
@@ -226,7 +222,7 @@ fn every_path_has_non_empty_d() {
 #[test]
 fn no_invisible_fill_none_on_simple_icons() {
     // Filled Simple Icons silhouettes must NOT be wrapped in fill="none" stroke mode.
-    // These are the known brand-silhouette icons that must use fill="currentColor":
+    // These are the known brand-silhouette icons that must use fill="#000000":
     const FILLED_BRAND_ICONS: &[&str] = &[
         code_mod::RUST_SVG,
         code_mod::C_SVG,
@@ -290,7 +286,7 @@ fn no_invisible_fill_none_on_simple_icons() {
     for svg in FILLED_BRAND_ICONS {
         assert!(
             is_fill_mode(svg),
-            "Filled Simple Icons brand silhouette must use fill=\"currentColor\" (not fill=\"none\"): {svg}"
+            "Filled Simple Icons brand silhouette must use fill=\"#000000\" (not fill=\"none\"): {svg}"
         );
         assert!(
             !svg.contains("fill=\"none\""),

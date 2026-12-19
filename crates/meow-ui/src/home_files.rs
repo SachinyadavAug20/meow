@@ -7,7 +7,6 @@ use gpui::{
 };
 use meow_engine::workspace::Workspace;
 use std::path::PathBuf;
-
 // True if `path` is a transient image artifact that should be de-prioritized.
 fn is_image_artifact(path: &std::path::Path) -> bool {
     matches!(
@@ -55,8 +54,11 @@ pub fn home_file_entries(workspace: &Workspace, recent: &[PathBuf]) -> Vec<PathB
     let mut workspace_files: Vec<PathBuf> =
         workspace.file_tree.iter().flat_map(collect_files).collect();
     workspace_files.sort();
-    // Filter out recent entries that no longer exist on disk. Resolve relative
-    // paths against `root_dir` before checking `.exists()` (workspace, not `cwd`).
+    // Filter out recent entries that no longer exist on disk as a regular
+    // file. Resolve relative paths against `root_dir` before checking
+    // `.is_file()` (workspace, not `cwd`). Using `.is_file()` (not just
+    // `.exists()`) ensures directories, broken symlinks, and other non-file
+    // entries can never appear as phantom recent files.
     let recent: Vec<PathBuf> = recent
         .iter()
         .filter(|p| {
@@ -69,7 +71,7 @@ pub fn home_file_entries(workspace: &Workspace, recent: &[PathBuf]) -> Vec<PathB
             } else {
                 p.to_path_buf()
             };
-            resolved.exists()
+            resolved.is_file()
         })
         .cloned()
         .collect();
@@ -282,7 +284,6 @@ where
     };
     row.interactivity()
         .on_mouse_down(MouseButton::Left, cx.listener(handler));
-
     // `.id()` widens the element to `Stateful<Div>`, which is the return type.
     row.id(id)
 }
