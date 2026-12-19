@@ -220,3 +220,31 @@ fn default_icon_is_muted_generic() {
     assert_eq!(ICON_FILE_DEFAULT.color, 0x8993A5);
     assert_eq!(ICON_FILE_DEFAULT.path, "icons/txt.svg");
 }
+
+// -----------------------------------------------------------------------------
+// 4. GPUI rasterization guard — every filled icon must produce opaque pixels
+//    through usvg. If usvg does not inherit fill="#000000" from <svg> to child
+//    <path> elements, the rendered pixmap will be fully transparent and the
+//    icon will be invisible in GPUI (which converts to an alpha mask).
+// -----------------------------------------------------------------------------
+
+#[test]
+fn every_filled_icon_renders_opaque_pixels_through_usvg() {
+    use crate::icons::guard_tests::FILLED_BRAND_ICONS;
+    use resvg::tiny_skia::Pixmap;
+
+    for svg in FILLED_BRAND_ICONS {
+        let tree = usvg::Tree::from_data(svg.as_bytes(), &usvg::Options::default())
+            .unwrap_or_else(|e| panic!("usvg failed to parse {svg}: {e}"));
+        let size = tree.size();
+        let mut pixmap = Pixmap::new(size.width() as u32, size.height() as u32)
+            .unwrap_or_else(|| panic!("Pixmap::new failed for {svg}"));
+        resvg::render(&tree, Default::default(), &mut pixmap.as_mut());
+
+        let opaque = pixmap.pixels().iter().any(|p| p.alpha() > 0);
+        assert!(
+            opaque,
+            "SVG renders no opaque pixels through usvg — icon will be invisible: {svg}"
+        );
+    }
+}
