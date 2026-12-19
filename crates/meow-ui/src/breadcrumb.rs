@@ -1,13 +1,13 @@
+use crate::icons::{chevron_right, render_file_icon};
+use crate::theme::Theme;
+use crate::tokens::BREADCRUMB_H;
+use crate::view::EditorView;
 use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Stateful,
     Styled, div, px,
 };
 use meow_core::buffer_kind::{BufferKind, PreviewMode};
-
-use crate::icons::{chevron_right, render_file_icon};
-use crate::theme::Theme;
-use crate::view::EditorView;
 
 /// Slim breadcrumb bar showing the relative path from workspace root.
 /// Hidden on Home Screen / scratch / Tutor buffers with no file path.
@@ -40,11 +40,11 @@ pub fn render_breadcrumb(
     // the file name. Otherwise (file opened directly, no root) show just the
     // file name so the breadcrumb bar — and the preview pill — still appear.
     let mut bar = div()
-        .h(px(28.0))
+        .h(px(BREADCRUMB_H))
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .flex()
         .items_center()
-        .gap(px(5.0))
+        .gap(px(6.0))
         .text_size(px(12.0))
         .text_color(gpui::rgb(theme.fg_muted))
         .child(render_file_icon(
@@ -231,7 +231,7 @@ pub fn render_breadcrumb(
     // paths would clip the right-side pill). The pill is `.flex_shrink_0()`
     // so [Code | Preview | Split] is ALWAYS 100% visible.
     div()
-        .h(px(28.0))
+        .h(px(BREADCRUMB_H))
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
@@ -260,6 +260,7 @@ where
     let label = label.to_string();
     let mut btn = div()
         .id(id)
+        .h(px(20.0))
         .px(px(8.0))
         .py(px(2.0))
         .rounded_none()

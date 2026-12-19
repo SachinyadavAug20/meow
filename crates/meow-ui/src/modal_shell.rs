@@ -229,6 +229,56 @@ pub fn modal_footer(theme: &Theme, hints: Div) -> Div {
         .child(hints)
 }
 
+/// A single keycap hint pair: a crisp mini keycap + action label.
+///
+/// Used by [`render_modal_footer`] for consistent, concise hints across all
+/// four modals.
+fn modal_hint_pair(theme: &Theme, key: &str, action: &str) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(4.0))
+        .child(
+            div()
+                .px(px(4.0))
+                .py(px(1.0))
+                .bg(Background::from(gpui::rgb(theme.bg_elevated)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .rounded_none()
+                .text_size(px(10.0))
+                .text_color(gpui::rgb(theme.fg_secondary))
+                .child(key.to_string()),
+        )
+        .child(
+            div()
+                .text_size(px(11.0))
+                .text_color(gpui::rgb(theme.fg_muted))
+                .child(action.to_string()),
+        )
+}
+
+/// Render a unified modal footer bar from `(key, action)` hint pairs.
+///
+/// Fixed height `MODAL_FOOTER_H` (28px), `bg(theme.bg_panel)`, top hairline
+/// `border_subtle`, `px(12.0)`, `flex().items_center().gap(px(12.0))`.
+/// Each hint pair renders a mini keycap followed by the action label.
+pub fn render_modal_footer(hints: &[(&str, &str)], theme: &Theme) -> Div {
+    let mut bar = div()
+        .h(px(MODAL_FOOTER_H))
+        .px(px(12.0))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .border_t_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .flex()
+        .items_center()
+        .gap(px(12.0));
+    for (key, action) in hints {
+        bar = bar.child(modal_hint_pair(theme, key, action));
+    }
+    bar
+}
+
 /// Build the standard keycap hint string: `↑↓ navigate · ↵ select · Esc close`.
 pub fn default_hints() -> Div {
     div().child("↑↓ navigate  ·  ↵ select  ·  Esc close")

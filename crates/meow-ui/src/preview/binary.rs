@@ -60,13 +60,12 @@ pub fn render_binary_view(
                             // Header bar inside the same 820px column as the hex
                             // dump, so left/right edges align pixel-for-pixel.
                             div()
-                                .h(px(36.0))
-                                .bg(Background::from(gpui::rgb(theme.bg_panel)))
+                                .px(px(16.0))
+                                .py(px(12.0))
                                 .border_b_1()
                                 .border_color(gpui::rgb(theme.border_subtle))
                                 .flex()
                                 .items_center()
-                                .px(px(24.0))
                                 .gap(px(8.0))
                                 .child(
                                     div()
@@ -94,7 +93,12 @@ pub fn render_binary_view(
                                 .child(open_as_text_button(view, cx, theme, path)),
                         )
                         .child(binary_dump::binary_header(theme))
-                        .child(binary_dump::hex_dump(path, theme)),
+                        .child(
+                            div()
+                                .px(px(16.0))
+                                .py(px(8.0))
+                                .child(binary_dump::hex_dump(path, theme)),
+                        ),
                 ),
         )
 }

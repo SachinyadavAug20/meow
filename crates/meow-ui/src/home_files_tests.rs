@@ -167,4 +167,29 @@ mod home_files_tests {
 
         let _ = std::fs::remove_dir(&subdir);
     }
+
+    /// A stale `AGENT.md` MRU entry (missing from disk) is pruned alongside
+    /// the real `AGENTS.md`, so no phantom file appears in recent files.
+    #[test]
+    fn stale_agent_md_pruned_keeping_agents_md() {
+        let ws = workspace_with(&["/repo/AGENTS.md", "/repo/src/main.rs"]);
+        let recent = vec![
+            PathBuf::from("/repo/AGENT.md"),  // stale: does not exist on disk
+            PathBuf::from("/repo/AGENTS.md"), // real
+        ];
+        let entries = home_file_entries(&ws, &recent);
+
+        // AGENT.md must not appear (stale, filtered by is_file()).
+        assert!(
+            !entries.iter().any(|e| e.file_name().unwrap() == "AGENT.md"),
+            "stale AGENT.md must be pruned"
+        );
+        // AGENTS.md must appear.
+        assert!(
+            entries
+                .iter()
+                .any(|e| e.file_name().unwrap() == "AGENTS.md"),
+            "real AGENTS.md must appear"
+        );
+    }
 }

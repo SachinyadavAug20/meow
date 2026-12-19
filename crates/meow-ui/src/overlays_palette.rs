@@ -1,7 +1,7 @@
 use crate::icons::code_icon;
 use crate::modal_shell::{
-    close_modal, leading_icon, modal_card, modal_footer, modal_list, modal_row, query_text_div,
-    result_count_badge, search_header,
+    close_modal, leading_icon, modal_card, modal_list, modal_row, query_text_div,
+    render_modal_footer, result_count_badge, search_header,
 };
 use crate::theme::Theme;
 use crate::theme::ThemeEngine;
@@ -52,14 +52,14 @@ pub fn render_command_palette(
             modal_list(rows)
                 .id("palette-list")
                 .overflow_y_scroll()
-                .track_scroll(scroll_handle),
+                .track_scroll(scroll_handle)
+                // Extra bottom padding so the last visible row never kisses
+                // or clips against the footer hairline.
+                .pb(px(4.0)),
         )
         .child(
-            // Uniform footer bar.
-            modal_footer(
-                theme,
-                div().child("↑/↓ to browse  •  ↵ or click to run  •  Esc to close"),
-            ),
+            // Uniform footer bar with consistent hint pairs.
+            render_modal_footer(&[("↑↓", "navigate"), ("↵", "run"), ("Esc", "close")], theme),
         );
 
     crate::modal_shell::modal_shell(cx, card, |this, cx| {
@@ -85,21 +85,21 @@ fn render_command_groups(
     }
 
     let mut out: Vec<Div> = Vec::new();
-    for (category, items) in groups {
+    for (gi, (category, items)) in groups.iter().enumerate() {
         out.push(
             div()
                 .flex_shrink_0()
                 .h(px(22.0))
-                .px(px(14.0))
+                .px(px(12.0))
                 .py_0()
-                .mt(px(8.0))
+                .mt(px(if gi == 0 { 4.0 } else { 8.0 }))
                 .mb(px(2.0))
-                .text_size(px(10.5))
-                .text_color(gpui::rgb(0x6E788C))
+                .text_size(px(10.0))
+                .text_color(gpui::rgb(theme.fg_muted))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(category.to_uppercase()),
         );
-        for cmd in items.into_iter() {
+        for cmd in items.iter() {
             let global_pos = matches.iter().position(|c| c.id == cmd.id).unwrap_or(0);
             out.push(render_command_row(
                 cmd,
@@ -224,8 +224,12 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
         .map(|key| {
             let is_active = is_sel;
             div()
-                .px(px(5.0))
-                .py(px(1.5))
+                .h(px(20.0))
+                .px(px(6.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_none()
                 .bg(if is_active {
                     Background::from(on_accent_fill)
                 } else {
@@ -237,7 +241,6 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
                 } else {
                     idle_border
                 })
-                .rounded_none()
                 .text_size(px(11.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .font_family(theme.code_font.clone())

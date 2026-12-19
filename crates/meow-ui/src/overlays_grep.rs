@@ -1,15 +1,15 @@
 use gpui::{
-    Div, InteractiveElement, ParentElement, ScrollHandle, StatefulInteractiveElement, Styled, div,
-    px,
+    Background, Div, FontWeight, InteractiveElement, ParentElement, ScrollHandle,
+    StatefulInteractiveElement, Styled, div, px,
 };
 use meow_engine::workspace::Workspace;
 
 use crate::icons::search_icon;
 use crate::modal_shell::{
-    close_modal, leading_icon, modal_card, modal_footer, modal_list, modal_shell, query_text_div,
-    result_count_badge, search_header,
+    close_modal, leading_icon, modal_card, modal_list, modal_shell, query_text_div,
+    render_modal_footer, result_count_badge, search_header,
 };
-use crate::overlays_grep_rows::build_rows;
+use crate::overlays_grep_rows::{build_rows, rel_path, truncate_preview_line};
 use crate::theme::Theme;
 use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS};
 use crate::view::EditorView;
@@ -97,8 +97,11 @@ pub fn render_grep(
                 .child(preview_pane(preview, root_dir, theme)),
         )
         .child(
-            // Uniform footer bar.
-            modal_footer(theme, div().child("↑↓ navigate  ·  ↵ open  ·  Esc close")),
+            // Uniform footer bar with consistent hint pairs.
+            render_modal_footer(
+                &[("↑↓", "navigate"), ("↵", "open"), ("Esc", "close")],
+                theme,
+            ),
         );
 
     modal_shell(cx, card, |this, cx| {
@@ -119,24 +122,54 @@ fn preview_pane(
         .overflow_hidden()
         .min_w_0()
         .w_full()
-        // Left/right padding set separately — a later `.px()` would have
-        // silently overwritten `.pr()`.
-        .pl(px(SPACE_LG))
-        .pr(px(14.0))
+        .flex()
+        .flex_col()
         .children(match preview {
             Some((start, lines, m)) => {
+                let rel = rel_path(m, root_dir);
                 let mut out: Vec<Div> = Vec::new();
+                // Sub-header bar: file icon + truncated path on the left,
+                // `Ln X, Col Y` badge on the right.
                 out.push(
                     div()
+                        .h(px(28.0))
                         .px(px(SPACE_MD))
-                        .py(px(SPACE_XS))
-                        .text_xs()
-                        .text_color(gpui::rgb(theme.gutter_fg))
-                        .child(format!(
-                            "{} (match at col {})",
-                            crate::overlays_grep_rows::rel_path(m, root_dir),
-                            m.col + 1
-                        )),
+                        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+                        .border_b_1()
+                        .border_color(gpui::rgb(theme.border_subtle))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(SPACE_XS))
+                                .child(crate::icons::render_file_icon(
+                                    m.path.to_str().unwrap_or("file"),
+                                    13.0,
+                                    false,
+                                    theme,
+                                ))
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .overflow_hidden()
+                                        .text_ellipsis()
+                                        .whitespace_nowrap()
+                                        .text_color(gpui::rgb(theme.fg_primary))
+                                        .text_size(px(13.0))
+                                        .child(truncate_preview_line(&rel, 56)),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .text_color(gpui::rgb(theme.fg_secondary))
+                                .text_size(px(11.0))
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(format!("Ln {}, Col {}", m.line_num + 1, m.col + 1)),
+                        ),
                 );
                 for (j, line) in lines.iter().enumerate() {
                     out.push(context_line(start + j, line, m, theme));
@@ -145,8 +178,11 @@ fn preview_pane(
             }
             None => vec![
                 div()
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .justify_center()
                     .px(px(SPACE_MD))
-                    .py(px(SPACE_XS))
                     .text_xs()
                     .text_color(gpui::rgb(theme.fg_muted))
                     .child("No match selected"),

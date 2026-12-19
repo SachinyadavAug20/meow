@@ -1,6 +1,6 @@
 use crate::icons::search_icon;
 use crate::modal_shell::{
-    close_modal, modal_card, modal_footer, modal_list, modal_row, query_text_div,
+    close_modal, modal_card, modal_list, modal_row, query_text_div, render_modal_footer,
     result_count_badge, search_header,
 };
 use crate::theme::ThemeEngine;
@@ -68,7 +68,8 @@ pub fn render_theme_picker(
             // exact same X coordinate — no vertical misalignment.
             .child(
                 div()
-                    .w(px(42.0))
+                    .w(px(40.0))
+                    .h(px(18.0))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -117,7 +118,7 @@ pub fn render_theme_picker(
                 div()
                     .flex()
                     .flex_row()
-                    .gap(px(SPACE_XS))
+                    .gap(px(3.0))
                     .children(swatches.iter().map(|c| {
                         div()
                             .w(px(10.0))
@@ -133,28 +134,43 @@ pub fn render_theme_picker(
             // Renders as a visible pill on BOTH selected and unselected rows:
             // selected rows use a dark translucent pill + accent_fg text;
             // unselected rows use accent_soft pill + accent text.
+            // Fixed-width `w(px(48.0)).h(px(18.0))` so all badges align into
+            // a perfect vertical grid from row 1 through row 11.
             .child(
                 div()
+                    .w(px(48.0))
+                    .h(px(18.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
                     .flex_shrink_0()
-                    .px(px(6.0))
-                    .py(px(1.5))
-                    .rounded_none()
                     .text_size(px(10.0))
                     .font_weight(FontWeight::BOLD)
                     .bg(if is_sel {
-                        // Selected row: dark translucent pill.
+                        // Selected row: dark translucent pill with dark ink
+                        // text, dark ink border at 35% alpha, and subtle
+                        // translucent dark fill so "Active" is crisp and
+                        // instantly readable.
                         gpui::Background::from(gpui::Rgba {
                             r: 16.0 / 255.0,
                             g: 19.0 / 255.0,
                             b: 27.0 / 255.0,
-                            a: 0.16,
+                            a: 0.12,
                         })
                     } else {
                         // Unselected row: accent-tinted soft pill.
                         gpui::Background::from(theme.accent_soft())
                     })
+                    .border_1()
+                    .border_color(if is_sel {
+                        let mut b = gpui::Hsla::from(gpui::rgb(0x10131B));
+                        b.a = 0.35;
+                        b.into()
+                    } else {
+                        gpui::rgb(theme.border_subtle)
+                    })
                     .text_color(if is_active_theme {
-                        gpui::rgb(theme.accent)
+                        gpui::rgb(0x10131B)
                     } else if is_sel {
                         gpui::rgb(ink)
                     } else {
@@ -195,10 +211,10 @@ pub fn render_theme_picker(
                 .track_scroll(scroll_handle),
         )
         .child(
-            // Uniform footer bar.
-            modal_footer(
+            // Uniform footer bar with consistent hint pairs.
+            render_modal_footer(
+                &[("↑↓", "preview"), ("↵", "apply"), ("Esc", "cancel")],
                 theme,
-                div().child("↑/↓ to browse  ·  ↵ apply  ·  Esc cancel"),
             ),
         );
 

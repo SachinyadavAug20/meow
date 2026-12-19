@@ -203,7 +203,7 @@ pub fn render_minimap(
                                 point(px(ox), px(origin_y + view_start)),
                                 size(px(MINIMAP_WIDTH), px(view_h)),
                             ),
-                            corner_radii: Corners::all(px(2.0)),
+                            corner_radii: Corners::default(),
                             background: Background::from(slider_fill),
                             border_widths: gpui::Edges {
                                 top: px(1.0),

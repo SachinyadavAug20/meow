@@ -5,13 +5,14 @@ use gpui::{
 
 use crate::icons::{book_open_icon, close_icon, plus_icon, render_file_icon};
 use crate::theme::Theme;
+use crate::tokens::HEADER_ROW_H;
 use crate::view::EditorView;
 
 use meow_core::{Buffer, KeyInput, Mode};
 use meow_engine::git_status::{GitFileState, GitStatus};
 
 pub const TAB_BAR_HEIGHT: f32 = crate::tokens::TAB_BAR_H;
-pub const TAB_CLOSE_SIZE: f32 = 12.0;
+pub const TAB_CLOSE_SIZE: f32 = 18.0;
 
 /// Style a single buffer tab.
 ///
@@ -36,25 +37,25 @@ pub fn render_tab(
     cx: &mut Context<EditorView>,
 ) -> Div {
     let mut tab = div()
-        .px(px(12.0))
+        .px(px(10.0))
         .h_full()
         .flex()
         .items_center()
         .gap(px(6.0))
         .text_sm()
         .cursor_pointer()
-        .min_w_0();
+        .min_w_0()
+        // Every tab gets a crisp 1px right hairline so adjacent tabs are
+        // always separated by a uniform border, active or not.
+        .border_r_1()
+        .border_color(gpui::rgb(theme.border_subtle));
 
     if active {
         tab = tab
             .relative()
             .bg(Background::from(gpui::rgb(theme.bg_editor)))
-            .text_color(gpui::rgb(theme.tab_active_text))
-            // Crisp 1px right divider separating the active tab from its
-            // neighbor.
-            .border_r_1()
-            .border_color(gpui::rgb(theme.border_subtle))
-            // 2px mint indicator painted over the top edge — absolute, so the
+            .text_color(gpui::rgb(theme.fg_primary))
+            // Crisp 2px mint indicator painted over the top edge — absolute, so the
             // filename/icon row stays vertically aligned with inactive tabs.
             .child(
                 div()
@@ -67,7 +68,8 @@ pub fn render_tab(
             );
     } else {
         tab = tab
-            .text_color(gpui::rgb(theme.tab_inactive_text))
+            .bg(Background::from(gpui::rgb(theme.bg_panel)))
+            .text_color(gpui::rgb(theme.fg_secondary))
             .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));
     }
 
@@ -76,10 +78,10 @@ pub fn render_tab(
     // The Tutor tab gets the book_open icon so it matches the Activity Rail
     // and reads as intentional rather than a missing icon.
     if label == "Tutor" {
-        tab = tab.child(book_open_icon(14.0, theme.accent));
+        tab = tab.child(book_open_icon(14.0, theme.accent).flex_shrink_0());
     } else if let Some(p) = path {
         let name = p.to_str().unwrap_or("file");
-        tab = tab.child(render_file_icon(name, 14.0, false, theme));
+        tab = tab.child(render_file_icon(name, 14.0, false, theme).flex_shrink_0());
     }
 
     // Filename label: wraps with ellipsis so long filenames don't push the
@@ -117,13 +119,14 @@ pub fn render_tab(
                 .w(px(6.0))
                 .h(px(6.0))
                 .rounded_none()
-                .bg(Background::from(gpui::rgb(theme.tab_dirty)))
-                .ml(px(4.0)),
+                .flex_shrink_0()
+                .bg(Background::from(gpui::rgb(theme.tab_dirty))),
         );
     }
 
-    // Close button: 12px × inside the tab flow, with its own id + handler so
-    // clicking it closes THIS tab and stops propagation to the tab switch.
+    // Close button: fixed 18×18 square with its own id + handler so clicking
+    // it closes THIS tab and stops propagation to the tab switch. Never clips
+    // or shifts because it's `flex_shrink_0()` with fixed dimensions.
     let close_btn = div()
         .id(("tab-close", idx))
         .w(px(TAB_CLOSE_SIZE))
@@ -133,11 +136,11 @@ pub fn render_tab(
         .justify_center()
         .cursor_pointer()
         .rounded_none()
-        .ml(px(8.0))
+        .flex_shrink_0()
         .child(close_icon(10.0).text_color(gpui::rgb(theme.tab_inactive_text)))
         .text_color(gpui::rgb(theme.tab_inactive_text))
         .hover(|s| {
-            s.bg(Background::from(gpui::rgb(theme.bg_elevated)))
+            s.bg(Background::from(gpui::rgb(theme.bg_hover)))
                 .text_color(gpui::rgb(theme.accent))
         })
         .on_click(cx.listener(move |this, _, _, cx| {
@@ -162,8 +165,7 @@ pub fn render_tab_bar_container(theme: &Theme) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .pl(px(12.0))
-        .pr(px(6.0))
+        .px(px(10.0))
 }
 
 /// Build the full tab bar with clickable buffer tabs.
@@ -212,18 +214,22 @@ pub fn render_tab_bar(
 
         container = container.child(tab);
     }
-    // Trailing `+` new-tab button following the tab sequence.
+    // Trailing `+` new-tab button following the tab sequence — exact
+    // `w(px(HEADER_ROW_H)).h(px(HEADER_ROW_H))` = 34×34 square cell.
     container = container.child(
         div()
             .id("tab-new")
-            .size(px(26.0))
-            .ml(px(6.0))
+            .w(px(HEADER_ROW_H))
+            .h(px(HEADER_ROW_H))
             .flex()
             .items_center()
             .justify_center()
             .cursor_pointer()
             .rounded_none()
-            .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_panel))))
+            .flex_shrink_0()
+            .border_r_1()
+            .border_color(gpui::rgb(theme.border_subtle))
+            .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
             .child(plus_icon(14.0).text_color(gpui::rgb(theme.tab_inactive_text)))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.new_scratch(cx);

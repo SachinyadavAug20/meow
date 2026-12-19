@@ -21,7 +21,7 @@ use meow_engine::grep::{GrepMatch, LiveGrep};
 use crate::icons::render_file_icon;
 use crate::modal_shell::modal_row;
 use crate::theme::Theme;
-use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS};
+use crate::tokens::{SPACE_MD, SPACE_XS};
 use crate::view::EditorView;
 
 /// Maximum number of grep result rows rendered at once.
@@ -34,6 +34,17 @@ fn truncate_snippet(line: &str, max_chars: usize) -> String {
     }
     let keep = max_chars.saturating_sub(1);
     line.chars().take(keep).collect::<String>() + "…"
+}
+
+/// Deterministic UTF-8-safe truncation for preview lines (~54–56 chars with
+/// `…`). Appends `…` whenever a preview line exceeds `max_chars`, eliminating
+/// mid-word hard-clipping in the preview pane.
+pub(crate) fn truncate_preview_line(text: &str, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
+        return text.to_string();
+    }
+    let keep = max_chars.saturating_sub(1);
+    text.chars().take(keep).collect::<String>() + "…"
 }
 
 /// Render a grep snippet line, truncated to ~30 chars with `…`, with the
@@ -86,17 +97,19 @@ fn build_row(
     let rel = rel_path(m, root_dir);
     let label = path_label(&rel, m.line_num + 1);
 
-    // 12px file icon: `selected` tints it `accent_fg`, so it reads as crisp
+    // 14px file icon: `selected` tints it `accent_fg`, so it reads as crisp
     // ink on the solid accent pill instead of disappearing into it.
-    let icon = render_file_icon(m.path.to_str().unwrap_or("file"), 12.0, is_sel, theme);
+    let icon = render_file_icon(m.path.to_str().unwrap_or("file"), 14.0, is_sel, theme);
 
     let el = modal_row(theme, is_sel)
         .px(px(SPACE_MD))
         .py(px(SPACE_XS))
-        // 12px column gap: snippet and path are separated, never adjacent.
-        .gap(px(SPACE_LG))
+        // Uniform 28px row height with 12px padding and 8px column gap.
+        .h(px(28.0))
+        .min_h(px(28.0))
+        .gap(px(8.0))
         .text_xs()
-        .child(icon)
+        .child(icon.flex_shrink_0())
         .child(render_snippet(&m.line, &m.match_range, theme, is_sel))
         .child(
             div()
@@ -105,7 +118,7 @@ fn build_row(
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .text_size(px(10.0))
+                .text_size(px(11.0))
                 .font_weight(if is_sel {
                     FontWeight::MEDIUM
                 } else {
@@ -242,6 +255,31 @@ mod tests {
         let name = "❤️🦀rust_file_with_long_name.rs";
         let result = truncate_snippet(name, 10);
         if result.len() < name.len() {
+            assert!(result.ends_with("…"), "should end with ellipsis: {result}");
+        }
+    }
+
+    #[test]
+    fn truncate_preview_line_keeps_short_lines_untouched() {
+        assert_eq!(truncate_preview_line("short line", 56), "short line");
+    }
+
+    #[test]
+    fn truncate_preview_line_truncates_long_lines_with_ellipsis() {
+        let long = "a_very_long_preview_line_that_exceeds_fifty_six_characters_limit_here";
+        let result = truncate_preview_line(long, 56);
+        assert!(result.ends_with("…"), "should end with ellipsis: {result}");
+        assert!(
+            result.chars().count() <= 56,
+            "should be <= 56 chars: {result}"
+        );
+    }
+
+    #[test]
+    fn truncate_preview_line_respects_utf8_boundaries() {
+        let name = "❤️🦀rust_file_with_long_name.rs";
+        let result = truncate_preview_line(name, 10);
+        if result.chars().count() > 10 {
             assert!(result.ends_with("…"), "should end with ellipsis: {result}");
         }
     }

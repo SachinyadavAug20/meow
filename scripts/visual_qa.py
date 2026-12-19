@@ -879,25 +879,27 @@ def headless_startup_check(release: bool, bin_path: Path) -> dict:
                             start_new_session=True)
     geometry = find_meow_window(proc.pid)
     startup_ms = (time.monotonic() - started) * 1000.0
+    # meow is a GUI application that never exits on its own, so we do NOT
+    # wait for proc.communicate() (that would always time out). Instead we
+    # check that a window appeared within the budget, then terminate the
+    # process group cleanly.
+    responsive = geometry is not None
     try:
-        _, stderr = proc.communicate(timeout=TERM_GRACE_S)
-        responsive = True
+        _, stderr = proc.communicate(timeout=0.2)
     except subprocess.TimeoutExpired:
-        _terminate_proc_group(proc)
-        responsive = False
-        stderr = b""
+        pass  # Expected — GUI app keeps running.
+    _terminate_proc_group(proc)
     # Read any remaining stderr for panic detection.
+    stderr_text = b""
     if proc.stderr is not None:
         try:
             remaining = proc.stderr.read()
             if remaining:
-                stderr = remaining if isinstance(stderr, bytes) else stderr + remaining
+                stderr_text = remaining
         except Exception:
             pass
-    if isinstance(stderr, bytes):
-        stderr_text = stderr.decode(errors="replace")
-    else:
-        stderr_text = str(stderr)
+    if isinstance(stderr_text, bytes):
+        stderr_text = stderr_text.decode(errors="replace")
     panic = "panicked at" in stderr_text
     ok = (
         responsive

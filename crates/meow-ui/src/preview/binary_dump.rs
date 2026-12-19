@@ -56,14 +56,16 @@ pub(crate) fn format_size(bytes: u64) -> String {
 /// Separated from the dump by a 1px hairline.
 pub(crate) fn binary_header(theme: &Theme) -> gpui::Div {
     div()
-        .flex()
-        .flex_row()
-        .items_start()
-        .text_xs()
-        .text_color(gpui::rgb(theme.fg_muted))
+        .h(px(28.0))
+        .px(px(16.0))
+        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .pb(px(4.0))
+        .flex()
+        .flex_row()
+        .items_center()
+        .text_xs()
+        .text_color(gpui::rgb(theme.fg_muted))
         .child(div().w(px(84.0)).flex_shrink_0().child("OFFSET"))
         .child(
             div()

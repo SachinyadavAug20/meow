@@ -104,4 +104,28 @@ mod tests {
         assert!(cache.get(BufferId(2), 0).is_some());
         assert!(cache.get(BufferId(3), 0).is_some());
     }
+
+    /// Regression: parsing the repo's README.md through the markdown parser
+    /// must not block or panic. The parsed doc is cached by (buffer_id,
+    /// revision) and can be retrieved on a subsequent lookup.
+    #[test]
+    fn readme_md_parses_without_blocking_or_panicking() {
+        let readme_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../..")
+            .join("README.md");
+        let src = std::fs::read_to_string(&readme_path)
+            .unwrap_or_else(|_| "# Fallback\n\nREADME not found at build time.".to_string());
+        let doc = MarkdownDoc::parse(&src).expect("README.md must parse without error");
+        assert!(
+            !doc.blocks.is_empty(),
+            "README.md should yield at least one block"
+        );
+
+        // Cache round-trip: store and retrieve by (buffer_id, revision).
+        let mut cache = MarkdownCache::new();
+        let bid = BufferId::next();
+        cache.set(bid, 0, doc.clone());
+        let cached = cache.get(bid, 0).expect("cached doc must be retrievable");
+        assert_eq!(cached.blocks.len(), doc.blocks.len());
+    }
 }

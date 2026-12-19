@@ -19,9 +19,6 @@ const RAIL_LOGO_H: f32 = crate::tokens::HEADER_ROW_H;
 /// Rail bottom settings button height — locked to `STATUS_BAR_H` so the bottom
 /// seam aligns pixel-for-pixel with the Status Bar across the whole window.
 const RAIL_SETTINGS_H: f32 = crate::tokens::STATUS_BAR_H;
-/// Icon size used inside rail buttons.
-const RAIL_ICON_SIZE: f32 = 20.0;
-
 /// Rail navigation destinations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RailDest {
@@ -64,7 +61,7 @@ pub fn render_activity_rail(
                     RailDest::Explorer,
                     "Explorer",
                     |color| {
-                        render_folder_icon("folder", false, RAIL_ICON_SIZE, false, theme)
+                        render_folder_icon("folder", false, 16.0, false, theme)
                             .text_color(gpui::rgb(color))
                     },
                     active == Some(RailDest::Explorer),
@@ -76,7 +73,7 @@ pub fn render_activity_rail(
                     "rail-btn-grep",
                     RailDest::LiveGrep,
                     "Grep",
-                    |color| search_icon(RAIL_ICON_SIZE, color),
+                    |color| search_icon(16.0, color),
                     active == Some(RailDest::LiveGrep),
                     hovered_rail == Some(RailDest::LiveGrep),
                 ))
@@ -86,7 +83,7 @@ pub fn render_activity_rail(
                     "rail-btn-finder",
                     RailDest::FileFinder,
                     "Files",
-                    |color| file_search_icon(RAIL_ICON_SIZE, color),
+                    |color| file_search_icon(16.0, color),
                     active == Some(RailDest::FileFinder),
                     hovered_rail == Some(RailDest::FileFinder),
                 ))
@@ -96,7 +93,7 @@ pub fn render_activity_rail(
                     "rail-btn-tutor",
                     RailDest::Tutor,
                     "Tutor",
-                    |color| book_open_icon(RAIL_ICON_SIZE, color),
+                    |color| book_open_icon(16.0, color),
                     active == Some(RailDest::Tutor),
                     hovered_rail == Some(RailDest::Tutor),
                 )),
@@ -106,13 +103,17 @@ pub fn render_activity_rail(
 }
 
 /// Top of rail: crisp geometric meow cat logo button (click toggles Home Screen).
+/// Locked to `w(px(RAIL_W)).h(px(HEADER_ROW_H))` = 44×34 with `border_b_1()` so
+/// the bottom hairline aligns pixel-for-pixel with the Tab Bar and Explorer
+/// header `border_b_1()`.
 fn render_rail_logo(theme: &Theme, cx: &mut Context<EditorView>) -> impl IntoElement {
     div()
         .id("rail-logo")
+        .w(px(RAIL_WIDTH))
+        .h(px(RAIL_LOGO_H))
         .flex()
         .items_center()
         .justify_center()
-        .h(px(RAIL_LOGO_H))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .cursor_pointer()
@@ -127,13 +128,11 @@ fn render_rail_logo(theme: &Theme, cx: &mut Context<EditorView>) -> impl IntoEle
         .child(crate::icons::cat_logo_for_theme(22.0, theme))
 }
 
-/// Flex spacer that pushes bottom content down.
-fn render_rail_spacer() -> Div {
-    div().flex_1()
-}
-
 /// Theme / Palette button: gear icon near the bottom of the rail that opens the
 /// live-preview Theme Picker in one click.
+/// Locked to `w(px(RAIL_W)).h(px(STATUS_BAR_H))` = 44×26 with `border_t_1()` so
+/// the top hairline aligns pixel-for-pixel with the Status Bar's `border_t_1()`.
+/// Centers a 14px Settings gear icon inside.
 fn render_rail_theme_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl IntoElement {
     div()
         .id("rail-btn-theme")
@@ -152,7 +151,7 @@ fn render_rail_theme_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl
         .border_color(gpui::rgb(theme.border_subtle))
         .text_color(gpui::rgb(theme.accent))
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
-        .child(settings_icon(RAIL_ICON_SIZE, theme.accent))
+        .child(settings_icon(14.0, theme.accent))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|this, _, _, cx| {
@@ -162,10 +161,17 @@ fn render_rail_theme_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl
             }),
         )
 }
+/// Flex spacer that pushes bottom content down.
+fn render_rail_spacer() -> Div {
+    div().flex_1()
+}
 
 /// A single rail icon button: centered icon with hover/active states.
+/// Each button is an exact `w(px(RAIL_W)).h(px(40.0))` = 44×40 box with the
+/// icon centered (`flex().items_center().justify_center()`), a crisp 2px left
+/// active indicator bar (`theme.accent`) flush with `x = 0`, and a 16px icon.
 /// Inactive icons sit at muted `fg_muted` and brighten on hover; the active
-/// icon gets a soft `bg_hover` highlight plus a left 2px accent indicator bar.
+/// icon gets a soft `bg_hover` highlight plus the left 2px accent indicator.
 /// Shows a floating tooltip pill to the right of the rail ONLY while hovered,
 /// so it never clutters or clips inside the 44px rail.
 #[allow(clippy::too_many_arguments)]
@@ -188,8 +194,8 @@ fn rail_button(
     };
     let mut btn = div()
         .id(id)
-        .w(px(32.0))
-        .h(px(32.0))
+        .w(px(RAIL_WIDTH))
+        .h(px(40.0))
         .flex()
         .items_center()
         .justify_center()
