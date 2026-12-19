@@ -29,8 +29,9 @@ impl EditorView {
         {
             if let Some(e) = &mut self.session.explorer {
                 e.selected = e.items.len() - 1;
+                let selected = e.selected;
+                self.scroll_explorer_to(selected, false);
             }
-            self.explorer_scroll_selected();
             cx.notify();
             return;
         }
@@ -49,8 +50,9 @@ impl EditorView {
                 self.explorer_g_pending = false;
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = 0;
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, false);
                 }
-                self.explorer_scroll_selected();
                 cx.notify();
                 return;
             }
@@ -66,15 +68,17 @@ impl EditorView {
             "j" | "down" => {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = (e.selected + 1).min(e.items.len().saturating_sub(1));
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, false);
                 }
-                self.explorer_scroll_selected();
                 cx.notify();
             }
             "k" | "up" => {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = e.selected.saturating_sub(1);
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, false);
                 }
-                self.explorer_scroll_selected();
                 cx.notify();
             }
             "G" => {
@@ -82,7 +86,8 @@ impl EditorView {
                     && !e.items.is_empty()
                 {
                     e.selected = e.items.len() - 1;
-                    self.explorer_scroll_selected();
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, false);
                     cx.notify();
                 }
             }
@@ -94,14 +99,16 @@ impl EditorView {
                 {
                     let page = 12usize;
                     e.selected = (e.selected + page).min(e.items.len().saturating_sub(1));
-                    self.explorer_scroll_selected();
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, false);
                     cx.notify();
                 }
             }
             "u" if ctrl => {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = e.selected.saturating_sub(12);
-                    self.explorer_scroll_selected();
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, false);
                     cx.notify();
                 }
             }
@@ -111,14 +118,16 @@ impl EditorView {
                 {
                     let page = 12usize;
                     e.selected = (e.selected + page).min(e.items.len().saturating_sub(1));
-                    self.explorer_scroll_selected();
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, false);
                     cx.notify();
                 }
             }
             "pageup" => {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = e.selected.saturating_sub(12);
-                    self.explorer_scroll_selected();
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, false);
                     cx.notify();
                 }
             }
@@ -137,7 +146,8 @@ impl EditorView {
                     && !e.items.is_empty()
                 {
                     e.toggle_dir();
-                    self.explorer_scroll_selected();
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, false);
                 }
                 cx.notify();
             }
@@ -146,7 +156,8 @@ impl EditorView {
                     && e.items.get(e.selected).is_some_and(|item| item.is_dir)
                 {
                     e.toggle_dir();
-                    self.explorer_scroll_selected();
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, false);
                 } else {
                     self.session.vim.mode = Mode::Normal;
                 }
@@ -179,7 +190,8 @@ impl EditorView {
                 // Refresh the explorer tree.
                 if let Some(e) = &mut self.session.explorer {
                     e.refresh();
-                    self.explorer_scroll_selected();
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, false);
                 }
                 self.session.workspace.build_file_tree();
                 cx.notify();
@@ -195,21 +207,6 @@ impl EditorView {
             }
             _ => {}
         }
-    }
-
-    /// Scroll the explorer's selected row into the visible viewport.
-    ///
-    /// Delegates to GPUI's [`ScrollHandle::scroll_to_item`] so the selection
-    /// never lands in the void below/above the sidebar when the tree is taller
-    /// than the panel. `selected_index` is strictly clamped to the item list
-    /// before scrolling, so a collapsed/expanded tree can never leave the
-    /// cursor pointing at a row that no longer exists.
-    fn explorer_scroll_selected(&self) {
-        let Some(e) = &self.session.explorer else {
-            return;
-        };
-        let selected = e.selected.min(e.items.len().saturating_sub(1));
-        self.explorer_scroll_handle.scroll_to_item(selected);
     }
 
     /// Rename the selected explorer item inline.
@@ -257,5 +254,10 @@ impl EditorView {
             .workspace
             .set_status(format!("Copied: {}", rel));
         cx.notify();
+    }
+
+    /// Delegates to [`crate::view_scroll::scroll_explorer_to`].
+    pub(crate) fn scroll_explorer_to(&mut self, idx: usize, center: bool) {
+        crate::view_scroll::scroll_explorer_to(self, idx, center);
     }
 }

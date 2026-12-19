@@ -92,6 +92,8 @@ impl EditorView {
         }
         if let Some(e) = &mut self.session.explorer {
             e.reveal_path(path);
+            let selected = e.selected;
+            self.scroll_explorer_to(selected, true);
         }
         self.session.vim.mode = meow_core::Mode::FileExplorer;
         cx.notify();

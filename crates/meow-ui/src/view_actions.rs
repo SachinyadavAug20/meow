@@ -48,6 +48,9 @@ impl EditorView {
         // Always land in Normal mode focused on the editor after opening a file.
         self.session.vim.mode = Mode::Normal;
         self.reveal_active_file_if_explorer();
+        if let Some(e) = &self.session.explorer {
+            self.scroll_explorer_to(e.selected, true);
+        }
         self.sync_preview_state(cx);
         // Reset the preview scroll so each newly opened preview starts at top.
         self.preview_scroll_handle = ScrollHandle::new();
@@ -76,6 +79,9 @@ impl EditorView {
         self.session.vim.mode = Mode::Normal;
         self.sync_scroll(line);
         self.reveal_active_file_if_explorer();
+        if let Some(e) = &self.session.explorer {
+            self.scroll_explorer_to(e.selected, true);
+        }
         self.sync_preview_state(cx);
         // Reset the preview scroll so each newly opened preview starts at top.
         self.preview_scroll_handle = ScrollHandle::new();

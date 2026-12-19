@@ -1,5 +1,6 @@
+use crate::tokens::EXPLORER_ROW_H;
 use crate::view::EditorView;
-use gpui::{Context, Window};
+use gpui::{Context, Window, point, px};
 use meow_core::buffer_kind::{BufferKind, PreviewMode};
 
 impl EditorView {
@@ -171,6 +172,70 @@ pub fn compute_scroll_offset(current_y: f32, max_y: f32, dy_down: f32) -> f32 {
     next_y.clamp(-max_y.abs(), 0.0)
 }
 
+/// Scroll the explorer's selected row into the visible viewport using
+/// precise pixel offsets (replaces `scroll_to_item`, which indexed direct
+/// children of the old single-child wrapper and was a silent no-op).
+pub(crate) fn apply_explorer_scroll(view: &mut EditorView, idx: usize, center: bool) -> bool {
+    let selected = {
+        let Some(e) = &view.session.explorer else {
+            return false;
+        };
+        idx.min(e.items.len().saturating_sub(1))
+    };
+    let bounds = view.explorer_scroll_handle.bounds();
+    let max = view.explorer_scroll_handle.max_offset();
+    // Sidebar not laid out yet on frame 0 — keep the pending scroll
+    // queued for the next render frame.
+    if bounds.size.height <= px(1.0) {
+        return false;
+    }
+    let row_pitch = EXPLORER_ROW_H + 1.0;
+    let item_top = 4.0 + (selected as f32) * row_pitch;
+    let item_bottom = item_top + row_pitch;
+    let view_h = bounds.size.height.to_f64() as f32;
+    let max_y = max.height.to_f64() as f32;
+    let cur_top = (-view.explorer_scroll_handle.offset().y.to_f64() as f32).max(0.0);
+    let target_top = if center {
+        (item_top - view_h * 0.5 + row_pitch * 0.5).clamp(0.0, max_y)
+    } else if item_top < cur_top + row_pitch {
+        (item_top - row_pitch).clamp(0.0, max_y)
+    } else if item_bottom > cur_top + view_h - row_pitch {
+        (item_bottom - view_h + row_pitch).clamp(0.0, max_y)
+    } else {
+        cur_top
+    };
+    view.explorer_scroll_handle
+        .set_offset(point(px(0.0), px(-target_top)));
+    true
+}
+
+/// Set a pending explorer scroll and attempt to apply it immediately.
+/// `center = true` centers the revealed file (Ctrl+F / reveal);
+/// `center = false` edge-tracks on `j`/`k`/page navigation.
+pub(crate) fn scroll_explorer_to(view: &mut EditorView, idx: usize, center: bool) {
+    let selected = {
+        let Some(e) = &view.session.explorer else {
+            return;
+        };
+        idx.min(e.items.len().saturating_sub(1))
+    };
+    view.explorer_pending_scroll = Some((selected, center, 3));
+    if apply_explorer_scroll(view, selected, center) {
+        view.explorer_pending_scroll = None;
+    }
+}
+
+/// Compute the number of screen rows that fill the viewport with zero gap,
+/// including a `+ 2` overscan so the bottom row is painted right up to the
+/// status bar edge (same as Zed / VS Code).
+///
+/// `chrome_h` is the total height of fixed chrome (tab bar + breadcrumb when
+/// shown + status bar + window outer padding).
+pub(crate) fn compute_screen_rows(win_h: f32, chrome_h: f32, cell_h: f32) -> usize {
+    let viewport_h = (win_h - chrome_h).max(cell_h);
+    ((viewport_h / cell_h).ceil() as usize).max(1) + 2
+}
+
 #[cfg(test)]
 mod scroll_tests {
     use super::*;
@@ -185,5 +250,39 @@ mod scroll_tests {
     fn compute_scroll_offset_up_and_clamp() {
         assert_eq!(compute_scroll_offset(-56.0, 500.0, -100.0), 0.0);
         assert_eq!(compute_scroll_offset(-200.0, 500.0, -50.0), -150.0);
+    }
+
+    #[test]
+    fn screen_rows_fills_viewport_without_gap() {
+        // Chrome: tab bar 36 + breadcrumb 24 + status bar 26 + padding 12 = 98.
+        let chrome_h =
+            crate::tab_bar::TAB_BAR_HEIGHT + 24.0 + crate::status_bar::STATUS_BAR_HEIGHT + 12.0;
+        let cell_h = 22.0;
+
+        // 1080p viewport must be filled with zero gap below the last line.
+        let rows_1080 = compute_screen_rows(1080.0, chrome_h, cell_h);
+        let viewport_h = (1080.0 - chrome_h).max(cell_h);
+        assert!(
+            (rows_1080 as f32) * cell_h >= viewport_h,
+            "1080p viewport not filled: {rows_1080} rows x {cell_h} = {} < {}",
+            rows_1080 as f32 * cell_h,
+            viewport_h
+        );
+
+        // 1440p viewport must be filled with zero gap below the last line.
+        let rows_1440 = compute_screen_rows(1440.0, chrome_h, cell_h);
+        let viewport_h = (1440.0 - chrome_h).max(cell_h);
+        assert!(
+            (rows_1440 as f32) * cell_h >= viewport_h,
+            "1440p viewport not filled: {rows_1440} rows x {cell_h} = {} < {}",
+            rows_1440 as f32 * cell_h,
+            viewport_h
+        );
+
+        // Higher resolution yields at least as many rows.
+        assert!(rows_1440 >= rows_1080);
+
+        // Even a tiny viewport gets the minimum of 1 row + 2 overscan = 3.
+        assert_eq!(compute_screen_rows(50.0, chrome_h, cell_h), 3);
     }
 }

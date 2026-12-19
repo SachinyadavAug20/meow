@@ -1,6 +1,6 @@
 use crate::{
     activity_rail, canvas_painting, find_widget, luna, overlays, overlays_find, overlays_grep,
-    status_bar, tab_bar, view::EditorView, view_bottom_panel, view_layout,
+    status_bar, tab_bar, view::EditorView, view_bottom_panel, view_layout, view_scroll,
 };
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -106,7 +106,20 @@ impl Render for EditorView {
         self.cell_w = cell_w_measured;
         self.cell_h = cell_h_measured;
 
-        self.screen_rows = compute_screen_rows(win_h, chrome_h, self.cell_h);
+        // Consume any pending explorer scroll (set by j/k/gg/G or by revealing
+        // a file). Retries up to 3 frames until the scroll handle has real
+        // layout bounds, then clears.
+        let pending = self.explorer_pending_scroll;
+        if let Some((idx, center, retries)) = pending {
+            if retries == 0 || crate::view_scroll::apply_explorer_scroll(self, idx, center) {
+                self.explorer_pending_scroll = None;
+            } else {
+                self.explorer_pending_scroll = Some((idx, center, retries - 1));
+                cx.notify();
+            }
+        }
+
+        self.screen_rows = view_scroll::compute_screen_rows(win_h, chrome_h, self.cell_h);
         let main_panel_content = self.editor_or_home_content(
             window,
             cx,
@@ -244,55 +257,5 @@ impl Render for EditorView {
             })
             // Transient toast notifications (bottom-right, above status bar).
             .child(self.toast_manager.render(&theme))
-    }
-}
-
-/// Compute the number of screen rows that fill the viewport with zero gap,
-/// including a `+ 2` overscan so the bottom row is painted right up to the
-/// status bar edge (same as Zed / VS Code).
-///
-/// `chrome_h` is the total height of fixed chrome (tab bar + breadcrumb when
-/// shown + status bar + window outer padding).
-pub(crate) fn compute_screen_rows(win_h: f32, chrome_h: f32, cell_h: f32) -> usize {
-    let viewport_h = (win_h - chrome_h).max(cell_h);
-    ((viewport_h / cell_h).ceil() as usize).max(1) + 2
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn screen_rows_fills_viewport_without_gap() {
-        // Chrome: tab bar 36 + breadcrumb 24 + status bar 26 + padding 12 = 98.
-        let chrome_h =
-            crate::tab_bar::TAB_BAR_HEIGHT + 24.0 + crate::status_bar::STATUS_BAR_HEIGHT + 12.0;
-        let cell_h = 22.0;
-
-        // 1080p viewport must be filled with zero gap below the last line.
-        let rows_1080 = compute_screen_rows(1080.0, chrome_h, cell_h);
-        let viewport_h = (1080.0 - chrome_h).max(cell_h);
-        assert!(
-            (rows_1080 as f32) * cell_h >= viewport_h,
-            "1080p viewport not filled: {rows_1080} rows x {cell_h} = {} < {}",
-            rows_1080 as f32 * cell_h,
-            viewport_h
-        );
-
-        // 1440p viewport must be filled with zero gap below the last line.
-        let rows_1440 = compute_screen_rows(1440.0, chrome_h, cell_h);
-        let viewport_h = (1440.0 - chrome_h).max(cell_h);
-        assert!(
-            (rows_1440 as f32) * cell_h >= viewport_h,
-            "1440p viewport not filled: {rows_1440} rows x {cell_h} = {} < {}",
-            rows_1440 as f32 * cell_h,
-            viewport_h
-        );
-
-        // Higher resolution yields at least as many rows.
-        assert!(rows_1440 >= rows_1080);
-
-        // Even a tiny viewport gets the minimum of 1 row + 2 overscan = 3.
-        assert_eq!(compute_screen_rows(50.0, chrome_h, cell_h), 3);
     }
 }

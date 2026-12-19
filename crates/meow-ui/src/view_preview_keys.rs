@@ -105,6 +105,9 @@ impl EditorView {
                         && let Some(path) = buf.path.as_deref()
                     {
                         explorer.reveal_path(path);
+                        if let Some(e) = &self.session.explorer {
+                            self.scroll_explorer_to(e.selected, true);
+                        }
                     }
                 } else {
                     self.close_buffer(cx);

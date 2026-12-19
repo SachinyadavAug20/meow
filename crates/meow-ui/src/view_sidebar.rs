@@ -38,11 +38,17 @@ impl EditorView {
                 }
                 self.session.vim.mode = new_mode;
                 self.reveal_active_file_if_explorer();
+                if let Some(e) = &self.session.explorer {
+                    self.scroll_explorer_to(e.selected, true);
+                }
             }
             // State 2 — open but focused elsewhere: switch to explorer, reveal.
             (true, false) => {
                 self.session.vim.mode = new_mode;
                 self.reveal_active_file_if_explorer();
+                if let Some(e) = &self.session.explorer {
+                    self.scroll_explorer_to(e.selected, true);
+                }
             }
             // State 3 — open and already focused: close sidebar, back to Normal.
             (true, true) => {
@@ -69,6 +75,9 @@ impl EditorView {
             return;
         };
         explorer.reveal_path(path);
+        if let Some(e) = &self.session.explorer {
+            self.scroll_explorer_to(e.selected, true);
+        }
     }
 
     /// Select explorer item `idx` (clamped).

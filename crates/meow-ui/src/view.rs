@@ -69,6 +69,10 @@ pub struct EditorView {
     pub(crate) preview_scroll_handle: ScrollHandle,
     /// Pending `g` prefix for explorer `gg` (go-to-top) navigation.
     pub(crate) explorer_g_pending: bool,
+    /// Pending explorer scroll target: `(row_index, center_in_viewport, retries_left)`.
+    /// Set whenever selection changes or a file is revealed; consumed on the
+    /// next render frame once the scroll handle has real layout bounds.
+    pub(crate) explorer_pending_scroll: Option<(usize, bool, u8)>,
     /// Dynamic font size in px (default 14.0, clamped 10.0..=26.0). Changing
     /// this re-derives `cell_h` and invalidates `shaped_line_cache` so zoom is
     /// crisp and instantaneous.
@@ -171,6 +175,7 @@ impl EditorView {
             file_picker_scroll_handle: ScrollHandle::new(),
             preview_scroll_handle: ScrollHandle::new(),
             explorer_g_pending: false,
+            explorer_pending_scroll: None,
             font_size: 14.0,
             mouse_drag_start: None,
             last_click_time: None,

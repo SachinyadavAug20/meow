@@ -85,16 +85,15 @@ fn render_command_groups(
     }
 
     let mut out: Vec<Div> = Vec::new();
-    for (group_idx, (category, items)) in groups.into_iter().enumerate() {
-        // First category header gets tighter top margin; subsequent headers
-        // get a full `mt(10.0)` gap. Uniform `mb(3.0)` below every header.
-        let is_first = group_idx == 0;
+    for (category, items) in groups {
         out.push(
             div()
                 .flex_shrink_0()
+                .h(px(22.0))
                 .px(px(14.0))
-                .mt(if is_first { px(4.0) } else { px(10.0) })
-                .mb(px(3.0))
+                .py_0()
+                .mt(px(8.0))
+                .mb(px(2.0))
                 .text_size(px(10.5))
                 .text_color(gpui::rgb(0x6E788C))
                 .font_weight(FontWeight::SEMIBOLD)

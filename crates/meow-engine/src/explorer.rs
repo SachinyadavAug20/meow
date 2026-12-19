@@ -32,8 +32,6 @@ pub struct ExplorerPrompt {
 /// Interactive file explorer: a recursive, expandable directory tree.
 ///
 /// The explorer keeps its own flattened item list and expanded-directory set.
-/// Filesystem mutations (create / rename / delete / refresh) also rebuild
-/// `Workspace::file_tree` so the sidebar and the disk stay in sync.
 pub struct FileExplorer {
     pub root: PathBuf,
     pub items: Vec<ExplorerItem>,
@@ -60,12 +58,9 @@ impl FileExplorer {
         self.selected = self.selected.min(self.items.len().saturating_sub(1));
     }
 
-    /// Reveal `target` in the tree: canonicalize it against the workspace root,
-    /// expand every ancestor directory from the root down to `target.parent()`,
-    /// rebuild the flattened list, and select the exact row of `target`
-    /// (falling back to `0` when there is no match).
-    ///
-    /// This is the engine-side half of Neo-tree's `follow_current_file`.
+    /// Reveal `target` in the tree: expand every ancestor directory from the
+    /// root down to `target.parent()`, rebuild the flattened list, and select
+    /// the exact row of `target` (falling back to `0` when there is no match).
     pub fn reveal_path(&mut self, target: &Path) {
         let Ok(target) = target.canonicalize() else {
             self.selected = 0;
@@ -93,11 +88,19 @@ impl FileExplorer {
 
         self.refresh();
 
-        // Select the exact row of `target`, falling back to `0`.
+        // Select the exact row of `target`, falling back to `0`. Compare the
+        // canonicalized target against each item path (raw first, then
+        // canonicalized) so deeply nested files match even if `self.root` was
+        // stored non-canonicalized.
         self.selected = self
             .items
             .iter()
             .position(|i| i.path == target)
+            .or_else(|| {
+                self.items
+                    .iter()
+                    .position(|i| i.path.canonicalize().ok().as_ref() == Some(&target))
+            })
             .unwrap_or(0);
     }
 
@@ -270,13 +273,9 @@ impl FileExplorer {
 /// visible window `[scroll_top, scroll_top + visible_count)`.
 ///
 /// Returns the new `scroll_top`. When `selected` is already visible, the
-/// offset is unchanged. `selected` is clamped to `[0, total)`, so a collapsed
-/// or refreshed tree can never leave the cursor pointing at a row that no
-/// longer exists.
+/// offset is unchanged. `selected` is clamped to `[0, total)`.
 ///
-/// This is pure (no GPUI, no window) so it can be unit-tested deterministically:
-/// moving down past the viewport bottom scrolls down, moving up past the top
-/// scrolls up, and an empty tree always scrolls to 0.
+/// This is pure (no GPUI, no window) so it can be unit-tested deterministically.
 pub fn scroll_into_view(
     selected: usize,
     scroll_top: usize,

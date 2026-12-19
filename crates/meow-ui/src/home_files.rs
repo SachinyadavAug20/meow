@@ -9,8 +9,7 @@ use gpui::{
 use meow_engine::workspace::Workspace;
 use std::path::PathBuf;
 
-/// Returns `true` if `path` is a transient image artifact (screenshot, etc.)
-/// that should be de-prioritized in the Home Screen recent files list.
+// True if `path` is a transient image artifact that should be de-prioritized.
 fn is_image_artifact(path: &std::path::Path) -> bool {
     matches!(
         path.extension()
@@ -21,9 +20,7 @@ fn is_image_artifact(path: &std::path::Path) -> bool {
         "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg"
     )
 }
-
-/// Returns `true` if `path` is a real source/markdown/config file worth
-/// surfacing on the Home Screen.
+// Returns `true` if `path` is a real source/markdown/config file worth surfacing on the Home Screen.
 fn is_source_file(path: &std::path::Path) -> bool {
     let ext = path
         .extension()
@@ -53,20 +50,30 @@ fn is_source_file(path: &std::path::Path) -> bool {
             | "gitignore"
     )
 }
-
-/// Single source of truth for the Home Screen file list: MRU recent files
-/// first, then workspace files sorted, deduplicated, capped at 8 entries.
-///
-/// Image artifacts (`docs/screenshots/*.png`, etc.) are de-prioritized behind
-/// real source/markdown/config files so the Home Screen surfaces `Cargo.toml`,
-/// `README.md`, `src/main.rs`, `AGENTS.md`, etc.
+// Single source of truth: MRU recent files first, then workspace files sorted,
+// deduplicated, capped at 8 entries. Image artifacts are de-prioritized.
 pub fn home_file_entries(workspace: &Workspace, recent: &[PathBuf]) -> Vec<PathBuf> {
     let mut workspace_files: Vec<PathBuf> =
         workspace.file_tree.iter().flat_map(collect_files).collect();
     workspace_files.sort();
-    // Filter out recent entries that no longer exist on disk (e.g. deleted
-    // or mistyped files) so they don't appear as phantom MRU entries.
-    let recent: Vec<PathBuf> = recent.iter().filter(|p| p.exists()).cloned().collect();
+    // Filter out recent entries that no longer exist on disk. Resolve relative
+    // paths against `root_dir` before checking `.exists()` (workspace, not `cwd`).
+    let recent: Vec<PathBuf> = recent
+        .iter()
+        .filter(|p| {
+            let resolved = if p.is_relative() {
+                workspace
+                    .root_dir
+                    .as_deref()
+                    .map(|root| root.join(p))
+                    .unwrap_or_else(|| p.to_path_buf())
+            } else {
+                p.to_path_buf()
+            };
+            resolved.exists()
+        })
+        .cloned()
+        .collect();
     let mut entries: Vec<PathBuf> = Vec::with_capacity(8);
 
     // First pass: source/markdown/config files (real project files).
@@ -98,9 +105,7 @@ pub fn home_file_entries(workspace: &Workspace, recent: &[PathBuf]) -> Vec<PathB
     }
     entries
 }
-/// Map a Home Screen digit key (`'1'`..`'8'`) to the 0-based index into
-/// `home_file_entries()` that row 1..=8 renders. `0` and digits past 8 are
-/// ignored.
+// Map a Home Screen digit key ('1'..'8') to a zero-based row index.
 pub(crate) fn home_digit_index(ch: char) -> Option<usize> {
     let digit = ch.to_digit(10)? as usize;
     if (1..=8).contains(&digit) {
@@ -109,8 +114,7 @@ pub(crate) fn home_digit_index(ch: char) -> Option<usize> {
         None
     }
 }
-
-/// Recent / project files card: up to 8 files, 34px rows.
+// Recent / project files card: up to 8 files, 34px rows.
 pub fn recent_files_card(
     workspace: &Workspace,
     recent: &[PathBuf],
@@ -118,7 +122,6 @@ pub fn recent_files_card(
     theme: &Theme,
 ) -> Div {
     let files = home_file_entries(workspace, recent);
-
     div()
         .flex()
         .flex_col()
@@ -185,9 +188,7 @@ pub fn recent_files_card(
                 .collect()
         })
 }
-
-/// A single recent file row: 34px height, icon + filename + optional parent
-/// path segment + right-edge monospace numeric shortcut chip.
+// A single recent file row: 34px height, icon + filename + parent dir + keycap chip.
 #[allow(clippy::too_many_arguments)]
 pub fn mru_row<F>(
     cx: &mut gpui::Context<EditorView>,
@@ -286,8 +287,7 @@ where
     // `.id()` widens the element to `Stateful<Div>`, which is the return type.
     row.id(id)
 }
-
-/// Collect all file paths under a file tree entry (recursive).
+// Collect all file paths under a file tree entry (recursive).
 pub(crate) fn collect_files(entry: &meow_engine::workspace::FileEntry) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();
     if !entry.is_dir {

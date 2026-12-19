@@ -160,23 +160,18 @@ pub fn render_sidebar(
                 .track_scroll(scroll_handle)
                 .px(px(6.0))
                 .py(px(4.0))
-                .child(
-                    div()
-                        .id("explorer-scroll-content")
-                        .flex()
-                        .flex_col()
-                        .w_full()
-                        .gap(px(1.0))
-                        .pb(px(12.0))
-                        .children(crate::sidebar_rows::render_explorer_items(
-                            &items,
-                            selected,
-                            active_path,
-                            git_status,
-                            theme,
-                            cx,
-                        )),
-                ),
+                .flex()
+                .flex_col()
+                .gap(px(1.0))
+                .pb(px(12.0))
+                .children(crate::sidebar_rows::render_explorer_items(
+                    &items,
+                    selected,
+                    active_path,
+                    git_status,
+                    theme,
+                    cx,
+                )),
         )
         .child(if let Some(explorer) = explorer {
             if explorer.prompt.is_some() {

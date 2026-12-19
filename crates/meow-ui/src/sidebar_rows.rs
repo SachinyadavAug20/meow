@@ -18,10 +18,9 @@ pub const ROW_HEIGHT: f32 = 28.0;
 
 /// Deterministic UTF-8-safe truncation for explorer labels.
 ///
-/// Computes the available pixel width after accounting for the chevron, icon,
-/// gaps, right padding, and optional git badge, then derives a max char count
-/// so every nested filename (e.g. `canvas_cursor_paint.rs`) ends with a crisp
-/// `…` and never hard-clips mid-letter against the sidebar border.
+/// Computes available pixel width after accounting for chevron, icon, gaps,
+/// padding, and git badge, then derives max char count so nested filenames end
+/// with `…` and never hard-clip against the sidebar border.
 pub fn truncate_explorer_label(name: &str, depth: usize, has_git_badge: bool) -> String {
     let indent_px = 8.0 + depth as f32 * 16.0;
     let chevron_px = 14.0;
@@ -72,6 +71,7 @@ fn row_base(
         // within this row's bounds.
         .relative()
         .h(px(26.0))
+        .flex_shrink_0()
         .pr(px(10.0))
         // Depth-based indent INSIDE the row (padding, not margin): the row's
         // background/hover always spans the full sidebar width, and `w_full`
@@ -260,6 +260,7 @@ pub fn render_explorer_items(
         })
         .collect()
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,7 +283,6 @@ mod tests {
     fn truncate_explorer_label_respects_utf8_boundaries() {
         let name = "❤️🦀rust_file.rs";
         let result = truncate_explorer_label(name, 0, false);
-        // Should not panic and should end with ellipsis if truncated
         if result.len() < name.len() {
             assert!(result.ends_with("…"), "should end with ellipsis: {result}");
         }
