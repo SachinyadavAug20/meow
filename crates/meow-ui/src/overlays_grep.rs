@@ -159,7 +159,7 @@ fn preview_pane(
                                         .whitespace_nowrap()
                                         .text_color(gpui::rgb(theme.fg_primary))
                                         .text_size(px(13.0))
-                                        .child(truncate_preview_line(&rel, 56)),
+                                        .child(truncate_preview_line(&rel, 52)),
                                 ),
                         )
                         .child(

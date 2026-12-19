@@ -2,8 +2,8 @@
 
 use crate::icons::{file_search_icon, render_file_icon};
 use crate::modal_shell::{
-    close_modal, leading_icon, modal_card, modal_footer, modal_list, modal_row, modal_shell,
-    query_text_div, result_count_badge, search_header,
+    close_modal, leading_icon, modal_card, modal_list, modal_row, modal_shell, query_text_div,
+    render_modal_footer, result_count_badge, search_header,
 };
 use crate::overlays_fuzzy::{fuzzy_match, split_display_path};
 use crate::theme::Theme;
@@ -203,9 +203,15 @@ pub fn render_file_picker(
                 .overflow_y_scroll()
                 .track_scroll(scroll_handle),
         )
-        .child(modal_footer(
+        .child(render_modal_footer(
+            &[
+                ("↑↓", "navigate"),
+                ("↵", "open"),
+                (">", "commands"),
+                (":", "line"),
+                ("Esc", "close"),
+            ],
             theme,
-            div().child("↑↓ navigate  ·  ↵ select  ·  > commands  ·  : line  ·  Esc close"),
         ));
 
     modal_shell(cx, card, |this, cx| {

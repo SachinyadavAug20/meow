@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::{preview::image_helpers::natural_dimensions, theme::Theme, view::EditorView};
+use crate::{theme::Theme, view::EditorView};
 use gpui::prelude::FluentBuilder;
 use gpui::{Background, Context, Div, ObjectFit, ParentElement, Styled, StyledImage, div, px};
 
@@ -24,15 +24,16 @@ pub(crate) fn render_image_block(
     let is_remote = src.starts_with("http://") || src.starts_with("https://");
     let usable = !is_remote && resolved.exists();
 
-    // Natural (intrinsic) dimensions, cached so the image is never re-decoded
-    // per render frame.
-    let nat = if let Some(&dims) = view.image_dimensions_cache.get(&resolved) {
-        dims
-    } else {
-        let dims = natural_dimensions(&resolved).unwrap_or((IMAGE_MAX_WIDTH, IMAGE_MAX_WIDTH));
-        view.image_dimensions_cache.insert(resolved.clone(), dims);
-        dims
-    };
+    // Use cached dimensions if available; never block on synchronous image
+    // decode during render. Uncached images render with default placeholder
+    // dimensions and load asynchronously via gpui::img(). Dimensions are
+    // prefetched asynchronously by [`EditorView::prefetch_image_dimensions`]
+    // so subsequent renders use the correct size.
+    let nat = view
+        .image_dimensions_cache
+        .get(&resolved)
+        .copied()
+        .unwrap_or((IMAGE_MAX_WIDTH, IMAGE_MAX_WIDTH));
 
     let image_content: Div = if usable {
         // Preserve the natural aspect ratio: cap width at the column max and

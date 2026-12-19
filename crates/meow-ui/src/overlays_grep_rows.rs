@@ -36,7 +36,7 @@ fn truncate_snippet(line: &str, max_chars: usize) -> String {
     line.chars().take(keep).collect::<String>() + "…"
 }
 
-/// Deterministic UTF-8-safe truncation for preview lines (~54–56 chars with
+/// Deterministic UTF-8-safe truncation for preview lines (~52–54 chars with
 /// `…`). Appends `…` whenever a preview line exceeds `max_chars`, eliminating
 /// mid-word hard-clipping in the preview pane.
 pub(crate) fn truncate_preview_line(text: &str, max_chars: usize) -> String {
@@ -261,17 +261,17 @@ mod tests {
 
     #[test]
     fn truncate_preview_line_keeps_short_lines_untouched() {
-        assert_eq!(truncate_preview_line("short line", 56), "short line");
+        assert_eq!(truncate_preview_line("short line", 52), "short line");
     }
 
     #[test]
     fn truncate_preview_line_truncates_long_lines_with_ellipsis() {
-        let long = "a_very_long_preview_line_that_exceeds_fifty_six_characters_limit_here";
-        let result = truncate_preview_line(long, 56);
+        let long = "a_very_long_preview_line_that_exceeds_fifty_two_characters_limit_here";
+        let result = truncate_preview_line(long, 52);
         assert!(result.ends_with("…"), "should end with ellipsis: {result}");
         assert!(
-            result.chars().count() <= 56,
-            "should be <= 56 chars: {result}"
+            result.chars().count() <= 52,
+            "should be <= 52 chars: {result}"
         );
     }
 
