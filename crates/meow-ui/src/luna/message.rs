@@ -48,7 +48,7 @@ pub(crate) fn render_luna_message(theme: &Theme, message: &Message, is_streaming
 
     // Content: rich markdown spans.
     let spans = meow_core::markdown_inline::parse_inline(&message.content);
-    bubble = bubble.child(render_spans(theme, &spans));
+    bubble = bubble.child(render_spans(theme, &spans, 0));
 
     // Streaming indicator while generation is in flight.
     if is_streaming {

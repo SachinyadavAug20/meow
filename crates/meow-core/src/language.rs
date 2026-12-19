@@ -64,18 +64,18 @@ impl Language {
             "js" | "jsx" | "mjs" | "cjs" => Language::JavaScript,
             "py" => Language::Python,
             "go" => Language::Go,
-            "json" => Language::Json,
-            "md" | "markdown" => Language::Markdown,
+            "json" | "jsonc" | "json5" => Language::Json,
+            "md" | "markdown" | "mdx" => Language::Markdown,
             // --- New markup ---
             "html" | "htm" => Language::Html,
-            "css" => Language::Css,
+            "css" | "less" | "styl" => Language::Css,
             "scss" | "sass" => Language::Scss,
             "xml" | "xsd" | "plist" | "xaml" => Language::Xml,
             "vue" => Language::Vue,
             "svelte" => Language::Svelte,
             // --- New C-family / systems ---
-            "c" | "h" => Language::C,
-            "cpp" | "cc" | "cxx" | "hpp" | "hh" => Language::Cpp,
+            "c" | "h" | "m" => Language::C,
+            "cpp" | "cc" | "cxx" | "hpp" | "hh" | "mm" => Language::Cpp,
             "cs" => Language::CSharp,
             "java" => Language::Java,
             "kt" | "kts" => Language::Kotlin,
@@ -100,6 +100,7 @@ impl Language {
             "tf" | "tfvars" | "hcl" => Language::Terraform,
             "graphql" | "gql" => Language::Graphql,
             "wasm" => Language::Wasm,
+            "ipynb" => Language::Json,
             // No extension → check special filenames
             _ => {
                 if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
@@ -107,14 +108,18 @@ impl Language {
                     match lower.as_str() {
                         "cargo.toml" | "cargo.lock" => Language::Toml,
                         "package.json" | "tsconfig.json" => Language::Json,
-                        "dockerfile" | "dockerfile.prod" | "dockerfile.dev" => Language::Dockerfile,
-                        "makefile" | "gnumakefile" => Language::Makefile,
+                        name if name.starts_with("dockerfile") => Language::Dockerfile,
+                        "makefile" | "gnumakefile" | "justfile" => Language::Makefile,
+                        "vagrantfile" | "gemfile" | "rakefile" => Language::Ruby,
+                        "jenkinsfile" => Language::Java,
+                        "cmakelists.txt" => Language::Makefile,
+                        "meson.build" => Language::PlainText,
                         ".env" | ".env.local" | ".env.development" | ".env.production" => {
                             Language::Env
                         }
+                        ".bashrc" | ".zshrc" | ".profile" | ".bash_profile" => Language::Shell,
                         ".gitignore" | ".gitattributes" | ".gitmodules" => Language::PlainText,
-                        "meson.build" => Language::Terraform, // closest config-like
-                        "CMakeLists.txt" => Language::Makefile,
+                        ".editorconfig" => Language::PlainText,
                         _ => Language::PlainText,
                     }
                 } else {
@@ -168,6 +173,59 @@ impl Language {
             Language::Graphql => "GraphQL",
             Language::Env => "Env",
             Language::Wasm => "Wasm",
+        }
+    }
+
+    /// Map a markdown fenced-code language tag (e.g. `rust`, `ts`, `bash`,
+    /// `sh`, `shell`, `zsh`, `py`, `cpp`, `c++`, `csharp`, `c#`, `cs`,
+    /// `yml`, `yaml`, `dockerfile`, `docker`, `makefile`, `make`, `md`,
+    /// `markdown`, `rb`, `ruby`, `go`, `golang`, `kt`, `kotlin`, `hs`,
+    /// `haskell`, `ex`, `elixir`, `tf`, `hcl`, `terraform`) to a `Language`.
+    ///
+    /// Returns `None` for unknown tags (caller falls back to PlainText).
+    pub fn from_fence_tag(tag: &str) -> Option<Language> {
+        let t = tag.to_ascii_lowercase();
+        match t.as_str() {
+            "rust" | "rs" => Some(Language::Rust),
+            "toml" => Some(Language::Toml),
+            "ts" | "typescript" | "tsx" => Some(Language::TypeScript),
+            "js" | "javascript" | "jsx" | "mjs" | "cjs" => Some(Language::JavaScript),
+            "py" | "python" => Some(Language::Python),
+            "go" | "golang" => Some(Language::Go),
+            "json" | "jsonc" | "json5" => Some(Language::Json),
+            "md" | "markdown" | "mdx" => Some(Language::Markdown),
+            "html" | "htm" => Some(Language::Html),
+            "css" | "less" | "styl" => Some(Language::Css),
+            "scss" | "sass" => Some(Language::Scss),
+            "xml" | "xsd" | "plist" | "xaml" => Some(Language::Xml),
+            "vue" => Some(Language::Vue),
+            "svelte" => Some(Language::Svelte),
+            "c" | "h" | "m" => Some(Language::C),
+            "cpp" | "c++" | "cc" | "cxx" | "hpp" | "hh" | "mm" => Some(Language::Cpp),
+            "cs" | "csharp" | "c#" => Some(Language::CSharp),
+            "java" => Some(Language::Java),
+            "kt" | "kts" | "kotlin" => Some(Language::Kotlin),
+            "swift" => Some(Language::Swift),
+            "zig" => Some(Language::Zig),
+            "dart" => Some(Language::Dart),
+            "scala" | "sc" => Some(Language::Scala),
+            "rb" | "ruby" => Some(Language::Ruby),
+            "php" | "phtml" => Some(Language::Php),
+            "lua" => Some(Language::Lua),
+            "ex" | "exs" | "elixir" => Some(Language::Elixir),
+            "hs" | "lhs" | "haskell" => Some(Language::Haskell),
+            "r" | "rmd" => Some(Language::R),
+            "jl" | "julia" => Some(Language::Julia),
+            "sql" => Some(Language::Sql),
+            "yaml" | "yml" => Some(Language::Yaml),
+            "sh" | "bash" | "zsh" | "fish" | "ksh" | "shell" => Some(Language::Shell),
+            "nix" => Some(Language::Nix),
+            "tf" | "tfvars" | "hcl" | "terraform" => Some(Language::Terraform),
+            "graphql" | "gql" => Some(Language::Graphql),
+            "wasm" => Some(Language::Wasm),
+            "dockerfile" | "docker" => Some(Language::Dockerfile),
+            "makefile" | "make" => Some(Language::Makefile),
+            _ => None,
         }
     }
 }

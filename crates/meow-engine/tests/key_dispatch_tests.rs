@@ -268,3 +268,51 @@ fn workspace_close_buffer_at_out_of_range_is_a_noop() {
     assert!(!ws.close_buffer_at(len + 5));
     assert_eq!(ws.buffers.len(), len);
 }
+
+// --- Regression tests: closing the last tab shows the Home Screen ------------
+
+#[test]
+fn workspace_close_active_buffer_last_tab_shows_home_screen() {
+    use meow_core::Buffer;
+    let mut ws = Workspace::new();
+    ws.buffers.push(Buffer::empty());
+    ws.home_screen = false;
+
+    ws.close_active_buffer();
+
+    assert!(
+        ws.home_screen,
+        "closing the last tab must show the Home Screen"
+    );
+    assert!(!ws.buffers.is_empty(), "a scratch buffer must remain");
+}
+
+#[test]
+fn workspace_close_buffer_at_last_tab_shows_home_screen() {
+    use meow_core::Buffer;
+    let mut ws = Workspace::new();
+    ws.buffers.push(Buffer::empty());
+    ws.home_screen = false;
+
+    assert!(ws.close_buffer_at(0));
+
+    assert!(
+        ws.home_screen,
+        "closing the last tab must show the Home Screen"
+    );
+    assert!(!ws.buffers.is_empty(), "a scratch buffer must remain");
+}
+
+#[test]
+fn workspace_open_file_hides_home_screen() {
+    use std::path::PathBuf;
+    let mut ws = Workspace::new();
+    ws.home_screen = true;
+
+    let path = PathBuf::from("/tmp/test_file.rs");
+    std::fs::write(&path, "test content").unwrap();
+    ws.open_file_replacing_scratch(&path);
+    let _ = std::fs::remove_file(&path);
+
+    assert!(!ws.home_screen, "opening a file must hide the Home Screen");
+}

@@ -60,6 +60,17 @@ impl EditorView {
         let wrap = self.session.workspace.wrap;
         let effective_scroll_left = if wrap { 0 } else { scroll_left };
 
+        // When the Home Screen is active, show it regardless of whether a
+        // scratch buffer still exists (e.g. after closing the last tab).
+        if self.session.workspace.home_screen {
+            return view_layout::home_panel(
+                &self.session.workspace,
+                self.state_store.recent_files(),
+                theme,
+                cx,
+            );
+        }
+
         match self.snapshot(window) {
             Some(s) => {
                 // Content area: code canvas or a rich preview.

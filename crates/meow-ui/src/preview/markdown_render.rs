@@ -19,7 +19,14 @@ use crate::theme::Theme;
 /// Uses [`StyledText`] so prose, bold, italic, inline code, and links wrap at
 /// word boundaries like a real browser instead of being forced into separate
 /// blocks. Links are clickable via [`InteractiveText`].
-pub(crate) fn render_spans(theme: &Theme, spans: &[MarkdownSpan]) -> impl IntoElement {
+///
+/// `id_seed` makes the `InteractiveText` element ID unique per block so that
+/// multiple blocks in the same document never collide on element state.
+pub(crate) fn render_spans(
+    theme: &Theme,
+    spans: &[MarkdownSpan],
+    id_seed: usize,
+) -> impl IntoElement {
     let base = TextStyle {
         color: Hsla::from(rgb(theme.fg_primary)),
         font_size: AbsoluteLength::Pixels(px(14.0)),
@@ -34,7 +41,7 @@ pub(crate) fn render_spans(theme: &Theme, spans: &[MarkdownSpan]) -> impl IntoEl
 
     let styled = StyledText::new(text).with_default_highlights(&base, highlights);
 
-    let mut interactive = InteractiveText::new("markdown-inline", styled);
+    let mut interactive = InteractiveText::new(("md-inline", id_seed), styled);
     if !links.is_empty() {
         let ranges: Vec<Range<usize>> = links.iter().map(|(r, _)| r.clone()).collect();
         let urls: Vec<String> = links.iter().map(|(_, u)| u.clone()).collect();

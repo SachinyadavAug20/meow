@@ -42,11 +42,13 @@ pub fn highlight_dockerfile(line: &str) -> Vec<HighlightSpan> {
 
     let mut idx = 0;
     while idx < n {
+        let prev_idx = idx;
         let (i, ch) = chars[idx];
         'scan: {
             // --- Comments ---
             if ch == '#' {
                 push(&mut spans, i, bytes_len, TokenKind::Comment);
+                idx = n;
                 break 'scan;
             }
 
@@ -79,14 +81,23 @@ pub fn highlight_dockerfile(line: &str) -> Vec<HighlightSpan> {
                     }
                     j += 1;
                 }
-                let end = byte_end_of(&chars, j, bytes_len);
-                push(&mut spans, i, end, TokenKind::String);
-                idx = j;
+                if j < n && chars[j].1 == quote {
+                    let end = byte_end_of(&chars, j + 1, bytes_len);
+                    push(&mut spans, i, end, TokenKind::String);
+                    idx = j + 1;
+                } else {
+                    push(&mut spans, i, bytes_len, TokenKind::String);
+                    idx = n;
+                }
                 break 'scan;
             }
 
             push(&mut spans, i, i + ch.len_utf8(), TokenKind::Punctuation);
             idx += 1;
+        }
+        // Hard termination guard: idx must strictly advance every iteration.
+        if idx <= prev_idx {
+            idx = prev_idx + 1;
         }
     }
 
@@ -114,11 +125,13 @@ pub fn highlight_makefile(line: &str) -> Vec<HighlightSpan> {
 
     let mut idx = 0;
     while idx < n {
+        let prev_idx = idx;
         let (i, ch) = chars[idx];
         'scan: {
             // --- Comments ---
             if ch == '#' {
                 push(&mut spans, i, bytes_len, TokenKind::Comment);
+                idx = n;
                 break 'scan;
             }
 
@@ -172,14 +185,23 @@ pub fn highlight_makefile(line: &str) -> Vec<HighlightSpan> {
                     }
                     j += 1;
                 }
-                let end = byte_end_of(&chars, j, bytes_len);
-                push(&mut spans, i, end, TokenKind::String);
-                idx = j;
+                if j < n && chars[j].1 == quote {
+                    let end = byte_end_of(&chars, j + 1, bytes_len);
+                    push(&mut spans, i, end, TokenKind::String);
+                    idx = j + 1;
+                } else {
+                    push(&mut spans, i, bytes_len, TokenKind::String);
+                    idx = n;
+                }
                 break 'scan;
             }
 
             push(&mut spans, i, i + ch.len_utf8(), TokenKind::Punctuation);
             idx += 1;
+        }
+        // Hard termination guard: idx must strictly advance every iteration.
+        if idx <= prev_idx {
+            idx = prev_idx + 1;
         }
     }
 

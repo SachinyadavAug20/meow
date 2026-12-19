@@ -49,7 +49,7 @@ pub(crate) fn render_block(
                 .text_color(gpui::rgb(theme.fg_primary))
                 .font_weight(FontWeight::BOLD)
                 .text_size(size)
-                .child(render_spans(theme, spans));
+                .child(render_spans(theme, spans, block_index));
             if *level <= 2 {
                 el = el
                     .border_b_1()
@@ -67,7 +67,7 @@ pub(crate) fn render_block(
             .text_size(px(14.0))
             .line_height(relative(1.55))
             .text_color(gpui::rgb(theme.fg_primary))
-            .child(render_spans(theme, spans)),
+            .child(render_spans(theme, spans, block_index.wrapping_add(1))),
         MarkdownBlock::CodeBlock { lang, code } => {
             if code.trim().is_empty() {
                 return div();
@@ -213,7 +213,11 @@ pub(crate) fn render_block(
                         .text_size(px(14.0))
                         .line_height(relative(1.55))
                         .text_color(gpui::rgb(theme.fg_primary))
-                        .child(render_spans(theme, &item.spans)),
+                        .child(render_spans(
+                            theme,
+                            &item.spans,
+                            block_index.wrapping_add(2).wrapping_add(i),
+                        )),
                 );
                 el = el.child(row);
             }
@@ -226,13 +230,11 @@ pub(crate) fn render_block(
                 .rounded_none()
                 .overflow_hidden()
                 .child(render_table_header(theme, headers))
-                .child(
-                    div().flex().flex_col().children(
-                        rows.iter()
-                            .enumerate()
-                            .map(|(i, row)| render_table_row(theme, row, i)),
-                    ),
-                ),
+                .child(div().flex().flex_col().children(
+                    rows.iter().enumerate().map(|(i, row)| {
+                        render_table_row(theme, row, i, block_index.wrapping_add(3))
+                    }),
+                )),
         ),
         MarkdownBlock::Image { alt, src } => {
             render_image_block(view, cx, theme, alt, src, base_dir)

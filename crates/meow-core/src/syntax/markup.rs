@@ -14,6 +14,7 @@ pub fn highlight(line: &str) -> Vec<HighlightSpan> {
 
     let mut idx = 0;
     while idx < n {
+        let prev_idx = idx;
         let (i, ch) = chars[idx];
         'scan: {
             // --- HTML/XML comments: <!-- ... --->
@@ -28,6 +29,7 @@ pub fn highlight(line: &str) -> Vec<HighlightSpan> {
                     j += 1;
                 }
                 push(&mut spans, i, bytes_len, TokenKind::Comment);
+                idx = n;
                 break 'scan;
             }
 
@@ -43,6 +45,7 @@ pub fn highlight(line: &str) -> Vec<HighlightSpan> {
                     j += 1;
                 }
                 push(&mut spans, i, bytes_len, TokenKind::Keyword);
+                idx = n;
                 break 'scan;
             }
 
@@ -58,6 +61,7 @@ pub fn highlight(line: &str) -> Vec<HighlightSpan> {
                     j += 1;
                 }
                 push(&mut spans, i, bytes_len, TokenKind::Keyword);
+                idx = n;
                 break 'scan;
             }
 
@@ -209,6 +213,10 @@ pub fn highlight(line: &str) -> Vec<HighlightSpan> {
 
             push(&mut spans, i, i + ch.len_utf8(), TokenKind::Punctuation);
             idx += 1;
+        }
+        // Hard termination guard: idx must strictly advance every iteration.
+        if idx <= prev_idx {
+            idx = prev_idx + 1;
         }
     }
 

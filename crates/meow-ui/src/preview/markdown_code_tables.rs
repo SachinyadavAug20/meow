@@ -16,7 +16,8 @@ pub(crate) fn highlight_code(
     code: &str,
     theme: &Theme,
 ) -> Div {
-    let language = Language::from_path(std::path::Path::new(&format!("x.{lang}")));
+    let language = Language::from_fence_tag(lang)
+        .unwrap_or_else(|| Language::from_path(std::path::Path::new(&format!("x.{lang}"))));
     let mut el = div().flex().flex_col().gap(px(2.0));
     for line in code.split('\n') {
         let spans = highlighter.highlight_line(language, line);
@@ -84,7 +85,7 @@ pub(crate) fn render_table_header(theme: &Theme, headers: &[String]) -> Div {
     el
 }
 
-pub(crate) fn render_table_row(theme: &Theme, row: &[String], index: usize) -> Div {
+pub(crate) fn render_table_row(theme: &Theme, row: &[String], index: usize, id_seed: usize) -> Div {
     let zebra = index % 2 == 1;
     let mut el = div()
         .flex()
@@ -94,7 +95,7 @@ pub(crate) fn render_table_row(theme: &Theme, row: &[String], index: usize) -> D
         })
         .text_size(px(13.0))
         .text_color(gpui::rgb(theme.fg_primary));
-    for cell in row {
+    for (cell_i, cell) in row.iter().enumerate() {
         el = el.child(
             div()
                 .flex_1()
@@ -104,7 +105,11 @@ pub(crate) fn render_table_row(theme: &Theme, row: &[String], index: usize) -> D
                 .py(px(6.0))
                 .border_r_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .child(render_spans(theme, &parse_inline(cell))),
+                .child(render_spans(
+                    theme,
+                    &parse_inline(cell),
+                    id_seed.wrapping_add(cell_i),
+                )),
         );
     }
     el

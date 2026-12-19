@@ -71,9 +71,14 @@ pub fn highlight(line: &str) -> Vec<HighlightSpan> {
                 }
                 j += 1;
             }
-            let end = byte_end_of(&chars, j, bytes_len);
-            push(&mut spans, i, end, TokenKind::String);
-            idx = j;
+            if j < n {
+                let end = byte_end_of(&chars, j + 1, bytes_len);
+                push(&mut spans, i, end, TokenKind::String);
+                idx = j + 1;
+            } else {
+                push(&mut spans, i, bytes_len, TokenKind::String);
+                idx = n;
+            }
             continue;
         }
 
@@ -90,9 +95,14 @@ pub fn highlight(line: &str) -> Vec<HighlightSpan> {
                 }
                 j += 1;
             }
-            let end = byte_end_of(&chars, j, bytes_len);
-            push(&mut spans, i, end, TokenKind::String);
-            idx = j;
+            if j < n {
+                let end = byte_end_of(&chars, j + 1, bytes_len);
+                push(&mut spans, i, end, TokenKind::String);
+                idx = j + 1;
+            } else {
+                push(&mut spans, i, bytes_len, TokenKind::String);
+                idx = n;
+            }
             continue;
         }
 

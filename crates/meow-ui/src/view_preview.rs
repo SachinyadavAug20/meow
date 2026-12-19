@@ -3,16 +3,10 @@
 //! to stay under the 300 LOC cap.
 
 use crate::preview;
-use crate::preview::image_helpers::natural_dimensions;
-use crate::preview::markdown_images::resolve_image_path;
 use crate::preview::{PreviewState, render_preview_error};
 use crate::view::EditorView;
 use gpui::{Context, Div, Window};
-use meow_core::{
-    MarkdownBlock, MarkdownDoc,
-    buffer_kind::{BufferKind, PreviewMode},
-};
-use std::path::Path;
+use meow_core::buffer_kind::{BufferKind, PreviewMode};
 
 impl EditorView {
     /// Render a non-text buffer (image / PDF / binary) as a dedicated preview.
@@ -139,50 +133,6 @@ impl EditorView {
             base_dir,
             avail_w,
         )
-    }
-
-    /// Asynchronously compute and cache natural dimensions for every image in
-    /// the given Markdown document so subsequent renders use the correct size
-    /// without blocking the UI thread on synchronous decode.
-    ///
-    /// Called from `render_text_preview` after the initial render so the first
-    /// frame paints immediately with placeholder dimensions.
-    pub(crate) fn prefetch_image_dimensions(
-        &mut self,
-        doc: &MarkdownDoc,
-        base_dir: Option<&Path>,
-        cx: &mut Context<Self>,
-    ) {
-        let mut paths: Vec<std::path::PathBuf> = Vec::new();
-        for block in &doc.blocks {
-            if let MarkdownBlock::Image { src, .. } = block {
-                let resolved = resolve_image_path(src, base_dir);
-                if resolved.exists() && !self.image_dimensions_cache.contains_key(&resolved) {
-                    paths.push(resolved);
-                }
-            }
-        }
-        if paths.is_empty() {
-            return;
-        }
-        cx.spawn(async move |this, cx| {
-            let mut computed: Vec<(std::path::PathBuf, (f32, f32))> = Vec::new();
-            for path in paths.iter() {
-                if let Some(dims) = natural_dimensions(path) {
-                    computed.push((path.clone(), dims));
-                }
-            }
-            if let Some(view) = this.upgrade() {
-                view.update(cx, |view, cx| {
-                    for (path, dims) in computed {
-                        view.image_dimensions_cache.insert(path, dims);
-                    }
-                    cx.notify();
-                })
-                .ok();
-            }
-        })
-        .detach();
     }
 
     /// (Re)install preview state for the active buffer based on its `BufferKind`.

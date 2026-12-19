@@ -11,7 +11,7 @@ use meow_core::{Buffer, Position};
 use meow_engine::{
     EditorSession, luna::LunaEngine, palette::PaletteRegistry, workspace::Workspace,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 pub struct EditorView {
     pub(crate) session: EditorSession,
     pub(crate) theme: Theme,
@@ -110,6 +110,9 @@ pub struct EditorView {
     /// Cached natural image dimensions `(w, h)` keyed by resolved image path,
     /// so images are never re-decoded per render frame.
     pub(crate) image_dimensions_cache: HashMap<std::path::PathBuf, (f32, f32)>,
+    /// Paths currently being prefetched on the background executor, so we
+    /// don't spawn duplicate decode tasks on every render frame.
+    pub(crate) image_dimensions_pending: HashSet<std::path::PathBuf>,
     /// Which activity-rail button is currently hovered, used to show its
     /// tooltip pill outside the 44px rail (never permanently visible).
     pub(crate) hovered_rail: Option<activity_rail::RailDest>,
@@ -190,6 +193,7 @@ impl EditorView {
             preview_state: None,
             markdown_cache: crate::markdown_cache::MarkdownCache::new(),
             image_dimensions_cache: HashMap::new(),
+            image_dimensions_pending: HashSet::new(),
             hovered_rail: None,
             bottom_panel_open: false,
             luna: LunaEngine::new(),
