@@ -15,6 +15,7 @@
 
 pub mod assets;
 pub mod chrome;
+pub mod chrome_svg;
 pub mod extension_match;
 pub mod guard_tests;
 pub mod matchers;
@@ -147,12 +148,12 @@ pub fn rgba(color: u32) -> Rgba {
 // -----------------------------------------------------------------------------
 
 pub use chrome::{
-    book_open_icon, cat_paw_icon, close_icon, code_icon, file_search_icon, git_branch_icon,
-    moon_icon, plus_icon, power_icon, preview_icon, search_icon, settings_icon, split_icon,
-    sun_icon,
+    book_open_icon, cat_paw_icon, close_icon, code_icon, collapse_all_icon, file_search_icon,
+    git_branch_icon, moon_icon, plus_icon, power_icon, preview_icon, refresh_icon, search_icon,
+    settings_icon, split_icon, sun_icon,
 };
 pub use chrome::{chevron_down as chevron_down_icon, chevron_right as chevron_right_icon};
 pub use chrome::{chevron_down, chevron_right, chevron_up as chevron_up_icon, chevron_up};
 
 pub use assets::MeowAssets;
-pub use chrome::{cat_logo, cat_logo_for_theme};
+pub use chrome_svg::{cat_logo, cat_logo_for_theme, cat_logo_light};

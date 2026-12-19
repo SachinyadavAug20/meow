@@ -8,6 +8,7 @@ use crate::theme::Theme;
 use crate::theme::ThemeEngine;
 use crate::tokens::{SPACE_LG, SPACE_XS};
 use crate::view::EditorView;
+use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement,
     ScrollHandle, StatefulInteractiveElement, Styled, div, px,
@@ -92,9 +93,13 @@ fn render_command_groups(
                 .flex_shrink_0()
                 .h(px(22.0))
                 .px(px(12.0))
-                .py_0()
+                .py(px(3.0))
                 .mt(px(if gi == 0 { 4.0 } else { 8.0 }))
                 .mb(px(2.0))
+                .when(gi > 0, |this| {
+                    this.border_t_1()
+                        .border_color(gpui::rgb(theme.border_subtle))
+                })
                 .text_size(px(10.0))
                 .text_color(gpui::rgb(theme.fg_muted))
                 .font_weight(FontWeight::SEMIBOLD)
@@ -210,6 +215,7 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
             let is_active = is_sel;
             div()
                 .h(px(20.0))
+                .min_w(px(20.0))
                 .px(px(6.0))
                 .flex()
                 .items_center()

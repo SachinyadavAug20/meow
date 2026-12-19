@@ -8,7 +8,7 @@ use gpui::{
 
 use crate::icons::{plus_icon, render_folder_icon};
 use crate::theme::Theme;
-use crate::tokens::{ICON_MD, KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, TEXT_CHROME, TEXT_UI};
+use crate::tokens::{ICON_MD, KEYCAP_FONT, KEYCAP_H, TEXT_CHROME, TEXT_UI};
 use crate::view::EditorView;
 
 /// Primary button: Open Folder (mint fill, dark semibold text).
@@ -124,10 +124,10 @@ pub(crate) fn shortcut_badge(
         .id(id)
         .flex()
         .items_center()
-        .gap(px(4.0))
-        .px(px(KEYCAP_PAD_X))
+        .gap(px(6.0))
+        .px(px(8.0))
         .py(px(2.0))
-        .h(px(KEYCAP_H))
+        .h(px(28.0))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
@@ -148,11 +148,12 @@ pub(crate) fn shortcut_badge(
                 .items_center()
                 .justify_center()
                 .rounded_none()
-                .bg(Background::from(gpui::rgb(theme.bg_elevated)))
+                .bg(Background::from(gpui::rgb(theme.bg_editor)))
                 .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
+                .border_color(gpui::rgb(theme.border))
                 .text_size(px(KEYCAP_FONT))
-                .text_color(gpui::rgb(theme.fg_muted))
+                .text_color(gpui::rgb(theme.fg_primary))
+                .font_weight(FontWeight::SEMIBOLD)
                 .child(key),
         )
         .child(label);

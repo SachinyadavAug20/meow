@@ -53,7 +53,7 @@ pub fn render_binary_view(
                 .bg(Background::from(gpui::rgb(theme.bg_editor)))
                 .child(
                     div()
-                        .max_w(px(820.0))
+                        .max_w(px(720.0))
                         .mx_auto()
                         .px(px(24.0))
                         .py(px(16.0))

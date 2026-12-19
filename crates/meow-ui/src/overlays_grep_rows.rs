@@ -51,7 +51,8 @@ pub(crate) fn truncate_preview_line(text: &str, max_chars: usize) -> String {
 /// matched substring highlighted. The snippet is the flexible child so it
 /// ellipsizes instead of colliding with the path column.
 fn render_snippet(line: &str, range: &(usize, usize), theme: &Theme, is_sel: bool) -> Div {
-    let snippet = truncate_snippet(line, 30);
+    // Trim leading indentation so every result starts at the same X coordinate.
+    let snippet = truncate_snippet(line.trim_start(), 30);
     let (start, end) = *range;
     let snippet_len = snippet.chars().count();
     let adj_start = start.min(snippet_len);

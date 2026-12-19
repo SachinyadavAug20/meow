@@ -1,5 +1,6 @@
 #[cfg(feature = "gpui")]
 pub mod activity_rail;
+pub mod activity_rail_button;
 #[cfg(feature = "gpui")]
 pub mod canvas_editor;
 #[cfg(feature = "gpui")]
@@ -77,9 +78,11 @@ pub mod view_preview_scroll;
 pub mod view_qa;
 #[cfg(feature = "gpui")]
 pub mod view_scroll;
+pub mod view_search_match;
 pub mod view_sidebar;
 #[cfg(feature = "gpui")]
 pub mod view_snapshot;
+pub mod view_status_meta;
 #[cfg(feature = "gpui")]
 pub mod view_tasks;
 #[cfg(feature = "gpui")]

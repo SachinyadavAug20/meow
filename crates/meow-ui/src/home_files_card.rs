@@ -30,7 +30,7 @@ pub fn recent_files_card_with_entries(
     entries: &[PathBuf],
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
-    dup_names: &HashSet<&str>,
+    _dup_names: &HashSet<&str>,
     is_root: &dyn Fn(&std::path::Path) -> bool,
 ) -> Div {
     div()
@@ -80,7 +80,7 @@ pub fn recent_files_card_with_entries(
                         .parent()
                         .and_then(|p| p.to_str())
                         .unwrap_or("");
-                    let show_dot_slash = dup_names.contains(label.as_str()) && is_root(path);
+                    let show_dot_slash = is_root(path);
                     let path_clone = path.clone();
                     mru_row(
                         cx,

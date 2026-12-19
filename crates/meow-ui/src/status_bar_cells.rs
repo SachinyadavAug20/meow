@@ -165,6 +165,7 @@ pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, the
     div()
         .h_full()
         .px(px(CELL_PAD_X))
+        .min_w(px(76.0))
         .flex()
         .items_center()
         .flex_shrink_0()

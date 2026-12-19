@@ -75,6 +75,7 @@ pub(crate) fn binary_header(theme: &Theme) -> gpui::Div {
         .flex_row()
         .items_center()
         .text_xs()
+        .font_family(theme.code_font.clone())
         .text_color(gpui::rgb(theme.fg_muted))
         .child(div().w(px(84.0)).flex_shrink_0().child("OFFSET"))
         .child(

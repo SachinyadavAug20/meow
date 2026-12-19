@@ -76,7 +76,10 @@ pub fn render_status_bar(
     // preview metadata instead of the per-cell metrics.
     if let Some(meta) = preview_meta {
         right.push(status_preview_meta_cell(meta, theme));
-    } else {
+    } else if line_count > 0 {
+        // Only render cursor/encoding/wrap/language cells when a buffer is
+        // active. On the Home Screen (no buffer), these would show bogus
+        // "UTF-8 | WRAP | Text" metadata.
         right.push(status_cursor_cell(line, col, line_count, theme));
         right.push(status_encoding_cell(theme));
         if wrap {

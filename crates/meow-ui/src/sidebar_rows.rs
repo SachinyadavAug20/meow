@@ -132,21 +132,24 @@ fn row_base(
                     .child(twistie),
             )
             .child(
-                render_folder_icon(folder_name, item.expanded, ICON_TREE, false, theme)
-                    .flex_shrink_0(),
-            )
-            // Folder labels shrink and ellipsize like file labels: the
-            // wrapper itself must be the flex item (`flex_1`/`min_w_0`),
-            // not a fixed-width div around a shrinkable one.
-            .child(
                 div()
                     .w(px(ICON_TREE))
                     .h(px(ICON_TREE))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .flex_shrink_0(),
+                    .flex_shrink_0()
+                    .child(render_folder_icon(
+                        folder_name,
+                        item.expanded,
+                        ICON_TREE,
+                        false,
+                        theme,
+                    )),
             )
+            // Folder labels shrink and ellipsize like file labels: the
+            // wrapper itself must be the flex item (`flex_1`/`min_w_0`),
+            // not a fixed-width div around a shrinkable one.
             .child(name_label().font_weight(FontWeight::MEDIUM));
     } else {
         // File row: fixed empty chevron spacer so file icons align in the

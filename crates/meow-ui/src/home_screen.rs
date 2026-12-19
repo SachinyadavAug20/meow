@@ -205,6 +205,7 @@ fn right_column(
                         .px(px(14.0))
                         .flex()
                         .items_center()
+                        .w_full()
                         .child(recent_files_header(theme, count).px(px(0.0)).py(px(0.0))),
                 )
                 .child(div().p(px(14.0)).child(

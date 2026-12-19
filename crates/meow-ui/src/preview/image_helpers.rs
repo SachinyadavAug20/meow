@@ -73,6 +73,7 @@ where
     let mut btn = div()
         .id(id)
         .h(px(22.0))
+        .px(px(6.0))
         .flex()
         .items_center()
         .justify_center()

@@ -28,8 +28,8 @@ impl EditorView {
         theme: &crate::theme::Theme,
         win_w: f32,
         cell_w_measured: f32,
-        mode_label: &str,
-        mode_color: u32,
+        _mode_label: &str,
+        _mode_color: u32,
         cursor_visible: bool,
     ) -> Div {
         let gutter_w = canvas_painting::LINE_NUMBER_WIDTH;
@@ -185,7 +185,7 @@ impl EditorView {
 
                 // Status-bar metadata for non-text preview buffers (replaces
                 // the Ln/Col • UTF-8 • WRAP • Language line).
-                let preview_meta: Option<String> = {
+                let _preview_meta: Option<String> = {
                     let path = self
                         .session
                         .workspace
@@ -226,9 +226,9 @@ impl EditorView {
                                 } else {
                                     format!("{zoom}%")
                                 };
-                                Some(format!("{label} • {dims} • {size} • {zoom_label}"))
+                                Some(format!("{label} · {dims} · {size} · {zoom_label}"))
                             } else {
-                                Some(format!("{} • {} • {}%", label, size, zoom))
+                                Some(format!("{} · {} · {}%", label, size, zoom))
                             }
                         }
                         BufferKind::Svg if s.preview_mode != PreviewMode::Code => {
@@ -246,7 +246,7 @@ impl EditorView {
                             } else {
                                 format!("{zoom}%")
                             };
-                            Some(format!("SVG • {dims} • {zoom_label}"))
+                            Some(format!("SVG · {dims} · {zoom_label}"))
                         }
                         BufferKind::Markdown if s.preview_mode == PreviewMode::Preview => {
                             Some("Markdown · Preview".to_string())
@@ -262,22 +262,7 @@ impl EditorView {
                     theme,
                     cx,
                 );
-                view_layout::main_panel(
-                    &self.session.workspace,
-                    theme,
-                    cx,
-                    tabs,
-                    content,
-                    &s.title,
-                    s.dirty,
-                    s.cursor_pos.line + 1,
-                    s.cursor_pos.col + 1,
-                    s.line_count,
-                    s.language,
-                    mode_label,
-                    mode_color,
-                    preview_meta.as_deref(),
-                )
+                view_layout::main_panel(&self.session.workspace, theme, cx, tabs, content)
             }
             None => view_layout::home_panel(
                 &self.session.workspace,

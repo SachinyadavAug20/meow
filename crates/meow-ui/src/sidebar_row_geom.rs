@@ -65,7 +65,7 @@ pub fn label_avail_px(depth: usize, has_git_badge: bool) -> f32 {
 /// with `…` and never hard-clip against the sidebar border.
 pub fn truncate_explorer_label(name: &str, depth: usize, has_git_badge: bool) -> String {
     let avail_px = label_avail_px(depth, has_git_badge);
-    let max_chars = (avail_px / 7.4).floor().max(6.0) as usize;
+    let max_chars = (avail_px / 7.0).floor().max(6.0) as usize;
     if name.chars().count() > max_chars {
         let keep = max_chars.saturating_sub(1);
         name.chars().take(keep).collect::<String>() + "…"

@@ -4,10 +4,10 @@ use gpui::{
 };
 
 use crate::theme::Theme;
-use crate::tokens::{CELL_PAD_X, HEADER_ROW_H, ICON_SM, SIDEBAR_HEADER_BTN_SIZE, TEXT_CHROME};
+use crate::tokens::{CELL_PAD_X, HEADER_ROW_H, ICON_MD, SIDEBAR_HEADER_BTN_SIZE, TEXT_CHROME};
 use crate::view::EditorView;
 
-use crate::icons::{chevron_down_icon, plus_icon, power_icon};
+use crate::icons::{collapse_all_icon, plus_icon, refresh_icon};
 use meow_engine::explorer::FileExplorer;
 use meow_engine::workspace::Workspace;
 
@@ -55,21 +55,21 @@ pub fn render_sidebar_header(
             cx,
             theme,
             "sidebar-btn-new-file",
-            plus_icon(ICON_SM).text_color(gpui::rgb(theme.fg_secondary)),
+            plus_icon(ICON_MD).text_color(gpui::rgb(theme.fg_secondary)),
             move |this, cx| this.explorer_new_file(cx),
         ))
         .child(header_action_button(
             cx,
             theme,
             "sidebar-btn-collapse-all",
-            chevron_down_icon(ICON_SM, theme.fg_secondary),
+            collapse_all_icon(ICON_MD, theme.fg_secondary),
             move |this, cx| this.explorer_collapse_all(cx),
         ))
         .child(header_action_button(
             cx,
             theme,
             "sidebar-btn-refresh",
-            power_icon(ICON_SM, theme.fg_secondary),
+            refresh_icon(ICON_MD, theme.fg_secondary),
             move |this, cx| {
                 this.session.workspace.build_file_tree();
                 if let Some(e) = &mut this.session.explorer {

@@ -1,6 +1,7 @@
 use crate::{
     activity_rail, canvas_painting, find_widget, luna, overlays, overlays_find, overlays_grep,
     status_bar, tab_bar, view::EditorView, view_bottom_panel, view_layout, view_scroll,
+    view_search_match, view_status_meta,
 };
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -39,7 +40,7 @@ impl Render for EditorView {
                 };
                 if !pattern.is_empty() {
                     if let Some(buf) = self.get_buffer() {
-                        view_layout::search_match_info(
+                        view_search_match::search_match_info(
                             buf,
                             buf.line_count(),
                             pattern,
@@ -119,9 +120,20 @@ impl Render for EditorView {
             cursor_visible,
         );
 
+        // Status-bar metadata: derived from the active buffer when a file is
+        // open, otherwise the simplified Home Screen status bar.
+        let (
+            status_filename,
+            status_dirty,
+            status_line,
+            status_col,
+            status_line_count,
+            status_language,
+            status_preview_meta,
+        ) = view_status_meta::status_bar_metadata(self, window, &theme);
+
         // Root shell: top row (Activity Rail | optional File Explorer | Main Panel)
-        // plus optional bottom console drawer. Modals are absolute-positioned
-        // backdrops rendered dead-center on top of everything.
+        // plus a continuous Status Bar row below it (spans x = 44..W).
         div()
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::handle_key_down))
@@ -140,15 +152,21 @@ impl Render for EditorView {
             .flex_col()
             .min_h_0()
             .child(
-                // Top row: rail | explorer | main panel.
+                // Top row: rail | explorer | main panel body.
                 div()
                     .flex_1()
                     .min_h_0()
                     .flex()
                     .flex_row()
                     .child(activity_rail::render_activity_rail(
-                        view_layout::rail_active(&self.session.vim.mode),
+                        view_layout::rail_active(
+                            &self.session.vim.mode,
+                            self.session.workspace.sidebar_open,
+                            self.get_buffer().is_some(),
+                        ),
                         self.hovered_rail,
+                        self.theme_picker_open,
+                        self.session.workspace.sidebar_open || self.get_buffer().is_some(),
                         &theme,
                         cx,
                     ))
@@ -166,6 +184,38 @@ impl Render for EditorView {
                     })
                     .child(main_panel_content)
                     .child(luna::render_luna_dock(self, cx, &theme)),
+            )
+            // Status Bar row: continuous from x = 44 (right of Activity Rail) to
+            // x = window_width, directly below the Explorer + Editor + Dock.
+            .child(
+                div()
+                    .h(px(status_bar::STATUS_BAR_HEIGHT))
+                    .flex()
+                    .flex_row()
+                    .min_h_0()
+                    // Empty spacer aligned with the Activity Rail width so the
+                    // status bar content starts at x = 44 and runs flush to the
+                    // right window edge.
+                    .child(div().w(px(crate::tokens::RAIL_W)).flex_shrink_0())
+                    .child(
+                        // Status bar content spanning x = 44..W.
+                        status_bar::render_status_bar(
+                            &mode_label,
+                            mode_color,
+                            self.session.workspace.git_branch.as_deref(),
+                            self.session.workspace.wrap,
+                            &status_filename,
+                            status_dirty,
+                            status_line,
+                            status_col,
+                            status_line_count,
+                            status_language,
+                            status_preview_meta.as_deref(),
+                            &theme,
+                            cx,
+                        )
+                        .flex_1(),
+                    ),
             )
             // Bottom console/tasks drawer (Ctrl+j to toggle).
             .child(view_bottom_panel::render_bottom_panel(

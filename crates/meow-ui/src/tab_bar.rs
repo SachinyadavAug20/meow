@@ -38,7 +38,12 @@ pub fn render_tab(
 ) -> Div {
     let mut tab = div()
         .h_full()
-        .px(px(CELL_PAD_X))
+        // Asymmetric horizontal padding: the close × has 4px of internal
+        // whitespace inside its 18×18 slot, so use 6px right padding (not 10px)
+        // so visual left air == visual right air. Dirty dot is centered so it
+        // keeps the full 10px.
+        .pl(px(CELL_PAD_X))
+        .pr(if dirty { px(CELL_PAD_X) } else { px(6.0) })
         .gap(px(6.0))
         .flex()
         .items_center()

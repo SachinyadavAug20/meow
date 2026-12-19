@@ -4,16 +4,26 @@ use meow_engine::explorer::FileExplorer;
 use meow_engine::workspace::Workspace;
 use meow_engine::workspace_search::{find_from, smart_case};
 
-use crate::{
-    activity_rail, breadcrumb, home_screen, sidebar, status_bar, theme::Theme, view::EditorView,
-};
+use crate::{activity_rail, breadcrumb, home_screen, sidebar, theme::Theme, view::EditorView};
 
-/// Which rail destination is active, derived from the vim mode.
-pub fn rail_active(mode: &Mode) -> Option<activity_rail::RailDest> {
+/// Which rail destination is active, derived from the vim mode plus workspace
+/// state (sidebar open, buffer active). Returns `None` when no rail button
+/// should be highlighted.
+pub fn rail_active(
+    mode: &Mode,
+    sidebar_open: bool,
+    buffer_active: bool,
+) -> Option<activity_rail::RailDest> {
+    // Explorer is active when the sidebar is open OR we're in FileExplorer mode.
+    if sidebar_open || matches!(mode, Mode::FileExplorer) {
+        return Some(activity_rail::RailDest::Explorer);
+    }
     match mode {
-        Mode::FileExplorer => Some(activity_rail::RailDest::Explorer),
         Mode::LiveGrep => Some(activity_rail::RailDest::LiveGrep),
         Mode::FilePicker => Some(activity_rail::RailDest::FileFinder),
+        // Tutor is active when a buffer is open but no other rail destination
+        // matches (the tutor buffer renders as a normal text buffer).
+        _ if buffer_active => Some(activity_rail::RailDest::Tutor),
         _ => None,
     }
 }
@@ -54,12 +64,15 @@ pub fn explorer_panel(
         ))
 }
 
-/// Main workspace floating panel: tabs + breadcrumb + content + status bar.
+/// Main workspace floating panel: tabs + breadcrumb + content.
 ///
 /// `content` is the editor canvas (Code mode) or a rich preview
 /// (Preview/Split mode for Markdown/Mermaid, or the image/PDF/binary view).
 /// Every file type renders inside this same unified panel so the Tab Bar and
-/// Status Bar are never hidden.
+/// Breadcrumb are never hidden. The Status Bar is rendered separately at the
+/// root level (see `view_render.rs`) so it spans continuously from `x = 44`
+/// (right of the Activity Rail) to `x = window_width`, even when the Explorer
+/// sidebar is open.
 #[allow(clippy::too_many_arguments)]
 pub fn main_panel(
     workspace: &Workspace,
@@ -67,15 +80,6 @@ pub fn main_panel(
     cx: &mut Context<EditorView>,
     tabs: Div,
     content: Div,
-    filename: &str,
-    dirty: bool,
-    line: usize,
-    col: usize,
-    line_count: usize,
-    language: meow_core::Language,
-    mode_label: &str,
-    mode_color: u32,
-    preview_meta: Option<&str>,
 ) -> Div {
     div()
         .flex()
@@ -98,21 +102,6 @@ pub fn main_panel(
         .child(tabs.flex_shrink_0())
         .child(breadcrumb::render_breadcrumb(workspace, theme, cx).flex_shrink_0())
         .child(content)
-        .child(status_bar::render_status_bar(
-            mode_label,
-            mode_color,
-            workspace.git_branch.as_deref(),
-            workspace.wrap,
-            filename,
-            dirty,
-            line,
-            col,
-            line_count,
-            language,
-            preview_meta,
-            theme,
-            cx,
-        ))
 }
 
 /// Compute the search match count annotation `[current/total]` for the status
@@ -160,9 +149,9 @@ pub fn search_match_info(
 
 /// Home Screen panel shown inside the Main Workspace Panel when no buffer is
 /// active. Fills the main panel edge-to-edge (zero fixed width, zero black
-/// void). The home content is centered; the status bar sits at the bottom and
-/// always spans 100% of the Main Panel width (`flex_shrink_0`, never inside an
-/// `items_center()` container that would shrink it).
+/// void). The home content is centered. The Status Bar is rendered separately
+/// at the root level (see `view_render.rs`) so it spans continuously from
+/// `x = 44` (right of the Activity Rail) to `x = window_width`.
 pub fn home_panel(
     workspace: &Workspace,
     recent: &[std::path::PathBuf],
@@ -182,25 +171,5 @@ pub fn home_panel(
             div().flex().flex_col().flex_1().min_h_0().w_full().child(
                 home_screen::render_home_screen(workspace, recent, theme, cx),
             ),
-        )
-        .child(
-            // Status bar: always full width of the Main Panel, pinned to the
-            // bottom, never shrunk or centered.
-            status_bar::render_status_bar(
-                "NORMAL",
-                theme.mode_normal,
-                workspace.git_branch.as_deref(),
-                workspace.wrap,
-                "",
-                false,
-                0,
-                0,
-                0,
-                meow_core::Language::PlainText,
-                None,
-                theme,
-                cx,
-            )
-            .flex_shrink_0(),
         )
 }

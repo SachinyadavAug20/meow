@@ -93,7 +93,7 @@ pub fn query_text_div(theme: &Theme, query: &str, placeholder: &str) -> Div {
     let has_text = !query.is_empty();
     let make_caret = || {
         div()
-            .w(px(1.0))
+            .w(px(1.5))
             .h(px(15.0))
             .flex_shrink_0()
             .rounded_none()
@@ -114,12 +114,12 @@ pub fn query_text_div(theme: &Theme, query: &str, placeholder: &str) -> Div {
         .text_size(px(13.0))
         .when(has_text, |this| {
             this.child(div().whitespace_nowrap().child(query.to_string()))
-                .child(div().ml(px(1.0)).flex_shrink_0().child(make_caret()))
+                .child(div().ml(px(2.0)).flex_shrink_0().child(make_caret()))
         })
         .when(!has_text, |this| {
             this.child(make_caret()).child(
                 div()
-                    .ml(px(3.0))
+                    .ml(px(4.0))
                     .whitespace_nowrap()
                     .child(placeholder.to_string()),
             )

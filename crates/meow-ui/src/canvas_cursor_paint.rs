@@ -14,13 +14,16 @@ use crate::theme::Theme;
 ///
 /// `cursor_row` is the `CanvasRow` (visual segment) containing the cursor, so
 /// the cursor can paint the character under it even when the line is wrapped.
+/// `cursor_w` is the exact shaped glyph width (from `ShapedLine::x_for_index`),
+/// never a `cell_w` estimate — this prevents the block cursor from cutting
+/// characters in half.
 #[allow(clippy::too_many_arguments)]
 pub fn paint_cursor(
     window: &mut Window,
     cx: &mut App,
     cursor_x: f32,
     cursor_y: f32,
-    cell_w: f32,
+    cursor_w: f32,
     cell_h: f32,
     vim_mode: Mode,
     cursor_visible: bool,
@@ -51,7 +54,7 @@ pub fn paint_cursor(
                     window,
                     Bounds::new(
                         point(px(cursor_x), px(cursor_y)),
-                        size(px(cell_w), px(cell_h)),
+                        size(px(cursor_w), px(cell_h)),
                     ),
                     cursor_color,
                 );
@@ -93,7 +96,7 @@ pub fn paint_cursor(
                 window,
                 Bounds::new(
                     point(px(cursor_x), px(cursor_y)),
-                    size(px(cell_w), px(cell_h)),
+                    size(px(cursor_w), px(cell_h)),
                 ),
                 cursor_color,
             );
@@ -134,7 +137,7 @@ pub fn paint_cursor(
             // cursor_visible defaults to true whenever typing/moving so the
             // beam never blinks away mid-typing.
             let width = if matches!(vim_mode, Mode::Replace) {
-                cell_w
+                cursor_w
             } else {
                 2.0
             };

@@ -4,7 +4,6 @@
 //! valid fill/stroke pairing. Never `currentColor` — usvg does not resolve
 //! it, producing invisible icons. No solid-filled background rects/circles.
 
-use crate::icons::chrome as chrome_mod;
 use crate::icons::code as code_mod;
 use crate::icons::files_ops as files_ops_mod;
 use crate::icons::folders::{FOLDER_CLOSED_SVG, FOLDER_OPEN_SVG};
@@ -13,23 +12,6 @@ use crate::icons::web_data as web_data_mod;
 /// Every registered file & folder SVG constant.
 #[allow(dead_code)]
 const ALL_SVG_CONSTS: &[&str] = &[
-    // Chrome.
-    chrome_mod::CHEVRON_RIGHT_SVG,
-    chrome_mod::CHEVRON_DOWN_SVG,
-    chrome_mod::CLOSE_SVG,
-    chrome_mod::PLUS_SVG,
-    chrome_mod::CAT_PAW_SVG,
-    chrome_mod::SEARCH_SVG,
-    chrome_mod::FILE_SEARCH_SVG,
-    chrome_mod::SETTINGS_SVG,
-    chrome_mod::CODE_SVG,
-    chrome_mod::BOOK_OPEN_SVG,
-    chrome_mod::POWER_SVG,
-    chrome_mod::SPLIT_SVG,
-    chrome_mod::PREVIEW_SVG,
-    chrome_mod::GIT_BRANCH_SVG,
-    chrome_mod::SUN_SVG,
-    chrome_mod::MOON_SVG,
     // Folders.
     FOLDER_CLOSED_SVG,
     FOLDER_OPEN_SVG,

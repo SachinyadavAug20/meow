@@ -268,7 +268,7 @@ impl EditorCanvas {
         // Cursor.
         if let Some(idx) = cursor_row_idx {
             let row = &visible_lines[idx];
-            let (cursor_x, _cursor_w) =
+            let (cursor_x, cursor_w) =
                 row_x_for_col(code_x, row, shaped_lines.get(idx), cursor_pos.col, cell_w);
             let cursor_y = origin_y + TOP_PAD + (idx as f32) * cell_h;
             paint_cursor(
@@ -276,7 +276,7 @@ impl EditorCanvas {
                 cx,
                 cursor_x,
                 cursor_y,
-                cell_w,
+                cursor_w,
                 cell_h,
                 vim_mode,
                 cursor_visible,

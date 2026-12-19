@@ -134,10 +134,8 @@ fn collect_spans(
                 }
             }
             MarkdownSpan::Code(s) => {
-                // Inline code: monospace + distinct syntax token color so it
-                // never collides with links (accent + underline). NO
-                // background_color — GPUI 0.2.2 StyledText paints a stray dark
-                // box when a background highlight straddles a wrap point.
+                // Inline code: monospace chip with subtle background so it
+                // reads as distinct from links (accent + underline) and prose.
                 if s.trim().is_empty() {
                     continue;
                 }
@@ -145,6 +143,11 @@ fn collect_spans(
                     s.clone(),
                     HighlightStyle {
                         color: Some(accent),
+                        background_color: Some({
+                            let mut c = gpui::Hsla::from(gpui::rgb(theme.bg_panel));
+                            c.a = 0.6;
+                            c
+                        }),
                         font_weight: Some(FontWeight::MEDIUM),
                         ..HighlightStyle::default()
                     },

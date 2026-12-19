@@ -16,7 +16,7 @@ pub fn all() -> Vec<ThemeDef> {
             bg_hover: 0xe7ecf2,
             bg_active: 0xd1d9e0,
             bg_selection: 0xc9d1d9,
-            bg_cursor_line: 0xffffff,
+            bg_cursor_line: 0xeef2f6,
             bg_search_match: 0xffdfb3,
             border_subtle: 0xd0d7de,
             border_active: 0x0969da,

@@ -156,7 +156,7 @@ pub const MODAL_FOOTER_H: f32 = 28.0;
 /// Modal responsive sizing constraints.
 pub const MODAL_MAX_W_SINGLE: f32 = 620.0;
 pub const MODAL_MAX_W_SPLIT: f32 = 860.0;
-pub const MODAL_MAX_H: f32 = 504.0; // 72vh approx at 700px tall
+pub const MODAL_MAX_H: f32 = 502.0; // 38 header + 28 footer + 16 pad + 14*30 rows = 502
 
 /// Helper: wrap a value in `gpui::px` for concise call sites.
 pub fn sp(value: f32) -> gpui::Pixels {
