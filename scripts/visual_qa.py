@@ -695,8 +695,21 @@ def run_scenario(
                 png_path.write_bytes(b"")
                 captured = True
 
-        _, stderr = proc.communicate()
-        stderr_text = stderr.decode(errors="replace")
+        # Terminate the GUI app after capture — meow never exits on its own,
+        # so proc.communicate() would block forever. Kill only the child's
+        # process group (isolated via start_new_session=True), never the
+        # user's terminal.
+        _terminate_proc_group(proc)
+
+        # Process is now terminated; read captured stderr for panic detection.
+        stderr_text = ""
+        if proc.stderr is not None:
+            try:
+                stderr_text = proc.stderr.read()
+            except Exception:
+                pass
+        if isinstance(stderr_text, bytes):
+            stderr_text = stderr_text.decode(errors="replace")
         if "panicked at" in stderr_text:
             panic_detected = True
             log(f"  {name}: PANIC detected in stderr!")
@@ -872,8 +885,20 @@ def headless_startup_check(release: bool, bin_path: Path) -> dict:
     except subprocess.TimeoutExpired:
         _terminate_proc_group(proc)
         responsive = False
-    _, stderr = proc.communicate()
-    panic = "panicked at" in stderr.decode(errors="replace")
+        stderr = b""
+    # Read any remaining stderr for panic detection.
+    if proc.stderr is not None:
+        try:
+            remaining = proc.stderr.read()
+            if remaining:
+                stderr = remaining if isinstance(stderr, bytes) else stderr + remaining
+        except Exception:
+            pass
+    if isinstance(stderr, bytes):
+        stderr_text = stderr.decode(errors="replace")
+    else:
+        stderr_text = str(stderr)
+    panic = "panicked at" in stderr_text
     ok = (
         responsive
         and not panic
