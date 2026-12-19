@@ -1,10 +1,13 @@
 use crate::icons::render_file_icon;
 use crate::theme::Theme;
+use crate::tokens::{ICON_MD, KEYCAP_FONT, KEYCAP_H, OVERLAY_ROW_H, TEXT_CHROME};
 use crate::view::EditorView;
+use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, Window,
     div, px,
 };
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 /// Recent / project files card: up to 8 files, 34px rows.
@@ -15,11 +18,26 @@ pub fn recent_files_card(
     theme: &Theme,
 ) -> Div {
     let files = crate::home_files::home_file_entries(workspace, recent);
+    recent_files_card_with_entries(workspace, &files, cx, theme, &HashSet::new(), &|_| false)
+}
+
+/// Recent / project files card with pre-computed entries and duplicate-name
+/// disambiguation. When `dup_names` contains a file's basename and `is_root`
+/// returns true, the row shows `./` in muted text before the name so
+/// root-level entries with colliding names never look like duplicates.
+pub fn recent_files_card_with_entries(
+    workspace: &meow_engine::workspace::Workspace,
+    entries: &[PathBuf],
+    cx: &mut gpui::Context<EditorView>,
+    theme: &Theme,
+    dup_names: &HashSet<&str>,
+    is_root: &dyn Fn(&std::path::Path) -> bool,
+) -> Div {
     div()
         .flex()
         .flex_col()
         .gap(px(4.0))
-        .children(if files.is_empty() {
+        .children(if entries.is_empty() {
             // Empty state: a single subtle row so the card still reads as a
             // real surface even with no workspace files.
             vec![mru_row(
@@ -27,14 +45,15 @@ pub fn recent_files_card(
                 theme,
                 ("mru-recent-empty", 0),
                 "0",
-                render_file_icon("README.md", 16.0, false, theme),
+                render_file_icon("README.md", ICON_MD, false, theme),
                 "--",
                 "",
                 move |_, _| {},
+                false,
             )]
         } else {
-            files
-                .into_iter()
+            entries
+                .iter()
                 .enumerate()
                 .map(|(i, path)| {
                     let label = path
@@ -61,13 +80,14 @@ pub fn recent_files_card(
                         .parent()
                         .and_then(|p| p.to_str())
                         .unwrap_or("");
+                    let show_dot_slash = dup_names.contains(label.as_str()) && is_root(path);
                     let path_clone = path.clone();
                     mru_row(
                         cx,
                         theme,
                         ("mru-recent", i),
                         &keycap,
-                        render_file_icon(path.to_str().unwrap_or("file"), 16.0, false, theme),
+                        render_file_icon(path.to_str().unwrap_or("file"), ICON_MD, false, theme),
                         &label,
                         parent_dir,
                         move |this, cx| {
@@ -76,6 +96,7 @@ pub fn recent_files_card(
                             this.session.workspace.home_screen = false;
                             this.open_file(path_clone.clone(), cx);
                         },
+                        show_dot_slash,
                     )
                 })
                 .collect()
@@ -93,6 +114,7 @@ pub fn mru_row<F>(
     label: &str,
     parent_dir: &str,
     on_activate: F,
+    show_dot_slash: bool,
 ) -> gpui::Stateful<Div>
 where
     F: Fn(&mut EditorView, &mut gpui::Context<EditorView>) + 'static,
@@ -103,14 +125,39 @@ where
         .gap(px(8.0))
         .min_w_0()
         .flex_1()
-        .child(icon)
         .child(
             div()
+                .w(px(ICON_MD))
+                .h(px(ICON_MD))
+                .flex()
+                .items_center()
+                .justify_center()
                 .flex_shrink_0()
-                .text_size(px(12.0))
-                .text_color(gpui::rgb(theme.fg_primary))
-                .font_weight(FontWeight::MEDIUM)
-                .child(label.to_string()),
+                .child(icon),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .child(
+                    div()
+                        .text_size(px(12.0))
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(if show_dot_slash {
+                            format!("./{label}")
+                        } else {
+                            label.to_string()
+                        }),
+                )
+                .when(show_dot_slash, |this| {
+                    this.child(
+                        div()
+                            .text_size(px(TEXT_CHROME))
+                            .text_color(gpui::rgb(theme.fg_muted))
+                            .child("./"),
+                    )
+                }),
         );
 
     // Parent directory (only for files inside a subdirectory), rendered in
@@ -127,8 +174,9 @@ where
                 .whitespace_nowrap()
                 .text_ellipsis()
                 .text_right()
-                .text_size(px(11.0))
+                .text_size(px(TEXT_CHROME))
                 .text_color(gpui::rgb(theme.fg_muted))
+                .pr(px(12.0))
                 .child(parent_dir.to_string()),
         );
     }
@@ -139,7 +187,7 @@ where
         .items_center()
         .justify_between()
         .px(px(10.0))
-        .h(px(34.0))
+        .h(px(OVERLAY_ROW_H))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
         .rounded_none()
         .cursor_pointer()
@@ -151,8 +199,8 @@ where
             // contrasting cleanly against bg_panel #1B202C), hairline border,
             // crisp rounded corners, centered mono text.
             div()
-                .w(px(20.0))
-                .h(px(20.0))
+                .w(px(KEYCAP_H))
+                .h(px(KEYCAP_H))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -162,7 +210,7 @@ where
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
                 .rounded_none()
-                .text_size(px(10.0))
+                .text_size(px(KEYCAP_FONT))
                 .text_color(gpui::rgb(theme.fg_secondary))
                 .font_family(theme.code_font.clone())
                 .child(keycap.to_string()),

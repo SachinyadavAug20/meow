@@ -3,6 +3,8 @@ use gpui::{
     StatefulInteractiveElement, Styled, div, px,
 };
 use meow_engine::workspace::Workspace;
+use std::io::BufRead;
+use std::path::Path;
 
 use crate::icons::search_icon;
 use crate::modal_shell::{
@@ -11,7 +13,7 @@ use crate::modal_shell::{
 };
 use crate::overlays_grep_rows::{build_rows, rel_path, truncate_preview_line};
 use crate::theme::Theme;
-use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS};
+use crate::tokens::{ICON_MD, SPACE_LG, SPACE_MD, SPACE_XS};
 use crate::view::EditorView;
 
 /// Centered live-grep modal (`860×520px`) with dimmed backdrop.
@@ -25,7 +27,7 @@ pub fn render_grep(
     workspace: &Workspace,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
-    is_searching: bool,
+    _is_searching: bool,
     scroll_handle: &ScrollHandle,
 ) -> Div {
     let empty_grep = meow_engine::grep::LiveGrep::new(std::path::Path::new(""));
@@ -33,13 +35,12 @@ pub fn render_grep(
     let match_count = grep.matches.len();
 
     // Preview pane: ±5 lines around the selected match.
+    // Reads only the needed lines from disk (bounded) instead of the whole
+    // file, so cursor/hover redraws don't thrash disk I/O or OOM on large files.
     let preview = grep.matches.get(grep.selected).and_then(|m| {
-        std::fs::read_to_string(&m.path).ok().map(|text| {
-            let lines: Vec<String> = text.split('\n').map(|s| s.to_string()).collect();
-            let start = m.line_num.saturating_sub(5).min(lines.len());
-            let end = (m.line_num + 6).min(lines.len()).max(start);
-            (start, lines[start..end].to_vec(), m)
-        })
+        let start = m.line_num.saturating_sub(5);
+        let end = m.line_num + 6;
+        read_preview_lines(&m.path, start, end).map(|lines| (start, lines, m))
     });
 
     let root_dir = workspace
@@ -57,12 +58,8 @@ pub fn render_grep(
                 leading_icon(search_icon(14.0, theme.accent)),
                 query_text_div(theme, &grep.query, "Grep workspace…"),
                 Some(result_count_badge(
-                    match_count,
-                    if is_searching {
-                        "matches (searching…)"
-                    } else {
-                        "matches"
-                    },
+                    grep.selected + 1,
+                    &format!("/ {match_count} matches"),
                     theme.fg_muted,
                 )),
             ),
@@ -81,8 +78,10 @@ pub fn render_grep(
                     div()
                         .w(px(380.0))
                         .flex_shrink_0()
+                        // Single crisp 1px hairline center divider running
+                        // uninterrupted from search bar bottom to footer top.
                         .border_r_1()
-                        .border_color(gpui::rgb(theme.border))
+                        .border_color(gpui::rgb(theme.border_subtle))
                         .min_h_0()
                         .overflow_hidden()
                         .flex()
@@ -107,6 +106,23 @@ pub fn render_grep(
     modal_shell(cx, card, |this, cx| {
         close_modal(this, cx);
     })
+}
+
+/// Read lines `[start, end)` from `path` without loading the whole file into
+/// RAM. Stops reading after `end` lines, so large files are cheap to preview.
+fn read_preview_lines(path: &Path, start: usize, end: usize) -> Option<Vec<String>> {
+    let file = std::fs::File::open(path).ok()?;
+    let reader = std::io::BufReader::new(file);
+    let mut lines = Vec::new();
+    for (i, line) in reader.lines().enumerate() {
+        if i >= end {
+            break;
+        }
+        if i >= start {
+            lines.push(line.ok()?);
+        }
+    }
+    Some(lines)
 }
 
 /// Right preview pane: the full relative path in the header (so the row list
@@ -145,12 +161,21 @@ fn preview_pane(
                                 .flex()
                                 .items_center()
                                 .gap(px(SPACE_XS))
-                                .child(crate::icons::render_file_icon(
-                                    m.path.to_str().unwrap_or("file"),
-                                    13.0,
-                                    false,
-                                    theme,
-                                ))
+                                .child(
+                                    div()
+                                        .w(px(ICON_MD))
+                                        .h(px(ICON_MD))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .flex_shrink_0()
+                                        .child(crate::icons::render_file_icon(
+                                            m.path.to_str().unwrap_or("file"),
+                                            ICON_MD,
+                                            false,
+                                            theme,
+                                        )),
+                                )
                                 .child(
                                     div()
                                         .min_w_0()
@@ -199,9 +224,9 @@ fn context_line(
     theme: &Theme,
 ) -> Div {
     let is_match = line_num == m.line_num;
-    // The line-number gutter never shrinks; the code text is the flexible,
-    // clamping child (`flex_1`/`min_w_0`/ellipsis) so long lines can't push
-    // the pane wide.
+    // Truncate long preview lines so they never push the pane wide or clip
+    // mid-character; right-side breathing room is preserved via `…`.
+    let display_line = truncate_preview_line(line, 52);
     let content = if is_match {
         div()
             .flex_1()
@@ -210,7 +235,7 @@ fn context_line(
             .whitespace_nowrap()
             .text_ellipsis()
             .child(crate::overlays_grep_rows::highlight_match(
-                line,
+                &display_line,
                 &m.match_range,
                 theme,
                 false,
@@ -222,7 +247,7 @@ fn context_line(
             .overflow_hidden()
             .whitespace_nowrap()
             .text_ellipsis()
-            .child(line.to_string())
+            .child(display_line.to_string())
     };
     let mut el = div()
         .min_w_0()
@@ -238,6 +263,9 @@ fn context_line(
         .child(
             div()
                 .flex_shrink_0()
+                .pr(px(10.0))
+                .text_size(px(11.0))
+                .text_color(gpui::rgb(theme.fg_muted))
                 .child(format!("{:>4}  ", line_num + 1)),
         )
         .child(content);

@@ -76,6 +76,7 @@ fn inline_icon(path: &str) -> Option<String> {
         // ---- Chrome / UI icons ----
         "icons/chevron_right.svg" => Some(super::chrome::CHEVRON_RIGHT_SVG.to_string()),
         "icons/chevron_down.svg" => Some(super::chrome::CHEVRON_DOWN_SVG.to_string()),
+        "icons/chevron_up.svg" => Some(super::chrome::CHEVRON_UP_SVG.to_string()),
         "icons/close.svg" => Some(super::chrome::CLOSE_SVG.to_string()),
         "icons/search.svg" => Some(super::chrome::SEARCH_SVG.to_string()),
         "icons/file_search.svg" => Some(super::chrome::FILE_SEARCH_SVG.to_string()),

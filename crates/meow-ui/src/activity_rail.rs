@@ -7,6 +7,7 @@ use crate::icons::{
     book_open_icon, file_search_icon, render_folder_icon, search_icon, settings_icon,
 };
 use crate::theme::Theme;
+use crate::tokens::{ACCENT_STRIPE, ICON_MD, ICON_RAIL, TEXT_CHROME};
 use crate::view::EditorView;
 
 /// Width of the slim left activity rail.
@@ -48,12 +49,12 @@ pub fn render_activity_rail(
         .child(render_rail_logo(theme, cx))
         .child(
             div()
+                .w_full()
                 .flex()
                 .flex_col()
-                .flex_1()
-                .gap(px(6.0))
-                .px(px(6.0))
-                .py(px(10.0))
+                .items_center()
+                .gap(px(2.0))
+                .py(px(6.0))
                 .child(rail_button(
                     cx,
                     theme,
@@ -61,7 +62,7 @@ pub fn render_activity_rail(
                     RailDest::Explorer,
                     "Explorer",
                     |color| {
-                        render_folder_icon("folder", false, 16.0, false, theme)
+                        render_folder_icon("folder", false, ICON_RAIL, false, theme)
                             .text_color(gpui::rgb(color))
                     },
                     active == Some(RailDest::Explorer),
@@ -73,7 +74,7 @@ pub fn render_activity_rail(
                     "rail-btn-grep",
                     RailDest::LiveGrep,
                     "Grep",
-                    |color| search_icon(16.0, color),
+                    |color| search_icon(ICON_RAIL, color),
                     active == Some(RailDest::LiveGrep),
                     hovered_rail == Some(RailDest::LiveGrep),
                 ))
@@ -83,7 +84,7 @@ pub fn render_activity_rail(
                     "rail-btn-finder",
                     RailDest::FileFinder,
                     "Files",
-                    |color| file_search_icon(16.0, color),
+                    |color| file_search_icon(ICON_RAIL, color),
                     active == Some(RailDest::FileFinder),
                     hovered_rail == Some(RailDest::FileFinder),
                 ))
@@ -93,7 +94,7 @@ pub fn render_activity_rail(
                     "rail-btn-tutor",
                     RailDest::Tutor,
                     "Tutor",
-                    |color| book_open_icon(16.0, color),
+                    |color| book_open_icon(ICON_RAIL, color),
                     active == Some(RailDest::Tutor),
                     hovered_rail == Some(RailDest::Tutor),
                 )),
@@ -147,11 +148,8 @@ fn render_rail_theme_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl
         .cursor_pointer()
         .flex_shrink_0()
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .text_color(gpui::rgb(theme.accent))
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
-        .child(settings_icon(14.0, theme.accent))
+        .child(settings_icon(ICON_MD, theme.accent))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|this, _, _, cx| {
@@ -167,11 +165,13 @@ fn render_rail_spacer() -> Div {
 }
 
 /// A single rail icon button: centered icon with hover/active states.
-/// Each button is an exact `w(px(RAIL_W)).h(px(40.0))` = 44×40 box with the
-/// icon centered (`flex().items_center().justify_center()`), a crisp 2px left
-/// active indicator bar (`theme.accent`) flush with `x = 0`, and a 16px icon.
-/// Inactive icons sit at muted `fg_muted` and brighten on hover; the active
-/// icon gets a soft `bg_hover` highlight plus the left 2px accent indicator.
+/// Each button is an exact `w(px(RAIL_W)).h(px(40.0))` = 44×40 box spanning
+/// the full rail width (`w_full()`), with the icon centered in a fixed
+/// `16×16` flex box so the 2px left active stripe never visually shifts the
+/// icon relative to inactive icons.
+/// Active: crisp 2px left accent stripe (`theme.accent`) flush with `x = 0`,
+/// painted absolutely so it never affects horizontal icon centering.
+/// Inactive icons sit at muted `fg_muted` and brighten on hover.
 /// Shows a floating tooltip pill to the right of the rail ONLY while hovered,
 /// so it never clutters or clips inside the 44px rail.
 #[allow(clippy::too_many_arguments)]
@@ -192,6 +192,19 @@ fn rail_button(
     } else {
         theme.fg_muted
     };
+
+    // The icon lives in a fixed 16×16 box so it stays centered no matter the
+    // active stripe. Wrapping in a relative container lets us absolutely
+    // position the 2px left stripe without nudging the icon.
+    let icon_box = div()
+        .w(px(ICON_RAIL))
+        .h(px(ICON_RAIL))
+        .flex()
+        .items_center()
+        .justify_center()
+        .flex_shrink_0()
+        .child(icon(icon_color));
+
     let mut btn = div()
         .id(id)
         .w(px(RAIL_WIDTH))
@@ -203,23 +216,22 @@ fn rail_button(
         .cursor_pointer()
         .flex_shrink_0()
         .relative()
-        .border_l_2()
+        // Reserve the 2px active stripe on every row (transparent by default)
+        // so rows never shift horizontally when they become active.
+        .border_l(px(ACCENT_STRIPE))
         .border_color(transparent_black())
-        .child(icon(icon_color));
+        .child(icon_box);
 
-    // Soft rounded highlight on hover / active.
-    if active || hovered {
-        btn = btn.bg(Background::from(gpui::rgb(theme.bg_hover)));
-    }
-    // Active: mint-tinted rounded square + left 2px accent indicator stripe.
+    // Active: soft tint + crisp 2px accent stripe flush at x = 0.
     if active {
         let mut c = gpui::rgb(theme.accent);
         c.a = 0.12;
         btn = btn
             .bg(Background::from(c))
-            .rounded_none()
-            .border_l_2()
+            .border_l(px(ACCENT_STRIPE))
             .border_color(gpui::rgb(theme.accent));
+    } else if hovered {
+        btn = btn.bg(Background::from(gpui::rgb(theme.bg_hover)));
     }
 
     // Tooltip pill, rendered only while this button is hovered.
@@ -229,13 +241,13 @@ fn rail_button(
                 .absolute()
                 .left(px(38.0))
                 .top(px(8.0))
-                .px(px(5.0))
-                .py(px(1.5))
+                .px(px(7.0))
+                .py(px(3.0))
                 .bg(Background::from(gpui::rgb(theme.bg_panel)))
                 .border_1()
-                .border_color(gpui::rgb(theme.border_active))
+                .border_color(gpui::rgb(theme.border))
                 .rounded_none()
-                .text_size(px(10.0))
+                .text_size(px(TEXT_CHROME))
                 .text_color(gpui::rgb(theme.fg_secondary))
                 .child(label.to_string()),
         );

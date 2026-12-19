@@ -1,11 +1,11 @@
-use gpui::{Context, Div, ParentElement, Styled, div, px};
-use meow_core::Language;
+use gpui::{Background, Context, Div, ParentElement, Styled, div, px};
 
 use crate::theme::Theme;
+use crate::tokens::TEXT_CHROME;
 use crate::view::EditorView;
 
 use crate::status_bar_cells::{
-    language_label, separator, status_cursor_cell, status_encoding_cell, status_file_cell,
+    language_label, status_cursor_cell, status_encoding_cell, status_file_cell,
     status_git_branch_cell, status_language_cell, status_mode_cell, status_preview_meta_cell,
     status_wrap_cell,
 };
@@ -13,7 +13,8 @@ use crate::status_bar_cells::{
 pub const STATUS_BAR_HEIGHT: f32 = crate::tokens::STATUS_BAR_H;
 
 /// Bottom status bar: full-height 26px grid bar with uniform left/right cells
-/// separated by 1px hairlines.
+/// separated by 1px hairlines. No outer horizontal padding — cells run
+/// edge-to-edge (`x = 0` to `x = window_width`) with zero dead space.
 ///
 /// Left segments (flush left): mode pill → git branch → active file.
 /// Right segments (flush right): cursor position → encoding → wrap → language.
@@ -31,7 +32,7 @@ pub fn render_status_bar(
     line: usize,
     col: usize,
     line_count: usize,
-    language: Language,
+    language: meow_core::Language,
     preview_meta: Option<&str>,
     theme: &Theme,
     cx: &mut Context<EditorView>,
@@ -41,13 +42,17 @@ pub fn render_status_bar(
     // ┌─────────────────────────────────────────────────────────────────┐
     // │ Left segments — mode, git branch, active file                   │
     // └─────────────────────────────────────────────────────────────────┘
-    let mut left = div().flex().items_center().gap(px(8.0));
+    // No `.gap(px(8.0))` — cells are separated by crisp 1px vertical hairlines
+    // instead of arbitrary gaps, so the grid reads as one continuous flush bar.
+    let mut left = div().flex().items_center();
 
-    // Mode cell.
+    // Mode cell: flush at x = 0, full height, with right hairline separator.
     left = left.child(status_mode_cell(mode_label, mode_color, theme));
 
     // Separator hairline between mode and git branch.
-    left = left.child(separator(theme));
+    if git_branch.is_some() {
+        left = left.child(separator(theme));
+    }
 
     // Git branch cell: shown whenever git_branch is Some, across all modes.
     if let Some(branch) = git_branch {
@@ -82,17 +87,26 @@ pub fn render_status_bar(
 
     div()
         .h(px(STATUS_BAR_HEIGHT))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+        .w_full()
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_t_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .items_center()
+        .justify_between()
         .min_w_0()
         .overflow_hidden()
-        .px(px(10.0))
-        .text_size(px(11.0))
+        .text_size(px(TEXT_CHROME))
         .child(left)
         .child(div().flex_1())
         .child(div().flex().items_center().children(right))
         .flex_shrink_0()
+}
+
+/// A 1px vertical separator hairline between left status-bar cells.
+fn separator(theme: &Theme) -> Div {
+    div()
+        .w(px(1.0))
+        .h_full()
+        .bg(Background::from(gpui::rgb(theme.border_subtle)))
 }

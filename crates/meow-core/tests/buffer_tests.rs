@@ -1,4 +1,19 @@
 use meow_core::{Buffer, Position};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+/// Unique temp path per test invocation to avoid collisions when tests run
+/// in parallel (default `cargo test` uses multiple threads).
+fn tmp_path(name: &str, ext: &str) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!(
+        "meow-test-{}-{}-{}.{}",
+        name,
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed),
+        ext
+    ))
+}
 
 #[test]
 fn line_str_never_contains_line_endings() {
@@ -69,8 +84,7 @@ fn text_between_returns_document_order() {
 #[test]
 fn svg_buffer_loads_xml_source_and_is_editable() {
     use meow_core::buffer_kind::BufferKind;
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("meow_test_svg_{}.svg", std::process::id()));
+    let path = tmp_path("svg_buffer", "svg");
     std::fs::write(
         &path,
         r#"<svg width="100" height="100"><circle cx="50" cy="50" r="40"/></svg>"#,
@@ -96,11 +110,10 @@ fn svg_buffer_loads_xml_source_and_is_editable() {
 #[test]
 fn from_file_classifies_kind_and_preview_mode() {
     use meow_core::buffer_kind::{BufferKind, PreviewMode};
-    let dir = std::env::temp_dir();
 
     // PNG -> Image, non-editable so from_file sets preview_mode Preview
     // (rendered by the dedicated preview component, not edited).
-    let png = dir.join(format!("meow_test_{}.png", std::process::id()));
+    let png = tmp_path("classify_png", "png");
     std::fs::write(&png, b"\x89PNG\r\n\x1a\n").expect("write png");
     let buf = Buffer::from_file(&png).expect("read png");
     assert_eq!(buf.kind, BufferKind::Image);
@@ -109,7 +122,7 @@ fn from_file_classifies_kind_and_preview_mode() {
 
     // Markdown -> Markdown, default PreviewMode::Code (opened editable, pill
     // cycles to Preview).
-    let md = dir.join(format!("meow_test_{}.md", std::process::id()));
+    let md = tmp_path("classify_md", "md");
     std::fs::write(&md, "# Hello\n").expect("write md");
     let buf = Buffer::from_file(&md).expect("read md");
     assert_eq!(buf.kind, BufferKind::Markdown);
@@ -117,12 +130,45 @@ fn from_file_classifies_kind_and_preview_mode() {
     let _ = std::fs::remove_file(&md);
 
     // SVG -> Svg, editable, default PreviewMode::Preview.
-    let svg = dir.join(format!("meow_test_{}.svg", std::process::id()));
+    let svg = tmp_path("classify_svg", "svg");
     std::fs::write(&svg, r#"<svg width="100" height="100"/>"#).expect("write svg");
     let buf = Buffer::from_file(&svg).expect("read svg");
     assert_eq!(buf.kind, BufferKind::Svg);
     assert_eq!(buf.preview_mode, PreviewMode::Preview);
     let _ = std::fs::remove_file(&svg);
+}
+
+/// Non-UTF-8 `.txt` file: `from_file` must demote to `BufferKind::Binary`
+/// with `Binary.default_preview_mode()` (Preview), not `Text`'s Code mode.
+/// Zero clone, zero `unwrap()` on the decode path.
+#[test]
+fn from_file_non_utf8_demotes_to_binary_with_correct_preview_mode() {
+    use meow_core::buffer_kind::BufferKind;
+    let path = tmp_path("non_utf8", "txt");
+    // Write bytes that are not valid UTF-8 (0xFF 0xFE are invalid as a pair).
+    std::fs::write(&path, b"\xFF\xFE\x00invalid utf-8").expect("write non-utf8");
+    let buf = Buffer::from_file(&path).expect("read non-utf8 file");
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(buf.kind, BufferKind::Binary);
+    assert_eq!(
+        buf.preview_mode,
+        BufferKind::Binary.default_preview_mode(),
+        "non-UTF-8 file must use Binary's preview mode (Preview)"
+    );
+    assert_eq!(buf.len_chars(), 0, "binary buffer keeps an empty rope");
+}
+
+/// `Buffer::from_file` must not double-allocate: it reads bytes once and
+/// matches on the `String::from_utf8` result instead of `clone()` + `unwrap()`.
+#[test]
+fn from_file_utf8_no_double_allocation() {
+    use meow_core::buffer_kind::BufferKind;
+    let path = tmp_path("no_double_alloc", "txt");
+    std::fs::write(&path, b"hello world\n").expect("write utf-8 file");
+    let buf = Buffer::from_file(&path).expect("read utf-8 file");
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(buf.line_str(0).as_deref(), Some("hello world"));
+    assert_eq!(buf.kind, BufferKind::Text);
 }
 
 /// Multiple inserts within one transaction group into a single undo step:

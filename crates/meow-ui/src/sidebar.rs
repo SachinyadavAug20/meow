@@ -4,16 +4,14 @@ use gpui::{
 };
 
 use crate::theme::Theme;
+use crate::tokens::{CELL_PAD_X, HEADER_ROW_H, ICON_SM, SIDEBAR_HEADER_BTN_SIZE, TEXT_CHROME};
 use crate::view::EditorView;
 
+use crate::icons::{chevron_down_icon, plus_icon, power_icon};
 use meow_engine::explorer::FileExplorer;
 use meow_engine::workspace::Workspace;
 
 pub const SIDEBAR_WIDTH: f32 = crate::tokens::SIDEBAR_W;
-
-/// Sidebar header height — locked to `HEADER_ROW_H` so the top seam aligns
-/// pixel-for-pixel with the Tab Bar and Activity Rail across the whole window.
-const SIDEBAR_HEADER_H: f32 = crate::tokens::HEADER_ROW_H;
 
 pub fn render_sidebar_container(theme: &Theme) -> Div {
     div()
@@ -40,39 +38,38 @@ pub fn render_sidebar_header(
         .unwrap_or("project")
         .to_uppercase();
     div()
-        .h(px(SIDEBAR_HEADER_H))
+        .h(px(HEADER_ROW_H))
         .flex_shrink_0()
-        .px(px(10.0))
-        .py(px(8.0))
+        .px(px(CELL_PAD_X))
         .flex()
         .items_center()
-        .gap(px(6.0))
-        .text_size(px(11.0))
+        .justify_between()
+        .text_size(px(TEXT_CHROME))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(gpui::rgb(0x9BA5B8))
+        .text_color(gpui::rgb(theme.fg_secondary))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .child(name)
-        .child(div().flex_1())
+        .child(div().flex_1().min_w_0())
         .child(header_action_button(
             cx,
             theme,
             "sidebar-btn-new-file",
-            "+",
+            plus_icon(ICON_SM).text_color(gpui::rgb(theme.fg_secondary)),
             move |this, cx| this.explorer_new_file(cx),
         ))
         .child(header_action_button(
             cx,
             theme,
             "sidebar-btn-collapse-all",
-            "∧",
+            chevron_down_icon(ICON_SM, theme.fg_secondary),
             move |this, cx| this.explorer_collapse_all(cx),
         ))
         .child(header_action_button(
             cx,
             theme,
             "sidebar-btn-refresh",
-            "↻",
+            power_icon(ICON_SM, theme.fg_secondary),
             move |this, cx| {
                 this.session.workspace.build_file_tree();
                 if let Some(e) = &mut this.session.explorer {
@@ -84,11 +81,16 @@ pub fn render_sidebar_header(
 }
 
 /// A small, subtle icon button in the explorer header.
+///
+/// Flat `22×22` ghost icon button with transparent background — no boxed dark
+/// surface — so the `34px` Explorer header looks sharp and uncluttered. Icon
+/// is rendered as a centered SVG; `flex_shrink_0()` keeps it from being
+/// squeezed by sibling content.
 fn header_action_button<F>(
     cx: &mut Context<EditorView>,
     theme: &Theme,
     id: &'static str,
-    glyph: &str,
+    icon: gpui::Svg,
     on_activate: F,
 ) -> Stateful<Div>
 where
@@ -96,22 +98,20 @@ where
 {
     let mut btn = div()
         .id(id)
-        .w(px(24.0))
-        .h(px(24.0))
+        .w(px(SIDEBAR_HEADER_BTN_SIZE))
+        .h(px(SIDEBAR_HEADER_BTN_SIZE))
         .flex()
         .items_center()
         .justify_center()
         .rounded_none()
         .cursor_pointer()
-        .text_xs()
-        .text_color(gpui::rgb(theme.fg_muted))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .child(glyph.to_string())
+        .flex_shrink_0()
+        .text_color(gpui::rgb(theme.fg_secondary))
+        .bg(gpui::transparent_black())
+        .child(icon)
         .hover(|s| {
             s.bg(Background::from(gpui::rgb(theme.bg_hover)))
-                .text_color(gpui::rgb(theme.accent))
+                .text_color(gpui::rgb(theme.fg_primary))
         });
     let handler = move |this: &mut EditorView,
                         _event: &gpui::MouseDownEvent,

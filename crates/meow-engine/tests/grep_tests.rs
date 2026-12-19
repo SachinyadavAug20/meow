@@ -1,5 +1,19 @@
 use meow_engine::grep::LiveGrep;
 use std::fs;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+/// Unique temp dir per test invocation to avoid collisions when tests run
+/// in parallel (default `cargo test` uses multiple threads).
+fn tmp_dir(name: &str) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!(
+        "meow-test-{}-{}-{}",
+        name,
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ))
+}
 
 fn write_tmp(dir: &std::path::Path, name: &str, content: &str) -> std::path::PathBuf {
     let p = dir.join(name);
@@ -9,7 +23,7 @@ fn write_tmp(dir: &std::path::Path, name: &str, content: &str) -> std::path::Pat
 
 #[test]
 fn one_match_per_line() {
-    let dir = std::env::temp_dir().join("meow_grep_test_one_match");
+    let dir = tmp_dir("one_match");
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     // Line with many occurrences of the query.
@@ -31,7 +45,7 @@ fn one_match_per_line() {
 
 #[test]
 fn skips_lockfiles_and_huge_files() {
-    let dir = std::env::temp_dir().join("meow_grep_test_skip");
+    let dir = tmp_dir("skip");
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     write_tmp(&dir, "Cargo.lock", "foo\nfoo\nfoo\n");
@@ -64,7 +78,7 @@ fn skips_lockfiles_and_huge_files() {
 
 #[test]
 fn caps_at_max_matches() {
-    let dir = std::env::temp_dir().join("meow_grep_test_cap");
+    let dir = tmp_dir("cap");
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     // Create many files each with one matching line.
@@ -89,7 +103,7 @@ fn caps_at_max_matches() {
 
 #[test]
 fn smart_case_behavior() {
-    let dir = std::env::temp_dir().join("meow_grep_test_smart");
+    let dir = tmp_dir("smart");
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     write_tmp(&dir, "case.txt", "Hello World\nhello world\nHELLO WORLD\n");

@@ -12,6 +12,7 @@ use gpui::{
 use crate::{
     preview::{PreviewState, binary_dump},
     theme::Theme,
+    tokens::TEXT_CHROME,
     view::EditorView,
 };
 
@@ -56,48 +57,59 @@ pub fn render_binary_view(
                         .mx_auto()
                         .px(px(24.0))
                         .py(px(16.0))
+                        // Framed binary card: border_subtle hairline + bg_panel
+                        // surface so the hex viewer reads as a clean instrument
+                        // rather than floating text.
                         .child(
-                            // Header bar inside the same 820px column as the hex
-                            // dump, so left/right edges align pixel-for-pixel.
                             div()
-                                .px(px(16.0))
-                                .py(px(12.0))
-                                .border_b_1()
+                                .border_1()
                                 .border_color(gpui::rgb(theme.border_subtle))
-                                .flex()
-                                .items_center()
-                                .gap(px(8.0))
+                                .bg(Background::from(gpui::rgb(theme.bg_panel)))
+                                .rounded_none()
+                                .overflow_hidden()
+                                .child(
+                                    // Header bar inside the same 820px column as the hex
+                                    // dump, so left/right edges align pixel-for-pixel.
+                                    div()
+                                        .px(px(14.0))
+                                        .py(px(10.0))
+                                        .border_b_1()
+                                        .border_color(gpui::rgb(theme.border_subtle))
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(8.0))
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .flex_col()
+                                                .gap(px(1.0))
+                                                .child(
+                                                    div()
+                                                        .text_sm()
+                                                        .font_weight(gpui::FontWeight::MEDIUM)
+                                                        .text_color(gpui::rgb(theme.fg_primary))
+                                                        .child(file_name),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .text_xs()
+                                                        .text_color(gpui::rgb(theme.fg_muted))
+                                                        .child(format!(
+                                                            "{format}  ·  {}",
+                                                            binary_dump::format_size(size)
+                                                        )),
+                                                ),
+                                        )
+                                        .child(div().flex_1())
+                                        .child(open_as_text_button(view, cx, theme, path)),
+                                )
+                                .child(binary_dump::binary_header(theme))
                                 .child(
                                     div()
-                                        .flex()
-                                        .flex_col()
-                                        .gap(px(1.0))
-                                        .child(
-                                            div()
-                                                .text_sm()
-                                                .font_weight(gpui::FontWeight::MEDIUM)
-                                                .text_color(gpui::rgb(theme.fg_primary))
-                                                .child(file_name),
-                                        )
-                                        .child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(gpui::rgb(theme.fg_muted))
-                                                .child(format!(
-                                                    "{format}  ·  {}",
-                                                    binary_dump::format_size(size)
-                                                )),
-                                        ),
-                                )
-                                .child(div().flex_1())
-                                .child(open_as_text_button(view, cx, theme, path)),
-                        )
-                        .child(binary_dump::binary_header(theme))
-                        .child(
-                            div()
-                                .px(px(16.0))
-                                .py(px(8.0))
-                                .child(binary_dump::hex_dump(path, theme)),
+                                        .px(px(16.0))
+                                        .py(px(8.0))
+                                        .child(binary_dump::hex_dump(path, theme)),
+                                ),
                         ),
                 ),
         )
@@ -112,14 +124,14 @@ fn open_as_text_button(
     let path_buf = path.to_path_buf();
     let mut btn = div()
         .w(px(120.0))
-        .h(px(22.0))
+        .h(px(26.0))
         .flex()
         .items_center()
         .justify_center()
         .rounded_none()
         .border_1()
-        .border_color(gpui::rgb(theme.border))
-        .text_xs()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .text_size(px(TEXT_CHROME))
         .text_color(gpui::rgb(theme.accent))
         .cursor_pointer()
         .child("Open as Text")

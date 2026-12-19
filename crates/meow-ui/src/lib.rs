@@ -88,6 +88,10 @@ pub mod view_theme;
 #[cfg(feature = "gpui")]
 pub mod breadcrumb;
 #[cfg(feature = "gpui")]
+pub mod breadcrumb_pill;
+#[cfg(feature = "gpui")]
+pub mod breadcrumb_segments;
+#[cfg(feature = "gpui")]
 pub mod canvas;
 #[cfg(feature = "gpui")]
 pub mod canvas_brackets;
@@ -109,6 +113,7 @@ pub mod canvas_search;
 #[cfg(feature = "gpui")]
 pub mod canvas_text;
 #[cfg(feature = "gpui")]
+pub mod modal_row;
 pub mod modal_shell;
 #[cfg(feature = "gpui")]
 pub mod overlays;
@@ -119,6 +124,8 @@ pub mod overlays_grep_rows;
 #[cfg(feature = "gpui")]
 pub mod overlays_palette;
 pub mod sidebar;
+#[cfg(feature = "gpui")]
+pub mod sidebar_row_geom;
 #[cfg(feature = "gpui")]
 pub mod sidebar_rows;
 #[cfg(feature = "gpui")]

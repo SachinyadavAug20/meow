@@ -128,14 +128,15 @@ impl EditorSession {
         }
 
         let cmds = if self.vim.mode == Mode::FileExplorer {
-            handle_explorer_key(
-                &mut self.workspace,
-                self.explorer.as_mut().expect("explorer open"),
-                &key,
-            )
-            .unwrap_or_default()
+            let Some(explorer) = self.explorer.as_mut() else {
+                return outcome;
+            };
+            handle_explorer_key(&mut self.workspace, explorer, &key).unwrap_or_default()
         } else if self.vim.mode == Mode::LiveGrep {
-            self.handle_grep_key(&key)
+            let Some(grep) = self.grep.as_mut() else {
+                return outcome;
+            };
+            Self::handle_grep_key_with(grep, &key)
         } else if self.vim.mode == Mode::FilePicker {
             self.handle_file_picker_key(&key)
         } else if self.vim.mode == Mode::Replace {
@@ -171,8 +172,7 @@ impl EditorSession {
     }
 
     /// Handle one key press while the live-grep modal is focused.
-    fn handle_grep_key(&mut self, key: &KeyInput) -> Vec<EditorCommand> {
-        let grep = self.grep.as_mut().expect("grep open");
+    fn handle_grep_key_with(grep: &mut LiveGrep, key: &KeyInput) -> Vec<EditorCommand> {
         match key {
             KeyInput::Esc | KeyInput::Ctrl('[') => {
                 vec![EditorCommand::SetMode(Mode::Normal)]

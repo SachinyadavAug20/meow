@@ -215,6 +215,9 @@ pub(crate) fn normal_misc_keys(
             // `D`: delete to EOL = `d$`.
             engine.operator = None;
             engine.count = None;
+            engine.dot_begin();
+            engine.dot_record_cmd(EditorCommand::DeleteToEndOfLine);
+            engine.dot_end_normal();
             cmds.push(EditorCommand::DeleteToEndOfLine);
         }
         KeyInput::Char('Y') => {

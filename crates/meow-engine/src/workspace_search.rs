@@ -30,27 +30,31 @@ pub fn find_from(
         return None;
     }
     let start_byte = char_to_byte(line_str, from_col);
+    let start_col = byte_to_char(line_str, start_byte);
     if case_sensitive {
         line_str[start_byte..]
             .find(pattern)
-            .map(|byte| byte_to_char(line_str, start_byte + byte))
+            .map(|byte| start_col + byte_to_char(&line_str[start_byte..], byte))
     } else {
         let haystack = line_str[start_byte..].to_lowercase();
         let needle = pattern.to_lowercase();
         haystack
             .find(&needle)
-            .map(|byte| byte_to_char(line_str, start_byte + byte))
+            .map(|byte| start_col + haystack[..byte].chars().count())
     }
 }
 
-#[allow(dead_code)]
 /// Find the last occurrence of `pattern` ending at or before `from_col`.
-fn find_before(
+pub fn find_before(
     line_str: &str,
     pattern: &str,
     from_col: usize,
     case_sensitive: bool,
 ) -> Option<usize> {
+    // An empty pattern would match at every position and loop forever.
+    if pattern.is_empty() {
+        return None;
+    }
     let end_byte = char_to_byte(line_str, from_col);
     let haystack = &line_str[..end_byte];
     let mut last = None;
@@ -67,8 +71,14 @@ fn find_before(
         let needle = pattern.to_lowercase();
         while let Some(byte) = lowered[start..].find(&needle) {
             let abs = start + byte;
-            last = Some(byte_to_char(line_str, abs));
-            start = abs + pattern.len();
+            // `abs` is a byte offset in `lowered`, not `line_str`. Counting
+            // chars in `lowered[..abs]` gives the character column without
+            // indexing `line_str` at a possibly-misaligned byte boundary
+            // (e.g. Turkish `İ` -> `i\u{307}` changes byte length).
+            last = Some(lowered[..abs].chars().count());
+            // `needle` is non-empty (guaranteed above), so this always
+            // advances and cannot loop forever.
+            start = abs + needle.len();
         }
     }
     last
@@ -178,82 +188,5 @@ fn collect_fuzzy_files(entry: &FileEntry, root: &std::path::Path, q: &str, out: 
     }
     for child in &entry.children {
         collect_fuzzy_files(child, root, q, out);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::workspace::FileEntry;
-
-    fn file(path: &str) -> FileEntry {
-        FileEntry {
-            path: PathBuf::from(path),
-            name: std::path::Path::new(path)
-                .file_name()
-                .unwrap()
-                .to_string_lossy()
-                .to_string(),
-            is_dir: false,
-            open: false,
-            children: Vec::new(),
-        }
-    }
-
-    fn dir(path: &str, children: Vec<FileEntry>) -> FileEntry {
-        let mut d = file(path);
-        d.is_dir = true;
-        d.children = children;
-        d
-    }
-
-    fn workspace(tree: Vec<FileEntry>) -> Workspace {
-        let mut ws = Workspace::new();
-        ws.root_dir = Some(PathBuf::from("/workspace"));
-        ws.file_tree = tree;
-        ws
-    }
-
-    #[test]
-    fn matches_workspace_relative_path() {
-        let ws = workspace(vec![file("/workspace/crates/meow-ui/src/view.rs")]);
-        assert_eq!(
-            fuzzy_match_files(&ws, "meow-ui/src"),
-            vec![PathBuf::from("/workspace/crates/meow-ui/src/view.rs")]
-        );
-    }
-
-    #[test]
-    fn excludes_directories() {
-        let ws = workspace(vec![
-            dir("/workspace/crates", vec![file("/workspace/crates/lib.rs")]),
-            dir("/workspace/target", vec![]),
-        ]);
-        assert_eq!(
-            fuzzy_match_files(&ws, ""),
-            vec![PathBuf::from("/workspace/crates/lib.rs")],
-            "directories must never be picker rows"
-        );
-        assert!(
-            fuzzy_match_files(&ws, "crates")
-                .iter()
-                .all(|p| !p.ends_with("crates")),
-            "a matching directory must not appear in the list"
-        );
-    }
-
-    #[test]
-    fn empty_query_lists_all_files_in_order() {
-        let ws = workspace(vec![
-            file("/workspace/a.rs"),
-            dir("/workspace/sub", vec![file("/workspace/sub/b.rs")]),
-        ]);
-        assert_eq!(
-            fuzzy_match_files(&ws, ""),
-            vec![
-                PathBuf::from("/workspace/a.rs"),
-                PathBuf::from("/workspace/sub/b.rs")
-            ]
-        );
     }
 }

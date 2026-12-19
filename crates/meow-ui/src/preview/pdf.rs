@@ -5,6 +5,7 @@
 /// card explains how to enable PDF rendering rather than crashing or showing
 /// binary garbage.
 use std::path::Path;
+use std::sync::OnceLock;
 
 use gpui::{Background, Context, Div, InteractiveElement, ParentElement, Styled, Window, div, px};
 
@@ -151,14 +152,17 @@ fn pdf_page(_theme: &Theme) -> Div {
 }
 
 fn renderer_available() -> bool {
-    std::process::Command::new("pdftoppm")
-        .arg("--version")
-        .output()
-        .is_ok()
-        || std::process::Command::new("mutool")
-            .arg("-V")
+    static AVAILABLE: OnceLock<bool> = OnceLock::new();
+    *AVAILABLE.get_or_init(|| {
+        std::process::Command::new("pdftoppm")
+            .arg("--version")
             .output()
             .is_ok()
+            || std::process::Command::new("mutool")
+                .arg("-V")
+                .output()
+                .is_ok()
+    })
 }
 
 fn empty_state() -> Div {

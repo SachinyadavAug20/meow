@@ -19,9 +19,9 @@ use gpui::{
 use meow_engine::grep::{GrepMatch, LiveGrep};
 
 use crate::icons::render_file_icon;
-use crate::modal_shell::modal_row;
+use crate::modal_row::modal_row;
 use crate::theme::Theme;
-use crate::tokens::{SPACE_MD, SPACE_XS};
+use crate::tokens::{ICON_MD, MODAL_ROW_H, SPACE_MD, SPACE_XS};
 use crate::view::EditorView;
 
 /// Maximum number of grep result rows rendered at once.
@@ -98,18 +98,28 @@ fn build_row(
     let label = path_label(&rel, m.line_num + 1);
 
     // 14px file icon: `selected` tints it `accent_fg`, so it reads as crisp
-    // ink on the solid accent pill instead of disappearing into it.
-    let icon = render_file_icon(m.path.to_str().unwrap_or("file"), 14.0, is_sel, theme);
+    // ink on the solid accent pill instead of disappearing into it. Wrapped in
+    // a fixed centered box so all row icons share identical centers.
+    let icon = render_file_icon(m.path.to_str().unwrap_or("file"), ICON_MD, is_sel, theme);
 
     let el = modal_row(theme, is_sel)
         .px(px(SPACE_MD))
         .py(px(SPACE_XS))
-        // Uniform 28px row height with 12px padding and 8px column gap.
-        .h(px(28.0))
-        .min_h(px(28.0))
-        .gap(px(8.0))
+        // Uniform modal row height (30px) with 12px padding and 8px column gap.
+        .h(px(MODAL_ROW_H))
+        .min_h(px(MODAL_ROW_H))
+        .gap(px(SPACE_MD))
         .text_xs()
-        .child(icon.flex_shrink_0())
+        .child(
+            div()
+                .w(px(ICON_MD))
+                .h(px(ICON_MD))
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .child(icon),
+        )
         .child(render_snippet(&m.line, &m.match_range, theme, is_sel))
         .child(
             div()

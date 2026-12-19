@@ -1,10 +1,11 @@
 use crate::icons::search_icon;
+use crate::modal_row::modal_row;
 use crate::modal_shell::{
-    close_modal, modal_card, modal_list, modal_row, query_text_div, render_modal_footer,
-    result_count_badge, search_header,
+    close_modal, modal_card, modal_list, query_text_div, render_modal_footer, result_count_badge,
+    search_header,
 };
 use crate::theme::ThemeEngine;
-use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS};
+use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS, TEXT_MICRO};
 use crate::view::EditorView;
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -108,6 +109,7 @@ pub fn render_theme_picker(
                     } else {
                         gpui::rgb(theme.fg_secondary)
                     })
+                    .text_size(px(TEXT_MICRO))
                     .when(!is_sel, |this| {
                         this.border_1().border_color(gpui::rgb(theme.border_subtle))
                     })
@@ -126,7 +128,7 @@ pub fn render_theme_picker(
                             .rounded_none()
                             .bg(gpui::Background::from(gpui::rgb(*c)))
                             .border_1()
-                            .border_color(gpui::rgb(theme.bg_panel))
+                            .border_color(gpui::rgb(theme.border_subtle))
                     })),
             )
             // "Active" badge on the currently applied theme, crisp index
@@ -144,7 +146,7 @@ pub fn render_theme_picker(
                     .items_center()
                     .justify_center()
                     .flex_shrink_0()
-                    .text_size(px(10.0))
+                    .text_size(px(TEXT_MICRO))
                     .font_weight(FontWeight::BOLD)
                     .bg(if is_sel {
                         // Selected row: dark translucent pill with dark ink
@@ -201,7 +203,11 @@ pub fn render_theme_picker(
                 theme,
                 div().child(search_icon(14.0, theme.fg_muted)),
                 query_text_div(theme, filter, "Search themes…"),
-                Some(result_count_badge(matches.len(), "themes", theme.fg_muted)),
+                Some(result_count_badge(
+                    sel + 1,
+                    &format!("/ {} themes", matches.len()),
+                    theme.fg_muted,
+                )),
             ),
         )
         .child(

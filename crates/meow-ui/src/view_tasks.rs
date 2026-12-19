@@ -52,7 +52,11 @@ impl EditorView {
         self.session.vim.mode = Mode::Normal;
         cx.notify();
 
-        // Spawn the command on the background executor.
+        // Spawn the command on the background executor so long-running tasks
+        // (e.g. `cargo build`, `cargo test`) never block the 120 FPS UI thread.
+        // The blocking `std::process::Command::output()` runs on the background
+        // executor; only the UI update (buffer write + status) runs on the UI
+        // thread inside `view.update`.
         let task_name = name.to_string();
         let mut parts = task.command.split_whitespace();
         let program = match parts.next() {
@@ -68,7 +72,12 @@ impl EditorView {
         let args: Vec<String> = parts.map(|s| s.to_string()).collect();
 
         cx.spawn(async move |this, cx| {
-            let output = std::process::Command::new(&program).args(&args).output();
+            let program = program.clone();
+            let args = args.clone();
+            let output = cx
+                .background_executor()
+                .spawn(async move { std::process::Command::new(&program).args(&args).output() })
+                .await;
 
             match output {
                 Ok(out) => {

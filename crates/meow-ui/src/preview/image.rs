@@ -222,13 +222,13 @@ pub fn render_image_view(
         .text_color(gpui::rgb(theme.fg_secondary))
         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(div().text_color(gpui::rgb(theme.fg_muted)).child(format!(
-            "{:.0}×{:.0}  •  {}  •  {}",
+            "{:.0}×{:.0}  ·  {}  ·  {}",
             nat_w, nat_h, format_label, file_size
         )))
         .child(
             div()
                 .w(px(1.0))
-                .h(px(12.0))
+                .h(px(14.0))
                 .bg(Background::from(gpui::rgb(theme.border_subtle))),
         )
         .child(render_zoom_group(view, cx, theme, state))

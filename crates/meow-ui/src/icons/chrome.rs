@@ -150,6 +150,9 @@ pub const SUN_SVG: &str =
 /// Moon (dark theme).
 pub const MOON_SVG: &str = chrome!("<path d=\"M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z\"/>");
 
+/// Up chevron (find prev).
+pub const CHEVRON_UP_SVG: &str = chrome!("<path d=\"M6 18l6-6 6 6\"/>");
+
 // -----------------------------------------------------------------------------
 // Public render helpers (return `Svg`, which is `IntoElement`).
 // -----------------------------------------------------------------------------
@@ -164,6 +167,11 @@ pub fn chevron_right(size_px: f32, color: u32) -> Svg {
 
 pub fn chevron_down(size_px: f32, color: u32) -> Svg {
     chrome_svg("icons/chevron_down.svg", size_px, color)
+}
+
+/// Up chevron (find prev).
+pub fn chevron_up(size_px: f32, color: u32) -> Svg {
+    chrome_svg("icons/chevron_up.svg", size_px, color)
 }
 
 /// Close / X (tab close, dialog dismiss). Single-arg default-tint variant kept

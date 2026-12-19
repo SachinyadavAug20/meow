@@ -2,12 +2,13 @@
 //! keep that file well under the 300 LOC cap.
 
 use gpui::{
-    Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement, Styled,
-    Window, div, px,
+    Background, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Styled, Window, div, px,
 };
 
 use crate::icons::{plus_icon, render_folder_icon};
 use crate::theme::Theme;
+use crate::tokens::{ICON_MD, KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, TEXT_CHROME, TEXT_UI};
 use crate::view::EditorView;
 
 /// Primary button: Open Folder (mint fill, dark semibold text).
@@ -18,18 +19,28 @@ pub(crate) fn open_folder_button(theme: &Theme, cx: &mut Context<EditorView>) ->
         .items_center()
         .justify_center()
         .gap(px(8.0))
-        .px(px(18.0))
+        .px(px(16.0))
         .py(px(10.0))
+        .h(px(34.0))
         .bg(gpui::Background::from(gpui::rgb(theme.accent)))
         .rounded_none()
         .cursor_pointer()
-        .text_size(px(13.0))
+        .text_size(px(TEXT_UI))
         .font_weight(FontWeight::SEMIBOLD)
         // Ink on the solid accent fill: dark on bright accents, white on deep
         // ones (GitHub Light blue, Solarized blue) — never a fixed hex.
         .text_color(gpui::rgb(theme.accent_fg()))
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.accent))))
-        .child(render_folder_icon("folder", false, 15.0, true, theme))
+        .child(
+            div()
+                .w(px(ICON_MD))
+                .h(px(ICON_MD))
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .child(render_folder_icon("folder", false, ICON_MD, true, theme)),
+        )
         .child("Open Folder");
 
     let handler = move |this: &mut EditorView,
@@ -55,16 +66,26 @@ pub(crate) fn new_file_button(theme: &Theme, cx: &mut Context<EditorView>) -> im
         .gap(px(6.0))
         .px(px(16.0))
         .py(px(10.0))
+        .h(px(34.0))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .rounded_none()
         .cursor_pointer()
-        .text_size(px(13.0))
+        .text_size(px(TEXT_UI))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(gpui::rgb(theme.fg_primary))
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
-        .child(plus_icon(14.0).text_color(gpui::rgb(theme.fg_primary)))
+        .child(
+            div()
+                .w(px(ICON_MD))
+                .h(px(ICON_MD))
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .child(plus_icon(ICON_MD).text_color(gpui::rgb(theme.fg_primary))),
+        )
         .child("New File");
 
     let handler = move |this: &mut EditorView,
@@ -87,8 +108,8 @@ pub(crate) enum HomeShortcut {
     Tutor,
 }
 
-/// Direct-access shortcut badge: muted icon chip with a single-letter label.
-/// Clicking it runs the same action as pressing the letter on the Home Screen.
+/// Direct-access shortcut badge: mini keycap chip matching the unified
+/// keycap language used across `modal_shell.rs` footer hints.
 pub(crate) fn shortcut_badge(
     theme: &Theme,
     cx: &mut Context<EditorView>,
@@ -103,21 +124,34 @@ pub(crate) fn shortcut_badge(
         .id(id)
         .flex()
         .items_center()
-        .gap(px(6.0))
-        .px(px(10.0))
-        .py(px(6.0))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+        .gap(px(4.0))
+        .px(px(KEYCAP_PAD_X))
+        .py(px(2.0))
+        .h(px(KEYCAP_H))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .rounded_none()
         .cursor_pointer()
-        .text_size(px(12.0))
+        .text_size(px(TEXT_CHROME))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(gpui::rgb(theme.fg_secondary))
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
+        .hover(|s| {
+            s.bg(Background::from(gpui::rgb(theme.bg_hover)))
+                .text_color(gpui::rgb(theme.fg_primary))
+        })
         .child(
             div()
-                .text_size(px(10.0))
+                .w(px(KEYCAP_H))
+                .h(px(KEYCAP_H))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_none()
+                .bg(Background::from(gpui::rgb(theme.bg_elevated)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .text_size(px(KEYCAP_FONT))
                 .text_color(gpui::rgb(theme.fg_muted))
                 .child(key),
         )

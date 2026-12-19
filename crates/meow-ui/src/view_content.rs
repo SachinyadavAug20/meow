@@ -135,7 +135,7 @@ impl EditorView {
                     let preview_w = match s.preview_mode {
                         PreviewMode::Preview => avail_w,
                         PreviewMode::Split => half_avail_w,
-                        PreviewMode::Code => unreachable!(),
+                        PreviewMode::Code => avail_w,
                     };
                     let preview = self.render_text_preview(window, cx, theme, &s, preview_w);
                     match s.preview_mode {
@@ -167,7 +167,7 @@ impl EditorView {
                                 )
                                 .child(preview.flex_1().min_w_0())
                         }
-                        PreviewMode::Code => unreachable!(),
+                        PreviewMode::Code => preview.flex_1().min_w_0(),
                     }
                 } else {
                     // Code editor canvas.
@@ -247,6 +247,9 @@ impl EditorView {
                                 format!("{zoom}%")
                             };
                             Some(format!("SVG • {dims} • {zoom_label}"))
+                        }
+                        BufferKind::Markdown if s.preview_mode == PreviewMode::Preview => {
+                            Some("Markdown · Preview".to_string())
                         }
                         _ => None,
                     }

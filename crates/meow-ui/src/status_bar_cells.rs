@@ -8,6 +8,7 @@ use std::path::Path;
 use crate::icons::git_branch_icon;
 use crate::icons::render_file_icon;
 use crate::theme::Theme;
+use crate::tokens::{CELL_PAD_X, ICON_SM, TEXT_CHROME};
 use crate::view::EditorView;
 
 /// Human-readable label for a [`Language`].
@@ -57,84 +58,81 @@ pub(crate) fn language_label(language: Language) -> &'static str {
     }
 }
 
-/// A 1px vertical separator hairline between left status-bar cells.
-pub(crate) fn separator(theme: &Theme) -> Div {
-    div()
-        .w(px(1.0))
-        .h_full()
-        .bg(Background::from(gpui::rgb(theme.border_subtle)))
-}
-
-/// Left mode cell: full-height, subtle hover-tinted background, 6×6 square
-/// indicator, bold uppercase mode text.
+/// Left mode cell: full-height, flush at x = 0, subtle hover-tinted background,
+/// 6×6 square indicator, bold uppercase mode text, right hairline separator.
 pub(crate) fn status_mode_cell(mode_label: &str, mode_color: u32, theme: &Theme) -> Div {
     div()
         .h_full()
-        .px(px(10.0))
+        .px(px(CELL_PAD_X))
         .gap(px(6.0))
         .flex()
         .items_center()
         .bg(Background::from(gpui::rgb(theme.bg_hover)))
+        .border_r_1()
+        .border_color(gpui::rgb(theme.border_subtle))
         .child(
             div()
                 .w(px(6.0))
                 .h(px(6.0))
                 .bg(Background::from(gpui::rgb(mode_color)))
-                .rounded_none(),
+                .rounded_none()
+                .flex_shrink_0(),
         )
         .child(
             div()
                 .text_color(gpui::rgb(mode_color))
                 .font_weight(FontWeight::BOLD)
-                .text_size(px(11.0))
+                .text_size(px(TEXT_CHROME))
                 .child(mode_label.to_uppercase()),
         )
 }
 
 /// Left git branch cell: shown whenever a branch is resolved, across all
-/// modes. Carries a trailing `border_r_1()` hairline separator.
+/// modes. File icon at ICON_SM inside a centered 12×12 box, right hairline
+/// separator.
 pub(crate) fn status_git_branch_cell(branch: &str, theme: &Theme) -> Div {
     div()
         .h_full()
-        .px(px(10.0))
+        .px(px(CELL_PAD_X))
         .gap(px(5.0))
         .flex()
         .items_center()
         .border_r_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .child(git_branch_icon(12.0, theme.fg_secondary))
+        .child(
+            div()
+                .w(px(ICON_SM))
+                .h(px(ICON_SM))
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .child(git_branch_icon(ICON_SM, theme.fg_secondary)),
+        )
         .child(
             div()
                 .text_color(gpui::rgb(theme.fg_secondary))
-                .text_size(px(11.0))
+                .text_size(px(TEXT_CHROME))
                 .font_weight(FontWeight::MEDIUM)
                 .child(branch.to_string()),
         )
 }
 
 /// Left active file cell: file icon + ellipsized filename + dirty dot.
+/// The dirty dot renders ONLY when `is_dirty == true` — no empty 6×6
+/// spacer when the file is clean.
 pub(crate) fn status_file_cell(filename: &str, dirty: bool, theme: &Theme) -> Div {
     let file_color = theme.file_dot_color(Path::new(filename));
-    let dirty_dot = if dirty {
-        div()
-            .w(px(6.0))
-            .h(px(6.0))
-            .bg(Background::from(gpui::rgb(theme.tab_dirty)))
-            .rounded_none()
-            .flex_shrink_0()
-    } else {
-        div().w(px(6.0)).h(px(6.0)).flex_shrink_0()
-    };
-    div()
+    let mut el = div()
         .h_full()
-        .px(px(10.0))
+        .px(px(CELL_PAD_X))
         .gap(px(6.0))
         .flex()
         .items_center()
         .min_w_0()
         .flex_1()
         .child(
-            render_file_icon(filename, 13.0, false, theme)
+            render_file_icon(filename, ICON_SM, false, theme)
                 .text_color(gpui::rgb(file_color))
                 .flex_shrink_0(),
         )
@@ -143,18 +141,30 @@ pub(crate) fn status_file_cell(filename: &str, dirty: bool, theme: &Theme) -> Di
                 .min_w_0()
                 .overflow_hidden()
                 .text_ellipsis()
+                .whitespace_nowrap()
                 .text_color(gpui::rgb(theme.fg_primary))
-                .text_size(px(11.0))
+                .text_size(px(TEXT_CHROME))
                 .child(filename.to_string()),
-        )
-        .child(dirty_dot)
+        );
+    if dirty {
+        el = el.child(
+            div()
+                .w(px(6.0))
+                .h(px(6.0))
+                .bg(Background::from(gpui::rgb(theme.tab_dirty)))
+                .rounded_none()
+                .flex_shrink_0(),
+        );
+    }
+    el
 }
 
-/// Right cursor-position cell (`Ln X, Col Y`).
+/// Right cursor-position cell (`Ln X, Col Y`). Uses tabular monospace width
+/// so cursor movement doesn't jitter neighboring cells.
 pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, theme: &Theme) -> Div {
     div()
         .h_full()
-        .px(px(10.0))
+        .px(px(CELL_PAD_X))
         .flex()
         .items_center()
         .flex_shrink_0()
@@ -163,7 +173,8 @@ pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, the
         .child(
             div()
                 .text_color(gpui::rgb(theme.fg_secondary))
-                .text_size(px(11.0))
+                .text_size(px(TEXT_CHROME))
+                .font_family(theme.code_font.clone())
                 .child(if line_count > 0 {
                     format!("Ln {}, Col {}", line, col)
                 } else {
@@ -176,7 +187,7 @@ pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, the
 pub(crate) fn status_encoding_cell(theme: &Theme) -> Div {
     div()
         .h_full()
-        .px(px(10.0))
+        .px(px(CELL_PAD_X))
         .flex()
         .items_center()
         .flex_shrink_0()
@@ -185,7 +196,7 @@ pub(crate) fn status_encoding_cell(theme: &Theme) -> Div {
         .child(
             div()
                 .text_color(gpui::rgb(theme.fg_muted))
-                .text_size(px(11.0))
+                .text_size(px(TEXT_CHROME))
                 .child("UTF-8"),
         )
 }
@@ -194,7 +205,7 @@ pub(crate) fn status_encoding_cell(theme: &Theme) -> Div {
 pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme) -> Div {
     div()
         .h_full()
-        .px(px(10.0))
+        .px(px(CELL_PAD_X))
         .flex()
         .items_center()
         .flex_shrink_0()
@@ -203,7 +214,7 @@ pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme) -> D
         .child(
             div()
                 .text_color(gpui::rgb(theme.accent))
-                .text_size(px(11.0))
+                .text_size(px(TEXT_CHROME))
                 .font_weight(FontWeight::BOLD)
                 .cursor_pointer()
                 .hover(|s| s.text_color(gpui::rgb(theme.fg_primary)))
@@ -219,12 +230,12 @@ pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme) -> D
         )
 }
 
-/// Right language / file type cell (rightmost, gets `pr(12.0)`).
+/// Right language / file type cell (rightmost, gets `pr(CELL_PAD_X)`).
 pub(crate) fn status_language_cell(language_str: &str, theme: &Theme) -> Div {
     div()
         .h_full()
-        .px(px(10.0))
-        .pr(px(12.0))
+        .px(px(CELL_PAD_X))
+        .pr(px(CELL_PAD_X))
         .flex()
         .items_center()
         .flex_shrink_0()
@@ -233,24 +244,25 @@ pub(crate) fn status_language_cell(language_str: &str, theme: &Theme) -> Div {
         .child(
             div()
                 .text_color(gpui::rgb(theme.fg_secondary))
-                .text_size(px(11.0))
+                .text_size(px(TEXT_CHROME))
                 .child(language_str.to_string()),
         )
 }
 
 /// Right preview-metadata cell (image / SVG / PDF / binary), shown instead of
-/// the per-cell metrics for non-text preview buffers.
+/// the per-cell metrics for non-text preview buffers. Uses uniform ` · `
+/// separators.
 pub(crate) fn status_preview_meta_cell(meta: &str, theme: &Theme) -> Div {
     div()
         .h_full()
-        .px(px(10.0))
-        .pr(px(12.0))
+        .px(px(CELL_PAD_X))
+        .pr(px(CELL_PAD_X))
         .flex()
         .items_center()
         .flex_shrink_0()
         .border_l_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .text_size(px(11.0))
+        .text_size(px(TEXT_CHROME))
         .text_color(gpui::rgb(theme.fg_secondary))
         .child(meta.to_string())
 }

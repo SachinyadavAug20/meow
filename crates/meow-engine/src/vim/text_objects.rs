@@ -77,10 +77,6 @@ pub fn resolve_single_line(
     // Find the surrounding pair enclosing `col`.
     let mut open_idx = None;
     let mut depth = 0isize;
-    eprintln!(
-        "DEBUG resolve_single_line line={:?} target={:?} inner={} col={}",
-        line, target, inner, col
-    );
     for (i, &c) in chars.iter().enumerate() {
         if open == close {
             // Quote-like: every occurrence toggles open/close.
@@ -91,7 +87,10 @@ pub fn resolve_single_line(
                 depth += 1;
                 if depth == 2 {
                     let close_idx = i;
-                    let o = open_idx.unwrap();
+                    let Some(o) = open_idx else {
+                        depth = 0;
+                        continue;
+                    };
                     if o <= col && col <= close_idx {
                         if inner {
                             return Some(TextObjRange {
@@ -120,7 +119,11 @@ pub fn resolve_single_line(
                 depth -= 1;
                 if depth == 0 && open_idx.is_some() {
                     let close_idx = i;
-                    let o = open_idx.unwrap();
+                    let Some(o) = open_idx else {
+                        open_idx = None;
+                        depth = 0;
+                        continue;
+                    };
                     if o <= col && col <= close_idx {
                         if inner {
                             return Some(TextObjRange {
@@ -145,7 +148,6 @@ pub fn resolve_single_line(
     // The cursor is not inside any pair: Neovim still searches for the object,
     // so scan forward from `col` for an opening delimiter and match it.
     if let Some((o, c)) = find_pair_from(col, &chars, open, close) {
-        eprintln!("DEBUG resolve_single_line fallback pair=({},{})", o, c);
         if inner {
             return Some(TextObjRange {
                 start: o + 1,
@@ -159,7 +161,6 @@ pub fn resolve_single_line(
             multiline: false,
         });
     }
-    eprintln!("DEBUG resolve_single_line NO PAIR");
     None
 }
 

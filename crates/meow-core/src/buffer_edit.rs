@@ -11,7 +11,10 @@ impl Buffer {
     /// modification.
     fn save_line_undo_snapshot(&mut self) {
         if self.line_undo_original.is_none()
-            || self.line_undo_original.as_ref().unwrap().0 != self.cursor.line
+            || !matches!(
+                self.line_undo_original,
+                Some((line, _)) if line == self.cursor.line
+            )
         {
             let line_text = self.line_str(self.cursor.line).unwrap_or_default();
             self.line_undo_original = Some((self.cursor.line, line_text));

@@ -152,7 +152,7 @@ pub use chrome::{
     sun_icon,
 };
 pub use chrome::{chevron_down as chevron_down_icon, chevron_right as chevron_right_icon};
-pub use chrome::{chevron_down, chevron_right};
+pub use chrome::{chevron_down, chevron_right, chevron_up as chevron_up_icon, chevron_up};
 
 pub use assets::MeowAssets;
 pub use chrome::{cat_logo, cat_logo_for_theme};

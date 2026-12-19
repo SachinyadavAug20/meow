@@ -39,7 +39,11 @@ impl EditorView {
             BufferKind::Binary => {
                 preview::binary::render_binary_view(self, cx, theme, &path, &state)
             }
-            BufferKind::Text | BufferKind::Markdown | BufferKind::Mermaid => unreachable!(),
+            BufferKind::Text | BufferKind::Markdown | BufferKind::Mermaid => render_preview_error(
+                theme,
+                "Preview unavailable",
+                "this buffer type is not rendered here",
+            ),
         }
     }
 

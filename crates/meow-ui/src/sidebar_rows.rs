@@ -1,8 +1,15 @@
 //! Explorer row rendering — kept separate from `sidebar.rs` to stay under the
-//! 300 LOC cap.
-use crate::icons::{chevron_down, chevron_right, render_file_icon, render_folder_icon};
+//! 300 LOC cap. All geometry comes from [`crate::sidebar_row_geom`].
+
+use crate::icons::{chevron_down_icon, chevron_right_icon, render_file_icon, render_folder_icon};
+use crate::sidebar_row_geom::{
+    ROW_HEIGHT, indent_guide_x, indent_padding, truncate_explorer_label,
+};
 use crate::theme::Theme;
-use crate::tokens::SIDEBAR_W;
+use crate::tokens::{
+    EXPLORER_CHEVRON_W, EXPLORER_GIT_COL_W, EXPLORER_ICON_GAP, EXPLORER_ROW_PAD_R, ICON_TREE,
+    TEXT_CHROME, TEXT_MICRO, TEXT_UI,
+};
 use crate::view::EditorView;
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, ParentElement, Stateful, Styled, div,
@@ -10,29 +17,7 @@ use gpui::{
 };
 use meow_engine::explorer::ExplorerItem;
 use meow_engine::git_status::{GitFileState, GitStatus};
-pub const ROW_HEIGHT: f32 = 28.0;
-/// Deterministic UTF-8-safe truncation for explorer labels.
-///
-/// Computes available pixel width after accounting for chevron, icon, gaps,
-/// padding, and git badge, then derives max char count so nested filenames end
-/// with `…` and never hard-clip against the sidebar border.
-pub fn truncate_explorer_label(name: &str, depth: usize, has_git_badge: bool) -> String {
-    let indent_px = 8.0 + depth as f32 * 16.0;
-    let chevron_px = 14.0;
-    let icon_px = 16.0;
-    let gaps_px = 12.0;
-    let right_pad_px = 12.0;
-    let git_badge_px = if has_git_badge { 20.0 } else { 0.0 };
-    let avail_px =
-        SIDEBAR_W - indent_px - chevron_px - icon_px - gaps_px - right_pad_px - git_badge_px;
-    let max_chars = (avail_px / 7.4).floor().max(6.0) as usize;
-    if name.chars().count() > max_chars {
-        let keep = max_chars.saturating_sub(1);
-        name.chars().take(keep).collect::<String>() + "…"
-    } else {
-        name.to_string()
-    }
-}
+
 fn row_base(
     item: &ExplorerItem,
     is_sel: bool,
@@ -60,41 +45,43 @@ fn row_base(
         // `.overflow_hidden()` is mandatory so long filenames hard-clip with
         // ellipsis instead of pushing the row wider than the sidebar.
         .overflow_hidden()
-        // `.relative()` so absolute-positioned indent guide lines position
-        // within this row's bounds.
+        // `.relative()` so absolute-positioned indent guide lines and the
+        // selection stripe position within this row's bounds.
         .relative()
-        .h(px(26.0))
+        .h(px(ROW_HEIGHT))
         .flex_shrink_0()
-        .pr(px(10.0))
+        // Single right padding on the row container — reclaimed ~10px of
+        // filename width so fewer explorer filenames truncate.
+        .pr(px(EXPLORER_ROW_PAD_R))
         // Depth-based indent INSIDE the row (padding, not margin): the row's
         // background/hover always spans the full sidebar width, and `w_full`
-        // can never overflow the container the way `ml(depth*16)` did.
-        .pl(px(8.0 + depth as f32 * 16.0))
-        .py(px(1.0))
+        // can never overflow the container.
+        .pl(px(indent_padding(depth)))
         .flex()
         .flex_row()
         .items_center()
-        .gap(px(6.0))
+        .gap(px(EXPLORER_ICON_GAP))
         .cursor_pointer()
         .rounded_none()
-        .text_sm()
+        .text_size(px(TEXT_UI))
+        .line_height(px(ROW_HEIGHT))
         .text_color(gpui::rgb(color))
-        // Reserve the 2px selection bar on EVERY row (transparent) so rows
-        // never shift horizontally when they become active.
-        .border_l_2()
-        .border_color(gpui::transparent_black())
+        // Reserve the 2px selection stripe on EVERY row (transparent by
+        // default) so rows never shift horizontally when they become active.
+        // Painted absolutely — never layout-shifting `border_l_2()`.
         .bg(gpui::transparent_black())
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));
     // Crisp 1px vertical indent guides: one full-height line per ancestor
-    // depth, painted with theme.border_subtle at full opacity so the tree
-    // hierarchy reads cleanly in both dark and light themes.
+    // depth, painted with theme.border_subtle at reduced opacity so the tree
+    // hierarchy reads cleanly in both dark and light themes. Guides stop at
+    // chevron center x(d).
     for d in 0..depth {
         let c = theme.border_subtle;
         let rgba = gpui::Rgba {
             r: ((c >> 16) & 0xff) as f32 / 255.0,
             g: ((c >> 8) & 0xff) as f32 / 255.0,
             b: (c & 0xff) as f32 / 255.0,
-            a: 1.0,
+            a: 0.5,
         };
         el = el.child(
             div()
@@ -102,14 +89,12 @@ fn row_base(
                 .top_0()
                 .bottom_0()
                 .w(px(1.0))
-                .left(px(8.0 + d as f32 * 16.0 + 6.0))
+                .left(px(indent_guide_x(d)))
                 .bg(Background::from(rgba)),
         );
     }
-    // The filename label, protected so long names (e.g. `home_screen_rows.rs`)
-    // never touch the right divider border: they truncate with ellipsis instead.
-    // Built as a closure (not a value) because `Div` is not `Clone` and the
-    // label is used in both the directory and file branches.
+    // The filename label, protected so long names never touch the right
+    // divider border: they truncate with ellipsis instead.
     let name_label = || {
         div()
             .flex_1()
@@ -118,7 +103,7 @@ fn row_base(
             .overflow_x_hidden()
             .whitespace_nowrap()
             .text_ellipsis()
-            .pr(px(8.0))
+            // Single right padding lives on the row container, not here.
             .child(truncate_explorer_label(
                 &item.name,
                 depth,
@@ -126,34 +111,68 @@ fn row_base(
             ))
     };
     // Folder icon (open when expanded) + chevron twistie, or file SVG icon.
-    // On dark selected rows (bg #242B3B), icons use `selected = false` so they
-    // stay visible (mint/accent) rather than being painted dark ink #10131B
-    // which would be nearly invisible on the dark background. `selected = true`
-    // dark ink is reserved strictly for bright Meow Mint pill backgrounds like
-    // Command Palette, Fuzzy Finder, and Theme Picker.
+    // Icons are wrapped in fixed boxes so slightly narrower/wider SVG glyphs
+    // (like `.h`, `.hs`, `.go`, `.dart`, `.nix`) share identical centers.
     if is_dir {
         let twistie = if item.expanded {
-            chevron_down(12.0, theme.row_folder)
+            chevron_down_icon(EXPLORER_CHEVRON_W, theme.row_folder)
         } else {
-            chevron_right(12.0, theme.row_folder)
+            chevron_right_icon(EXPLORER_CHEVRON_W, theme.row_folder)
         };
         let folder_name = item.path.to_str().map(|s| s as &str).unwrap_or("folder");
         el = el
-            .child(twistie.flex_shrink_0())
             .child(
-                render_folder_icon(folder_name, item.expanded, 15.0, false, theme).flex_shrink_0(),
+                div()
+                    .w(px(EXPLORER_CHEVRON_W))
+                    .h(px(EXPLORER_CHEVRON_W))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .flex_shrink_0()
+                    .child(twistie),
+            )
+            .child(
+                render_folder_icon(folder_name, item.expanded, ICON_TREE, false, theme)
+                    .flex_shrink_0(),
             )
             // Folder labels shrink and ellipsize like file labels: the
-            // wrapper itself must be the flex item (`flex_1`/`min_w_0`), not a
-            // fixed-width div around a shrinkable one.
+            // wrapper itself must be the flex item (`flex_1`/`min_w_0`),
+            // not a fixed-width div around a shrinkable one.
+            .child(
+                div()
+                    .w(px(ICON_TREE))
+                    .h(px(ICON_TREE))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .flex_shrink_0(),
+            )
             .child(name_label().font_weight(FontWeight::MEDIUM));
     } else {
+        // File row: fixed empty chevron spacer so file icons align in the
+        // exact same column as folder icons at the same depth.
         let name = item.path.to_str().unwrap_or("file");
         el = el
-            .child(render_file_icon(name, 15.0, false, theme).flex_shrink_0())
+            .child(
+                div()
+                    .w(px(EXPLORER_CHEVRON_W))
+                    .h(px(EXPLORER_CHEVRON_W))
+                    .flex_shrink_0(),
+            )
+            .child(
+                div()
+                    .w(px(ICON_TREE))
+                    .h(px(ICON_TREE))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .flex_shrink_0()
+                    .child(render_file_icon(name, ICON_TREE, false, theme)),
+            )
             .child(name_label());
     }
-    // Git status badge: M / U / D.
+    // Git status badge: fixed-width right-aligned cell so right edges line up
+    // in a dead-straight column regardless of badge letter width.
     if let Some(state) = git_state {
         let (badge_text, badge_color) = match state {
             GitFileState::Modified => ("M", theme.warning),
@@ -163,9 +182,13 @@ fn row_base(
         };
         el = el.child(
             div()
+                .w(px(EXPLORER_GIT_COL_W))
+                .flex()
+                .items_center()
+                .justify_center()
                 .flex_shrink_0()
-                .ml(px(6.0))
-                .text_size(px(9.0))
+                .ml(px(4.0))
+                .text_size(px(TEXT_MICRO))
                 .text_color(gpui::rgb(badge_color))
                 .font_weight(FontWeight::BOLD)
                 .child(badge_text.to_string()),
@@ -175,15 +198,23 @@ fn row_base(
         el = el.bg(Background::from(gpui::rgb(theme.bg_active)));
     } else if is_active {
         // Highlight the file that's currently open in the editor with a soft
-        // bg_active surface, a crisp 2px left accent bar, and brighter
-        // font-medium text so you can see where you are in the tree at a
-        // glance. The bar's width was already reserved transparently in the
-        // base style, so only the COLOR changes here — no layout shift.
+        // bg_active surface and a crisp 2px left accent bar. The bar's width
+        // was already reserved transparently in the base style — here we
+        // paint it absolutely so selecting a row NEVER shifts its chevron,
+        // icon, guide, or filename right.
         el = el
             .bg(Background::from(gpui::rgb(theme.bg_active)))
-            .border_color(gpui::rgb(theme.accent))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(gpui::rgb(theme.fg_primary));
+            .text_color(gpui::rgb(theme.fg_primary))
+            .child(
+                div()
+                    .absolute()
+                    .left(px(0.0))
+                    .top(px(0.0))
+                    .bottom(px(0.0))
+                    .w(px(2.0))
+                    .bg(Background::from(gpui::rgb(theme.accent))),
+            );
     }
     el
 }
@@ -200,9 +231,10 @@ pub fn render_explorer_items(
         return vec![
             div()
                 .id("tree-empty")
+                .w_full()
                 .px(px(10.0))
                 .py(px(6.0))
-                .text_xs()
+                .text_size(px(TEXT_CHROME))
                 .text_color(gpui::rgb(theme.row_empty))
                 .child("(empty folder)"),
         ];
@@ -254,47 +286,10 @@ pub(super) fn render_explorer_row_at(
     if deleted {
         el = el.child(
             div()
-                .text_size(px(10.0))
+                .text_size(px(TEXT_MICRO))
                 .text_color(gpui::rgb(theme.error))
                 .child(" D"),
         );
     }
     el
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn truncate_explorer_label_keeps_short_names_untouched() {
-        let result = truncate_explorer_label("foo.rs", 0, false);
-        assert_eq!(result, "foo.rs");
-    }
-    #[test]
-    fn truncate_explorer_label_truncates_long_nested_names_with_ellipsis() {
-        let result = truncate_explorer_label("canvas_cursor_paint.rs", 3, false);
-        assert!(result.ends_with("…"), "should end with ellipsis: {result}");
-        assert!(
-            result.len() < "canvas_cursor_paint.rs".len(),
-            "should be shorter: {result}"
-        );
-    }
-    #[test]
-    fn truncate_explorer_label_respects_utf8_boundaries() {
-        let name = "❤️🦀rust_file.rs";
-        let result = truncate_explorer_label(name, 0, false);
-        if result.len() < name.len() {
-            assert!(result.ends_with("…"), "should end with ellipsis: {result}");
-        }
-    }
-    #[test]
-    fn truncate_explorer_label_git_badge_reduces_width() {
-        let name = "a_very_long_filename_that_needs_truncation.rs";
-        let without_badge = truncate_explorer_label(name, 2, false);
-        let with_badge = truncate_explorer_label(name, 2, true);
-        assert!(
-            with_badge.len() <= without_badge.len(),
-            "git badge should reduce available width: {with_badge} vs {without_badge}"
-        );
-    }
 }

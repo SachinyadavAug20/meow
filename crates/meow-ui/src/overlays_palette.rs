@@ -1,7 +1,8 @@
 use crate::icons::code_icon;
+use crate::modal_row::modal_row;
 use crate::modal_shell::{
-    close_modal, leading_icon, modal_card, modal_list, modal_row, query_text_div,
-    render_modal_footer, result_count_badge, search_header,
+    close_modal, leading_icon, modal_card, modal_list, query_text_div, render_modal_footer,
+    result_count_badge, search_header,
 };
 use crate::theme::Theme;
 use crate::theme::ThemeEngine;
@@ -42,8 +43,8 @@ pub fn render_command_palette(
                 leading_icon(code_icon(14.0, theme.accent)),
                 query_text_div(theme, filter, "Type a command…"),
                 Some(result_count_badge(
-                    matches.len(),
-                    "commands",
+                    sel + 1,
+                    &format!("/ {} commands", matches.len()),
                     theme.fg_muted,
                 )),
             ),
@@ -203,22 +204,6 @@ fn command_state(
 /// badges with 1px hairlines and mono typography. On the selected row the chip
 /// uses the Mint accent with dark inverted text (VS Code-style).
 fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
-    // Keycap chip on the selected (solid accent) row: a translucent dark
-    // tint + dark hairline so the shortcut reads as a raised key on the
-    // pill instead of low-contrast light-on-light text.
-    let on_accent_fill = {
-        let mut b = gpui::Hsla::from(gpui::rgb(0x10131B));
-        b.a = 0.14;
-        b
-    };
-    let on_accent_border = {
-        let mut b = gpui::Hsla::from(gpui::rgb(0x10131B));
-        b.a = 0.28;
-        b
-    };
-    let idle_border = gpui::Hsla::from(gpui::rgb(theme.border_subtle));
-    let ink = theme.accent_fg();
-
     shortcut
         .split('+')
         .map(|key| {
@@ -231,20 +216,22 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
                 .justify_center()
                 .rounded_none()
                 .bg(if is_active {
-                    Background::from(on_accent_fill)
+                    // On the selected (solid accent) row use a high-contrast
+                    // surface so keycaps never blend into the selection fill.
+                    Background::from(gpui::rgb(theme.bg_editor))
                 } else {
                     Background::from(gpui::rgb(theme.bg_panel))
                 })
                 .border_1()
-                .border_color(if is_active {
-                    on_accent_border
-                } else {
-                    idle_border
-                })
+                .border_color(gpui::rgb(theme.border_subtle))
                 .text_size(px(11.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .font_family(theme.code_font.clone())
-                .text_color(gpui::rgb(if is_active { ink } else { 0x9BA5B8 }))
+                .text_color(gpui::rgb(if is_active {
+                    theme.fg_primary
+                } else {
+                    0x9BA5B8
+                }))
                 .child(key.to_string())
         })
         .collect()

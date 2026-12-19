@@ -65,7 +65,7 @@ impl StateStore {
             .and_then(|contents| toml::from_str::<SessionState>(&contents).ok())
         {
             Some(mut s) => {
-                s.recent_files.retain(|p| p.exists());
+                s.recent_files.retain(|p| p.is_file());
                 s
             }
             None => SessionState::default(),
@@ -84,7 +84,7 @@ impl StateStore {
             .and_then(|contents| toml::from_str::<SessionState>(&contents).ok())
         {
             Some(mut s) => {
-                s.recent_files.retain(|p| p.exists());
+                s.recent_files.retain(|p| p.is_file());
                 s
             }
             None => SessionState::default(),
@@ -105,7 +105,7 @@ impl StateStore {
         }
 
         // Prune missing paths from the existing list.
-        self.state.recent_files.retain(|p| p.exists());
+        self.state.recent_files.retain(|p| p.is_file());
 
         // Remove this path if already present (will be re-added at front).
         self.state.recent_files.retain(|p| p != path);

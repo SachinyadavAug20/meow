@@ -75,8 +75,8 @@ pub(crate) fn render_table_header(theme: &Theme, headers: &[String]) -> Div {
                 .flex_1()
                 .min_w_0()
                 .overflow_hidden()
-                .px(px(10.0))
-                .py(px(6.0))
+                .px(px(12.0))
+                .py(px(7.0))
                 .border_r_1()
                 .border_color(gpui::rgb(theme.border_subtle))
                 .child(h.clone()),
@@ -101,8 +101,8 @@ pub(crate) fn render_table_row(theme: &Theme, row: &[String], index: usize, id_s
                 .flex_1()
                 .min_w_0()
                 .overflow_hidden()
-                .px(px(10.0))
-                .py(px(6.0))
+                .px(px(12.0))
+                .py(px(7.0))
                 .border_r_1()
                 .border_color(gpui::rgb(theme.border_subtle))
                 .child(render_spans(

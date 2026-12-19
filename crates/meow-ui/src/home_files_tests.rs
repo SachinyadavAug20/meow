@@ -3,6 +3,21 @@ mod home_files_tests {
     use crate::home_files::{home_digit_index, home_file_entries};
     use meow_engine::workspace::{FileEntry, Workspace};
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+    /// Unique temp path per test invocation to avoid collisions when tests
+    /// run in parallel (default `cargo test` uses multiple threads).
+    fn tmp_path(name: &str, ext: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "meow-test-{}-{}-{}.{}",
+            name,
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::Relaxed),
+            ext
+        ))
+    }
 
     fn file(path: &str) -> FileEntry {
         FileEntry {
@@ -47,8 +62,7 @@ mod home_files_tests {
     #[test]
     fn entries_are_recent_first_then_sorted_workspace_deduped_capped() {
         let ws = workspace_with(&["/repo/c.rs", "/repo/a.rs", "/repo/b.rs"]);
-        let tmp_dir = std::env::temp_dir();
-        let old_rs = tmp_dir.join(format!("meow_test_{}.rs", std::process::id()));
+        let old_rs = tmp_path("recent_first", "rs");
         std::fs::write(&old_rs, "fn main() {}").expect("write temp file");
         let recent = vec![
             PathBuf::from("/repo/b.rs"),
@@ -80,8 +94,7 @@ mod home_files_tests {
     #[test]
     fn image_artifacts_deprioritized_behind_source_files() {
         let ws = workspace_with(&["/repo/main.rs", "/repo/lib.rs"]);
-        let tmp_dir = std::env::temp_dir();
-        let png = tmp_dir.join(format!("meow_test_{}.png", std::process::id()));
+        let png = tmp_path("image_deprio", "png");
         std::fs::write(&png, b"fake png").expect("write temp png");
         let recent = vec![
             png.clone(),
@@ -106,8 +119,7 @@ mod home_files_tests {
     #[test]
     fn image_artifacts_included_when_no_source_files() {
         let ws = workspace_with(&[]);
-        let tmp_dir = std::env::temp_dir();
-        let png = tmp_dir.join(format!("meow_test_{}.png", std::process::id()));
+        let png = tmp_path("image_only", "png");
         std::fs::write(&png, b"fake png").expect("write temp png");
         let recent = vec![png.clone()];
         let entries = home_file_entries(&ws, &recent);
@@ -121,8 +133,7 @@ mod home_files_tests {
     fn nonexistent_recent_entries_are_filtered_out() {
         let ws = workspace_with(&["/repo/main.rs"]);
         // Create a temporary file that exists, and a path that doesn't.
-        let tmp_dir = std::env::temp_dir();
-        let existing = tmp_dir.join(format!("meow_test_{}.rs", std::process::id()));
+        let existing = tmp_path("nonexistent", "rs");
         std::fs::write(&existing, "fn main() {}").expect("write temp file");
         let nonexistent = PathBuf::from("/repo/nonexistent_file.rs");
 
@@ -150,8 +161,7 @@ mod home_files_tests {
     #[test]
     fn directory_recent_entries_are_filtered_out() {
         let ws = workspace_with(&["/repo/main.rs"]);
-        let tmp_dir = std::env::temp_dir();
-        let subdir = tmp_dir.join(format!("meow_test_dir_{}", std::process::id()));
+        let subdir = tmp_path("directory", "dir");
         std::fs::create_dir_all(&subdir).expect("create temp dir");
 
         let recent = vec![subdir.clone(), PathBuf::from("/repo/main.rs")];
@@ -191,5 +201,37 @@ mod home_files_tests {
                 .any(|e| e.file_name().unwrap() == "AGENTS.md"),
             "real AGENTS.md must appear"
         );
+    }
+
+    /// When `workspace.root_dir` is set, recent files outside the workspace
+    /// root are excluded so a phantom `AGENT.md` from another project never
+    /// appears alongside the real `AGENTS.md`.
+    #[test]
+    fn outside_workspace_recent_excluded_when_root_dir_set() {
+        let mut ws = Workspace::new();
+        ws.root_dir = Some(std::path::PathBuf::from("/workspace"));
+        ws.file_tree = vec![file("/workspace/src/main.rs")];
+
+        // A recent file outside the workspace root (in /tmp).
+        let outside = tmp_path("outside_workspace", "rs");
+        std::fs::write(&outside, "fn main() {}").expect("write temp file");
+
+        let recent = vec![outside.clone(), PathBuf::from("/workspace/src/main.rs")];
+        let entries = home_file_entries(&ws, &recent);
+
+        // The outside file must not appear.
+        assert!(
+            !entries.iter().any(|e| *e == outside),
+            "outside-workspace file must be excluded when root_dir is set"
+        );
+        // The workspace file should still appear.
+        assert!(
+            entries
+                .iter()
+                .any(|e| *e == PathBuf::from("/workspace/src/main.rs")),
+            "workspace file should appear"
+        );
+
+        let _ = std::fs::remove_file(&outside);
     }
 }

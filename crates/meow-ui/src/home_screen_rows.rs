@@ -5,6 +5,7 @@ use meow_engine::workspace::Workspace;
 
 use crate::icons::render_file_icon;
 use crate::theme::Theme;
+use crate::tokens::ICON_MD;
 use crate::view::EditorView;
 
 /// A single quick-action row: keycap badge + SVG icon + label, clickable.
@@ -116,7 +117,7 @@ pub(super) fn mru_column(
                 cx,
                 ("mru-column", i),
                 &keycap,
-                render_file_icon(path.to_str().unwrap_or("file"), 13.0, false, theme),
+                render_file_icon(path.to_str().unwrap_or("file"), ICON_MD, false, theme),
                 &label,
                 &rel,
                 move |this, cx| {

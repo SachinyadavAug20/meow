@@ -1,4 +1,6 @@
-use gpui::{Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled, div, px};
+use gpui::{
+    Background, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Styled, div, px,
+};
 use meow_engine::workspace::Workspace;
 
 use crate::home_screen_actions::{
@@ -6,7 +8,7 @@ use crate::home_screen_actions::{
 };
 use crate::icons::cat_logo_for_theme;
 use crate::theme::Theme;
-use crate::tokens::SPACE_MD;
+use crate::tokens::{SPACE_2XL, SPACE_LG, SPACE_MD, SPACE_SM, TEXT_CHROME};
 use crate::view::EditorView;
 
 /// "Recent & Workspace Files" section header with a live file count badge.
@@ -21,13 +23,13 @@ pub fn recent_files_header(theme: &Theme, count: usize) -> Div {
         .items_center()
         .justify_between()
         .gap(px(8.0))
-        .px(px(8.0))
-        .py(px(6.0))
-        .text_size(px(11.0))
+        .px(px(12.0))
+        .py(px(8.0))
+        .text_size(px(TEXT_CHROME))
         .text_color(gpui::rgb(theme.fg_muted))
         .font_weight(FontWeight::SEMIBOLD)
         .child("RECENT & WORKSPACE FILES")
-        .child(div().text_size(px(11.0)).child(badge))
+        .child(div().text_size(px(TEXT_CHROME)).child(badge))
 }
 
 /// Render the Home Screen dashboard as a balanced two-column layout:
@@ -74,7 +76,7 @@ fn left_column(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
         .flex()
         .flex_col()
         .items_start()
-        .gap(px(20.0))
+        .gap(px(SPACE_2XL))
         .w(px(290.0))
         .flex_shrink_0()
         .child(
@@ -99,23 +101,23 @@ fn left_column(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
                 .child("Code with intention."),
         )
         .child(
-            // Primary Action Row — 4px-grid rhythm: 16px of air above it.
+            // Primary Action Row — 16px of air above it.
             div()
-                .mt(px(16.0))
+                .mt(px(SPACE_LG))
                 .flex()
                 .flex_row()
-                .gap(px(10.0))
+                .gap(px(SPACE_SM))
                 .child(open_folder_button(theme, cx))
                 .child(new_file_button(theme, cx)),
         )
         .child(
-            // Direct Access Shortcuts — tight 10px offset so the left hero
+            // Direct Access Shortcuts — tight offset so the left hero
             // block reads as one composed unit rather than three loose rows.
             div()
-                .mt(px(10.0))
+                .mt(px(SPACE_SM))
                 .flex()
                 .flex_row()
-                .gap(px(10.0))
+                .gap(px(SPACE_SM))
                 .child(shortcut_badge(
                     theme,
                     cx,
@@ -150,7 +152,34 @@ fn right_column(
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
 ) -> Div {
-    let count = crate::home_files::home_file_entries(workspace, recent).len();
+    let entries = crate::home_files::home_file_entries(workspace, recent);
+    let count = entries.len();
+
+    // Disambiguation: if two or more entries share the same `file_name`, mark
+    // root-level entries with `./` in muted text so they never look like
+    // duplicates.
+    let dup_names: std::collections::HashSet<&str> = entries
+        .iter()
+        .filter_map(|p| p.file_name().and_then(|n| n.to_str()))
+        .fold(std::collections::HashSet::new(), |mut acc, name| {
+            if entries
+                .iter()
+                .filter_map(|p| p.file_name().and_then(|n| n.to_str()))
+                .filter(|n| n == &name)
+                .count()
+                > 1
+            {
+                acc.insert(name);
+            }
+            acc
+        });
+    let is_root_level = |path: &std::path::Path| {
+        path.parent()
+            .and_then(|p| p.to_str())
+            .map(|parent| parent.is_empty() || parent == ".")
+            .unwrap_or(false)
+    };
+
     div()
         .flex()
         .flex_col()
@@ -166,10 +195,27 @@ fn right_column(
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
                 .rounded_none()
-                .p(px(14.0))
-                .child(recent_files_header(theme, count))
-                .child(crate::home_files::recent_files_card(
-                    workspace, recent, cx, theme,
+                // Crisp header strip separating the title from the file rows.
+                .child(
+                    div()
+                        .h(px(30.0))
+                        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
+                        .border_b_1()
+                        .border_color(gpui::rgb(theme.border_subtle))
+                        .px(px(14.0))
+                        .flex()
+                        .items_center()
+                        .child(recent_files_header(theme, count).px(px(0.0)).py(px(0.0))),
+                )
+                .child(div().p(px(14.0)).child(
+                    crate::home_files_card::recent_files_card_with_entries(
+                        workspace,
+                        &entries,
+                        cx,
+                        theme,
+                        &dup_names,
+                        &is_root_level,
+                    ),
                 )),
         )
 }

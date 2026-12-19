@@ -103,46 +103,52 @@ impl Buffer {
         // failure. SVG keeps its XML source in the rope so Code mode can render
         // it as an editable canvas and Split mode can show source + preview.
         let bytes = std::fs::read(path)?;
-        if String::from_utf8(bytes.clone()).is_err() {
-            return Ok(Self {
-                id: BufferId::next(),
-                path: Some(path.to_path_buf()),
-                language: Language::PlainText,
-                kind: BufferKind::Binary,
-                preview_mode: kind.default_preview_mode(),
-                rope: Rope::new(),
-                dirty: false,
-                cursor: Position::origin(),
-                display_title: None,
-                revision: 0,
-                undo_stack: UndoStack::default(),
-                redo_stack: UndoStack::default(),
-                saved_revision: 0,
-                tx_depth: 0,
-                active_tx: None,
-                line_undo_original: None,
-            });
+        match String::from_utf8(bytes) {
+            Ok(text) => {
+                let language = Language::from_path(path);
+                Ok(Self {
+                    id: BufferId::next(),
+                    path: Some(path.to_path_buf()),
+                    language,
+                    kind,
+                    preview_mode: kind.default_preview_mode(),
+                    rope: Rope::from_str(&text),
+                    dirty: false,
+                    cursor: Position::origin(),
+                    display_title: None,
+                    revision: 0,
+                    undo_stack: UndoStack::default(),
+                    redo_stack: UndoStack::default(),
+                    saved_revision: 0,
+                    tx_depth: 0,
+                    active_tx: None,
+                    line_undo_original: None,
+                })
+            }
+            Err(_) => {
+                // Non-UTF-8 text-classified file: demote to Binary with the
+                // Binary preview mode (not the original kind's preview mode).
+                let bin = BufferKind::Binary;
+                Ok(Self {
+                    id: BufferId::next(),
+                    path: Some(path.to_path_buf()),
+                    language: Language::PlainText,
+                    kind: bin,
+                    preview_mode: bin.default_preview_mode(),
+                    rope: Rope::new(),
+                    dirty: false,
+                    cursor: Position::origin(),
+                    display_title: None,
+                    revision: 0,
+                    undo_stack: UndoStack::default(),
+                    redo_stack: UndoStack::default(),
+                    saved_revision: 0,
+                    tx_depth: 0,
+                    active_tx: None,
+                    line_undo_original: None,
+                })
+            }
         }
-        let text = String::from_utf8(bytes).unwrap();
-        let language = Language::from_path(path);
-        Ok(Self {
-            id: BufferId::next(),
-            path: Some(path.to_path_buf()),
-            language,
-            kind,
-            preview_mode: kind.default_preview_mode(),
-            rope: Rope::from_str(&text),
-            dirty: false,
-            cursor: Position::origin(),
-            display_title: None,
-            revision: 0,
-            undo_stack: UndoStack::default(),
-            redo_stack: UndoStack::default(),
-            saved_revision: 0,
-            tx_depth: 0,
-            active_tx: None,
-            line_undo_original: None,
-        })
     }
 
     pub fn title(&self) -> &str {

@@ -35,6 +35,12 @@ pub(crate) fn render_image_block(
         .copied()
         .unwrap_or((IMAGE_MAX_WIDTH, IMAGE_MAX_WIDTH));
 
+    let is_svg = resolved
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("svg"))
+        .unwrap_or(false);
+
     let image_content: Div = if usable {
         // Preserve the natural aspect ratio: cap width at the column max and
         // derive height from the aspect ratio (no fixed short height that
@@ -42,7 +48,7 @@ pub(crate) fn render_image_block(
         let display_w = nat.0.min(IMAGE_MAX_WIDTH);
         let display_h = display_w * (nat.1 / nat.0.max(1.0));
         div().child(
-            gpui::img(resolved)
+            gpui::img(resolved.clone())
                 .w(px(display_w))
                 .h(px(display_h))
                 .object_fit(ObjectFit::Contain),
@@ -55,22 +61,36 @@ pub(crate) fn render_image_block(
         image_fallback_chip(theme, alt, src)
     };
 
+    // SVG images embedded in Markdown sit cleanly on `theme.bg_editor` — omit
+    // the heavy `bg_panel` + `border_1` card frame so transparent SVG
+    // logos/banners aren't boxed. Raster screenshots (.png/.jpg/.webp) keep
+    // the crisp 1px frame.
+    let image_surface = if is_svg {
+        div().child(image_content)
+    } else {
+        div()
+            .border_1()
+            .border_color(gpui::rgb(theme.border_subtle))
+            .rounded_none()
+            .overflow_hidden()
+            .bg(Background::from(gpui::rgb(theme.bg_panel)))
+            .child(image_content)
+    };
+
+    // Only render a caption when the alt text is genuinely descriptive
+    // (contains a space or is longer than 12 chars) — suppress single-word
+    // alt labels like `"meow"` or `"logo"` that duplicate the image itself.
+    let has_descriptive_alt =
+        !alt.is_empty() && (alt.contains(' ') || alt.chars().count() > 12) && usable;
+
     div()
         .flex()
         .flex_col()
         .items_center()
         .gap(px(8.0))
         .my(px(10.0))
-        .child(
-            div()
-                .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
-                .rounded_none()
-                .overflow_hidden()
-                .bg(Background::from(gpui::rgb(theme.bg_panel)))
-                .child(image_content),
-        )
-        .when(!alt.is_empty() && usable, |this| {
+        .child(image_surface)
+        .when(has_descriptive_alt, |this| {
             this.child(
                 div()
                     .text_xs()

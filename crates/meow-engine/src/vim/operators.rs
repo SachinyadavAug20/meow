@@ -53,11 +53,16 @@ pub fn normal_operators(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Ed
         };
         // Remember the last mutating command for `.` repeat.
         engine.last_edit = Some(cmd.clone());
-        // Begin dot recording for change operations (captures the delete +
-        // subsequent insert text as one atomic change).
-        if matches!(op, Operator::Change) {
+        // Begin dot recording for change and delete operations so `.` can
+        // replay them (e.g. `dw`, `dd`, `x`, `D`).
+        if matches!(op, Operator::Change | Operator::Delete) {
             engine.dot_begin();
             engine.dot_record_cmd(cmd.clone());
+            // Delete operations never enter Insert mode, so finalize
+            // immediately; Change operations wait for `dot_end_insert`.
+            if matches!(op, Operator::Delete) {
+                engine.dot_end_normal();
+            }
         }
         return Some(vec![cmd]);
     }
@@ -66,16 +71,28 @@ pub fn normal_operators(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Ed
         KeyInput::Char('x') => {
             engine.operator = None;
             engine.count = None;
-            (0..count)
+            let cmds: Vec<EditorCommand> = (0..count)
                 .map(|_| EditorCommand::DeleteChar { after: true })
-                .collect()
+                .collect();
+            engine.dot_begin();
+            for cmd in &cmds {
+                engine.dot_record_cmd(cmd.clone());
+            }
+            engine.dot_end_normal();
+            cmds
         }
         KeyInput::Char('X') => {
             engine.operator = None;
             engine.count = None;
-            (0..count)
+            let cmds: Vec<EditorCommand> = (0..count)
                 .map(|_| EditorCommand::DeleteChar { after: false })
-                .collect()
+                .collect();
+            engine.dot_begin();
+            for cmd in &cmds {
+                engine.dot_record_cmd(cmd.clone());
+            }
+            engine.dot_end_normal();
+            cmds
         }
         KeyInput::Char('d') => {
             if engine.operator == Some(Operator::Delete) {

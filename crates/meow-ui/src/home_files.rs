@@ -75,7 +75,24 @@ pub fn home_file_entries(workspace: &Workspace, recent: &[PathBuf]) -> Vec<PathB
             } else {
                 p.to_path_buf()
             };
-            resolved.is_file()
+            if !resolved.is_file() {
+                return false;
+            }
+            // When a workspace root is set, only surface files that live inside
+            // it (canonicalized `starts_with`), preventing stale or
+            // outside-workspace entries (e.g. a phantom `AGENT.md`) from
+            // appearing alongside `AGENTS.md`. Falls back to a direct
+            // `starts_with` if canonicalization fails (root not on disk yet).
+            if let Some(root) = workspace.root_dir.as_deref() {
+                let inside_root = match (root.canonicalize(), resolved.canonicalize()) {
+                    (Ok(canon_root), Ok(canon_resolved)) => canon_resolved.starts_with(&canon_root),
+                    _ => resolved.starts_with(root),
+                };
+                if !inside_root {
+                    return false;
+                }
+            }
+            true
         })
         .cloned()
         .collect();

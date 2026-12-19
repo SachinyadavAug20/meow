@@ -70,6 +70,27 @@ impl VimEngine {
         });
     }
 
+    /// Finalize a dot-change for pure Normal-mode operations (no insert text
+    /// follows). Call after recording the final command of a Normal-only
+    /// mutation like `dw`, `dd`, `x`, `D`, `di"`.
+    pub(crate) fn dot_end_normal(&mut self) {
+        if !self.dot_recording {
+            return;
+        }
+        self.dot_recording = false;
+        if self.dot_commands.is_empty() && self.dot_insert_text.is_empty() {
+            return;
+        }
+        let count = self.count.unwrap_or(1);
+        self.dot_change = Some(LastChange {
+            commands: std::mem::take(&mut self.dot_commands),
+            insert_text: std::mem::take(&mut self.dot_insert_text),
+            register: self.pending_register,
+            count,
+            linewise: false,
+        });
+    }
+
     /// Replay the last change via `.` (or `[count].`). Wraps the replay in one
     /// `UndoTransaction`. Returns the editor commands to execute.
     pub(crate) fn dot_repeat(&mut self, override_count: Option<usize>) -> Vec<EditorCommand> {
