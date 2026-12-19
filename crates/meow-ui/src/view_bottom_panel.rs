@@ -46,7 +46,7 @@ pub(crate) fn render_bottom_panel(
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_t_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(10.0))
+        .rounded_none()
         .overflow_hidden()
         .child(
             // Tab strip: Console | Tasks
@@ -80,7 +80,7 @@ pub(crate) fn render_bottom_panel(
                     div()
                         .px(px(6.0))
                         .py(px(2.0))
-                        .rounded(gpui::px(4.0))
+                        .rounded_none()
                         .text_xs()
                         .text_color(gpui::rgb(theme.accent))
                         .cursor_pointer()
@@ -131,7 +131,7 @@ pub(crate) fn render_bottom_panel(
                         .bg(Background::from(gpui::rgb(0x0f0f0f)))
                         .border_1()
                         .border_color(gpui::rgb(theme.border_subtle))
-                        .rounded(gpui::px(6.0))
+                        .rounded_none()
                         .overflow_hidden()
                         .child(
                             div()
@@ -165,7 +165,7 @@ pub(crate) fn render_bottom_panel(
                     div()
                         .px(px(8.0))
                         .py(px(2.0))
-                        .rounded(gpui::px(4.0))
+                        .rounded_none()
                         .text_xs()
                         .text_color(gpui::rgb(theme.accent))
                         .cursor_pointer()
@@ -176,7 +176,7 @@ pub(crate) fn render_bottom_panel(
                     div()
                         .px(px(8.0))
                         .py(px(2.0))
-                        .rounded(gpui::px(4.0))
+                        .rounded_none()
                         .text_xs()
                         .text_color(gpui::rgb(theme.fg_secondary))
                         .cursor_pointer()
@@ -216,7 +216,7 @@ where
             .cursor_pointer()
             .px(px(10.0))
             .py(px(2.0))
-            .rounded(gpui::px(4.0))
+            .rounded_none()
             .bg(Background::from(gpui::rgb(theme.accent)))
             .text_color(gpui::rgb(if theme.background > 0xffffff / 2 {
                 0x11111b
@@ -235,7 +235,7 @@ where
             .cursor_pointer()
             .px(px(10.0))
             .py(px(2.0))
-            .rounded(gpui::px(4.0))
+            .rounded_none()
             .child(label.to_string())
     }
 }
@@ -257,7 +257,7 @@ fn bottom_panel_task_pill(
         .bg(Background::from(gpui::rgb(theme.bg_elevated)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(6.0))
+        .rounded_none()
         .cursor_pointer()
         .text_xs()
         .text_color(gpui::rgb(theme.fg_primary))

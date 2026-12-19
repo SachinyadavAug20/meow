@@ -30,6 +30,18 @@ macro_rules! code_fill {
     }};
 }
 
+/// Dedicated macro for filled Simple Icons brand silhouettes: single `<svg>`
+/// tag with `fill="currentColor"`, no nested `<svg>`, no `fill="none"`.
+macro_rules! brand_icon {
+    ($inner:expr) => {{
+        concat!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\">",
+            $inner,
+            "</svg>"
+        )
+    }};
+}
+
 // -----------------------------------------------------------------------------
 // 3.1 Systems, Compiled & Low-Level Languages
 // -----------------------------------------------------------------------------
@@ -124,7 +136,7 @@ pub const ASM_SVG: &str = code!(
 pub const ASM_COLOR: u32 = 0x94A3B8;
 
 /// Nim (.nim/.nims): crown. #FDE047
-pub const NIM_SVG: &str = code!("<path d=\"M7 12l2-4 2 4 2-4 2 4V19H7z\"/>");
+pub const NIM_SVG: &str = brand_icon!("<path d=\"M7 12l2-4 2 4 2-4 2 4V19H7z\"/>");
 pub const NIM_COLOR: u32 = 0xFDE047;
 
 /// V (.v): sharp V. #60A5FA
@@ -238,7 +250,7 @@ pub const MATLAB_SVG: &str = R_SVG;
 pub const MATLAB_COLOR: u32 = 0x276DC3;
 
 /// Solidity (.sol): stacked geometric octahedron diamond. #94A3B8
-pub const SOLIDITY_SVG: &str = code!(
+pub const SOLIDITY_SVG: &str = brand_icon!(
     "<path d=\"M12 4l5 6-5 6-5-6Z\"/><path d=\"M12 10l5 4-5 4\"/><path d=\"M7 10l5 4-5 4\"/>"
 );
 pub const SOLIDITY_COLOR: u32 = 0x94A3B8;

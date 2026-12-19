@@ -28,6 +28,18 @@ macro_rules! files_fill {
     }};
 }
 
+/// Dedicated macro for filled Simple Icons brand silhouettes: single `<svg>`
+/// tag with `fill="currentColor"`, no nested `<svg>`, no `fill="none"`.
+macro_rules! brand_icon {
+    ($inner:expr) => {{
+        concat!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\">",
+            $inner,
+            "</svg>"
+        )
+    }};
+}
+
 // -----------------------------------------------------------------------------
 // 3.6 Documentation & Plain Text
 // -----------------------------------------------------------------------------
@@ -71,7 +83,7 @@ pub const LICENSE_SVG: &str = files!(
 pub const LICENSE_COLOR: u32 = 0xFBBF24;
 
 /// Changelog / Contributing (CHANGELOG*/CONTRIBUTING*): open-book silhouette. #A6F0C6
-pub const CHANGELOG_SVG: &str = files!(
+pub const CHANGELOG_SVG: &str = brand_icon!(
     "<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"/><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"/>"
 );
 pub const CHANGELOG_COLOR: u32 = 0xA6F0C6;
@@ -172,7 +184,7 @@ pub const BINARY_SVG: &str = files!(
 pub const BINARY_COLOR: u32 = 0x94A3B8;
 
 /// Keys & Certificates (.pem/.key/.crt/.cer/.pub/.p12/.jks): key silhouette. #FDE047
-pub const KEY_SVG: &str = files!(
+pub const KEY_SVG: &str = brand_icon!(
     "<path d=\"M12 10a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z\"/><path d=\"M14 8l2 2M14 12l2 2\"/>"
 );
 pub const KEY_COLOR: u32 = 0xFDE047;

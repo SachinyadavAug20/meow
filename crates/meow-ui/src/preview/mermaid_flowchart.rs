@@ -147,7 +147,7 @@ pub(crate) fn render_flowchart(
                     b: 0.40,
                     a: 0.5,
                 })
-                .rounded(gpui::px(8.0))
+                .rounded_none()
                 .child(
                     div()
                         .px(px(8.0))
@@ -220,7 +220,7 @@ fn draw_node_div(theme: &Theme, stroke: gpui::Rgba, node: &FlowNode, pos: &(f32,
         _ => gpui::rgb(theme.bg_elevated),
     };
 
-    let corner_radii = match node.shape {
+    let _corner_radii = match node.shape {
         NodeShape::Rounded | NodeShape::Stadium => gpui::px(node._h / 2.0),
         _ => gpui::px(6.0),
     };
@@ -237,7 +237,7 @@ fn draw_node_div(theme: &Theme, stroke: gpui::Rgba, node: &FlowNode, pos: &(f32,
         .bg(Background::from(fill))
         .border_1()
         .border_color(stroke)
-        .rounded(corner_radii)
+        .rounded_none()
         .text_size(px(12.0))
         .font_weight(FontWeight::MEDIUM)
         .text_color(gpui::rgb(theme.fg_primary))

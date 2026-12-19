@@ -106,7 +106,7 @@ pub fn render_tab(
             div()
                 .w(px(6.0))
                 .h(px(6.0))
-                .rounded_full()
+                .rounded_none()
                 .bg(Background::from(gpui::rgb(theme.tab_dirty)))
                 .ml(px(4.0)),
         );
@@ -122,7 +122,7 @@ pub fn render_tab(
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .rounded(gpui::px(4.0))
+        .rounded_none()
         .ml(px(8.0))
         .child(close_icon(10.0).text_color(gpui::rgb(theme.tab_inactive_text)))
         .text_color(gpui::rgb(theme.tab_inactive_text))
@@ -210,7 +210,7 @@ pub fn render_tab_bar(
             .items_center()
             .justify_center()
             .cursor_pointer()
-            .rounded(gpui::px(6.0))
+            .rounded_none()
             .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_panel))))
             .child(plus_icon(14.0).text_color(gpui::rgb(theme.tab_inactive_text)))
             .on_click(cx.listener(|this, _, _, cx| {

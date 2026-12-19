@@ -226,14 +226,15 @@ pub(crate) fn scroll_explorer_to(view: &mut EditorView, idx: usize, center: bool
 }
 
 /// Compute the number of screen rows that fill the viewport with zero gap,
-/// including a `+ 2` overscan so the bottom row is painted right up to the
-/// status bar edge (same as Zed / VS Code).
+/// using strict `.floor()` so the bottom row is never half-clipped behind the
+/// status bar. We subtract `TOP_PAD` plus a small 6px buffer so the last
+/// painted row always has full cell height clearance above the status bar.
 ///
 /// `chrome_h` is the total height of fixed chrome (tab bar + breadcrumb when
-/// shown + status bar + window outer padding).
-pub(crate) fn compute_screen_rows(win_h: f32, chrome_h: f32, cell_h: f32) -> usize {
-    let viewport_h = (win_h - chrome_h).max(cell_h);
-    ((viewport_h / cell_h).ceil() as usize).max(1) + 2
+/// shown + status bar). `canvas_h = win_h - chrome_h`.
+pub(crate) fn compute_screen_rows(canvas_h: f32, cell_h: f32) -> usize {
+    let viewport_h = (canvas_h - crate::canvas_painting::TOP_PAD - 6.0).max(cell_h);
+    ((viewport_h / cell_h).floor() as usize).max(1)
 }
 
 #[cfg(test)]
@@ -253,36 +254,35 @@ mod scroll_tests {
     }
 
     #[test]
-    fn screen_rows_fills_viewport_without_gap() {
-        // Chrome: tab bar 36 + breadcrumb 24 + status bar 26 + padding 12 = 98.
-        let chrome_h =
-            crate::tab_bar::TAB_BAR_HEIGHT + 24.0 + crate::status_bar::STATUS_BAR_HEIGHT + 12.0;
+    fn screen_rows_never_exceeds_viewport() {
+        // Chrome: tab bar 34 + breadcrumb 26 + status bar 26 (edge-to-edge, no outer padding).
+        let chrome_h = crate::tab_bar::TAB_BAR_HEIGHT + 26.0 + crate::status_bar::STATUS_BAR_HEIGHT;
         let cell_h = 22.0;
 
-        // 1080p viewport must be filled with zero gap below the last line.
-        let rows_1080 = compute_screen_rows(1080.0, chrome_h, cell_h);
-        let viewport_h = (1080.0 - chrome_h).max(cell_h);
+        // 1080p: canvas = 1080 - 86 = 994, viewport = 994 - 8 - 6 = 980, rows = floor(980/22) = 44.
+        let canvas_h = 1080.0 - chrome_h;
+        let rows_1080 = compute_screen_rows(canvas_h, cell_h);
+        let viewport_h = (canvas_h - crate::canvas_painting::TOP_PAD - 6.0).max(cell_h);
+        // With .floor(), painted rows never exceed the viewport.
         assert!(
-            (rows_1080 as f32) * cell_h >= viewport_h,
-            "1080p viewport not filled: {rows_1080} rows x {cell_h} = {} < {}",
+            (rows_1080 as f32) * cell_h <= viewport_h,
+            "1080p rows exceed viewport: {rows_1080} rows x {cell_h} = {} > {}",
             rows_1080 as f32 * cell_h,
             viewport_h
         );
-
-        // 1440p viewport must be filled with zero gap below the last line.
-        let rows_1440 = compute_screen_rows(1440.0, chrome_h, cell_h);
-        let viewport_h = (1440.0 - chrome_h).max(cell_h);
+        // The leftover gap is less than one cell height.
         assert!(
-            (rows_1440 as f32) * cell_h >= viewport_h,
-            "1440p viewport not filled: {rows_1440} rows x {cell_h} = {} < {}",
-            rows_1440 as f32 * cell_h,
-            viewport_h
+            viewport_h - (rows_1080 as f32) * cell_h < cell_h,
+            "1080p leftover gap >= one cell"
         );
 
-        // Higher resolution yields at least as many rows.
+        // 1440p yields at least as many rows.
+        let canvas_h = 1440.0 - chrome_h;
+        let rows_1440 = compute_screen_rows(canvas_h, cell_h);
         assert!(rows_1440 >= rows_1080);
 
-        // Even a tiny viewport gets the minimum of 1 row + 2 overscan = 3.
-        assert_eq!(compute_screen_rows(50.0, chrome_h, cell_h), 3);
+        // Even a tiny viewport gets the minimum of 1 row.
+        let canvas_h = 50.0 - chrome_h;
+        assert_eq!(compute_screen_rows(canvas_h, cell_h), 1);
     }
 }

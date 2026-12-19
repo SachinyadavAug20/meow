@@ -95,7 +95,7 @@ pub(crate) fn render_block(
                 .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(6.0))
+                .rounded_none()
                 .overflow_hidden()
                 .mb(px(16.0))
                 // Language label bar with proper horizontal/top padding so the
@@ -175,7 +175,7 @@ pub(crate) fn render_block(
                     let mut chk = div()
                         .w(px(16.0))
                         .h(px(16.0))
-                        .rounded(gpui::px(3.0))
+                        .rounded_none()
                         .border_1()
                         .border_color(gpui::rgb(theme.border))
                         .bg(if checked {
@@ -223,7 +223,7 @@ pub(crate) fn render_block(
             div()
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(6.0))
+                .rounded_none()
                 .overflow_hidden()
                 .child(render_table_header(theme, headers))
                 .child(

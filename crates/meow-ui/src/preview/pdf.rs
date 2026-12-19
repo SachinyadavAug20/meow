@@ -34,7 +34,7 @@ pub fn render_pdf_view(
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(10.0))
+        .rounded_none()
         .overflow_hidden()
         .child(render_pdf_toolbar(view, cx, theme, &file_name))
         .child(
@@ -95,7 +95,7 @@ fn render_pdf_toolbar(
             .px(px(8.0))
             .py(px(3.0))
             .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-            .rounded(gpui::px(4.0))
+            .rounded_none()
             .text_xs()
             .text_color(gpui::rgb(theme.fg_secondary))
             .child("1 / 1"),
@@ -123,7 +123,7 @@ where
         .flex()
         .items_center()
         .justify_center()
-        .rounded(gpui::px(4.0))
+        .rounded_none()
         .text_xs()
         .text_color(gpui::rgb(theme.fg_primary))
         .cursor_pointer()
@@ -146,7 +146,7 @@ fn pdf_page(_theme: &Theme) -> Div {
         .bg(Background::from(gpui::rgb(0x0f0f0f)))
         .border_1()
         .border_color(gpui::rgb(0x333333))
-        .rounded(gpui::px(6.0))
+        .rounded_none()
         .child("PDF page rendering (requires poppler/mutool on $PATH)")
 }
 
@@ -167,7 +167,7 @@ fn empty_state() -> Div {
         .bg(Background::from(gpui::rgb(0x0f0f0f)))
         .border_1()
         .border_color(gpui::rgb(0x333333))
-        .rounded(gpui::px(8.0))
+        .rounded_none()
         .flex()
         .flex_col()
         .items_center()

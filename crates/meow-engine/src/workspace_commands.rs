@@ -2,7 +2,6 @@ use crate::vim::VimEngine;
 use crate::workspace::Workspace;
 use crate::workspace_edits::apply_edit;
 use meow_core::{Buffer, EditorCommand, Mode, MoveDirection, Position, Selection};
-use std::path::Path;
 
 impl Workspace {
     /// Apply an editor command to the workspace / active buffer.
@@ -26,16 +25,40 @@ impl Workspace {
                     let char_idx = buf.pos_to_char_inclusive(pos);
                     buf.delete_range(char_idx.saturating_sub(1), char_idx);
                     Some(buf.char_to_pos(char_idx.saturating_sub(1)))
+                } else if pos.line > 0 {
+                    // Join current line onto the previous line by deleting the
+                    // newline at the end of `pos.line - 1`. Cursor lands at the
+                    // join point (end of the previous line's text).
+                    let prev_line = pos.line - 1;
+                    let prev_line_len = buf.line_len(prev_line).unwrap_or(0);
+                    let newline_idx = buf.pos_to_char_inclusive(Position {
+                        line: prev_line,
+                        col: prev_line_len,
+                    });
+                    buf.delete_range(newline_idx, newline_idx + 1);
+                    Some(buf.char_to_pos(newline_idx))
                 } else {
+                    // (0, 0): safe no-op.
                     Some(buf.cursor_position())
                 }
             }
             EditorCommand::DeleteForward => {
                 let buf = self.active_buffer_mut()?;
                 let pos = buf.cursor_position();
-                let char_idx = buf.pos_to_char(pos);
-                buf.delete_range(char_idx, char_idx + 1);
-                Some(buf.cursor_position())
+                let line_len = buf.line_len(pos.line).unwrap_or(0);
+                if pos.col < line_len {
+                    let char_idx = buf.pos_to_char(pos);
+                    buf.delete_range(char_idx, char_idx + 1);
+                    Some(buf.cursor_position())
+                } else if pos.col == line_len && pos.line + 1 < buf.line_count() {
+                    // Join the next line onto the current line by deleting the
+                    // newline at EOL. Cursor stays at the join point.
+                    let newline_idx = buf.pos_to_char_inclusive(pos);
+                    buf.delete_range(newline_idx, newline_idx + 1);
+                    Some(buf.char_to_pos(newline_idx))
+                } else {
+                    Some(buf.cursor_position())
+                }
             }
             EditorCommand::DeleteToEndOfLine => {
                 let buf = self.active_buffer_mut()?;
@@ -247,43 +270,5 @@ impl Workspace {
             self.active_buffer = self.buffers.len() - 1;
         }
         true
-    }
-
-    /// If the only open buffer is an unmodified empty scratch buffer, replace
-    /// it with the given file buffer so `scratch` never pollutes the tab bar.
-    /// Returns the index of the new buffer.
-    pub fn open_file_replacing_scratch(&mut self, path: &Path) -> usize {
-        if let Some(idx) = self
-            .buffers
-            .iter()
-            .position(|b| b.path.as_deref() == Some(path))
-        {
-            self.active_buffer = idx;
-            self.home_screen = false;
-            return idx;
-        }
-        if self.buffers.len() == 1 {
-            let b = &self.buffers[0];
-            if b.path.is_none() && b.line_count() <= 1 && !b.dirty {
-                let mut new_buf = match Buffer::from_file(path) {
-                    Ok(buf) => buf,
-                    Err(_) => return self.active_buffer,
-                };
-                new_buf.dirty = false;
-                self.buffers[0] = new_buf;
-                self.active_buffer = 0;
-                self.home_screen = false;
-                return 0;
-            }
-        }
-        match Buffer::from_file(path) {
-            Ok(buffer) => {
-                self.active_buffer = self.buffers.len();
-                self.buffers.push(buffer);
-                self.home_screen = false;
-                self.active_buffer
-            }
-            Err(_) => self.active_buffer,
-        }
     }
 }

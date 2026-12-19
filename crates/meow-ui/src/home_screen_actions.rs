@@ -8,7 +8,6 @@ use gpui::{
 
 use crate::icons::{plus_icon, render_folder_icon};
 use crate::theme::Theme;
-use crate::tokens::{RADIUS_MD, RADIUS_SM};
 use crate::view::EditorView;
 
 /// Primary button: Open Folder (mint fill, dark semibold text).
@@ -22,7 +21,7 @@ pub(crate) fn open_folder_button(theme: &Theme, cx: &mut Context<EditorView>) ->
         .px(px(18.0))
         .py(px(10.0))
         .bg(gpui::Background::from(gpui::rgb(theme.accent)))
-        .rounded(gpui::px(RADIUS_MD))
+        .rounded_none()
         .cursor_pointer()
         .text_size(px(13.0))
         .font_weight(FontWeight::SEMIBOLD)
@@ -59,7 +58,7 @@ pub(crate) fn new_file_button(theme: &Theme, cx: &mut Context<EditorView>) -> im
         .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(RADIUS_MD))
+        .rounded_none()
         .cursor_pointer()
         .text_size(px(13.0))
         .font_weight(FontWeight::SEMIBOLD)
@@ -110,7 +109,7 @@ pub(crate) fn shortcut_badge(
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(RADIUS_SM))
+        .rounded_none()
         .cursor_pointer()
         .text_size(px(12.0))
         .font_weight(FontWeight::SEMIBOLD)

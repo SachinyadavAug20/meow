@@ -237,7 +237,7 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
                 } else {
                     idle_border
                 })
-                .rounded(gpui::px(4.0))
+                .rounded_none()
                 .text_size(px(11.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .font_family(theme.code_font.clone())

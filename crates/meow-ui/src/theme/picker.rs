@@ -4,7 +4,7 @@ use crate::modal_shell::{
     result_count_badge, search_header,
 };
 use crate::theme::ThemeEngine;
-use crate::tokens::{RADIUS_SM, SPACE_LG, SPACE_MD, SPACE_XS};
+use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS};
 use crate::view::EditorView;
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -77,7 +77,7 @@ pub fn render_theme_picker(
                     // Selected-row badge: subtle translucent ink fill, NEVER a
                     // solid dark #10131B box that would be unreadable on dark
                     // themes. Uses ink-colored text so it always contrasts.
-                    .rounded(gpui::px(RADIUS_SM))
+                    .rounded_none()
                     .bg(if is_sel {
                         let fill = if ink == 0x10131B {
                             // Dark accent -> white translucent fill.
@@ -122,7 +122,7 @@ pub fn render_theme_picker(
                         div()
                             .w(px(10.0))
                             .h(px(10.0))
-                            .rounded(gpui::px(5.0))
+                            .rounded_none()
                             .bg(gpui::Background::from(gpui::rgb(*c)))
                             .border_1()
                             .border_color(gpui::rgb(theme.bg_panel))
@@ -138,7 +138,7 @@ pub fn render_theme_picker(
                     .flex_shrink_0()
                     .px(px(6.0))
                     .py(px(1.5))
-                    .rounded(gpui::px(RADIUS_SM))
+                    .rounded_none()
                     .text_size(px(10.0))
                     .font_weight(FontWeight::BOLD)
                     .bg(if is_sel {

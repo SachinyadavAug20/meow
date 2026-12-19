@@ -39,7 +39,7 @@ pub(crate) fn render_preview_error(theme: &crate::theme::Theme, title: &str, det
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(10.0))
+        .rounded_none()
         .overflow_hidden()
         .child(
             div()
@@ -55,7 +55,7 @@ pub(crate) fn render_preview_error(theme: &crate::theme::Theme, title: &str, det
                 .bg(Background::from(gpui::rgb(theme.bg_panel)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(8.0))
+                .rounded_none()
                 .child(
                     div()
                         .flex()
@@ -63,7 +63,7 @@ pub(crate) fn render_preview_error(theme: &crate::theme::Theme, title: &str, det
                         .items_center()
                         .gap(px(8.0))
                         .bg(Background::from(gpui::rgb(theme.accent)))
-                        .rounded(gpui::px(4.0))
+                        .rounded_none()
                         .px(px(8.0))
                         .py(px(2.0))
                         .text_xs()

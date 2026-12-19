@@ -64,7 +64,7 @@ pub fn render_status_bar(
                 .px(px(8.0))
                 .py(px(2.0))
                 .bg(Background::from(gpui::rgb(theme.bg_hover)))
-                .rounded(gpui::px(5.0))
+                .rounded_none()
                 .flex()
                 .items_center()
                 .gap(px(6.0))
@@ -73,7 +73,7 @@ pub fn render_status_bar(
                         .w(px(6.0))
                         .h(px(6.0))
                         .bg(Background::from(gpui::rgb(mode_dot_color)))
-                        .rounded_full(),
+                        .rounded_none(),
                 )
                 .child(
                     div()
@@ -91,7 +91,7 @@ pub fn render_status_bar(
                 .w(px(6.0))
                 .h(px(6.0))
                 .bg(Background::from(gpui::rgb(theme.tab_dirty)))
-                .rounded(gpui::px(3.0))
+                .rounded_none()
         } else {
             div().w(px(6.0)).h(px(6.0))
         };
@@ -154,7 +154,7 @@ pub fn render_status_bar(
         .px(px(10.0))
         .pr(px(12.0))
         .gap(px(10.0))
-        .text_size(px(11.5))
+        .text_size(px(12.0))
         .child(left)
         .child(div().flex_1())
         .child(right)
@@ -174,7 +174,7 @@ fn git_branch_pill(branch: Option<&str>, theme: &Theme) -> Div {
         .text_color(gpui::rgb(theme.fg_secondary))
         .text_size(px(11.0))
         .font_weight(FontWeight::MEDIUM)
-        .rounded(gpui::px(4.0))
+        .rounded_none()
         .flex()
         .items_center()
         .gap(px(4.0))

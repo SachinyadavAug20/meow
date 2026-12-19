@@ -225,7 +225,7 @@ pub fn all() -> Vec<ThemeDef> {
             indent_guide: 0x272E3A,
             fg_primary: 0xE6EAF2,
             fg_secondary: 0xB4BDD0,
-            fg_muted: 0x8993A5,
+            fg_muted: 0x7E889E,
             fg_line_number: 0x4E586E,
             fg_line_number_active: 0xE6EAF2,
             accent: 0xA6F0C6,

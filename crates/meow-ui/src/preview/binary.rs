@@ -40,7 +40,7 @@ pub fn render_binary_view(
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(10.0))
+        .rounded_none()
         .overflow_hidden()
         .child(
             div()
@@ -112,7 +112,7 @@ fn open_as_text_button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(gpui::px(4.0))
+        .rounded_none()
         .border_1()
         .border_color(gpui::rgb(theme.border))
         .text_xs()

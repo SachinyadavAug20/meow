@@ -29,7 +29,7 @@ where
         .text_size(px(11.0))
         .text_color(gpui::rgb(0x7aa2f7))
         .font_weight(FontWeight::BOLD)
-        .rounded(gpui::px(4.0))
+        .rounded_none()
         .child(key.to_string());
 
     let mut row = div()
@@ -41,7 +41,7 @@ where
         .bg(gpui::Background::from(gpui::rgb(0x1a1b26)))
         .border_1()
         .border_color(gpui::rgb(0x292e42))
-        .rounded(gpui::px(6.0))
+        .rounded_none()
         .cursor_pointer()
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(0x24283b))))
         .child(key_div)
@@ -149,7 +149,7 @@ where
         .text_size(px(10.0))
         .text_color(gpui::rgb(0x7aa2f7))
         .font_weight(FontWeight::BOLD)
-        .rounded(gpui::px(3.0))
+        .rounded_none()
         .child(keycap.to_string());
 
     let mut row = div()
@@ -161,7 +161,7 @@ where
         .bg(gpui::Background::from(gpui::rgb(0x1a1b26)))
         .border_1()
         .border_color(gpui::rgb(0x292e42))
-        .rounded(gpui::px(5.0))
+        .rounded_none()
         .cursor_pointer()
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(0x24283b))))
         .child(key_div)

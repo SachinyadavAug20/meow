@@ -64,7 +64,7 @@ pub(crate) fn render_image_block(
             div()
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(8.0))
+                .rounded_none()
                 .overflow_hidden()
                 .bg(Background::from(gpui::rgb(theme.bg_panel)))
                 .child(image_content),
@@ -95,7 +95,7 @@ fn image_fallback_chip(theme: &Theme, alt: &str, src: &str) -> Div {
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(6.0))
+        .rounded_none()
         .text_xs()
         .text_color(gpui::rgb(theme.fg_muted))
         .child(label)

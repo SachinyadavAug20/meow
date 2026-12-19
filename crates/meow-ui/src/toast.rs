@@ -63,7 +63,7 @@ impl ToastManager {
                     .bg(Background::from(gpui::rgb(theme.bg_elevated)))
                     .border_1()
                     .border_color(gpui::rgb(theme.border_active))
-                    .rounded(gpui::px(8.0))
+                    .rounded_none()
                     .text_size(px(12.0))
                     .text_color(gpui::rgb(theme.foreground))
                     .child(toast.message.clone()),

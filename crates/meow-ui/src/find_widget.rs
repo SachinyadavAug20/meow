@@ -36,7 +36,7 @@ pub fn render_find_widget(
             .flex()
             .items_center()
             .justify_center()
-            .rounded(gpui::px(4.0))
+            .rounded_none()
             .cursor_pointer()
             .text_size(px(11.0))
             .text_color(gpui::rgb(theme.fg_secondary))
@@ -63,7 +63,7 @@ pub fn render_find_widget(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(gpui::px(4.0))
+        .rounded_none()
         .cursor_pointer()
         .text_size(px(11.0))
         .text_color(if case_sensitive {
@@ -93,7 +93,7 @@ pub fn render_find_widget(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(gpui::px(4.0))
+        .rounded_none()
         .cursor_pointer()
         .text_size(px(11.0))
         .text_color(gpui::rgb(theme.fg_secondary))
@@ -122,7 +122,7 @@ pub fn render_find_widget(
             .border_color(gpui::rgb(theme.border_subtle))
             .text_size(px(11.0))
             .text_color(gpui::rgb(theme.fg_secondary))
-            .rounded(gpui::px(4.0))
+            .rounded_none()
             .child(info.to_string())
     });
 
@@ -138,7 +138,7 @@ pub fn render_find_widget(
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_active))
-        .rounded(gpui::px(8.0))
+        .rounded_none()
         .child(query_div)
         .child(
             div()

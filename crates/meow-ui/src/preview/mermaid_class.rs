@@ -47,7 +47,7 @@ pub(crate) fn render_class_diagram(
                 .bg(Background::from(gpui::rgb(theme.bg_elevated)))
                 .border_1()
                 .border_color(edge_color(theme))
-                .rounded(gpui::px(6.0))
+                .rounded_none()
                 .child(
                     div()
                         .absolute()

@@ -1,4 +1,3 @@
-use crate::ignore::IgnoreFilter;
 use crate::workspace_index::WorkspaceIndex;
 use meow_core::{Buffer, BufferId, Language, Position};
 use std::path::{Path, PathBuf};
@@ -141,6 +140,45 @@ impl Workspace {
             }
         }
     }
+
+    /// If the only open buffer is an unmodified empty scratch buffer, replace
+    /// it with the given file buffer so `scratch` never pollutes the tab bar.
+    /// Returns the index of the new buffer.
+    pub fn open_file_replacing_scratch(&mut self, path: &Path) -> usize {
+        if let Some(idx) = self
+            .buffers
+            .iter()
+            .position(|b| b.path.as_deref() == Some(path))
+        {
+            self.active_buffer = idx;
+            self.home_screen = false;
+            return idx;
+        }
+        if self.buffers.len() == 1 {
+            let b = &self.buffers[0];
+            if b.path.is_none() && b.line_count() <= 1 && !b.dirty {
+                let mut new_buf = match Buffer::from_file(path) {
+                    Ok(buf) => buf,
+                    Err(_) => return self.active_buffer,
+                };
+                new_buf.dirty = false;
+                self.buffers[0] = new_buf;
+                self.active_buffer = 0;
+                self.home_screen = false;
+                return 0;
+            }
+        }
+        match Buffer::from_file(path) {
+            Ok(buffer) => {
+                self.active_buffer = self.buffers.len();
+                self.buffers.push(buffer);
+                self.home_screen = false;
+                self.active_buffer
+            }
+            Err(_) => self.active_buffer,
+        }
+    }
+
     /// Close the current buffer tab.
     pub fn close_active_buffer(&mut self) {
         if self.buffers.is_empty() {
@@ -234,51 +272,9 @@ impl Workspace {
     /// position. Returns `true` if a tab was reopened.
     /// Build the file tree from the root directory.
     pub fn build_file_tree(&mut self) {
-        let root = match &self.root_dir {
-            Some(r) => r.clone(),
-            None => return,
-        };
-        let ignore = IgnoreFilter::load(&root.join(crate::config::MEOW_DIR).join("ignore"));
-        self.file_tree = Self::scan_dir(&root, &ignore);
-        self.index = WorkspaceIndex::build_index(&root);
-    }
-    fn scan_dir(dir: &Path, ignore: &IgnoreFilter) -> Vec<FileEntry> {
-        let mut entries: Vec<FileEntry> = Vec::new();
-        let Ok(read_dir) = std::fs::read_dir(dir) else {
-            return entries;
-        };
-        let mut items: Vec<_> = read_dir
-            .filter_map(|e| e.ok())
-            .filter(|e| {
-                let name = e.file_name();
-                let name_str = name.to_string_lossy();
-                // Skip common ignore patterns
-                !matches!(
-                    name_str.as_ref(),
-                    ".git" | "target" | "node_modules" | ".DS_Store" | "tmp_qa"
-                )
-                // Skip `.meow/ignore`-listed paths (relative to workspace root).
-                && !ignore.is_ignored(&e.path())
-            })
-            .collect();
-        items.sort_by(|a, b| {
-            let a_is_dir = a.file_type().is_ok_and(|ft| ft.is_dir());
-            let b_is_dir = b.file_type().is_ok_and(|ft| ft.is_dir());
-            match (a_is_dir, b_is_dir) {
-                (true, false) => std::cmp::Ordering::Less,
-                (false, true) => std::cmp::Ordering::Greater,
-                _ => a.file_name().cmp(&b.file_name()),
-            }
-        });
-        for item in items {
-            let path = item.path();
-            let mut entry = FileEntry::new(path.clone());
-            if entry.is_dir {
-                entry.children = Self::scan_dir(&path, ignore);
-            }
-            entries.push(entry);
-        }
-        entries
+        let (file_tree, index) = crate::workspace_tree::build_file_tree(self.root_dir.as_deref());
+        self.file_tree = file_tree;
+        self.index = index;
     }
     /// Get highlight spans for a line in the active buffer.
     pub fn highlight_line(&self, line: &str) -> Vec<meow_core::HighlightSpan> {

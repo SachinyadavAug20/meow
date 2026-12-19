@@ -6,7 +6,7 @@ use crate::home_screen_actions::{
 };
 use crate::icons::cat_logo_for_theme;
 use crate::theme::Theme;
-use crate::tokens::{RADIUS_LG, SPACE_MD};
+use crate::tokens::SPACE_MD;
 use crate::view::EditorView;
 
 /// "Recent & Workspace Files" section header with a live file count badge.
@@ -165,7 +165,7 @@ fn right_column(
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(RADIUS_LG))
+                .rounded_none()
                 .p(px(14.0))
                 .child(recent_files_header(theme, count))
                 .child(crate::home_files::recent_files_card(

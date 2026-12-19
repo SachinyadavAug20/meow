@@ -1,6 +1,5 @@
 use crate::icons::render_file_icon;
 use crate::theme::Theme;
-use crate::tokens::RADIUS_MD;
 use crate::view::EditorView;
 use gpui::{
     Background, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, Window,
@@ -247,7 +246,7 @@ where
         .px(px(10.0))
         .h(px(34.0))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-        .rounded(gpui::px(RADIUS_MD))
+        .rounded_none()
         .cursor_pointer()
         .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
         .child(left)
@@ -267,7 +266,7 @@ where
                 .bg(Background::from(gpui::rgb(theme.bg_editor)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(5.0))
+                .rounded_none()
                 .text_size(px(10.0))
                 .text_color(gpui::rgb(theme.fg_secondary))
                 .font_family(theme.code_font.clone())

@@ -11,6 +11,10 @@ use meow_engine::workspace::Workspace;
 
 pub const SIDEBAR_WIDTH: f32 = crate::tokens::SIDEBAR_W;
 
+/// Sidebar header height — locked to `HEADER_ROW_H` so the top seam aligns
+/// pixel-for-pixel with the Tab Bar and Activity Rail across the whole window.
+const SIDEBAR_HEADER_H: f32 = crate::tokens::HEADER_ROW_H;
+
 pub fn render_sidebar_container(theme: &Theme) -> Div {
     div()
         .w(px(SIDEBAR_WIDTH))
@@ -36,7 +40,7 @@ pub fn render_sidebar_header(
         .unwrap_or("project")
         .to_uppercase();
     div()
-        .h(px(38.0))
+        .h(px(SIDEBAR_HEADER_H))
         .flex_shrink_0()
         .px(px(10.0))
         .py(px(8.0))
@@ -97,7 +101,7 @@ where
         .flex()
         .items_center()
         .justify_center()
-        .rounded(gpui::px(4.0))
+        .rounded_none()
         .cursor_pointer()
         .text_xs()
         .text_color(gpui::rgb(theme.fg_muted))

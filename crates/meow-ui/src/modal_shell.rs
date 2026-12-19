@@ -14,7 +14,7 @@ use crate::overlays::modal_backdrop;
 use crate::theme::Theme;
 use crate::tokens::{
     MODAL_FOOTER_H, MODAL_HEADER_H, MODAL_MAX_H, MODAL_MAX_W_SINGLE, MODAL_MAX_W_SPLIT,
-    MODAL_ROW_H, RADIUS_LG, RADIUS_MD, SPACE_LG, SPACE_MD,
+    MODAL_ROW_H, SPACE_LG, SPACE_MD,
 };
 
 /// Build the outer dimmed backdrop that centers a modal card over the whole
@@ -50,7 +50,7 @@ pub fn modal_card(theme: &Theme, is_split: bool) -> Div {
         .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(RADIUS_LG))
+        .rounded_none()
         .flex()
         .flex_col()
 }
@@ -97,7 +97,7 @@ pub fn query_text_div(theme: &Theme, query: &str, placeholder: &str) -> Div {
             .w(px(1.5))
             .h(px(15.0))
             .flex_shrink_0()
-            .rounded(gpui::px(1.0))
+            .rounded_none()
             .bg(Background::from(gpui::rgb(theme.accent)))
     };
     div()
@@ -183,7 +183,7 @@ pub fn modal_row(theme: &Theme, is_sel: bool) -> Div {
         .gap(px(SPACE_MD))
         .cursor_pointer()
         .text_size(px(13.0))
-        .rounded(gpui::px(RADIUS_MD))
+        .rounded_none()
         .text_color(if is_sel {
             gpui::rgb(ink)
         } else {

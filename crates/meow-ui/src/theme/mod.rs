@@ -193,6 +193,27 @@ impl Theme {
     /// from a priority-ordered list of Nerd Fonts, falling back to `"monospace"`
     /// if none are installed. A user-configured font (`user_font`) is checked
     /// first, so an explicit `config.font_family` always wins when installed.
+    ///
+    /// Both code and UI chrome use the same Nerd Font priority list so the
+    /// entire editor renders with a cohesive, razor-sharp developer-grade look.
+    const NERD_FONT_PRIORITY: &[&str] = &[
+        "JetBrainsMono Nerd Font",
+        "JetBrainsMono Nerd Font Mono",
+        "JetBrainsMonoNL Nerd Font",
+        "FiraCode Nerd Font",
+        "FiraCode Nerd Font Mono",
+        "CaskaydiaCove Nerd Font",
+        "CaskaydiaMono Nerd Font",
+        "Iosevka Nerd Font",
+        "IosevkaTerm Nerd Font",
+        "Hack Nerd Font",
+        "MesloLGS Nerd Font",
+        "JetBrains Mono",
+        "Fira Code",
+        "Cascadia Code",
+        "monospace",
+    ];
+
     pub fn detect_code_font(available_fonts: &[String], user_font: Option<&str>) -> String {
         if let Some(user) = user_font
             && !user.is_empty()
@@ -200,17 +221,7 @@ impl Theme {
         {
             return user.to_string();
         }
-        let priorities = [
-            "JetBrainsMono Nerd Font",
-            "JetBrainsMono Nerd Font Mono",
-            "JetBrains Mono",
-            "CaskaydiaCove Nerd Font",
-            "FiraCode Nerd Font",
-            "Fira Code",
-            "Iosevka Nerd Font",
-            "monospace",
-        ];
-        for wanted in &priorities {
+        for wanted in Self::NERD_FONT_PRIORITY {
             if available_fonts.iter().any(|f| f == *wanted) {
                 return wanted.to_string();
             }
@@ -218,11 +229,13 @@ impl Theme {
         "monospace".to_string()
     }
 
-    /// Auto-detect the best installed UI sans font from the system font list.
+    /// Auto-detect the best installed UI font from the system font list.
     ///
     /// Priority: user-configured `ui_font_family` first (if installed), then
-    /// `Inter` → `Cantarell` → `Noto Sans` → `Liberation Sans` → `.SystemUIFont`
-    /// / `"sans-serif"` fallback.
+    /// the same `NERD_FONT_PRIORITY` list as code fonts (so the entire editor
+    /// — tabs, explorer, breadcrumb, status bar, modals, keycaps, home screen
+    /// — shares one cohesive Nerd Font look), falling back to `"sans-serif"`
+    /// only if zero Nerd/Mono fonts exist.
     pub fn detect_ui_font(available_fonts: &[String], user_font: Option<&str>) -> String {
         if let Some(user) = user_font
             && !user.is_empty()
@@ -230,15 +243,7 @@ impl Theme {
         {
             return user.to_string();
         }
-        let priorities = [
-            "Inter",
-            "Cantarell",
-            "Noto Sans",
-            "Liberation Sans",
-            ".SystemUIFont",
-            "sans-serif",
-        ];
-        for wanted in &priorities {
+        for wanted in Self::NERD_FONT_PRIORITY {
             if available_fonts.iter().any(|f| f == *wanted) {
                 return wanted.to_string();
             }

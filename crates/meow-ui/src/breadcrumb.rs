@@ -186,7 +186,7 @@ pub fn render_breadcrumb(
                 .bg(Background::from(gpui::rgb(theme.bg_panel)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(7.0))
+                .rounded_none()
                 .px(px(2.0))
                 .flex()
                 .items_center()
@@ -262,7 +262,7 @@ where
         .id(id)
         .px(px(8.0))
         .py(px(2.0))
-        .rounded(gpui::px(5.0))
+        .rounded_none()
         .text_xs()
         .font_weight(if active {
             FontWeight::SEMIBOLD

@@ -83,7 +83,7 @@ fn row_base(
         .items_center()
         .gap(px(6.0))
         .cursor_pointer()
-        .rounded(gpui::px(6.0))
+        .rounded_none()
         .text_sm()
         .text_color(gpui::rgb(color))
         // Reserve the 2px selection bar on EVERY row (transparent) so rows

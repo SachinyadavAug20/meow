@@ -12,6 +12,13 @@ use crate::view::EditorView;
 /// Width of the slim left activity rail.
 pub const RAIL_WIDTH: f32 = crate::tokens::RAIL_W;
 
+/// Rail logo cell height — locked to `HEADER_ROW_H` so the top seam aligns
+/// pixel-for-pixel with the Tab Bar and Explorer header across the whole window.
+const RAIL_LOGO_H: f32 = crate::tokens::HEADER_ROW_H;
+
+/// Rail bottom settings button height — locked to `STATUS_BAR_H` so the bottom
+/// seam aligns pixel-for-pixel with the Status Bar across the whole window.
+const RAIL_SETTINGS_H: f32 = crate::tokens::STATUS_BAR_H;
 /// Icon size used inside rail buttons.
 const RAIL_ICON_SIZE: f32 = 20.0;
 
@@ -105,8 +112,9 @@ fn render_rail_logo(theme: &Theme, cx: &mut Context<EditorView>) -> impl IntoEle
         .flex()
         .items_center()
         .justify_center()
-        .px(px(6.0))
-        .py(px(10.0))
+        .h(px(RAIL_LOGO_H))
+        .border_b_1()
+        .border_color(gpui::rgb(theme.border_subtle))
         .cursor_pointer()
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_elevated))))
         .on_mouse_down(
@@ -129,12 +137,14 @@ fn render_rail_spacer() -> Div {
 fn render_rail_theme_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl IntoElement {
     div()
         .id("rail-btn-theme")
-        .w(px(32.0))
-        .h(px(32.0))
+        .w_full()
+        .h(px(RAIL_SETTINGS_H))
+        .border_t_1()
+        .border_color(gpui::rgb(theme.border_subtle))
         .flex()
         .items_center()
         .justify_center()
-        .rounded(gpui::px(8.0))
+        .rounded_none()
         .cursor_pointer()
         .flex_shrink_0()
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
@@ -183,7 +193,7 @@ fn rail_button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(gpui::px(8.0))
+        .rounded_none()
         .cursor_pointer()
         .flex_shrink_0()
         .relative()
@@ -201,7 +211,7 @@ fn rail_button(
         c.a = 0.12;
         btn = btn
             .bg(Background::from(c))
-            .rounded(gpui::px(8.0))
+            .rounded_none()
             .border_l_2()
             .border_color(gpui::rgb(theme.accent));
     }
@@ -218,7 +228,7 @@ fn rail_button(
                 .bg(Background::from(gpui::rgb(theme.bg_panel)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_active))
-                .rounded(gpui::px(4.0))
+                .rounded_none()
                 .text_size(px(10.0))
                 .text_color(gpui::rgb(theme.fg_secondary))
                 .child(label.to_string()),

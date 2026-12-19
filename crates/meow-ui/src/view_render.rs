@@ -74,8 +74,7 @@ impl Render for EditorView {
             .and_then(|b| b.path.as_deref())
             .is_some();
         let breadcrumb_h = if has_breadcrumb { 24.0 } else { 0.0 };
-        let chrome_h: f32 =
-            tab_bar::TAB_BAR_HEIGHT + breadcrumb_h + status_bar::STATUS_BAR_HEIGHT + 12.0;
+        let chrome_h: f32 = tab_bar::TAB_BAR_HEIGHT + breadcrumb_h + status_bar::STATUS_BAR_HEIGHT;
 
         // Single source of truth for (cell_w, cell_h): measure once from the
         // active font size + line height multiplier, cached by
@@ -119,7 +118,8 @@ impl Render for EditorView {
             }
         }
 
-        self.screen_rows = view_scroll::compute_screen_rows(win_h, chrome_h, self.cell_h);
+        let canvas_h = win_h - chrome_h;
+        self.screen_rows = view_scroll::compute_screen_rows(canvas_h, self.cell_h);
         let main_panel_content = self.editor_or_home_content(
             window,
             cx,
@@ -146,8 +146,8 @@ impl Render for EditorView {
             .min_w_0()
             .overflow_hidden()
             .bg(Background::from(gpui::rgb(theme.bg_editor)))
-            .p(px(6.0))
-            .gap(px(6.0))
+            .p(px(0.0))
+            .gap(px(0.0))
             .flex()
             .flex_col()
             .min_h_0()

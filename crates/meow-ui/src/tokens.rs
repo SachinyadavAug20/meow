@@ -17,28 +17,30 @@ pub const SPACE_XL: f32 = 16.0;
 pub const SPACE_2XL: f32 = 24.0;
 
 /// ┌──────────────────────────────────────────────────────────────────────┐
-/// │ Border radii                                                         │
+/// │ Border radii — sharp 0px architectural grid (zero curved corners)    │
 /// └──────────────────────────────────────────────────────────────────────┘
-pub const RADIUS_SM: f32 = 6.0; // keycaps / pills
-pub const RADIUS_MD: f32 = 8.0; // rows / buttons
-pub const RADIUS_LG: f32 = 12.0; // panels
-pub const RADIUS_XL: f32 = 16.0; // modals
+pub const RADIUS_NONE: f32 = 0.0;
+pub const RADIUS_SM: f32 = 0.0;
+pub const RADIUS_MD: f32 = 0.0;
+pub const RADIUS_LG: f32 = 0.0;
+pub const RADIUS_XL: f32 = 0.0;
 
 /// ┌──────────────────────────────────────────────────────────────────────┐
-/// │ Chrome heights                                                       │
+/// │ Chrome heights — unified horizontal seam grid                        │
 /// └──────────────────────────────────────────────────────────────────────┘
-pub const RAIL_W: f32 = 48.0;
+pub const RAIL_W: f32 = 44.0;
 pub const SIDEBAR_W: f32 = 248.0;
-pub const TAB_BAR_H: f32 = 38.0;
-pub const BREADCRUMB_H: f32 = 28.0;
-pub const STATUS_BAR_H: f32 = 28.0;
-pub const EXPLORER_ROW_H: f32 = 28.0;
-pub const OVERLAY_ROW_H: f32 = 36.0;
-pub const MODAL_ROW_H: f32 = 34.0;
+pub const HEADER_ROW_H: f32 = 34.0;
+pub const TAB_BAR_H: f32 = 34.0;
+pub const BREADCRUMB_H: f32 = 26.0;
+pub const STATUS_BAR_H: f32 = 26.0;
+pub const EXPLORER_ROW_H: f32 = 26.0;
+pub const OVERLAY_ROW_H: f32 = 30.0;
+pub const MODAL_ROW_H: f32 = 30.0;
 /// Modal search/command header — one fixed height across all four modals.
-pub const MODAL_HEADER_H: f32 = 42.0;
+pub const MODAL_HEADER_H: f32 = 38.0;
 /// Modal footer hint bar — one fixed height across all four modals.
-pub const MODAL_FOOTER_H: f32 = 32.0;
+pub const MODAL_FOOTER_H: f32 = 28.0;
 
 /// Modal responsive sizing constraints.
 pub const MODAL_MAX_W_SINGLE: f32 = 620.0;
@@ -64,8 +66,21 @@ mod tests {
 
     #[test]
     fn radii_increase() {
-        assert!(RADIUS_SM < RADIUS_MD);
-        assert!(RADIUS_MD < RADIUS_LG);
-        assert!(RADIUS_LG < RADIUS_XL);
+        // Sharp-corner design system: every radius is 0.0.
+        assert_eq!(RADIUS_NONE, 0.0);
+        assert_eq!(RADIUS_SM, 0.0);
+        assert_eq!(RADIUS_MD, 0.0);
+        assert_eq!(RADIUS_LG, 0.0);
+        assert_eq!(RADIUS_XL, 0.0);
+    }
+
+    #[test]
+    fn chrome_heights_unified() {
+        assert_eq!(HEADER_ROW_H, 34.0);
+        assert_eq!(STATUS_BAR_H, 26.0);
+        assert_eq!(TAB_BAR_H, 34.0);
+        assert_eq!(BREADCRUMB_H, 26.0);
+        assert_eq!(RAIL_W, 44.0);
+        assert_eq!(SIDEBAR_W, 248.0);
     }
 }

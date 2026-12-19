@@ -13,7 +13,6 @@ use crate::{
     },
     preview::{BgMode, PreviewState},
     theme::Theme,
-    tokens::RADIUS_LG,
     view::EditorView,
 };
 
@@ -213,7 +212,7 @@ pub fn render_image_view(
         .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(RADIUS_LG))
+        .rounded_none()
         .px(px(10.0))
         .py(px(6.0))
         .flex()

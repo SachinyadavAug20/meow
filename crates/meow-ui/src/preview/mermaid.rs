@@ -57,7 +57,7 @@ fn mermaid_error_card(theme: &Theme, msg: &str, code: &str) -> Div {
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(10.0))
+        .rounded_none()
         .overflow_hidden()
         .child(
             div()
@@ -74,7 +74,7 @@ fn mermaid_error_card(theme: &Theme, msg: &str, code: &str) -> Div {
                         .bg(Background::from(gpui::rgb(theme.bg_panel)))
                         .border_1()
                         .border_color(gpui::rgb(theme.border_subtle))
-                        .rounded(gpui::px(6.0))
+                        .rounded_none()
                         .overflow_hidden()
                         .child(
                             div().px(px(10.0)).py(px(8.0)).overflow_hidden().child(
