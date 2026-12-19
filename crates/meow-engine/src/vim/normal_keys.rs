@@ -15,6 +15,8 @@ pub(crate) fn normal_misc_keys(
         KeyInput::Esc | KeyInput::Ctrl('[') => {
             engine.operator = None;
             engine.count = None;
+            // Clear search highlights (:noh) when pressing Esc in Normal mode.
+            cmds.push(EditorCommand::ClearSearch);
         }
         KeyInput::Char('i') => {
             engine.operator = None;

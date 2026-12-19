@@ -1,9 +1,10 @@
 //! Extra EditorView input handling — Quick Open prefix resolution and
 //! git-status refresh. Kept separate so `view_input.rs` stays under 300 LOC.
 
-use crate::{luna, view::EditorView, view_bottom_panel, view_editing};
+use crate::{luna, view::EditorView, view_editing};
 use gpui::{Context, Keystroke, Window};
 use meow_core::{KeyInput, Mode};
+use meow_engine::session_quit::QuitOutcome;
 
 impl EditorView {
     /// Quick Open prefix handling (FilePicker mode).
@@ -113,11 +114,6 @@ impl EditorView {
             self.toggle_sidebar(cx);
             return true;
         }
-        // Ctrl+j -> toggle bottom console/tasks drawer.
-        if keystroke.key == "j" && ctrl {
-            view_bottom_panel::toggle_bottom_panel(self, cx);
-            return true;
-        }
         // Ctrl+l -> toggle the Luna AI dock.
         if keystroke.key == "l" && ctrl {
             luna::toggle_luna(self);
@@ -163,17 +159,12 @@ impl EditorView {
                     return true;
                 }
                 "q" => {
-                    // Never silently discard unsaved work. If any buffer is
-                    // dirty, refuse to quit and show a clear message.
-                    if let Some(dirty_buf) = self.session.workspace.buffers.iter().find(|b| b.dirty)
-                    {
-                        self.session.workspace.set_status(format!(
-                            "Unsaved changes in {} — save with :w or force quit with :qa!",
-                            dirty_buf.title()
-                        ));
-                        return true;
+                    // Ctrl+Q → :qa behavior: quit all tabs, refusing if any are dirty.
+                    match self.session.resolve_quit_all(false) {
+                        QuitOutcome::ExitApp => cx.quit(),
+                        QuitOutcome::Ignore => {}
+                        _ => {}
                     }
-                    cx.quit();
                     return true;
                 }
                 "t" if keystroke.modifiers.shift => {

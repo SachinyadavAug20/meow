@@ -64,7 +64,6 @@ impl VimEngine {
     fn compute_completions(&self) -> Vec<String> {
         let buf = &self.command_buf;
         let mut matches: Vec<String> = Vec::new();
-        // Ex-command completions.
         let ex_cmds = [
             "e", "edit", "w", "wq", "q", "q!", "r", "set", "help", "noh", "bn", "bp", "bd", "wa",
             "wqa",
@@ -74,7 +73,6 @@ impl VimEngine {
                 matches.push(c.to_string());
             }
         }
-        // File path completions after `:e `: `:edit `: `:r `: `:w `.
         let Some(path_prefix) = buf
             .strip_prefix("e ")
             .or_else(|| buf.strip_prefix("edit "))
@@ -112,7 +110,6 @@ impl VimEngine {
         visual_range: Option<(usize, usize)>,
     ) -> Vec<EditorCommand> {
         let mut cmds: Vec<EditorCommand> = Vec::new();
-        // Strip a leading ':' if present (command buffers start with ':').
         let cmd = cmd.strip_prefix(':').unwrap_or(cmd);
         if let Some(rest) = cmd.strip_prefix("'<,'>") {
             let rest = rest.trim();
@@ -175,7 +172,12 @@ impl VimEngine {
             "w" => {
                 cmds.push(EditorCommand::SaveBuffer);
                 if parts.len() > 1 {
-                    cmds.push(EditorCommand::SaveBufferAs(PathBuf::from(parts[1])));
+                    cmds.push(EditorCommand::WriteToPath(PathBuf::from(parts[1])));
+                }
+            }
+            "saveas" => {
+                if parts.len() > 1 {
+                    cmds.push(EditorCommand::WriteToPath(PathBuf::from(parts[1])));
                 }
             }
             "q" => {
@@ -184,18 +186,41 @@ impl VimEngine {
             "q!" => {
                 cmds.push(EditorCommand::Quit { force: true });
             }
+            "qa" => {
+                cmds.push(EditorCommand::QuitAll { force: false });
+            }
+            "qa!" => {
+                cmds.push(EditorCommand::QuitAll { force: true });
+            }
             "wq" | "x" => {
                 cmds.push(EditorCommand::SaveBuffer);
                 cmds.push(EditorCommand::Quit { force: false });
             }
+            "wqa" | "xa" => {
+                cmds.push(EditorCommand::QuitAllSave);
+            }
             "e" => {
-                if parts.len() > 1 {
-                    cmds.push(EditorCommand::OpenFile(PathBuf::from(parts[1])));
-                }
+                // `:e` with no path reloads the active file from disk.
+                cmds.push(EditorCommand::ReloadFile { force: false });
+            }
+            "e!" => {
+                // `:e!` force-reloads the active file from disk.
+                cmds.push(EditorCommand::ReloadFile { force: true });
+            }
+            "bd" | "bdelete" | "tabclose" | "tabc" => {
+                cmds.push(EditorCommand::CloseBuffer);
+            }
+            "bd!" | "bdelete!" => {
+                cmds.push(EditorCommand::CloseTabForce);
+            }
+            "tabonly" | "only" => {
+                cmds.push(EditorCommand::CloseOtherTabs);
+            }
+            "wa" => {
+                cmds.push(EditorCommand::QuitAllSave);
             }
             "bn" => cmds.push(EditorCommand::NextBuffer),
             "bp" => cmds.push(EditorCommand::PrevBuffer),
-            "bd" => cmds.push(EditorCommand::CloseBuffer),
             "set" => {
                 if parts.len() > 1 {
                     for flag in parts[1].split_whitespace() {

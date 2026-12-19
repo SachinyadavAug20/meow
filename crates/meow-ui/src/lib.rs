@@ -42,9 +42,8 @@ pub mod view_actions;
 #[cfg(feature = "gpui")]
 pub mod view_actions_extra;
 #[cfg(feature = "gpui")]
-pub mod view_bottom_panel;
-#[cfg(feature = "gpui")]
 pub mod view_canvas;
+pub mod view_commands;
 #[cfg(feature = "gpui")]
 pub mod view_config;
 #[cfg(feature = "gpui")]
@@ -83,8 +82,6 @@ pub mod view_sidebar;
 #[cfg(feature = "gpui")]
 pub mod view_snapshot;
 pub mod view_status_meta;
-#[cfg(feature = "gpui")]
-pub mod view_tasks;
 #[cfg(feature = "gpui")]
 pub mod view_theme;
 

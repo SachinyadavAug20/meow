@@ -35,18 +35,6 @@ impl PaletteRegistry {
         self.commands.iter().map(|c| c.id.to_string()).collect()
     }
 
-    /// Register task commands under the `TASK` category.
-    pub fn register_tasks(&mut self, tasks: &[meow_core::Task]) {
-        for task in tasks {
-            self.commands.push(PaletteCommand {
-                id: format!("task.{}", task.name),
-                title: format!("Task: {}", task.name),
-                category: "TASK".to_string(),
-                shortcut: None,
-            });
-        }
-    }
-
     /// Fuzzy-filter commands by title, category, or id.
     pub fn filter(&self, query: &str) -> Vec<&PaletteCommand> {
         let q = query.to_lowercase();

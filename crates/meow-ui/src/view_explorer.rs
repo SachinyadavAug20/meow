@@ -210,8 +210,15 @@ impl EditorView {
                 cx.notify();
             }
             "escape" | "q" => {
-                self.session.vim.mode = Mode::Normal;
-                cx.notify();
+                // Close the Explorer sidebar and return focus to the active
+                // editor tab (or Home Screen if no tabs are open).
+                self.session.workspace.sidebar_open = false;
+                if self.session.workspace.buffers.is_empty() {
+                    self.session.workspace.home_screen = true;
+                    self.session.vim.mode = Mode::Normal;
+                } else {
+                    self.session.vim.mode = Mode::Normal;
+                }
             }
             key_char if key_char.len() == 1 => {
                 // Fall through to the session/engine handler for keys like `R`

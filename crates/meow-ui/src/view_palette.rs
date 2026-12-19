@@ -243,10 +243,6 @@ impl EditorView {
                 self.session.vim.mode = Mode::Normal;
                 cx.notify();
             }
-            id if id.starts_with("task.") => {
-                let task_name = id.strip_prefix("task.").unwrap();
-                self.execute_task(task_name, cx);
-            }
             _ => {}
         }
     }

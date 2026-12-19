@@ -1,22 +1,28 @@
 //! Insert-mode auto-pairs handling for EditorSession.
 //!
 //! Kept separate from `session.rs` to stay under the 300 LOC cap.
+//!
+//! Smart auto-pairs: typing an opening delimiter `(`, `[`, `{`, `"`, `'`, `` ` ``
+//! inserts the matching pair and leaves the cursor *strictly between* the two
+//! characters. Typing a closing delimiter when the cursor already sits before
+//! that same character skips over it (overtype). Backspace deletes an empty
+//! pair atomically. Enter inside an empty bracket pair `{|}`, `(|)`, `[|]`
+//! splits it onto cleanly indented lines.
+//!
+//! Smart context guards prevent annoying false auto-closes:
+//! - Brackets `(`, `[`, `{` never close before an alphanumeric character or `_`.
+//! - Quotes never close before an alphanumeric character or `_`, after an
+//!   unescaped backslash, or when the line already has an odd number of
+//!   unescaped quotes of that type. `'` additionally never closes after
+//!   alphanumeric, `_`, `&`, or `<` (Rust lifetimes, English contractions).
 
 use crate::session::EditorSession;
-use meow_core::{EditorCommand, KeyInput};
+use meow_core::{EditorCommand, KeyInput, Position};
 
 impl EditorSession {
     /// Handle auto-pairs for Insert mode. Returns `Some(commands)` when the
     /// key triggers auto-pair behavior, otherwise `None` to fall through to
     /// normal insert handling.
-    ///
-    /// Rules:
-    /// - Opening char `(`, `[`, `{`, `"`, `'`: insert matching pair when the
-    ///   next char is whitespace, a closing delimiter, or EOL.
-    /// - Closing char `)`, `]`, `}`, `"`, `'`: skip over if cursor sits right
-    ///   before that same closing char.
-    /// - Backspace: delete both chars of an empty pair `(|)`, `[|]`, `{|}`,
-    ///   `"|"`, `'|'` atomically.
     pub(crate) fn handle_insert_autopairs(&mut self, key: &KeyInput) -> Option<Vec<EditorCommand>> {
         let buf = self.workspace.active_buffer_mut()?;
         let pos = buf.cursor_position();
@@ -24,63 +30,85 @@ impl EditorSession {
         let col = pos.col;
         let line_str = buf.line_str(line).unwrap_or_default();
         let next_char = line_str.chars().nth(col);
+        let prev_char = line_str.chars().nth(col.saturating_sub(1));
 
-        let is_whitespace_or_closing_or_eol = matches!(
-            next_char,
-            None | Some(' ')
-                | Some('\t')
-                | Some(')')
-                | Some(']')
-                | Some('}')
-                | Some('"')
-                | Some('\'')
-        );
+        // --- Closing delimiters: skip over (overtype) when the cursor sits
+        // directly before the same closing character.
+        if let Some(c) = next_char
+            && matches!(key, KeyInput::Char(k) if *k == c)
+            && matches!(c, ')' | ']' | '}' | '"' | '\'' | '`')
+            && (prev_char == Some(c)
+                || matches!(
+                    (prev_char, c),
+                    (Some('('), ')') | (Some('['), ']') | (Some('{'), '}')
+                ))
+        {
+            return Some(vec![EditorCommand::MoveCursor(
+                meow_core::MoveDirection::Right,
+                1,
+            )]);
+        }
+
+        // `col` is a character index; build the text before the cursor char by
+        // char so we never slice a multi-byte character at a non-boundary.
+        let line_before_cursor: String = line_str.chars().take(col).collect();
 
         match key {
-            // --- Opening chars: insert pair ---
-            KeyInput::Char('(') if is_whitespace_or_closing_or_eol => {
-                Some(vec![EditorCommand::InsertText("()".to_string())])
+            // --- Opening brackets: insert pair, cursor strictly inside -------
+            KeyInput::Char('(') if should_close_bracket(next_char) => Some(vec![
+                EditorCommand::InsertText("()".to_string()),
+                EditorCommand::MoveCursor(meow_core::MoveDirection::Left, 1),
+            ]),
+            KeyInput::Char('[') if should_close_bracket(next_char) => Some(vec![
+                EditorCommand::InsertText("[]".to_string()),
+                EditorCommand::MoveCursor(meow_core::MoveDirection::Left, 1),
+            ]),
+            KeyInput::Char('{') if should_close_bracket(next_char) => Some(vec![
+                EditorCommand::InsertText("{}".to_string()),
+                EditorCommand::MoveCursor(meow_core::MoveDirection::Left, 1),
+            ]),
+            // --- Opening quotes: insert pair, cursor strictly inside ---------
+            KeyInput::Char('"')
+                if should_close_quote('"', prev_char, next_char, &line_before_cursor) =>
+            {
+                Some(vec![
+                    EditorCommand::InsertText("\"\"".to_string()),
+                    EditorCommand::MoveCursor(meow_core::MoveDirection::Left, 1),
+                ])
             }
-            KeyInput::Char('[') if is_whitespace_or_closing_or_eol => {
-                Some(vec![EditorCommand::InsertText("[]".to_string())])
+            KeyInput::Char('\'')
+                if should_close_quote('\'', prev_char, next_char, &line_before_cursor) =>
+            {
+                Some(vec![
+                    EditorCommand::InsertText("''".to_string()),
+                    EditorCommand::MoveCursor(meow_core::MoveDirection::Left, 1),
+                ])
             }
-            KeyInput::Char('{') if is_whitespace_or_closing_or_eol => {
-                Some(vec![EditorCommand::InsertText("{}".to_string())])
-            }
-            KeyInput::Char('"') if is_whitespace_or_closing_or_eol => {
-                Some(vec![EditorCommand::InsertText("\"\"".to_string())])
-            }
-            KeyInput::Char('\'') if is_whitespace_or_closing_or_eol => {
-                Some(vec![EditorCommand::InsertText("''".to_string())])
-            }
-
-            // --- Closing chars: skip over if already there ---
-            KeyInput::Char(')') if next_char == Some(')') => Some(vec![EditorCommand::MoveCursor(
-                meow_core::MoveDirection::Right,
-                1,
-            )]),
-            KeyInput::Char(']') if next_char == Some(']') => Some(vec![EditorCommand::MoveCursor(
-                meow_core::MoveDirection::Right,
-                1,
-            )]),
-            KeyInput::Char('}') if next_char == Some('}') => Some(vec![EditorCommand::MoveCursor(
-                meow_core::MoveDirection::Right,
-                1,
-            )]),
-            KeyInput::Char('"') if next_char == Some('"') => Some(vec![EditorCommand::MoveCursor(
-                meow_core::MoveDirection::Right,
-                1,
-            )]),
-            KeyInput::Char('\'') if next_char == Some('\'') => {
-                Some(vec![EditorCommand::MoveCursor(
-                    meow_core::MoveDirection::Right,
-                    1,
-                )])
+            KeyInput::Char('`')
+                if should_close_quote('`', prev_char, next_char, &line_before_cursor) =>
+            {
+                Some(vec![
+                    EditorCommand::InsertText("``".to_string()),
+                    EditorCommand::MoveCursor(meow_core::MoveDirection::Left, 1),
+                ])
             }
 
-            // --- Backspace: delete empty pair atomically ---
+            // --- Smart Enter inside an empty bracket pair -------------------
+            KeyInput::Enter if is_inside_empty_pair(prev_char, next_char) => {
+                let base_indent = line_str.chars().take_while(|c| c.is_whitespace()).count();
+                Some(vec![
+                    EditorCommand::InsertNewlineAutoIndent,
+                    EditorCommand::DeleteForward,
+                    EditorCommand::InsertText(format!("\n{}", closer_for(prev_char.unwrap()))),
+                    EditorCommand::MoveCursorTo(Position {
+                        line: line + 1,
+                        col: base_indent,
+                    }),
+                ])
+            }
+
+            // --- Backspace: delete an empty pair atomically -----------------
             KeyInput::Backspace => {
-                let prev_char = line_str.chars().nth(col.saturating_sub(1));
                 let is_empty_pair = matches!(
                     (prev_char, next_char),
                     (Some('('), Some(')'))
@@ -88,6 +116,7 @@ impl EditorSession {
                         | (Some('{'), Some('}'))
                         | (Some('"'), Some('"'))
                         | (Some('\''), Some('\''))
+                        | (Some('`'), Some('`'))
                 );
                 if is_empty_pair {
                     // DeleteBackward removes the opening char; DeleteForward
@@ -104,4 +133,85 @@ impl EditorSession {
             _ => None,
         }
     }
+}
+
+/// Returns the matching closing character for an opening bracket.
+fn closer_for(opener: char) -> char {
+    match opener {
+        '(' => ')',
+        '[' => ']',
+        '{' => '}',
+        _ => opener,
+    }
+}
+
+/// True when the cursor sits directly between a matching bracket pair:
+/// previous char is an opener and next char is its closer.
+fn is_inside_empty_pair(prev: Option<char>, next: Option<char>) -> bool {
+    matches!(
+        (prev, next),
+        (Some('('), Some(')')) | (Some('['), Some(']')) | (Some('{'), Some('}'))
+    )
+}
+
+/// True when an opening bracket should auto-close before `next`.
+///
+/// Brackets close before whitespace, any closing delimiter, punctuation, or
+/// end-of-line, but *never* before an alphanumeric character or `_` (so you
+/// can wrap `foo` by typing `(` before it, getting `(foo` not `()foo`).
+fn should_close_bracket(next: Option<char>) -> bool {
+    match next {
+        None => true, // end of line
+        Some(c) => !(c.is_alphanumeric() || c == '_'),
+    }
+}
+
+/// True when an opening quote should auto-close.
+///
+/// Quotes close before whitespace, punctuation, closing delimiters, or
+/// end-of-line, but never before an alphanumeric character or `_`, never after
+/// an unescaped backslash, and never when the line already has an odd number of
+/// unescaped quotes of that type (we are already inside a string).
+fn should_close_quote(
+    quote: char,
+    prev: Option<char>,
+    next: Option<char>,
+    line_before_cursor: &str,
+) -> bool {
+    // Never close before an alphanumeric character or `_`.
+    if next.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+        return false;
+    }
+    // `'` never closes after alphanumeric, `_`, `&`, or `<` (Rust lifetimes
+    // like `&'static`, `Foo<'a>`, and English contractions like `don't`).
+    if quote == '\''
+        && prev.is_some_and(|p| p.is_alphanumeric() || p == '_' || p == '&' || p == '<')
+    {
+        return false;
+    }
+    // Never close after an unescaped backslash (e.g. `\"`).
+    if prev == Some('\\') {
+        return false;
+    }
+    // Don't open a new quote when we are already inside one on this line.
+    if unescaped_quote_count_before(line_before_cursor, quote) % 2 == 1 {
+        return false;
+    }
+    true
+}
+
+/// Count `quote` occurrences in `s` that are not escaped by a backslash.
+fn unescaped_quote_count_before(s: &str, quote: char) -> usize {
+    let mut count = 0usize;
+    let mut escaped = false;
+    for ch in s.chars() {
+        if escaped {
+            escaped = false;
+        } else if ch == '\\' {
+            escaped = true;
+        } else if ch == quote {
+            count += 1;
+        }
+    }
+    count
 }

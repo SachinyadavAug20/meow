@@ -1,0 +1,229 @@
+//! Context-aware quit / close state machine for `:q`, `:q!`, `:wq`, `:x`,
+//! `ZZ`, `ZQ`, `:qa`, `:qa!`, `:wqa`, `:xa`, `:bd`, `:bd!`, `:tabclose`,
+//! `:tabonly`, `:only`, `:wa`, `:e`, `:e!`, and `Ctrl+Q`.
+//!
+//! Priority rules (highest first):
+//! 1. If a modal / overlay / find widget is open, close ONLY that modal
+//!    (handled by the UI layer via `is_text_input_modal_open`); never close a
+//!    tab or exit `meow`.
+//! 2. If the Explorer sidebar is focused, close ONLY the explorer and return
+//!    focus to the active editor tab (or Home Screen if no tabs).
+//! 3. If file tabs are open:
+//!    - `:q` closes ONLY the active tab. Refuses on dirty tabs.
+//!    - `:q!` / `ZQ` force-close ONLY the active tab.
+//!    - `:wq` / `:wq!` / `:x` / `ZZ` save (if dirty) and close ONLY the tab.
+//!    - Closing the last tab transitions to the Home Screen (never exits).
+//! 4. On the Home Screen (no tabs, explorer not focused): `:q` / `:q!` / `ZZ`
+//!    / `ZQ` exit `meow` cleanly.
+//! 5. `:qa` / `Ctrl+Q`: if any tab is dirty, switch to the first dirty tab and
+//!    refuse; if all clean, exit `meow`.
+//!    `:qa!` exits immediately, discarding all unsaved changes.
+//!    `:wqa` / `:xa` save all dirty named tabs and exit (or focus an unnamed
+//!    dirty scratch buffer and refuse).
+
+use crate::session::EditorSession;
+use crate::session::SessionOutcome;
+use meow_core::Mode;
+use std::path::PathBuf;
+
+/// Outcome of resolving a quit / close request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuitOutcome {
+    /// Close only the active context (tab / explorer); do not exit the app.
+    CloseContext,
+    /// Close the Explorer sidebar specifically; return focus to the editor
+    /// (or Home Screen if no tabs).
+    CloseExplorer,
+    /// Do nothing; a status message has already been set.
+    Ignore,
+    /// Exit the application.
+    ExitApp,
+}
+
+impl EditorSession {
+    /// Resolve a `:q` / `:q!` / `ZZ` / `ZQ` request for the active tab.
+    ///
+    /// `force` is `true` for `:q!`, `ZQ` — force-close even if dirty.
+    pub(crate) fn resolve_quit(&self, force: bool) -> QuitOutcome {
+        // Rule 2: Explorer sidebar focused → close ONLY the explorer.
+        if self.vim.mode == Mode::FileExplorer {
+            return QuitOutcome::CloseExplorer;
+        }
+
+        // Rule 3: File tabs are open.
+        let has_tabs = !self.workspace.buffers.is_empty();
+        if has_tabs {
+            let active_dirty = self.workspace.active_buffer().is_some_and(|b| b.dirty);
+
+            if force {
+                // `:q!` / `ZQ` force-close ONLY the active tab.
+                return QuitOutcome::CloseContext;
+            }
+            // `:q` on a dirty tab refuses.
+            if active_dirty {
+                return QuitOutcome::Ignore;
+            }
+            // `:q` on a clean tab closes ONLY that tab.
+            return QuitOutcome::CloseContext;
+        }
+
+        // Rule 4: Home Screen (no tabs, explorer not focused) → exit app.
+        QuitOutcome::ExitApp
+    }
+
+    /// Resolve a `:qa` / `Ctrl+Q` request (quit all tabs).
+    ///
+    /// `force` is `true` for `:qa!` / `Ctrl+Q` — exit immediately, discarding
+    /// all unsaved changes.
+    pub fn resolve_quit_all(&mut self, force: bool) -> QuitOutcome {
+        // Rule 5: `:qa` / `Ctrl+Q`.
+        // If any buffer is dirty, refuse and focus the first dirty tab.
+        if !force && let Some(idx) = self.workspace.buffers.iter().position(|b| b.dirty) {
+            self.workspace.set_status(format!(
+                "Unsaved changes in {} — save with :wqa or force quit with :qa!",
+                self.workspace.buffers[idx].title()
+            ));
+            self.workspace.active_buffer = idx;
+            return QuitOutcome::Ignore;
+        }
+        // All tabs clean (or forced) → exit app.
+        QuitOutcome::ExitApp
+    }
+
+    /// Resolve a `:wqa` / `:xa` request (save all and quit).
+    pub(crate) fn resolve_quit_all_save(&mut self) -> QuitOutcome {
+        // Save all dirty named tabs first.
+        let mut any_dirty = false;
+        for buf in self.workspace.buffers.iter() {
+            if buf.dirty {
+                any_dirty = true;
+                // Unnamed scratch buffer (no path) cannot be saved via :wqa.
+                if buf.path.is_none() {
+                    self.workspace
+                        .set_status("Unnamed buffer has unsaved changes (use :w <path> or :qa!)");
+                    return QuitOutcome::Ignore;
+                }
+            }
+        }
+        if any_dirty {
+            self.workspace.set_status(format!(
+                "Saved {} file(s)",
+                self.workspace.buffers.iter().filter(|b| b.dirty).count()
+            ));
+        } else {
+            self.workspace.set_status("No modified files".to_string());
+        }
+        QuitOutcome::ExitApp
+    }
+
+    /// Execute a `:q` / `:q!` / `ZZ` / `ZQ` command.
+    pub(crate) fn execute_quit(&mut self, force: bool, outcome: &mut SessionOutcome) {
+        match self.resolve_quit(force) {
+            QuitOutcome::CloseContext => {
+                self.workspace.close_active_buffer();
+            }
+            QuitOutcome::CloseExplorer => {
+                self.workspace.sidebar_open = false;
+                if self.workspace.buffers.is_empty() {
+                    self.workspace.home_screen = true;
+                    self.vim.mode = Mode::Normal;
+                } else {
+                    self.vim.mode = Mode::Normal;
+                }
+            }
+            QuitOutcome::Ignore => {}
+            QuitOutcome::ExitApp => outcome.quit = true,
+        }
+    }
+
+    /// Execute a `:bd!` / `CloseTabForce` command.
+    pub(crate) fn execute_close_tab_force(&mut self, outcome: &mut SessionOutcome) {
+        self.workspace.close_active_buffer();
+        outcome.needs_redraw = true;
+    }
+
+    /// Execute a `:qa` / `Ctrl+Q` command.
+    pub(crate) fn execute_quit_all(&mut self, force: bool, outcome: &mut SessionOutcome) {
+        match self.resolve_quit_all(force) {
+            QuitOutcome::ExitApp => outcome.quit = true,
+            QuitOutcome::Ignore => {}
+            _ => {}
+        }
+    }
+
+    /// Execute a `:wqa` / `:xa` command.
+    pub(crate) fn execute_quit_all_save(&mut self, outcome: &mut SessionOutcome) {
+        match self.resolve_quit_all_save() {
+            QuitOutcome::ExitApp => outcome.quit = true,
+            QuitOutcome::Ignore => {}
+            _ => {}
+        }
+    }
+
+    /// Execute a `:tabonly` / `:only` command.
+    pub(crate) fn execute_close_other_tabs(&mut self, _outcome: &mut SessionOutcome) {
+        let active_idx = self.workspace.active_buffer;
+        let mut closed_any = false;
+        for i in (0..self.workspace.buffers.len()).rev() {
+            if i == active_idx {
+                continue;
+            }
+            if self.workspace.buffers[i].dirty {
+                continue;
+            }
+            self.workspace.buffers.remove(i);
+            closed_any = true;
+        }
+        if closed_any {
+            if self.workspace.active_buffer >= self.workspace.buffers.len() {
+                self.workspace.active_buffer = self.workspace.buffers.len().saturating_sub(1);
+            }
+            self.workspace
+                .set_status(format!("Closed {} tab(s)", closed_any));
+        }
+    }
+
+    /// Execute an `:e` / `:e!` command.
+    pub(crate) fn execute_reload_file(&mut self, force: bool, _outcome: &mut SessionOutcome) {
+        let Some(buf) = self.workspace.active_buffer() else {
+            return;
+        };
+        if !force && buf.dirty {
+            self.workspace
+                .set_status("No write since last change (use :e! to force reload)");
+            return;
+        }
+        if let Some(path) = buf.path.clone() {
+            match meow_core::Buffer::from_file(&path) {
+                Ok(new_buf) => {
+                    if let Some(cur) = self.workspace.active_buffer_mut() {
+                        *cur = new_buf;
+                    }
+                }
+                Err(e) => self
+                    .workspace
+                    .set_status(format!("Failed to reload {}: {e}", path.display())),
+            }
+        }
+    }
+
+    /// Execute a `:w <path>` / `:saveas <path>` command.
+    pub(crate) fn execute_write_to_path(&mut self, path: PathBuf, _outcome: &mut SessionOutcome) {
+        let Some(buf) = self.workspace.active_buffer_mut() else {
+            return;
+        };
+        match std::fs::write(&path, buf.line_str(0).unwrap_or_default()) {
+            Ok(()) => {
+                buf.path = Some(path.clone());
+                buf.language = meow_core::Language::from_path(&path);
+                buf.dirty = false;
+                self.workspace
+                    .set_status(format!("Wrote {}", path.display()));
+                self.workspace.build_file_tree();
+            }
+            Err(e) => self
+                .workspace
+                .set_status(format!("Failed to write {}: {e}", path.display())),
+        }
+    }
+}

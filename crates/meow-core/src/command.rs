@@ -1,6 +1,5 @@
 use crate::Position;
 use std::path::PathBuf;
-
 /// Commands that can be dispatched to the editor engine, either from the UI
 /// or from the Vim keybinding engine.
 #[derive(Debug, Clone)]
@@ -118,6 +117,20 @@ pub enum EditorCommand {
     ConfigOpenLocal,
     /// Quit the application. If `force`, ignore dirty buffers.
     Quit { force: bool },
+    /// Quit all tabs. If `force`, discard all unsaved changes and exit
+    /// immediately; if any tab is dirty, refuse and focus the first dirty tab.
+    QuitAll { force: bool },
+    /// Save all dirty named tabs and quit the application.
+    QuitAllSave,
+    /// Close the current buffer tab, force-discarding unsaved changes.
+    CloseTabForce,
+    /// Close all other tabs (keep active tab and any dirty tabs).
+    CloseOtherTabs,
+    /// Reload the active file from disk. If `force`, reload even if dirty.
+    ReloadFile { force: bool },
+    /// Write the active buffer to `<path>`, attach the path, re-detect
+    /// language/syntax, update tab title & breadcrumb, and refresh Explorer.
+    WriteToPath(PathBuf),
     /// Undo the last edit.
     Undo,
     /// Redo the last undone edit.
@@ -214,7 +227,6 @@ pub enum EditorCommand {
     /// Yank selected lines (`:'<,'>y`).
     YankRange { start_line: usize, end_line: usize },
 }
-
 /// Direction for cursor movement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoveDirection {
@@ -249,7 +261,6 @@ pub enum MoveDirection {
     ParagraphBackward,
     ParagraphForward,
 }
-
 /// Viewport scroll commands: scroll the editor viewport without necessarily
 /// moving the cursor. These are UI-agnostic and live in meow-core so the
 /// engine and UI can agree on scroll semantics.

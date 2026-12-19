@@ -1,7 +1,7 @@
 use crate::{
     activity_rail, canvas_painting, find_widget, luna, overlays, overlays_find, overlays_grep,
-    status_bar, tab_bar, view::EditorView, view_bottom_panel, view_layout, view_scroll,
-    view_search_match, view_status_meta,
+    status_bar, tab_bar, view::EditorView, view_layout, view_scroll, view_search_match,
+    view_status_meta,
 };
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -218,9 +218,6 @@ impl Render for EditorView {
                     ),
             )
             // Bottom console/tasks drawer (Ctrl+j to toggle).
-            .child(view_bottom_panel::render_bottom_panel(
-                self, cx, &theme, window,
-            ))
             .child(if matches!(self.session.vim.mode, Mode::Command) {
                 overlays::render_command_bar(&self.session.vim, &theme)
             } else {

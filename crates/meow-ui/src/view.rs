@@ -91,8 +91,6 @@ pub struct EditorView {
     pub(crate) palette_filter: String,
     /// Built-in Command Palette command registry.
     pub(crate) palette: PaletteRegistry,
-    /// Loaded task definitions from `.meow/tasks.toml` files.
-    pub(crate) tasks: Vec<meow_core::Task>,
     /// Loaded custom keymaps from `.meow/keymaps.toml` files.
     pub(crate) custom_keymaps: Vec<meow_core::Keymap>,
     /// Persisted session state (MRU files, last workspace) in XDG state dir.
@@ -116,8 +114,6 @@ pub struct EditorView {
     /// Which activity-rail button is currently hovered, used to show its
     /// tooltip pill outside the 44px rail (never permanently visible).
     pub(crate) hovered_rail: Option<activity_rail::RailDest>,
-    /// Whether the bottom console/tasks drawer is open.
-    pub(crate) bottom_panel_open: bool,
     /// `meow-luna` AI assistant engine (streaming chat, diff proposals).
     pub(crate) luna: LunaEngine,
     /// Whether the right-side Luna dock is open (`Ctrl+L` / rail icon).
@@ -185,7 +181,6 @@ impl EditorView {
             palette_selected: 0,
             palette_filter: String::new(),
             palette: PaletteRegistry::default(),
-            tasks: Vec::new(),
             custom_keymaps: Vec::new(),
             state_store: meow_engine::state_store::StateStore::load(),
             git_status: meow_engine::git_status::GitStatus::default(),
@@ -195,7 +190,6 @@ impl EditorView {
             image_dimensions_cache: HashMap::new(),
             image_dimensions_pending: HashSet::new(),
             hovered_rail: None,
-            bottom_panel_open: false,
             luna: LunaEngine::new(),
             luna_open: false,
             luna_input: String::new(),
@@ -227,9 +221,6 @@ impl EditorView {
         // Kick off an async git-status refresh so Explorer/tab badges are
         // populated without blocking the UI thread.
         view.refresh_git_status(cx);
-        // Load tasks from .meow/tasks.toml files and register them in the
-        // Command Palette.
-        view.load_tasks(cx);
         // Load custom keymaps from .meow/keymaps.toml files.
         view.load_keymaps(cx);
         // Immediate focus so Home Screen keys work on Wayland/Hyprland without

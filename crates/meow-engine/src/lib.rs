@@ -13,6 +13,7 @@ pub mod session_commands;
 pub mod session_commands_file;
 pub mod session_insert;
 pub mod session_modes;
+pub mod session_quit;
 pub mod session_viewport;
 pub mod state_store;
 pub mod syntax;
