@@ -67,6 +67,7 @@ impl Render for EditorView {
         let win_bounds = window.bounds();
         let win_h = win_bounds.size.height.to_f64() as f32;
         let win_w = win_bounds.size.width.to_f64() as f32;
+        self.canvas_width = win_w;
         let has_breadcrumb = self
             .session
             .workspace
@@ -104,19 +105,6 @@ impl Render for EditorView {
         };
         self.cell_w = cell_w_measured;
         self.cell_h = cell_h_measured;
-
-        // Consume any pending explorer scroll (set by j/k/gg/G or by revealing
-        // a file). Retries up to 3 frames until the scroll handle has real
-        // layout bounds, then clears.
-        let pending = self.explorer_pending_scroll;
-        if let Some((idx, center, retries)) = pending {
-            if retries == 0 || crate::view_scroll::apply_explorer_scroll(self, idx, center) {
-                self.explorer_pending_scroll = None;
-            } else {
-                self.explorer_pending_scroll = Some((idx, center, retries - 1));
-                cx.notify();
-            }
-        }
 
         let canvas_h = win_h - chrome_h;
         self.screen_rows = view_scroll::compute_screen_rows(canvas_h, self.cell_h);

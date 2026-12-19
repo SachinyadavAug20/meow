@@ -93,7 +93,7 @@ impl EditorView {
         if let Some(e) = &mut self.session.explorer {
             e.reveal_path(path);
             let selected = e.selected;
-            self.scroll_explorer_to(selected, true);
+            self.scroll_explorer_to(selected, gpui::ScrollStrategy::Center);
         }
         self.session.vim.mode = meow_core::Mode::FileExplorer;
         cx.notify();
@@ -140,9 +140,38 @@ impl EditorView {
             return;
         };
         let comment = match buf.language {
-            Language::Rust | Language::TypeScript | Language::JavaScript | Language::Go => "//",
+            Language::Rust
+            | Language::TypeScript
+            | Language::JavaScript
+            | Language::Go
+            | Language::C
+            | Language::Cpp
+            | Language::CSharp
+            | Language::Java
+            | Language::Kotlin
+            | Language::Swift
+            | Language::Zig
+            | Language::Dart
+            | Language::Scala => "//",
             Language::Python | Language::Toml | Language::Json => "#",
-            Language::Markdown | Language::PlainText => "#",
+            Language::Markdown | Language::PlainText | Language::Shell => "#",
+            Language::Sql | Language::Yaml => "#",
+            Language::Html | Language::Xml | Language::Vue | Language::Svelte => "<!-- -->",
+            Language::Css | Language::Scss => "/* */",
+            Language::Lua
+            | Language::Elixir
+            | Language::Haskell
+            | Language::R
+            | Language::Julia
+            | Language::Nix
+            | Language::Env
+            | Language::Wasm => "#",
+            Language::Dockerfile
+            | Language::Makefile
+            | Language::Terraform
+            | Language::Graphql
+            | Language::Php => "#",
+            _ => "//",
         };
 
         let anchor = self.session.selection.anchor.line;

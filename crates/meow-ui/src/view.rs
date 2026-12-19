@@ -6,7 +6,7 @@ use crate::{
     syntax_cache::SyntaxCache,
     theme::{Theme, ThemeEngine},
 };
-use gpui::{App, Context, FocusHandle, Focusable, ScrollHandle, Window};
+use gpui::{App, Context, FocusHandle, Focusable, ScrollHandle, UniformListScrollHandle, Window};
 use meow_core::{Buffer, Position};
 use meow_engine::{
     EditorSession, luna::LunaEngine, palette::PaletteRegistry, workspace::Workspace,
@@ -22,6 +22,7 @@ pub struct EditorView {
     pub(crate) cell_w: f32,
     pub(crate) cell_h: f32,
     pub(crate) screen_rows: usize,
+    pub(crate) canvas_width: f32,
     pub(crate) canvas_origin_x: f32,
     /// Multi-buffer syntax highlight cache: only visible lines are tokenized,
     /// and each buffer's cache persists across renders so tab switches are
@@ -55,10 +56,10 @@ pub struct EditorView {
     pub(crate) theme_picker_open: bool,
     pub(crate) theme_picker_selected: usize,
     pub(crate) theme_picker_filter: String,
-    /// Scroll handles for the explorer sidebar and selection-driven overlay
-    /// lists, used to keep the selected row scrolled into view on `j`/`k`/`gg`
-    /// /`G`/page navigation.
-    pub(crate) explorer_scroll_handle: ScrollHandle,
+    /// Scroll handle for the explorer sidebar — a `UniformListScrollHandle` so
+    /// `j`/`k`/`gg`/`G`/page navigation and file reveal use GPUI's native
+    /// `scroll_to_item` with `ScrollStrategy` instead of manual `set_offset`.
+    pub(crate) explorer_scroll_handle: UniformListScrollHandle,
     pub(crate) grep_scroll_handle: ScrollHandle,
     pub(crate) palette_scroll_handle: ScrollHandle,
     pub(crate) theme_picker_scroll_handle: ScrollHandle,
@@ -69,10 +70,6 @@ pub struct EditorView {
     pub(crate) preview_scroll_handle: ScrollHandle,
     /// Pending `g` prefix for explorer `gg` (go-to-top) navigation.
     pub(crate) explorer_g_pending: bool,
-    /// Pending explorer scroll target: `(row_index, center_in_viewport, retries_left)`.
-    /// Set whenever selection changes or a file is revealed; consumed on the
-    /// next render frame once the scroll handle has real layout bounds.
-    pub(crate) explorer_pending_scroll: Option<(usize, bool, u8)>,
     /// Dynamic font size in px (default 14.0, clamped 10.0..=26.0). Changing
     /// this re-derives `cell_h` and invalidates `shaped_line_cache` so zoom is
     /// crisp and instantaneous.
@@ -157,6 +154,7 @@ impl EditorView {
             cell_w: 8.0,
             cell_h: 16.0,
             screen_rows: 30,
+            canvas_width: 800.0,
             canvas_origin_x: 0.0,
             syntax_cache: SyntaxCache::new(),
             shaped_line_cache: ShapedLineCache::new(),
@@ -168,14 +166,13 @@ impl EditorView {
             theme_picker_open: false,
             theme_picker_selected: 0,
             theme_picker_filter: String::new(),
-            explorer_scroll_handle: ScrollHandle::new(),
+            explorer_scroll_handle: UniformListScrollHandle::new(),
             grep_scroll_handle: ScrollHandle::new(),
             palette_scroll_handle: ScrollHandle::new(),
             theme_picker_scroll_handle: ScrollHandle::new(),
             file_picker_scroll_handle: ScrollHandle::new(),
             preview_scroll_handle: ScrollHandle::new(),
             explorer_g_pending: false,
-            explorer_pending_scroll: None,
             font_size: 14.0,
             mouse_drag_start: None,
             last_click_time: None,
@@ -250,12 +247,6 @@ impl EditorView {
     }
     pub(crate) fn get_buffer(&self) -> Option<&Buffer> {
         self.session.workspace.active_buffer()
-    }
-    pub(crate) fn sync_scroll(&mut self, cursor_line: usize) {
-        let line_count = self.get_buffer().map(|buf| buf.line_count()).unwrap_or(0);
-        let screen_rows = self.screen_rows;
-        let top = &mut self.session.workspace.scroll_top;
-        *top = meow_core::compute_scroll_top(cursor_line, *top, screen_rows, line_count);
     }
     /// Auto-pan horizontally so the cursor stays visible with a 4-col margin.
     /// Called after every cursor move.

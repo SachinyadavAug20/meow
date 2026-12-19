@@ -1,5 +1,5 @@
 use crate::view::EditorView;
-use gpui::{Context, Keystroke};
+use gpui::{Context, Keystroke, ScrollStrategy};
 use meow_core::Mode;
 
 impl EditorView {
@@ -30,7 +30,7 @@ impl EditorView {
             if let Some(e) = &mut self.session.explorer {
                 e.selected = e.items.len() - 1;
                 let selected = e.selected;
-                self.scroll_explorer_to(selected, false);
+                self.scroll_explorer_to(selected, ScrollStrategy::Top);
             }
             cx.notify();
             return;
@@ -51,7 +51,7 @@ impl EditorView {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = 0;
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, false);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
                 }
                 cx.notify();
                 return;
@@ -69,7 +69,7 @@ impl EditorView {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = (e.selected + 1).min(e.items.len().saturating_sub(1));
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, false);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
                 }
                 cx.notify();
             }
@@ -77,7 +77,7 @@ impl EditorView {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = e.selected.saturating_sub(1);
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, false);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
                 }
                 cx.notify();
             }
@@ -87,7 +87,7 @@ impl EditorView {
                 {
                     e.selected = e.items.len() - 1;
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, false);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
                     cx.notify();
                 }
             }
@@ -100,7 +100,7 @@ impl EditorView {
                     let page = 12usize;
                     e.selected = (e.selected + page).min(e.items.len().saturating_sub(1));
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, false);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
                     cx.notify();
                 }
             }
@@ -108,7 +108,7 @@ impl EditorView {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = e.selected.saturating_sub(12);
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, false);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
                     cx.notify();
                 }
             }
@@ -119,7 +119,7 @@ impl EditorView {
                     let page = 12usize;
                     e.selected = (e.selected + page).min(e.items.len().saturating_sub(1));
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, false);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
                     cx.notify();
                 }
             }
@@ -127,7 +127,7 @@ impl EditorView {
                 if let Some(e) = &mut self.session.explorer {
                     e.selected = e.selected.saturating_sub(12);
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, false);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
                     cx.notify();
                 }
             }
@@ -147,7 +147,7 @@ impl EditorView {
                 {
                     e.toggle_dir();
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, false);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
                 }
                 cx.notify();
             }
@@ -157,7 +157,7 @@ impl EditorView {
                 {
                     e.toggle_dir();
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, false);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
                 } else {
                     self.session.vim.mode = Mode::Normal;
                 }
@@ -191,7 +191,7 @@ impl EditorView {
                 if let Some(e) = &mut self.session.explorer {
                     e.refresh();
                     let selected = e.selected;
-                    self.scroll_explorer_to(selected, false);
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
                 }
                 self.session.workspace.build_file_tree();
                 cx.notify();
@@ -256,8 +256,9 @@ impl EditorView {
         cx.notify();
     }
 
-    /// Delegates to [`crate::view_scroll::scroll_explorer_to`].
-    pub(crate) fn scroll_explorer_to(&mut self, idx: usize, center: bool) {
-        crate::view_scroll::scroll_explorer_to(self, idx, center);
+    /// Delegates to [`crate::view_scroll::scroll_explorer_to`] with a
+    /// `ScrollStrategy` instead of a `bool`.
+    pub(crate) fn scroll_explorer_to(&mut self, idx: usize, strategy: ScrollStrategy) {
+        crate::view_scroll::scroll_explorer_to(self, idx, strategy);
     }
 }

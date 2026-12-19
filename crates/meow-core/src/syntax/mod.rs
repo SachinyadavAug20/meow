@@ -1,12 +1,46 @@
+pub mod c_cpp_specs;
+pub mod csharp_java_specs;
+pub mod css_scss;
+pub mod dart_scala_specs;
+pub mod docker_makefile;
+pub mod elixir_haskell_r_julia_specs;
+pub mod generic;
 pub mod go;
 pub mod json;
+pub mod kotlin_swift_zig_specs;
+pub mod lang_specs;
 pub mod markdown;
+pub mod markup;
 pub mod python;
+pub mod ruby_php_lua_specs;
 pub mod rust;
+pub mod shell_docker_makefile_nix_terraform_graphql_env_wasm_specs;
+pub mod sql_yaml_specs;
+pub mod styles_config;
 pub mod toml;
 pub mod ts_js;
+pub mod yaml_env;
 
 use crate::Language;
+
+/// Configuration for one language family used by `generic::highlight`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LangSpec {
+    /// Single-line comment prefix (e.g. `//`, `#`, `--`). `None` = no line comments.
+    pub line_comment: Option<&'static str>,
+    /// Block comment start/end (e.g. `/*`/`*/`). `None` = no block comments.
+    pub block_comment: Option<(&'static str, &'static str)>,
+    /// Hash-style comments (`#` to EOL), independent of `line_comment`.
+    pub hash_comment: bool,
+    /// Keywords (case-sensitive unless `case_insensitive_keywords`).
+    pub keywords: &'static [&'static str],
+    /// Types / builtins highlighted as `TokenKind::Type`.
+    pub types: &'static [&'static str],
+    /// Case-insensitive keyword matching (e.g. SQL).
+    pub case_insensitive_keywords: bool,
+    /// Backtick strings (e.g. shell, JS template literals).
+    pub tick_strings: bool,
+}
 
 /// A single syntax highlight token kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -56,9 +90,11 @@ pub trait SyntaxHighlighter: Send + Sync {
 
 /// Fast, native, zero-dependency syntax highlighter.
 ///
-/// Tokenizes Rust, TOML, TypeScript/JavaScript, Python, Go, JSON, and Markdown
-/// using simple deterministic scanning. No external tree-sitter or C toolchain
-/// required, keeping the binary small and build times fast.
+/// Tokenizes Rust, TOML, TypeScript/JavaScript, Python, Go, JSON, Markdown,
+/// CSS/SCSS/YAML/Env/Dockerfile/Makefile, HTML/XML/Vue/Svelte, and 20+
+/// additional languages using simple deterministic scanning. No external
+/// tree-sitter or C toolchain required, keeping the binary small and build
+/// times fast.
 pub struct NativeHighlighter;
 
 impl Default for NativeHighlighter {
@@ -76,6 +112,7 @@ impl NativeHighlighter {
 impl SyntaxHighlighter for NativeHighlighter {
     fn highlight_line(&self, lang: Language, line: &str) -> Vec<HighlightSpan> {
         match lang {
+            // --- Existing dedicated tokenizers ---
             Language::Rust => rust::highlight(line),
             Language::Toml => toml::highlight(line),
             Language::TypeScript | Language::JavaScript => ts_js::highlight(line),
@@ -83,7 +120,18 @@ impl SyntaxHighlighter for NativeHighlighter {
             Language::Go => go::highlight(line),
             Language::Json => json::highlight(line),
             Language::Markdown => markdown::highlight(line),
-            Language::PlainText => vec![],
+            // --- New markup ---
+            Language::Html | Language::Xml | Language::Vue | Language::Svelte => {
+                markup::highlight(line)
+            }
+            // --- New styles & config ---
+            Language::Css | Language::Scss => styles_config::highlight_css(line),
+            Language::Yaml => styles_config::highlight_yaml(line),
+            Language::Env => styles_config::highlight_env(line),
+            Language::Dockerfile => styles_config::highlight_dockerfile(line),
+            Language::Makefile => styles_config::highlight_makefile(line),
+            // --- Generic data-driven tokenizers ---
+            _ => generic::highlight_generic(line, lang).unwrap_or_default(),
         }
     }
 }

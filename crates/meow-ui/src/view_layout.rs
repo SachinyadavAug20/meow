@@ -1,4 +1,4 @@
-use gpui::{Background, Context, Div, ParentElement, ScrollHandle, Styled, div, px};
+use gpui::{Background, Context, Div, ParentElement, Styled, UniformListScrollHandle, div, px};
 use meow_core::{Buffer, Mode, Position};
 use meow_engine::explorer::FileExplorer;
 use meow_engine::workspace::Workspace;
@@ -24,7 +24,7 @@ pub fn explorer_panel(
     explorer: Option<&FileExplorer>,
     git_status: &meow_engine::git_status::GitStatus,
     theme: &Theme,
-    scroll_handle: &ScrollHandle,
+    scroll_handle: &UniformListScrollHandle,
     cx: &mut Context<EditorView>,
 ) -> Div {
     div()

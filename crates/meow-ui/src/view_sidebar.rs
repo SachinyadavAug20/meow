@@ -39,7 +39,7 @@ impl EditorView {
                 self.session.vim.mode = new_mode;
                 self.reveal_active_file_if_explorer();
                 if let Some(e) = &self.session.explorer {
-                    self.scroll_explorer_to(e.selected, true);
+                    self.scroll_explorer_to(e.selected, gpui::ScrollStrategy::Center);
                 }
             }
             // State 2 — open but focused elsewhere: switch to explorer, reveal.
@@ -47,7 +47,7 @@ impl EditorView {
                 self.session.vim.mode = new_mode;
                 self.reveal_active_file_if_explorer();
                 if let Some(e) = &self.session.explorer {
-                    self.scroll_explorer_to(e.selected, true);
+                    self.scroll_explorer_to(e.selected, gpui::ScrollStrategy::Center);
                 }
             }
             // State 3 — open and already focused: close sidebar, back to Normal.
@@ -76,7 +76,7 @@ impl EditorView {
         };
         explorer.reveal_path(path);
         if let Some(e) = &self.session.explorer {
-            self.scroll_explorer_to(e.selected, true);
+            self.scroll_explorer_to(e.selected, gpui::ScrollStrategy::Center);
         }
     }
 

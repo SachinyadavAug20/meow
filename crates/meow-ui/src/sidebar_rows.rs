@@ -1,21 +1,16 @@
 //! Explorer row rendering — kept separate from `sidebar.rs` to stay under the
 //! 300 LOC cap.
-
-use gpui::{
-    Background, Context, Div, FontWeight, InteractiveElement, ParentElement, Stateful, Styled, div,
-    px,
-};
-
 use crate::icons::{chevron_down, chevron_right, render_file_icon, render_folder_icon};
 use crate::theme::Theme;
 use crate::tokens::SIDEBAR_W;
 use crate::view::EditorView;
-
+use gpui::{
+    Background, Context, Div, FontWeight, InteractiveElement, ParentElement, Stateful, Styled, div,
+    px,
+};
 use meow_engine::explorer::ExplorerItem;
 use meow_engine::git_status::{GitFileState, GitStatus};
-
 pub const ROW_HEIGHT: f32 = 28.0;
-
 /// Deterministic UTF-8-safe truncation for explorer labels.
 ///
 /// Computes available pixel width after accounting for chevron, icon, gaps,
@@ -28,11 +23,9 @@ pub fn truncate_explorer_label(name: &str, depth: usize, has_git_badge: bool) ->
     let gaps_px = 12.0;
     let right_pad_px = 12.0;
     let git_badge_px = if has_git_badge { 20.0 } else { 0.0 };
-
     let avail_px =
         SIDEBAR_W - indent_px - chevron_px - icon_px - gaps_px - right_pad_px - git_badge_px;
     let max_chars = (avail_px / 7.4).floor().max(6.0) as usize;
-
     if name.chars().count() > max_chars {
         let keep = max_chars.saturating_sub(1);
         name.chars().take(keep).collect::<String>() + "…"
@@ -92,7 +85,6 @@ fn row_base(
         .border_color(gpui::transparent_black())
         .bg(gpui::transparent_black())
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))));
-
     // Crisp 1px vertical indent guides: one full-height line per ancestor
     // depth, painted with theme.border_subtle at full opacity so the tree
     // hierarchy reads cleanly in both dark and light themes.
@@ -114,7 +106,6 @@ fn row_base(
                 .bg(Background::from(rgba)),
         );
     }
-
     // The filename label, protected so long names (e.g. `home_screen_rows.rs`)
     // never touch the right divider border: they truncate with ellipsis instead.
     // Built as a closure (not a value) because `Div` is not `Clone` and the
@@ -134,7 +125,6 @@ fn row_base(
                 git_state.is_some(),
             ))
     };
-
     // Folder icon (open when expanded) + chevron twistie, or file SVG icon.
     // On dark selected rows (bg #242B3B), icons use `selected = false` so they
     // stay visible (mint/accent) rather than being painted dark ink #10131B
@@ -163,7 +153,6 @@ fn row_base(
             .child(render_file_icon(name, 15.0, false, theme).flex_shrink_0())
             .child(name_label());
     }
-
     // Git status badge: M / U / D.
     if let Some(state) = git_state {
         let (badge_text, badge_color) = match state {
@@ -182,7 +171,6 @@ fn row_base(
                 .child(badge_text.to_string()),
         );
     }
-
     if is_sel {
         el = el.bg(Background::from(gpui::rgb(theme.bg_active)));
     } else if is_active {
@@ -219,52 +207,64 @@ pub fn render_explorer_items(
                 .child("(empty folder)"),
         ];
     }
-
     items
         .iter()
         .enumerate()
-        .map(|(i, item)| {
-            let is_sel = i == selected;
-            let is_active = active_path.map(|p| item.path == p).unwrap_or(false);
-            let is_dir = item.is_dir;
-            let git_state = git_status.state_for(&item.path);
-            let is_dirty = matches!(
-                git_state,
-                Some(GitFileState::Modified | GitFileState::Untracked)
-            );
-            let deleted = matches!(git_state, Some(GitFileState::Deleted));
-
-            let mut el = row_base(
-                item, is_sel, is_active, item.depth, theme, git_state, is_dirty,
-            )
-            .id(("tree-row", i));
-            let path = item.path.clone();
-            el.interactivity()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if is_dir {
-                        this.explorer_select(i, cx);
-                        this.explorer_toggle_dir(cx);
-                    } else {
-                        this.open_file(path.clone(), cx);
-                    }
-                }));
-            if deleted {
-                el = el.child(
-                    div()
-                        .text_size(px(10.0))
-                        .text_color(gpui::rgb(theme.error))
-                        .child(" D"),
-                );
-            }
-            el
+        .map(|(i, _item)| {
+            render_explorer_row_at(i, items, selected, active_path, git_status, theme, cx)
         })
         .collect()
+}
+
+/// Render a single explorer row at index `i` within `items`, suitable for use
+/// with `gpui::uniform_list` where only visible rows are rendered per frame.
+pub(super) fn render_explorer_row_at(
+    i: usize,
+    items: &[ExplorerItem],
+    selected: usize,
+    active_path: Option<&std::path::Path>,
+    git_status: &GitStatus,
+    theme: &Theme,
+    cx: &mut Context<EditorView>,
+) -> Stateful<Div> {
+    let item = &items[i];
+    let is_sel = i == selected;
+    let is_active = active_path.map(|p| item.path == p).unwrap_or(false);
+    let is_dir = item.is_dir;
+    let git_state = git_status.state_for(&item.path);
+    let is_dirty = matches!(
+        git_state,
+        Some(GitFileState::Modified | GitFileState::Untracked)
+    );
+    let deleted = matches!(git_state, Some(GitFileState::Deleted));
+    let mut el = row_base(
+        item, is_sel, is_active, item.depth, theme, git_state, is_dirty,
+    )
+    .id(("tree-row", i));
+    let path = item.path.clone();
+    el.interactivity()
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if is_dir {
+                this.explorer_select(i, cx);
+                this.explorer_toggle_dir(cx);
+            } else {
+                this.open_file(path.clone(), cx);
+            }
+        }));
+    if deleted {
+        el = el.child(
+            div()
+                .text_size(px(10.0))
+                .text_color(gpui::rgb(theme.error))
+                .child(" D"),
+        );
+    }
+    el
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
     fn truncate_explorer_label_keeps_short_names_untouched() {
         let result = truncate_explorer_label("foo.rs", 0, false);

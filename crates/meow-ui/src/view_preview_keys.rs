@@ -106,7 +106,7 @@ impl EditorView {
                     {
                         explorer.reveal_path(path);
                         if let Some(e) = &self.session.explorer {
-                            self.scroll_explorer_to(e.selected, true);
+                            self.scroll_explorer_to(e.selected, gpui::ScrollStrategy::Center);
                         }
                     }
                 } else {

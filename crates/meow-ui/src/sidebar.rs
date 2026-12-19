@@ -1,6 +1,6 @@
 use gpui::{
-    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement,
-    ScrollHandle, Stateful, StatefulInteractiveElement, Styled, Window, div, px,
+    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Stateful,
+    Styled, UniformListScrollHandle, Window, div, px,
 };
 
 use crate::theme::Theme;
@@ -130,7 +130,7 @@ pub fn render_sidebar(
     explorer: Option<&FileExplorer>,
     git_status: &meow_engine::git_status::GitStatus,
     theme: &Theme,
-    scroll_handle: &ScrollHandle,
+    scroll_handle: &UniformListScrollHandle,
     cx: &mut Context<EditorView>,
 ) -> Div {
     let root_dir = workspace
@@ -145,37 +145,49 @@ pub fn render_sidebar(
         meow_engine::workspace_tree::flatten_file_tree(&workspace.file_tree)
     };
     let selected = explorer.map(|e| e.selected).unwrap_or(0);
+    let item_count = items.len();
+
+    // Clone data needed by the 'static processor closure used by uniform_list.
+    let theme_clone = theme.clone();
+    let git_status_clone = git_status.clone();
+    let active_path_owned: Option<std::path::PathBuf> = active_path.map(|p| p.to_path_buf());
 
     render_sidebar_container(theme)
         .child(render_sidebar_header(root_dir, theme, cx))
-        // Scrollable tree list: fills remaining height and scrolls long
-        // expanded trees without clipping or jumping. Header stays fixed. The
-        // `ScrollHandle` lets `j`/`k`/`gg`/`G` scroll the selected row into
-        // view so the cursor never lands in the void.
+        // Scrollable tree list via GPUI's native `uniform_list` for bulletproof
+        // auto-scroll: row heights are uniform (`EXPLORER_ROW_H`), so
+        // `scroll_to_item` with `ScrollStrategy` always lands the selected row
+        // exactly where it should be (no manual `set_offset` drift).
         .child(
-            div()
-                .id("explorer-scroll")
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .h_full()
-                .overflow_y_scroll()
-                .scrollbar_width(gpui::px(6.0))
-                .track_scroll(scroll_handle)
-                .px(px(6.0))
-                .py(px(4.0))
-                .flex()
-                .flex_col()
-                .gap(px(1.0))
-                .pb(px(12.0))
-                .children(crate::sidebar_rows::render_explorer_items(
-                    &items,
-                    selected,
-                    active_path,
-                    git_status,
-                    theme,
-                    cx,
-                )),
+            gpui::uniform_list(
+                "explorer-list",
+                item_count,
+                cx.processor(move |_this, range: std::ops::Range<usize>, _window, cx| {
+                    let items = &items;
+                    let selected = selected;
+                    let active_path = active_path_owned.as_deref();
+                    let git_status = &git_status_clone;
+                    let theme = &theme_clone;
+                    range
+                        .map(|i| {
+                            crate::sidebar_rows::render_explorer_row_at(
+                                i,
+                                items,
+                                selected,
+                                active_path,
+                                git_status,
+                                theme,
+                                cx,
+                            )
+                        })
+                        .collect()
+                }),
+            )
+            .track_scroll(scroll_handle.clone())
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .h_full(),
         )
         .child(if let Some(explorer) = explorer {
             if explorer.prompt.is_some() {

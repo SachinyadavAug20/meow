@@ -202,9 +202,9 @@ impl EditorView {
                 // viewport_top. Apply it without auto-follow clamp.
                 self.session.workspace.scroll_top = self.session.workspace.viewport_top;
             } else {
-                // Normal cursor movement: apply scrolloff auto-follow.
-                self.session.apply_scrolloff_auto_follow();
-                // Keep viewport_top in sync with scroll_top.
+                // Normal cursor movement: sync_scroll already handles scrolloff
+                // with screen_rows (called from sync_cursor_view above). Keep
+                // viewport_top in sync with scroll_top.
                 self.session.workspace.viewport_top = self.session.workspace.scroll_top;
             }
         }
