@@ -153,7 +153,6 @@ mod tests {
     #[test]
     fn write_message_produces_valid_frame() {
         let value = serde_json::json!({"jsonrpc": "2.0", "id": 1});
-        let mut buf: Vec<u8> = Vec::new();
         // BufWriter needs a Write; use a Vec sink via a wrapper is awkward, so
         // we format the expected bytes directly.
         let bytes = serde_json::to_vec(&value).unwrap();

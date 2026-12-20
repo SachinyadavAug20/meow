@@ -5,6 +5,8 @@ pub mod explorer_tree;
 pub mod git_status;
 pub mod grep;
 pub mod ignore;
+pub mod lsp_diagnostics;
+pub mod lsp_jumplist;
 pub mod lsp_state;
 pub mod luna;
 pub mod palette;

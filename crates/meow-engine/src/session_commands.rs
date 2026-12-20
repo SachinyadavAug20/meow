@@ -1,5 +1,5 @@
 use super::session::EditorSession;
-use crate::lsp_state::{JumpEntry, LspPendingAction};
+use crate::lsp_jumplist::{JumpEntry, LspPendingAction};
 use crate::session::SessionOutcome;
 use crate::workspace::Workspace;
 use meow_core::{EditorCommand, Mode, Selection};

@@ -68,6 +68,8 @@ pub mod view_layout;
 #[cfg(feature = "gpui")]
 pub mod view_lsp;
 #[cfg(feature = "gpui")]
+pub mod view_lsp_events;
+#[cfg(feature = "gpui")]
 pub mod view_mouse;
 #[cfg(feature = "gpui")]
 pub mod view_palette;
