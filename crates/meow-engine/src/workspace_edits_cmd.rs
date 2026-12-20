@@ -1,4 +1,5 @@
 use crate::vim::{RegisterKind, VimEngine, text_objects};
+use text_objects::TextObjTarget;
 use crate::workspace::Workspace;
 use crate::workspace_edits::apply_linewise_delete;
 use crate::workspace_number::{comment_prefix, substitute_line};
@@ -19,20 +20,25 @@ pub(crate) fn apply_motion_cmd(
     for _ in 0..count {
         pos = buf.move_cursor(pos, dir);
     }
-    let linewise = matches!(dir, MoveDirection::Up | MoveDirection::Down)
-        || (kind != 0 && dir == MoveDirection::LineEnd);
+    let linewise = matches!(
+        dir,
+        MoveDirection::Up | MoveDirection::Down | MoveDirection::DocumentStart | MoveDirection::DocumentEnd
+    ) || (kind != 0 && dir == MoveDirection::LineEnd);
     if linewise && kind == 0 {
         if pos.line == start_pos.line {
-            // Motion didn't advance (at a document edge, e.g. `dj` on the last
-            // line or `dk` on the first): delete the current line linewise
-            // instead of deleting nothing. The `buf` borrow ends here so
-            // `apply_linewise_delete` can re-borrow the workspace.
-            return apply_linewise_delete(workspace, vim, start_pos.line, 1);
+            // Motion couldn't advance (document edge, e.g. `dj` on the last
+            // line or `dk` on the first). Neovim aborts the operation: no-op.
+            return None;
         }
-        pos = Position {
-            line: pos.line.saturating_add(1),
-            col: 0,
+        // Linewise delete spans the inclusive range [top, bottom]. For `dj`
+        // (Down) the motion lands on the bottom line; for `dk` (Up) it lands on
+        // the top line, so flip the bounds accordingly.
+        let (top, bottom) = match dir {
+            MoveDirection::Down => (start_pos.line, pos.line),
+            MoveDirection::Up => (pos.line, start_pos.line),
+            _ => (start_pos.line.min(pos.line), start_pos.line.max(pos.line)),
         };
+        return apply_linewise_delete(workspace, vim, top, bottom - top + 1);
     }
     let start_char = buf.pos_to_char(start_pos);
     let mut end_char = buf.pos_to_char_inclusive(pos);
@@ -96,7 +102,17 @@ pub(crate) fn apply_text_object(
     let pos = buf.cursor_position();
     let line_str = buf.line_str(pos.line).unwrap_or_default();
     if target == 'w' || target == 'W' {
-        let range = text_objects::resolve_word_range(&line_str, pos.col)?;
+        let mut range = text_objects::resolve_word_range(&line_str, pos.col)?;
+        if !inner {
+            // `aw`/`aW` includes trailing whitespace after the word.
+            let chars: Vec<char> = line_str.chars().collect();
+            let n = chars.len();
+            let mut end = range.end;
+            while end < n && chars[end].is_whitespace() {
+                end += 1;
+            }
+            range.end = end;
+        }
         let line_start = buf.pos_to_char(Position {
             line: pos.line,
             col: 0,
@@ -152,14 +168,30 @@ pub(crate) fn apply_text_object(
         line: pos.line,
         col: 0,
     });
-    let start_char = line_start + range.start;
-    let end_char = line_start + range.end;
+    let mut range_start = range.start;
+    let range_end = range.end;
+    // Around-quote (`a"`/`ca"`/`da"`): when the pair is located by seeking
+    // forward (cursor not inside a quote), Neovim includes leading whitespace
+    // before the opening quote, e.g. `ca"` on `say "hi"` deletes ` "hi"`.
+    if !inner
+        && matches!(
+            tgt,
+            TextObjTarget::QuoteDouble | TextObjTarget::QuoteSingle | TextObjTarget::QuoteBacktick
+        )
+    {
+        let chars: Vec<char> = line_str.chars().collect();
+        while range_start > 0 && chars[range_start - 1].is_whitespace() {
+            range_start -= 1;
+        }
+    }
+    let start_char = line_start + range_start;
+    let end_char = line_start + range_end;
     let removed: String = line_str
         .chars()
-        .skip(range.start)
-        .take(range.end.saturating_sub(range.start))
+        .skip(range_start)
+        .take(range_end.saturating_sub(range_start))
         .collect();
-    let new_col = range.start;
+    let new_col = range_start;
     match operator {
         'd' => {
             buf.delete_range(start_char, end_char);

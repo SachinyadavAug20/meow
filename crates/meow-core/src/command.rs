@@ -164,10 +164,10 @@ pub enum EditorCommand {
     ViewportScroll(ViewportScroll),
     /// Delete text starting at the cursor in `direction` for `count` repetitions.
     DeleteMotion(MoveDirection, usize),
-    /// Delete `count` whole lines starting at the cursor line (linewise), used
-    /// by `dd`/`cc`/`yy` and Visual-line `d`. Handles the last-line and
-    /// single-line buffer edge cases so no phantom empty line remains.
+    /// Delete `count` whole lines starting at the cursor line (linewise); used by `dd`/`cc`/`yy` and Visual-line `d`.
     DeleteLine { count: usize },
+    IndentMotion(MoveDirection, usize),
+    OutdentMotion(MoveDirection, usize),
     /// Yank text starting at the cursor in `direction` for `count` repetitions.
     YankMotion(MoveDirection, usize),
     /// Delete text starting at the cursor in `direction` for `count` repetitions,

@@ -366,19 +366,21 @@ mod advanced {
     }
 
     #[test]
-    fn dj_on_last_line_deletes_current_line() {
+    fn dj_on_last_line_is_noop() {
         let mut session = session_with_text("line1\nline2\nline3");
         type_keys(&mut session, "G");
         type_keys(&mut session, "0");
         type_keys(&mut session, "dj");
-        assert_eq!(buf_lines(&session.workspace), ["line1", "line2"]);
+        // `dj` on the last line is a no-op in Neovim (motion aborts).
+        assert_eq!(buf_lines(&session.workspace), ["line1", "line2", "line3"]);
     }
 
     #[test]
-    fn dk_on_first_line_deletes_current_line() {
+    fn dk_on_first_line_is_noop() {
         let mut session = session_with_text("line1\nline2\nline3");
         type_keys(&mut session, "dk");
-        assert_eq!(buf_lines(&session.workspace), ["line2", "line3"]);
+        // `dk` on the first line is a no-op in Neovim (motion aborts).
+        assert_eq!(buf_lines(&session.workspace), ["line1", "line2", "line3"]);
     }
 
     #[test]

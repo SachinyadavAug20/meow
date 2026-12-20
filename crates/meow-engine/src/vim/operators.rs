@@ -96,10 +96,15 @@ pub fn normal_operators(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Ed
         }
         KeyInput::Char('d') => {
             if engine.operator == Some(Operator::Delete) {
-                // dd - delete the current line(s) (linewise).
+                // `dd` - delete the current line(s) (linewise).
                 engine.operator = None;
                 engine.count = None;
-                vec![EditorCommand::DeleteLine { count }]
+                let cmd = EditorCommand::DeleteLine { count };
+                engine.last_edit = Some(cmd.clone());
+                engine.dot_begin();
+                engine.dot_record_cmd(cmd.clone());
+                engine.dot_end_normal();
+                vec![cmd]
             } else {
                 engine.operator = Some(Operator::Delete);
                 Vec::new()
@@ -159,12 +164,26 @@ pub fn normal_operators(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Ed
             ]
         }
         KeyInput::Char('>') => {
-            engine.operator = Some(Operator::Indent);
-            Vec::new()
+            if engine.operator == Some(Operator::Indent) {
+                // `>>`: indent the current line(s) linewise.
+                engine.operator = None;
+                engine.count = None;
+                vec![EditorCommand::IndentMotion(MoveDirection::Down, count)]
+            } else {
+                engine.operator = Some(Operator::Indent);
+                Vec::new()
+            }
         }
         KeyInput::Char('<') => {
-            engine.operator = Some(Operator::Outdent);
-            Vec::new()
+            if engine.operator == Some(Operator::Outdent) {
+                // `<<`: outdent the current line(s) linewise.
+                engine.operator = None;
+                engine.count = None;
+                vec![EditorCommand::OutdentMotion(MoveDirection::Down, count)]
+            } else {
+                engine.operator = Some(Operator::Outdent);
+                Vec::new()
+            }
         }
         KeyInput::Char('p') => {
             engine.operator = None;

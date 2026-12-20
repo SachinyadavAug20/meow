@@ -247,3 +247,68 @@ oracle_case!(oracle_yiw_yank, "hello world", "yiw<Esc>");
 // =========================================================================
 oracle_case!(oracle_undo_insert, "hello", "ix<Esc>u<Esc>");
 oracle_case!(oracle_dot_repeat_delete, "hello world", "dw.<Esc>");
+
+// =========================================================================
+// Linewise deletes: dd / [count]dd / dj / dk / d2j / d2k / dG / dgg
+// =========================================================================
+oracle_case!(oracle_dd_middle, "a\nb\nc", "jdd<Esc>");
+oracle_case!(oracle_dd_single_line, "hello", "dd<Esc>");
+oracle_case!(oracle_2dd_three_lines, "a\nb\nc", "2dd<Esc>");
+oracle_case!(oracle_dj_two_lines, "a\nb\nc", "dj<Esc>");
+oracle_case!(oracle_dk_from_mid, "a\nb\nc", "jdk<Esc>");
+oracle_case!(oracle_d2j_three, "a\nb\nc\nd", "d2j<Esc>");
+oracle_case!(oracle_d2k_from_last, "a\nb\nc\nd", "Gd2k<Esc>");
+oracle_case!(oracle_dk_at_first_line, "a\nb", "dk<Esc>");
+oracle_case!(oracle_dj_at_last_line, "a\nb", "Gdj<Esc>");
+oracle_case!(oracle_dG_to_end, "a\nb\nc", "dG<Esc>");
+oracle_case!(oracle_dgg_from_last, "a\nb\nc", "Gdgg<Esc>");
+
+// Linewise & EOL shorthands: D / C / cc / S / s / x / X / r
+oracle_case!(oracle_D_to_eol, "hello", "llD<Esc>");
+oracle_case!(oracle_C_to_eol, "hello", "llC<Esc>");
+oracle_case!(oracle_cc_keep_indent, "  hello", "cc<Esc>");
+oracle_case!(oracle_S_keep_indent, "  hello", "S<Esc>");
+oracle_case!(oracle_s_substitute_char, "hello", "llsx<Esc>");
+oracle_case!(oracle_x_delete_under, "hello", "lx<Esc>");
+oracle_case!(oracle_r_replace_in_place, "hello", "lrx<Esc>");
+
+// Linewise / charwise paste: p / P
+oracle_case!(oracle_dd_p_below, "first\nsecond", "ddp<Esc>");
+oracle_case!(oracle_dd_P_above, "first\nsecond", "ddP<Esc>");
+oracle_case!(oracle_yy_p_below, "hello\nworld", "yyp<Esc>");
+oracle_case!(oracle_yy_P_above, "hello\nworld", "yyP<Esc>");
+oracle_case!(oracle_Y_charwise_eol, "hello", "Y<Esc>");
+
+// Motions: w / b / e / 0 / ^ / $ / g_ with sticky curswant
+oracle_case!(oracle_w_to_next_word, "hello world", "w<Esc>");
+oracle_case!(oracle_b_to_prev_word, "hello world", "wb<Esc>");
+oracle_case!(oracle_e_word_end, "hello world", "e<Esc>");
+oracle_case!(oracle_dollar_then_up_down, "a\nbb\nccc", "$jk<Esc>");
+oracle_case!(oracle_g__then_up_down, "a  \nbb  \nccc", "g_jk<Esc>");
+
+// Find-char motions: f / F / t / T / ; / , with operators
+oracle_case!(oracle_df_delete_to_char, "foo(bar)", "df)<Esc>");
+oracle_case!(oracle_dt_delete_till_char, "foo(bar)", "dt)<Esc>");
+oracle_case!(oracle_df_with_count, "a.b.c.d", "d2f.<Esc>");
+oracle_case!(oracle_semicolon_repeat_find, "a.b.c", "f.;<Esc>");
+
+// Text objects: ci" (seek forward when not inside), di", ca", ciw, daw
+oracle_case!(oracle_ci_quotes_seek_forward, "say \"hi\" there", "ci\"<Esc>");
+oracle_case!(oracle_di_quotes, "say \"hi\"", "di\"<Esc>");
+oracle_case!(oracle_ca_quotes, "say \"hi\"", "ca\"<Esc>");
+oracle_case!(oracle_ciw_word, "hello world", "ciw<Esc>");
+oracle_case!(oracle_daw_word, "hello world", "daw<Esc>");
+oracle_case!(oracle_ci_paren, "foo(bar)", "ci(<Esc>");
+
+// Visual mode: v / V operators
+oracle_case!(oracle_ve_delete, "hello world", "ve<Esc>d<Esc>");
+oracle_case!(oracle_Vjd_delete_lines, "a\nb\nc", "Vjd<Esc>");
+
+// Join / indent / dot / undo
+oracle_case!(oracle_J_join_space, "hello\nworld", "J<Esc>");
+oracle_case!(oracle_gJ_join_raw, "hello\nworld", "gJ<Esc>");
+oracle_case!(oracle_shift_right, "foo\nbar", ">>><Esc>");
+oracle_case!(oracle_dot_after_dd, "a\nb\nc", "dd.<Esc>");
+oracle_case!(oracle_dot_after_cw, "hello world", "cwX<Esc>.");
+oracle_case!(oracle_undo_then_redo, "hello", "ix<Esc>u<Esc><C-r>");
+

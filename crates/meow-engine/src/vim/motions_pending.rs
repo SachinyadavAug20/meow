@@ -11,13 +11,22 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
             engine.pending = PendingKey::None;
             let cmds = match key {
                 KeyInput::Char('g') => {
-                    // gg: jump to line 1, or line [count] if a count was given.
-                    // First non-blank char (Neovim behavior).
+                    // `gg`: jump to line 1 (linewise motion when preceded by an
+                    // operator, e.g. `dgg`/`cgg`/`ygg`).
                     let count = engine.count.take().unwrap_or(1);
                     engine.count = None;
+                    if let Some(op) = engine.operator.take() {
+                        let cmd = match op {
+                            Operator::Delete => EditorCommand::DeleteMotion(MoveDirection::DocumentStart, count),
+                            Operator::Change => EditorCommand::ChangeMotion(MoveDirection::DocumentStart, count),
+                            Operator::Yank => EditorCommand::YankMotion(MoveDirection::DocumentStart, count),
+                            _ => return Some(Vec::new()),
+                        };
+                        engine.last_edit = Some(cmd.clone());
+                        return Some(vec![cmd]);
+                    }
                     let mut cmds = Vec::new();
                     if count > 1 {
-                        // Move to line `count` (1-based): DocumentStart then Down (count-1).
                         cmds.push(EditorCommand::MoveCursor(MoveDirection::DocumentStart, 1));
                         cmds.push(EditorCommand::MoveCursor(MoveDirection::Down, count - 1));
                     } else {
@@ -44,17 +53,14 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                     )]
                 }
                 KeyInput::Char('j') => {
-                    // gj: move down by visual display line.
                     engine.count = None;
                     vec![EditorCommand::MoveCursor(MoveDirection::Down, 1)]
                 }
                 KeyInput::Char('k') => {
-                    // gk: move up by visual display line.
                     engine.count = None;
                     vec![EditorCommand::MoveCursor(MoveDirection::Up, 1)]
                 }
                 KeyInput::Char('0') => {
-                    // g0: move to start of visual display line.
                     engine.count = None;
                     vec![EditorCommand::MoveCursor(MoveDirection::LineStart, 1)]
                 }

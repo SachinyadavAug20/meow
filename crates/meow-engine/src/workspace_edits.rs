@@ -28,21 +28,28 @@ pub(crate) fn apply_edit(
             // Visual-line mode deletes whole lines linewise. `vim.mode` has
             // already been reset to `Normal` by the time this command runs, so
             // we consult the flag set by visual mode instead.
+            let buf = workspace.active_buffer_mut()?;
             if vim.visual_was_linewise {
                 vim.visual_was_linewise = false;
-                let buf = workspace.active_buffer()?;
-                let start_line = buf.cursor_position().line;
-                // `selection.end().line` is exclusive (one past the last selected
-                // line) for Visual-line selections produced by `V`. Clamp it to
-                // `line_count` so deleting the last line works too.
-                let end_line = buf.line_count().min(selection.end().line);
-                let count = end_line.saturating_sub(start_line);
+                // `selection.start()` is the inclusive top line of the
+                // Visual-line selection. `selection.end().line` is an exclusive
+                // end marker for a plain `V` (cursor stays at the anchor), but
+                // becomes an inclusive selected line once the cursor is moved
+                // onto it (`Vj`, `Vjj`, ...).
+                let start_line = selection.start().line;
+                let head_line = selection.end().line;
+                let end_inclusive = if buf.cursor_position().line == head_line {
+                    head_line
+                } else {
+                    head_line.saturating_sub(1)
+                };
+                let end_line = buf.line_count().min(end_inclusive);
+                let count = end_line.saturating_sub(start_line).saturating_add(1);
                 if count == 0 {
                     return Some(buf.cursor_position());
                 }
                 return apply_linewise_delete(workspace, vim, start_line, count);
             }
-            let buf = workspace.active_buffer_mut()?;
             let start = buf.pos_to_char(selection.start());
             let end = buf.pos_to_char(selection.end());
             if start < end {
@@ -153,6 +160,46 @@ pub(crate) fn apply_edit(
         EditorCommand::DeleteChar { after } => apply_delete_char(workspace, vim, after),
         EditorCommand::ToggleCase => apply_toggle_case(workspace),
         EditorCommand::MatchBracket => apply_match_bracket(workspace),
+        EditorCommand::IndentMotion(dir, count) => {
+            let buf = workspace.active_buffer_mut()?;
+            let pos = buf.cursor_position();
+            let mut end = pos;
+            for _ in 0..count.saturating_sub(1) {
+                end = buf.move_cursor(end, dir);
+            }
+            let top = pos.line.min(end.line);
+            let bottom = pos.line.max(end.line);
+            // Indent each affected line by one level. A hard tab matches
+            // nvim's default (`expandtab` off).
+            for line in (top..=bottom).rev() {
+                buf.insert_str(Position { line, col: 0 }, "\t");
+            }
+            buf.set_cursor_position(Position { line: top, col: 0 });
+            Some(buf.cursor_position())
+        }
+        EditorCommand::OutdentMotion(dir, count) => {
+            let buf = workspace.active_buffer_mut()?;
+            let pos = buf.cursor_position();
+            let mut end = pos;
+            for _ in 0..count.saturating_sub(1) {
+                end = buf.move_cursor(end, dir);
+            }
+            let top = pos.line.min(end.line);
+            let bottom = pos.line.max(end.line);
+            for line in (top..=bottom).rev() {
+                if let Some(s) = buf.line_str(line) {
+                    let stripped = s.trim_start_matches([' ', '\t']);
+                    let removed = s.chars().count().saturating_sub(stripped.chars().count());
+                    let remove_cols = removed.min(1);
+                    if remove_cols > 0 {
+                        let start = buf.pos_to_char(Position { line, col: 0 });
+                        buf.delete_range(start, start + remove_cols);
+                    }
+                }
+            }
+            buf.set_cursor_position(Position { line: top, col: 0 });
+            Some(buf.cursor_position())
+        }
         _ => apply_cmd_ext(workspace, vim, selection, cmd.clone())
             .or_else(|| apply_cmd_ext2(workspace, vim, selection, cmd)),
     }

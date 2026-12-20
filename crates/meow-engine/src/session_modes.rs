@@ -152,12 +152,11 @@ impl EditorSession {
             && matches!(mode, Mode::Normal)
             && let Some(buf) = self.workspace.active_buffer_mut()
         {
-            buf.end_insert_session();
-            // Finalize dot recording: capture the insert text that
-            // followed the change operator as one `LastChange`.
-            self.vim.dot_end_insert();
             // Neovim: Esc from Insert steps cursor left 1 col,
             // clamped to last char on non-empty lines, 0 on empty.
+            // Step back *before* committing the insert transaction so the
+            // transaction's `cursor_after` reflects the post-stepback position
+            // (matching nvim's redo cursor).
             let pos = buf.cursor_position();
             let line_len = buf.line_len(pos.line).unwrap_or(0);
             let new_col = if line_len == 0 {
@@ -169,6 +168,10 @@ impl EditorSession {
                 line: pos.line,
                 col: new_col,
             });
+            buf.end_insert_session();
+            // Finalize dot recording: capture the insert text that
+            // followed the change operator as one `LastChange`.
+            self.vim.dot_end_insert();
         }
         match mode {
             Mode::FileExplorer => {
@@ -259,9 +262,6 @@ impl EditorSession {
                         .map(|b| b.cursor_position())
                         .unwrap_or_default(),
                 );
-            }
-            if was_input {
-                self.workspace.clamp_cursor_to_normal();
             }
         }
     }
