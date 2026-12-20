@@ -21,7 +21,9 @@ pub(crate) fn highlight_code(
     let mut el = div().flex().flex_col().gap(px(2.0));
     for line in code.split('\n') {
         let spans = highlighter.highlight_line(language, line);
-        let mut row = div().flex().flex_row().gap(px(2.0));
+        // `gap(px(0.0))` keeps every painted glyph flush against its neighbor so
+        // punctuation (`-`, `/`, `.`) never gets an artificial horizontal gap.
+        let mut row = div().flex().flex_row().gap(px(0.0));
         let mut last_byte = 0;
         for span in &spans {
             let start = meow_core::utf8::clamp_char_boundary(line, span.start_byte);

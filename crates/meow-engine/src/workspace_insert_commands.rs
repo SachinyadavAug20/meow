@@ -4,6 +4,8 @@
 
 use meow_core::EditorCommand;
 use meow_core::Position;
+use meow_core::indent::should_increase_indent;
+use meow_core::language_rules::{IndentUnit, language_rules};
 
 use crate::session::EditorSession;
 
@@ -22,6 +24,7 @@ impl EditorSession {
                 let buf = self.workspace.active_buffer_mut()?;
                 let pos = buf.cursor_position();
                 let line = pos.line;
+                let language = buf.language;
                 // Copy the leading whitespace of the previous line.
                 let indent = if line > 0 {
                     let prev_line = buf.line_str(line.saturating_sub(1)).unwrap_or_default();
@@ -32,16 +35,16 @@ impl EditorSession {
                 } else {
                     String::new()
                 };
-                // Increase indent by one level (4 spaces) if the previous line
-                // ends with an opener ({, (, [, or :).
-                let indent = if line > 0
-                    && buf
-                        .line_str(line.saturating_sub(1))
-                        .unwrap_or_default()
-                        .trim_end()
-                        .ends_with(['{', '(', '[', ':'])
-                {
-                    format!("{indent}    ")
+                // Increase indent by one level if the previous line opens a
+                // construct that indents (brace, colon, keyword, etc.), using
+                // the language's indent unit (tab width or spaces).
+                let prev_line = buf.line_str(line.saturating_sub(1)).unwrap_or_default();
+                let indent = if line > 0 && should_increase_indent(language, &prev_line) {
+                    let add = match language_rules(language).indent {
+                        IndentUnit::Tabs(_) => "\t".to_string(),
+                        IndentUnit::Spaces(w) => " ".repeat(w),
+                    };
+                    format!("{indent}{add}")
                 } else {
                     indent
                 };
@@ -104,16 +107,21 @@ impl EditorSession {
                 Some(buf.char_to_pos(char_start))
             }
             EditorCommand::IndentLine => {
-                // Indent the current line by one level (Insert-mode Ctrl-t).
+                // Indent the current line by one level (Insert-mode Ctrl-t),
+                // using the language's indent unit.
                 let buf = self.workspace.active_buffer_mut()?;
                 let pos = buf.cursor_position();
-                let indent = "    ";
+                let language = buf.language;
+                let add = match language_rules(language).indent {
+                    IndentUnit::Tabs(_) => "\t".to_string(),
+                    IndentUnit::Spaces(w) => " ".repeat(w),
+                };
                 buf.insert_str(
                     meow_core::Position {
                         line: pos.line,
                         col: 0,
                     },
-                    indent,
+                    &add,
                 );
                 Some(buf.cursor_position())
             }
@@ -122,9 +130,14 @@ impl EditorSession {
                 let buf = self.workspace.active_buffer_mut()?;
                 let pos = buf.cursor_position();
                 let line_str = buf.line_str(pos.line).unwrap_or_default();
+                let language = buf.language;
+                let remove = match language_rules(language).indent {
+                    IndentUnit::Tabs(_) => 1,
+                    IndentUnit::Spaces(w) => w,
+                };
                 let leading_ws: String =
                     line_str.chars().take_while(|c| c.is_whitespace()).collect();
-                let remove = leading_ws.len().min(4);
+                let remove = leading_ws.len().min(remove);
                 if remove > 0 {
                     let char_start = buf.pos_to_char(meow_core::Position {
                         line: pos.line,

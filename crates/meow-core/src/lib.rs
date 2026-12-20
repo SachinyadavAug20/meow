@@ -8,6 +8,7 @@ pub mod buffer_word;
 pub mod command;
 pub mod comment;
 pub mod config;
+pub mod enter_rules;
 pub mod error;
 pub mod event;
 pub mod indent;

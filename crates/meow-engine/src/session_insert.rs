@@ -17,7 +17,8 @@
 //!   alphanumeric, `_`, `&`, or `<` (Rust lifetimes, English contractions).
 
 use crate::session::EditorSession;
-use meow_core::{EditorCommand, KeyInput, Position};
+use meow_core::language_rules::{IndentUnit, language_rules};
+use meow_core::{EditorCommand, KeyInput};
 
 impl EditorSession {
     /// Handle auto-pairs for Insert mode. Returns `Some(commands)` when the
@@ -25,6 +26,7 @@ impl EditorSession {
     /// normal insert handling.
     pub(crate) fn handle_insert_autopairs(&mut self, key: &KeyInput) -> Option<Vec<EditorCommand>> {
         let buf = self.workspace.active_buffer_mut()?;
+        let language = buf.language;
         let pos = buf.cursor_position();
         let line = pos.line;
         let col = pos.col;
@@ -92,19 +94,41 @@ impl EditorSession {
                     EditorCommand::MoveCursor(meow_core::MoveDirection::Left, 1),
                 ])
             }
+            // Electric dedent: typing a closing delimiter on a whitespace-only
+            // line dedents one level before inserting the closer.
+            KeyInput::Char(c)
+                if matches!(c, '}' | ']' | ')')
+                    && !line_before_cursor.is_empty()
+                    && line_before_cursor.chars().all(|ch| ch == ' ') =>
+            {
+                let width = meow_core::language_rules::language_rules(language)
+                    .indent_width()
+                    .max(1);
+                let mut cmds: Vec<EditorCommand> =
+                    (0..width).map(|_| EditorCommand::DeleteBackward).collect();
+                cmds.push(EditorCommand::InsertText(c.to_string()));
+                Some(cmds)
+            }
+            // Tab: insert the language's indent unit (one tab, or `width`
+            // spaces).
+            KeyInput::Tab => {
+                let add = match language_rules(language).indent {
+                    IndentUnit::Tabs(_) => "\t".to_string(),
+                    IndentUnit::Spaces(w) => " ".repeat(w),
+                };
+                Some(vec![EditorCommand::InsertText(add)])
+            }
 
-            // --- Smart Enter inside an empty bracket pair -------------------
-            KeyInput::Enter if is_inside_empty_pair(prev_char, next_char) => {
-                let base_indent = line_str.chars().take_while(|c| c.is_whitespace()).count();
-                Some(vec![
-                    EditorCommand::InsertNewlineAutoIndent,
-                    EditorCommand::DeleteForward,
-                    EditorCommand::InsertText(format!("\n{}", closer_for(prev_char.unwrap()))),
-                    EditorCommand::MoveCursorTo(Position {
-                        line: line + 1,
-                        col: base_indent,
-                    }),
-                ])
+            // --- Smart Enter: empty bracket pair expansion, doc-comment and
+            // Markdown list continuation, or fall through to default
+            // auto-indent (inherits leading whitespace, +1 level on openers).
+            KeyInput::Enter => {
+                if let Some(cmds) = meow_core::enter_rules::smart_enter(
+                    language, line, col, prev_char, next_char, &line_str,
+                ) {
+                    return Some(cmds);
+                }
+                None
             }
 
             // --- Backspace: delete an empty pair atomically -----------------
@@ -125,6 +149,14 @@ impl EditorSession {
                         EditorCommand::DeleteBackward,
                         EditorCommand::DeleteForward,
                     ])
+                } else if !line_before_cursor.is_empty()
+                    && line_before_cursor.chars().all(|ch| ch == ' ')
+                {
+                    // Soft-tab backspace: delete back to the previous tab stop.
+                    let n = meow_core::enter_rules::soft_tab_backspace_cols(col, language);
+                    let cmds: Vec<EditorCommand> =
+                        (0..n).map(|_| EditorCommand::DeleteBackward).collect();
+                    Some(cmds)
                 } else {
                     None
                 }
@@ -133,25 +165,6 @@ impl EditorSession {
             _ => None,
         }
     }
-}
-
-/// Returns the matching closing character for an opening bracket.
-fn closer_for(opener: char) -> char {
-    match opener {
-        '(' => ')',
-        '[' => ']',
-        '{' => '}',
-        _ => opener,
-    }
-}
-
-/// True when the cursor sits directly between a matching bracket pair:
-/// previous char is an opener and next char is its closer.
-fn is_inside_empty_pair(prev: Option<char>, next: Option<char>) -> bool {
-    matches!(
-        (prev, next),
-        (Some('('), Some(')')) | (Some('['), Some(']')) | (Some('{'), Some('}'))
-    )
 }
 
 /// True when an opening bracket should auto-close before `next`.

@@ -105,7 +105,8 @@ fn closing_a_tab_clamps_remaining_tab_scroll_to_its_bounds() {
     assert!(
         ws.scroll_top < active_line_count,
         "remaining tab must not inherit closed tab's scroll_top=150, got {} for {} lines",
-        ws.scroll_top, active_line_count
+        ws.scroll_top,
+        active_line_count
     );
 
     // Direct clamp check.
