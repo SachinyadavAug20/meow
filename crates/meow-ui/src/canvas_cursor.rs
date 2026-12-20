@@ -38,7 +38,7 @@ pub fn row_x_for_col(
         let w = if local_col < char_count {
             let byte_end = col_to_byte_offset(&shaped.text, local_col + 1);
             let w = (shaped.x_for_index(byte_end) - shaped.x_for_index(byte_start)).to_f64() as f32;
-            w.max(cell_w * 0.5)
+            w.max(cell_w)
         } else {
             cell_w
         };

@@ -14,7 +14,7 @@ use crate::overlays::modal_backdrop;
 use crate::theme::Theme;
 use crate::tokens::{
     KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, MODAL_FOOTER_H, MODAL_HEADER_H, MODAL_MAX_H,
-    MODAL_MAX_W_SINGLE, MODAL_MAX_W_SPLIT, SPACE_LG, SPACE_MD, TEXT_CHROME,
+    MODAL_MAX_W_SINGLE, MODAL_MAX_W_SPLIT, MODAL_ROW_H, SPACE_LG, SPACE_MD, TEXT_CHROME,
 };
 
 /// Build the outer dimmed backdrop that centers a modal card over the whole
@@ -138,6 +138,9 @@ pub fn result_count_badge(count: usize, label: &str, text_color: u32) -> Div {
 /// List container for modal rows: fills remaining height, vertical scroll,
 /// clips rows so the footer is never overlapped. Uniform inner inset padding.
 /// Extra bottom padding so the last visible row never kisses the footer.
+/// Fixed height (`12 * MODAL_ROW_H = 360px`) locks the scrollable list to an
+/// exact integer multiple of row height so the bottom row is never sliced
+/// horizontally by the footer.
 pub fn modal_list<I>(children: I) -> Div
 where
     I: IntoIterator,
@@ -145,7 +148,7 @@ where
 {
     div()
         .w_full()
-        .flex_1()
+        .h(px(12.0 * MODAL_ROW_H))
         .min_h_0()
         .flex()
         .flex_col()

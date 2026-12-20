@@ -134,27 +134,29 @@ pub fn smart_enter(
     }
 
     // --- Markdown list continuation ---------------------------------------
-    if is_markdown_list(line_str) && let Some(marker) = list_marker(line_str) {
+    if is_markdown_list(line_str)
+        && let Some(marker) = list_marker(line_str)
+    {
         let trimmed = line_str.trim_end();
         // Empty bullet (just the marker): remove it on Enter so it does
         // not loop forever.
         if trimmed == marker.trim_end() {
-                let mut cmds = Vec::new();
-                for _ in 0..marker.chars().count() {
-                    cmds.push(EditorCommand::DeleteBackward);
-                }
-                cmds.push(EditorCommand::InsertNewline);
-                return Some(cmds);
+            let mut cmds = Vec::new();
+            for _ in 0..marker.chars().count() {
+                cmds.push(EditorCommand::DeleteBackward);
             }
-            // Otherwise continue the marker, incrementing ordered lists.
-            return Some(vec![
-                EditorCommand::InsertNewline,
-                EditorCommand::InsertText(next_list_marker(&marker)),
-            ]);
+            cmds.push(EditorCommand::InsertNewline);
+            return Some(cmds);
         }
-
-        None
+        // Otherwise continue the marker, incrementing ordered lists.
+        return Some(vec![
+            EditorCommand::InsertNewline,
+            EditorCommand::InsertText(next_list_marker(&marker)),
+        ]);
     }
+
+    None
+}
 
 /// Return the next ordered-list marker ("1. " -> "2. ", "9. " -> "10. ").
 /// Non-ordered markers are returned unchanged.

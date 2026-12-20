@@ -4,9 +4,7 @@ use gpui::{App, Bounds, Window, point, px};
 
 use meow_core::Position;
 
-use crate::canvas_painting::{
-    FONT_SIZE, GUTTER_FONT_SIZE, LINE_NUMBER_WIDTH, paint_quad, paint_quad_rgba,
-};
+use crate::canvas_painting::{FONT_SIZE, GUTTER_FONT_SIZE, LINE_NUMBER_WIDTH, paint_quad};
 use crate::canvas_row::CanvasRow;
 use crate::canvas_text::{make_run, sanitize_for_shape};
 use crate::theme::Theme;
@@ -158,18 +156,13 @@ pub fn paint_active_line_highlight(
     // right canvas edge. This eliminates the un-tinted gap between the Mint
     // indicator and the code text, and covers the gutter line-number area so
     // the bar, number, and code form one continuous band.
-    paint_quad_rgba(
+    paint_quad(
         window,
         Bounds::new(
             point(px(gutter_x + 2.0), px(active_y)),
             gpui::size(px(_w - 2.0), px(cell_h)),
         ),
-        gpui::Rgba {
-            r: 1.0,
-            g: 1.0,
-            b: 1.0,
-            a: 0.035,
-        },
+        theme.bg_cursor_line,
     );
     // 2px vertical accent bar on the gutter's left edge.
     paint_quad(

@@ -1,18 +1,32 @@
 use crate::theme::Theme;
 use gpui::{Styled, Svg, px};
 
-/// Official Cat-Terminal cat logo — preserved verbatim (mint #A6F0C6 outline,
-/// off-white #F1F4F8 `>`, mint `/`, viewBox="0 0 140 130"). Hardcoded strokes
-/// so `text_color` does not recolor it; it renders its brand colors as-is.
+/// Official Cat-Terminal cat logo — alpha-mask SVG with `stroke="#000000"`
+/// strokes so GPUI's `text_color` tints the opaque alpha mask. Rendered via
+/// [`cat_logo_for_theme`] which applies a theme-appropriate tint so the logo
+/// is visible on both dark and light surfaces.
 pub const CAT_LOGO_SVG: &str = concat!(
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 140 130\">",
-    "<path d=\"M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z\" stroke=\"#A6F0C6\" stroke-width=\"6\" stroke-linejoin=\"round\" fill=\"none\"/>",
-    "<path d=\"M55 58 L72 73 L55 88\" stroke=\"#F1F4F8\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/>",
-    "<path d=\"M82 88 L101 58\" stroke=\"#A6F0C6\" stroke-width=\"6\" stroke-linecap=\"round\" fill=\"none\"/>",
+    "<path d=\"M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z\" stroke=\"#000000\" stroke-width=\"6\" stroke-linejoin=\"round\" fill=\"none\"/>",
+    "<path d=\"M55 58 L72 73 L55 88\" stroke=\"#000000\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/>",
+    "<path d=\"M82 88 L101 58\" stroke=\"#000000\" stroke-width=\"6\" stroke-linecap=\"round\" fill=\"none\"/>",
     "</svg>",
 );
 
-/// Render the cat logo at `size_px`. Brand colors are baked into the SVG.
+/// Light-theme cat logo — alpha-mask SVG with `stroke="#000000"` strokes.
+/// Tinted via `text_color` in [`cat_logo_for_theme`] so it reads clearly on
+/// light surfaces.
+pub const CAT_LOGO_LIGHT_SVG: &str = concat!(
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 140 130\">",
+    "<path d=\"M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z\" stroke=\"#000000\" stroke-width=\"6\" stroke-linejoin=\"round\" fill=\"none\"/>",
+    "<path d=\"M55 58 L72 73 L55 88\" stroke=\"#000000\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/>",
+    "<path d=\"M82 88 L101 58\" stroke=\"#000000\" stroke-width=\"6\" stroke-linecap=\"round\" fill=\"none\"/>",
+    "</svg>",
+);
+
+/// Render the cat logo at `size_px`. The SVG uses `stroke="#000000"` strokes
+/// (alpha mask) so GPUI's `text_color` tints it to a theme-appropriate color.
+/// Use [`cat_logo_for_theme`] instead to get theme-appropriate tinting.
 pub fn cat_logo(size_px: f32) -> Svg {
     gpui::svg()
         .path("icons/cat_logo.svg")
@@ -21,19 +35,9 @@ pub fn cat_logo(size_px: f32) -> Svg {
         .flex_shrink_0()
 }
 
-/// Light-theme cat logo — visible on light surfaces: deep emerald-teal
-/// `#0D9488` outline and `/` slash, slate `#0F172A` `>` chevron. Registered at
-/// `icons/cat_logo_light.svg`. Using near-white `#F1F4F8` on a light rail made
-/// the logo nearly invisible, so the light variant is re-inked for contrast.
-pub const CAT_LOGO_LIGHT_SVG: &str = concat!(
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 140 130\">",
-    "<path d=\"M20 47 L20 13 L49 34 Q70 23 91 34 L120 13 L120 47 Q136 65 126 88 Q116 112 70 112 Q24 112 14 88 Q4 65 20 47Z\" stroke=\"#0D9488\" stroke-width=\"6\" stroke-linejoin=\"round\" fill=\"none\"/>",
-    "<path d=\"M55 58 L72 73 L55 88\" stroke=\"#0F172A\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/>",
-    "<path d=\"M82 88 L101 58\" stroke=\"#0D9488\" stroke-width=\"6\" stroke-linecap=\"round\" fill=\"none\"/>",
-    "</svg>",
-);
-
-/// Render the light-theme cat logo at `size_px`.
+/// Render the light-theme cat logo at `size_px`. The SVG uses
+/// `stroke="#000000"` strokes (alpha mask) so GPUI's `text_color` tints it to
+/// a theme-appropriate color. Use [`cat_logo_for_theme`] instead.
 pub fn cat_logo_light(size_px: f32) -> Svg {
     gpui::svg()
         .path("icons/cat_logo_light.svg")
@@ -42,16 +46,28 @@ pub fn cat_logo_light(size_px: f32) -> Svg {
         .flex_shrink_0()
 }
 
-/// Render the brand cat logo tinted for `theme`: the verbatim mint mark on
-/// dark themes, the emerald-teal mark on light themes. Using the dark mark on
-/// a white rail made the logo nearly invisible, so every call site goes
-/// through here.
+/// Render the brand cat logo tinted for `theme`: a visible tint on both dark
+/// and light themes. The SVG uses `stroke="#000000"` alpha-mask paths so
+/// `text_color` applies cleanly without washed-out brand colors.
 pub fn cat_logo_for_theme(size_px: f32, theme: &Theme) -> Svg {
-    if theme.is_light() {
-        cat_logo_light(size_px)
+    let color = if theme.is_light() {
+        // Dark ink on light background — high contrast, clearly visible.
+        theme.fg_primary
     } else {
-        cat_logo(size_px)
-    }
+        // Theme accent on dark background — crisp and visible.
+        theme.accent
+    };
+    let path = if theme.is_light() {
+        "icons/cat_logo_light.svg"
+    } else {
+        "icons/cat_logo.svg"
+    };
+    gpui::svg()
+        .path(path)
+        .w(px(size_px))
+        .h(px(size_px))
+        .flex_shrink_0()
+        .text_color(gpui::rgb(color))
 }
 
 /// Wrap a hollow-stroke path fragment in a full `<svg>` document so GPUI's
