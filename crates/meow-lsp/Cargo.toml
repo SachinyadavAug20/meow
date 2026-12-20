@@ -1,0 +1,18 @@
+[package]
+name = "meow-lsp"
+version = "0.1.0"
+edition = "2024"
+
+# Pure-Rust LSP client powered by lsp-types + serde_json + std::process::Command
+# + OS threads. ZERO tokio, ZERO gpui, ZERO rmpv, ZERO nvim.
+[dependencies]
+lsp-types = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+url = { workspace = true }
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true

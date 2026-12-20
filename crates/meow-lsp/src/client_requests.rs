@@ -1,0 +1,140 @@
+//! Text-document request methods (`hover`, `definition`, `completion`,
+//! `signatureHelp`, `documentFormatting`).
+
+use std::path::Path;
+
+use crate::client::PendingKind;
+use crate::registry::path_to_file_uri;
+use lsp_types::request::{
+    Completion, Formatting, GotoDefinition as Definition, HoverRequest as Hover, Request,
+    SignatureHelpRequest as SignatureHelp,
+};
+
+/// Convert a Rust `char` column to a UTF-16 LSP column for the given line.
+pub(crate) fn char_col_to_utf16(line_text: &str, char_col: u32) -> u32 {
+    line_text
+        .chars()
+        .take(char_col as usize)
+        .map(|c| c.len_utf16() as u32)
+        .sum()
+}
+
+impl super::LspClient {
+    pub fn request_hover(&mut self, path: &Path, line: u32, char_col: u32, line_text: &str) -> u64 {
+        let id = self.next_id();
+        self.pending
+            .insert(id, (PendingKind::Hover, path.to_path_buf()));
+        let (lsp_line, lsp_col) = (line, char_col_to_utf16(line_text, char_col));
+        self.transport
+            .sender
+            .send(serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "method": Hover::METHOD,
+                "params": {
+                    "textDocument": { "uri": path_to_file_uri(path) },
+                    "position": { "line": lsp_line, "character": lsp_col },
+                },
+            }))
+            .ok();
+        id
+    }
+
+    pub fn request_definition(
+        &mut self,
+        path: &Path,
+        line: u32,
+        char_col: u32,
+        line_text: &str,
+    ) -> u64 {
+        let id = self.next_id();
+        self.pending
+            .insert(id, (PendingKind::Definition, path.to_path_buf()));
+        let (lsp_line, lsp_col) = (line, char_col_to_utf16(line_text, char_col));
+        self.transport
+            .sender
+            .send(serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "method": Definition::METHOD,
+                "params": {
+                    "textDocument": { "uri": path_to_file_uri(path) },
+                    "position": { "line": lsp_line, "character": lsp_col },
+                },
+            }))
+            .ok();
+        id
+    }
+
+    pub fn request_completion(
+        &mut self,
+        path: &Path,
+        line: u32,
+        char_col: u32,
+        line_text: &str,
+    ) -> u64 {
+        let id = self.next_id();
+        self.pending
+            .insert(id, (PendingKind::Completion, path.to_path_buf()));
+        let (lsp_line, lsp_col) = (line, char_col_to_utf16(line_text, char_col));
+        self.transport
+            .sender
+            .send(serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "method": Completion::METHOD,
+                "params": {
+                    "textDocument": { "uri": path_to_file_uri(path) },
+                    "position": { "line": lsp_line, "character": lsp_col },
+                    "context": { "triggerKind": 1 },
+                },
+            }))
+            .ok();
+        id
+    }
+
+    pub fn request_signature_help(
+        &mut self,
+        path: &Path,
+        line: u32,
+        char_col: u32,
+        line_text: &str,
+    ) -> u64 {
+        let id = self.next_id();
+        self.pending
+            .insert(id, (PendingKind::SignatureHelp, path.to_path_buf()));
+        let (lsp_line, lsp_col) = (line, char_col_to_utf16(line_text, char_col));
+        self.transport
+            .sender
+            .send(serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "method": SignatureHelp::METHOD,
+                "params": {
+                    "textDocument": { "uri": path_to_file_uri(path) },
+                    "position": { "line": lsp_line, "character": lsp_col },
+                },
+            }))
+            .ok();
+        id
+    }
+
+    pub fn request_formatting(&mut self, path: &Path) -> u64 {
+        let id = self.next_id();
+        self.pending
+            .insert(id, (PendingKind::Formatting, path.to_path_buf()));
+        self.transport
+            .sender
+            .send(serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "method": Formatting::METHOD,
+                "params": {
+                    "textDocument": { "uri": path_to_file_uri(path) },
+                    "options": { "tabSize": 4, "insertSpaces": true },
+                },
+            }))
+            .ok();
+        id
+    }
+}
