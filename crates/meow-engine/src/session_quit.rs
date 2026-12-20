@@ -23,7 +23,8 @@
 
 use crate::session::EditorSession;
 use crate::session::SessionOutcome;
-use meow_core::Mode;
+use crate::session_dialog::{btn, PendingAction};
+use meow_core::{BufferId, Mode};
 use std::path::PathBuf;
 
 /// Outcome of resolving a quit / close request.
@@ -34,6 +35,10 @@ pub enum QuitOutcome {
     /// Close the Explorer sidebar specifically; return focus to the editor
     /// (or Home Screen if no tabs).
     CloseExplorer,
+    /// Open a confirmation dialog (dialog state already set on the session).
+    /// The UI layer should render it; no tab is closed and the app does not
+    /// exit yet.
+    OpenDialog,
     /// Do nothing; a status message has already been set.
     Ignore,
     /// Exit the application.
@@ -44,7 +49,7 @@ impl EditorSession {
     /// Resolve a `:q` / `:q!` / `ZZ` / `ZQ` request for the active tab.
     ///
     /// `force` is `true` for `:q!`, `ZQ` — force-close even if dirty.
-    pub(crate) fn resolve_quit(&self, force: bool) -> QuitOutcome {
+    pub(crate) fn resolve_quit(&mut self, force: bool) -> QuitOutcome {
         // Rule 2: Explorer sidebar focused → close ONLY the explorer.
         if self.vim.mode == Mode::FileExplorer {
             return QuitOutcome::CloseExplorer;
@@ -59,9 +64,24 @@ impl EditorSession {
                 // `:q!` / `ZQ` force-close ONLY the active tab.
                 return QuitOutcome::CloseContext;
             }
-            // `:q` on a dirty tab refuses.
-            if active_dirty {
-                return QuitOutcome::Ignore;
+            // `:q` on a dirty tab opens the unsaved-changes dialog instead of
+            // refusing outright.
+            if let Some(buf) = self.workspace.active_buffer()
+                && active_dirty
+            {
+                let id = buf.id;
+                let filename = buf.title().to_string();
+                let rel_path = buf.path.as_ref().and_then(|p| {
+                    p.file_name().and_then(|n| n.to_str()).map(|s| s.to_string())
+                });
+                self.dialog_state.dialog = Some(crate::session_dialog::ConfirmDialog::UnsavedSingle {
+                    buffer_id: id,
+                    filename,
+                    rel_path,
+                    pending: PendingAction::CloseTab(id),
+                    focused_btn: btn::SAVE,
+                });
+                return QuitOutcome::OpenDialog;
             }
             // `:q` on a clean tab closes ONLY that tab.
             return QuitOutcome::CloseContext;
@@ -75,20 +95,60 @@ impl EditorSession {
     ///
     /// `force` is `true` for `:qa!` / `Ctrl+Q` — exit immediately, discarding
     /// all unsaved changes.
+    /// Resolve a `:qa` / `Ctrl+Q` request (quit all tabs).
+    ///
+    /// `force` is `true` for `:qa!` / `Ctrl+Q` — exit immediately, discarding
+    /// all unsaved changes.
     pub fn resolve_quit_all(&mut self, force: bool) -> QuitOutcome {
+        let dirty: Vec<usize> = self
+            .workspace
+            .buffers
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.dirty)
+            .map(|(i, _)| i)
+            .collect();
         // Rule 5: `:qa` / `Ctrl+Q`.
-        // If any buffer is dirty, refuse and focus the first dirty tab.
-        if !force && let Some(idx) = self.workspace.buffers.iter().position(|b| b.dirty) {
-            self.workspace.set_status(format!(
-                "Unsaved changes in {} — save with :wqa or force quit with :qa!",
-                self.workspace.buffers[idx].title()
-            ));
-            self.workspace.active_buffer = idx;
-            return QuitOutcome::Ignore;
+        if !force && !dirty.is_empty() {
+            let pending = PendingAction::QuitApp;
+            if dirty.len() == 1 {
+                let idx = dirty[0];
+                let buf = &self.workspace.buffers[idx];
+                let id = buf.id;
+                let filename = buf.title().to_string();
+                let rel_path = buf.path.as_ref().and_then(|p| {
+                    p.file_name().and_then(|n| n.to_str().map(|s| s.to_owned()))
+                });
+                self.dialog_state.dialog = Some(crate::session_dialog::ConfirmDialog::UnsavedSingle {
+                    buffer_id: id,
+                    filename,
+                    rel_path,
+                    pending,
+                    focused_btn: btn::SAVE,
+                });
+            } else {
+                let buffers: Vec<(BufferId, String, Option<String>)> = dirty
+                    .iter()
+                    .map(|&i| {
+                        let b = &self.workspace.buffers[i];
+                        let rel = b.path.as_ref().and_then(|p| {
+                            p.file_name().and_then(|n| n.to_str().map(|s| s.to_owned()))
+                        });
+                        (b.id, b.title().to_string(), rel)
+                    })
+                    .collect();
+                self.dialog_state.dialog = Some(crate::session_dialog::ConfirmDialog::UnsavedMulti {
+                    buffers,
+                    pending,
+                    focused_btn: btn::SAVE,
+                });
+            }
+            return QuitOutcome::OpenDialog;
         }
         // All tabs clean (or forced) → exit app.
         QuitOutcome::ExitApp
     }
+
 
     /// Resolve a `:wqa` / `:xa` request (save all and quit).
     pub(crate) fn resolve_quit_all_save(&mut self) -> QuitOutcome {
@@ -130,6 +190,9 @@ impl EditorSession {
                 } else {
                     self.vim.mode = Mode::Normal;
                 }
+            }
+            QuitOutcome::OpenDialog => {
+                // Dialog state was set by resolve_quit; the UI layer renders it.
             }
             QuitOutcome::Ignore => {}
             QuitOutcome::ExitApp => outcome.quit = true,

@@ -3,6 +3,7 @@ use meow_core::{EditorCommand, KeyInput, Mode, Position, Selection};
 use crate::explorer::FileExplorer;
 use crate::explorer_cmd::handle_explorer_key;
 use crate::grep::LiveGrep;
+use crate::session_dialog::DialogState;
 use crate::session_viewport::ensure_cursor_visible_with_scrolloff;
 use crate::vim::VimEngine;
 use crate::workspace::Workspace;
@@ -21,6 +22,9 @@ pub struct EditorSession {
     pub explorer: Option<FileExplorer>,
     /// The live project grep (`Mode::LiveGrep`), if open.
     pub grep: Option<LiveGrep>,
+    /// Open confirmation dialog (unsaved changes, save-as, external
+    /// conflict). `None` when no dialog is open.
+    pub dialog_state: DialogState,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -54,6 +58,7 @@ impl EditorSession {
             vim: VimEngine::new(),
             explorer,
             grep: None,
+            dialog_state: DialogState::default(),
         }
     }
 

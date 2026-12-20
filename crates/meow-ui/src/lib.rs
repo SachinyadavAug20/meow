@@ -122,6 +122,10 @@ pub mod overlays_grep;
 #[cfg(feature = "gpui")]
 pub mod overlays_grep_rows;
 #[cfg(feature = "gpui")]
+pub mod overlays_confirm;
+#[cfg(feature = "gpui")]
+pub mod overlays_confirm_dialogs;
+#[cfg(feature = "gpui")]
 pub mod overlays_palette;
 pub mod sidebar;
 #[cfg(feature = "gpui")]

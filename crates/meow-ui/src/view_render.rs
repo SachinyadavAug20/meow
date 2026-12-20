@@ -1,7 +1,7 @@
 use crate::{
-    activity_rail, canvas_painting, find_widget, luna, overlays, overlays_find, overlays_grep,
-    status_bar, tab_bar, view::EditorView, view_layout, view_scroll, view_search_match,
-    view_status_meta,
+    activity_rail, canvas_painting, find_widget, luna, overlays, overlays_confirm, overlays_find,
+    overlays_grep, status_bar, tab_bar, view::EditorView, view_layout, view_scroll,
+    view_search_match, view_status_meta,
 };
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -10,9 +10,8 @@ use gpui::{
 use meow_core::Mode;
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // Re-bind keyboard focus whenever the window is active but the view
-        // doesn't have focus (Wayland/Hyprland can lose focus after window
-        // activation, so we check every render instead of a one-shot boolean).
+        // Re-bind keyboard focus when window is active but view lacks focus
+        // (Wayland/Hyprland can lose focus; checked every render).
         if !self.focus_handle.is_focused(window) && window.is_window_active() {
             window.focus(&self.focus_handle);
             self.focused = true;
@@ -26,8 +25,7 @@ impl Render for EditorView {
             self.session.vim.mode,
             Mode::Normal | Mode::Insert | Mode::Visual | Mode::VisualLine | Mode::Replace
         );
-        // Compute `[current/total]` match info for the floating find widget
-        // when a search is active.
+        // Compute `[current/total]` match info for the floating find widget.
         let find_match_info: Option<String> = match self.session.vim.mode {
             meow_core::Mode::Search { .. } => {
                 let pattern = if !self.session.vim.search_buf.is_empty() {
@@ -63,10 +61,9 @@ impl Render for EditorView {
             .search_force_ic
             .unwrap_or(self.session.workspace.ignorecase);
 
-        // Derive `screen_rows` from the actual window/canvas height so the
-        // editor canvas fills 100% of the vertical editor height at any
-        // resolution (no more 29-line cap). Chrome = tab bar + breadcrumb +
-        // status bar + outer window padding.
+        // Derive screen_rows from window/canvas height so editor canvas fills
+        // 100% of vertical editor height at any resolution. Chrome = tab bar +
+        // breadcrumb + status bar + outer window padding.
         let win_bounds = window.bounds();
         let win_h = win_bounds.size.height.to_f64() as f32;
         let win_w = win_bounds.size.width.to_f64() as f32;
@@ -79,13 +76,11 @@ impl Render for EditorView {
             .is_some();
         let breadcrumb_h = if has_breadcrumb { 24.0 } else { 0.0 };
         let chrome_h: f32 = tab_bar::TAB_BAR_HEIGHT + breadcrumb_h + status_bar::STATUS_BAR_HEIGHT;
-
-        // Single source of truth for (cell_w, cell_h): measure once from the
-        // active font size + line height multiplier, cached by
-        // (font_size_bits, code_font, line_height_bits). Both view_render and
-        // canvas.rs / canvas_editor.rs must use the exact same cell_h so the
-        // row count the canvas paints matches the row count the viewport
-        // expects (no blank strip below the last line).
+        // Single source of truth for (cell_w, cell_h): measure from active
+        // font size + line height, cached by (font_size_bits, code_font,
+        // line_height_bits). view_render and canvas editors share cell_h so
+        // the painted row count matches the viewport row count (no blank strip
+        // below the last line).
         let font_size_bits = self.font_size.to_bits();
         let line_height_bits = self.line_height.to_bits();
         let key = (
@@ -134,8 +129,8 @@ impl Render for EditorView {
             status_preview_meta,
         ) = view_status_meta::status_bar_metadata(self, window, &theme);
 
-        // Root shell: top row (Activity Rail | optional File Explorer | Main Panel)
-        // plus a continuous Status Bar row below it (spans x = 44..W).
+        // Root shell: top row (rail | explorer | main panel) plus a continuous
+        // Status Bar row below it (spans x = 44..W).
         div()
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::handle_key_down))
@@ -294,7 +289,12 @@ impl Render for EditorView {
             } else {
                 div()
             })
-            // Transient toast notifications (bottom-right, above status bar).
+            // Transient toast notifications and confirmation dialogs.
             .child(self.toast_manager.render(&theme))
+            .child(if let Some(dlg) = &self.session.dialog_state.dialog {
+                overlays_confirm::render_confirm_dialog(Some(dlg), &theme, cx)
+            } else {
+                div()
+            })
     }
 }
