@@ -189,6 +189,12 @@ impl LspManager {
     /// Try to get (or lazily spawn) a client for `(path, language_id)`.
     /// Returns `None` if no server is available (cached or just-discovered).
     fn client_for(&mut self, path: &Path, language_id: &str) -> Option<LspClient> {
+        // During automated visual QA (`MEOW_QA_ACTION` set), skip spawning
+        // external language servers so the UI starts deterministically and
+        // quickly without waiting for `rust-analyzer`, `clangd`, etc.
+        if std::env::var_os("MEOW_QA_ACTION").is_some() {
+            return None;
+        }
         let spec = spec_for_language(language_id)?;
         let root = self.root_for(path, spec);
         let key = (language_id.to_string(), root.clone());
@@ -235,5 +241,27 @@ impl Drop for LspManager {
         for (_key, mut client) in self.clients.drain() {
             client.shutdown();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::time::Instant;
+
+    /// `open_document` must return quickly (well under 50 ms) without blocking
+    /// on server startup, even when no language server is installed.
+    #[test]
+    fn open_document_returns_without_blocking() {
+        let mut manager = LspManager::new(None);
+        let path = PathBuf::from("/tmp/nonexistent_meow_ws/main.rs");
+        let start = Instant::now();
+        manager.open_document(&path, "rust", "fn main() {}", 0);
+        let elapsed = start.elapsed();
+        assert!(
+            elapsed.as_millis() < 50,
+            "open_document should return quickly, took {elapsed:?}"
+        );
     }
 }
