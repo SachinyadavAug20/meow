@@ -64,9 +64,9 @@ pub mod view_input_extra;
 #[cfg(feature = "gpui")]
 pub mod view_input_nav;
 #[cfg(feature = "gpui")]
-pub mod view_lsp;
-#[cfg(feature = "gpui")]
 pub mod view_layout;
+#[cfg(feature = "gpui")]
+pub mod view_lsp;
 #[cfg(feature = "gpui")]
 pub mod view_mouse;
 #[cfg(feature = "gpui")]

@@ -6,9 +6,7 @@ use meow_engine::lsp_state::{DiagnosticSeverity, EngineDiagnostic};
 use crate::canvas_brackets::paint_matching_brackets;
 use crate::canvas_cursor::{find_cursor_row_idx, row_x_for_col};
 use crate::canvas_cursor_paint::paint_cursor;
-use crate::canvas_gutter::{
-    paint_active_line_highlight, paint_gutter_line_numbers,
-};
+use crate::canvas_gutter::{paint_active_line_highlight, paint_gutter_line_numbers};
 use crate::canvas_painting::{LEFT_PAD, TOP_PAD, paint_quad, paint_row_owned};
 use crate::canvas_row::CanvasRow;
 use crate::canvas_search::paint_search_highlights;
@@ -328,9 +326,9 @@ impl EditorCanvas {
             if row_y < origin_y || row_y >= origin_y + h {
                 continue;
             }
-            let has_error = diagnostics.iter().any(|d| {
-                d.line == row.logical_line && d.severity == DiagnosticSeverity::Error
-            });
+            let has_error = diagnostics
+                .iter()
+                .any(|d| d.line == row.logical_line && d.severity == DiagnosticSeverity::Error);
             let has_warning = !has_error
                 && diagnostics.iter().any(|d| {
                     d.line == row.logical_line && d.severity == DiagnosticSeverity::Warning

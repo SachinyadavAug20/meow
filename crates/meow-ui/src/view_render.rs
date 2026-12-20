@@ -1,9 +1,9 @@
+use crate::view_lsp::language_id_string;
 use crate::{
     activity_rail, canvas_painting, find_widget, luna, overlays, overlays_confirm, overlays_find,
     overlays_grep, overlays_hover, status_bar, tab_bar, view::EditorView, view_layout, view_scroll,
     view_search_match, view_status_meta,
 };
-use crate::view_lsp::language_id_string;
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
     Styled, Window, div, px,

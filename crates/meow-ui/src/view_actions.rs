@@ -46,9 +46,11 @@ impl EditorView {
             return;
         }
         // Capture the closing buffer's identity before it is removed.
-        let closing = self.session.workspace.active_buffer().map(|buf| {
-            (buf.path.clone(), buf.language)
-        });
+        let closing = self
+            .session
+            .workspace
+            .active_buffer()
+            .map(|buf| (buf.path.clone(), buf.language));
         self.session.workspace.close_active_buffer();
         if let Some((Some(path), language)) = closing {
             self.lsp_close_document_for_path(&path, language);
