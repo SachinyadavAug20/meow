@@ -205,12 +205,15 @@ fn command_state(
     }
 }
 
-/// Render a shortcut string (e.g. `"Ctrl+P"`) as individual rounded keycap
-/// badges with 1px hairlines and mono typography. On the selected row the chip
-/// uses the Mint accent with dark inverted text (VS Code-style).
+/// Render a shortcut string (e.g. `"Ctrl+P"`, `"Ctrl+K T"`) as individual
+/// rounded keycap badges with 1px hairlines and mono typography. On the
+/// selected row the chip uses the Mint accent with dark inverted text (VS
+/// Code-style). Both `+` and whitespace separate keys, so a key sequence like
+/// `"Ctrl+K T"` renders as `[Ctrl][K][T]` instead of a merged `[K T]`.
 fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
     shortcut
-        .split('+')
+        .replace('+', " ")
+        .split_whitespace()
         .map(|key| {
             let is_active = is_sel;
             div()

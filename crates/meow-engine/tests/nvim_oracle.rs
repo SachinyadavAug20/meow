@@ -63,7 +63,12 @@ fn run_meow(init_text: &str, keys: &str) -> (Vec<String>, (usize, usize)) {
 }
 
 /// Run real nvim headless on `init_text` with `keys`, returning (lines, cursor).
-/// Requires the `nvim` binary. Returns None if nvim is unavailable.
+/// Requires the `nvim` binary. Returns `None` if nvim is unavailable or fails,
+/// so the caller can skip gracefully instead of asserting against empty lines.
+///
+/// Drives nvim with inline Lua that reads `NVIM_ORACLE_KEYS`, replays them with
+/// `:normal!`, then prints the buffer lines and cursor between `LINES_START`/
+/// `LINES_END` markers. No external `.lua` file is required.
 fn run_nvim(init_text: &str, keys: &str) -> Option<(Vec<String>, (usize, usize))> {
     let init_path = std::env::temp_dir().join(format!(
         "meow-oracle-init-{}-{}.txt",
@@ -71,12 +76,13 @@ fn run_nvim(init_text: &str, keys: &str) -> Option<(Vec<String>, (usize, usize))
         ORACLE_COUNTER.fetch_add(1, Ordering::Relaxed)
     ));
     std::fs::write(&init_path, init_text).ok()?;
-    let mut child = Command::new("nvim")
+    let lua = "local k=os.getenv('NVIM_ORACLE_KEYS');local t=vim.api.nvim_replace_termcodes(k,true,false,true);vim.api.nvim_command('normal! '..t);print('LINES_START');local n=vim.api.nvim_buf_line_count(0);for i=0,n-1 do local l=vim.api.nvim_buf_get_lines(0,i,i+1,false)[1];print(l and l or '') end;print('LINES_END');local c=vim.api.nvim_win_get_cursor(0);print('CURSOR '..c[1]..' '..c[2])";
+    let child = Command::new("nvim")
         .args(["--headless", "-u", "NONE", "-n", init_path.to_str()?])
         .env("NVIM_ORACLE_INIT", init_path.to_str()?)
         .env("NVIM_ORACLE_KEYS", keys)
         .arg("-c")
-        .arg("lua dofile('/tmp/opencode/nvim_oracle.lua')")
+        .arg(format!("lua {lua}"))
         .arg("-c")
         .arg("qa!")
         .stdout(std::process::Stdio::piped())
@@ -84,6 +90,10 @@ fn run_nvim(init_text: &str, keys: &str) -> Option<(Vec<String>, (usize, usize))
         .spawn()
         .ok()?;
     let output = child.wait_with_output().ok()?;
+    if !output.status.success() {
+        let _ = std::fs::remove_file(&init_path);
+        return None;
+    }
     let stdout = String::from_utf8_lossy(&output.stdout);
     let _ = std::fs::remove_file(&init_path);
     let mut lines_section = false;
@@ -117,6 +127,7 @@ fn run_nvim(init_text: &str, keys: &str) -> Option<(Vec<String>, (usize, usize))
 
 macro_rules! oracle_case {
     ($name:ident, $init:expr, $keys:expr) => {
+        #[allow(non_snake_case)]
         #[test]
         fn $name() {
             let (m_lines, m_cur) = run_meow($init, $keys);

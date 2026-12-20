@@ -110,10 +110,13 @@ impl EditorView {
                 }
             }
             "markdown_preview" => {
-                // Switch active buffer to Preview mode for Markdown/SVG so the
-                // rich Markdown renderer (headings, tables, Mermaid) is shown
-                // instead of raw source.
+                // Open README.md first so there is actual markdown to render,
+                // then switch the active buffer to Preview mode so the rich
+                // Markdown renderer (headings, tables, Mermaid) is shown
+                // immediately on frame 1 instead of a blank/black screen.
                 self.session.workspace.home_screen = false;
+                let path = std::path::PathBuf::from("README.md");
+                self.open_file(path, cx);
                 if let Some(buf) = self.session.workspace.active_buffer_mut() {
                     buf.preview_mode = meow_core::buffer_kind::PreviewMode::Preview;
                 }

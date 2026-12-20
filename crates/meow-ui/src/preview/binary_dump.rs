@@ -63,8 +63,22 @@ pub(crate) fn format_size(bytes: u64) -> String {
 }
 
 /// Muted column header row for the hex dump: OFFSET, two hex groups, ASCII.
-/// Separated from the dump by a 1px hairline.
+/// Uses the exact same `"monospace"` font, `.text_xs()` size, and 26px
+/// byte-pair column width as `hex_row` below, so header `07` sits directly
+/// above row byte `07` (not `05`). Separated from the dump by a 1px hairline.
 pub(crate) fn binary_header(theme: &Theme) -> gpui::Div {
+    // A single header byte cell (`00`..`0F`) matching `hex_row`'s 26px-wide
+    // monospace cell so columns align vertically with the dump rows.
+    let header_byte = |byte: &str| {
+        div()
+            .w(px(26.0))
+            .flex_shrink_0()
+            .text_xs()
+            .font_family("monospace".to_string())
+            .text_color(gpui::rgb(theme.fg_muted))
+            .child(byte.to_string())
+    };
+
     div()
         .h(px(28.0))
         .px(px(16.0))
@@ -74,22 +88,32 @@ pub(crate) fn binary_header(theme: &Theme) -> gpui::Div {
         .flex()
         .flex_row()
         .items_center()
-        .text_xs()
-        .font_family(theme.code_font.clone())
         .text_color(gpui::rgb(theme.fg_muted))
         .child(div().w(px(84.0)).flex_shrink_0().child("OFFSET"))
         .child(
             div()
                 .w(px(208.0))
                 .flex_shrink_0()
-                .child("00 01 02 03 04 05 06 07"),
+                .flex()
+                .flex_row()
+                .children(
+                    ["00", "01", "02", "03", "04", "05", "06", "07"]
+                        .into_iter()
+                        .map(header_byte),
+                ),
         )
         .child(div().w(px(16.0)).flex_shrink_0())
         .child(
             div()
                 .w(px(208.0))
                 .flex_shrink_0()
-                .child("08 09 0A 0B 0C 0D 0E 0F"),
+                .flex()
+                .flex_row()
+                .children(
+                    ["08", "09", "0A", "0B", "0C", "0D", "0E", "0F"]
+                        .into_iter()
+                        .map(header_byte),
+                ),
         )
         .child(div().w(px(168.0)).flex_shrink_0().child("ASCII"))
 }

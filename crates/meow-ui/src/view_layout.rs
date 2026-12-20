@@ -7,12 +7,12 @@ use meow_engine::workspace_search::{find_from, smart_case};
 use crate::{activity_rail, breadcrumb, home_screen, sidebar, theme::Theme, view::EditorView};
 
 /// Which rail destination is active, derived from the vim mode plus workspace
-/// state (sidebar open, buffer active). Returns `None` when no rail button
-/// should be highlighted.
+/// state (sidebar open, whether the active buffer is the Tutor buffer).
+/// Returns `None` when no rail button should be highlighted.
 pub fn rail_active(
     mode: &Mode,
     sidebar_open: bool,
-    buffer_active: bool,
+    is_tutor_buffer: bool,
 ) -> Option<activity_rail::RailDest> {
     // Explorer is active when the sidebar is open OR we're in FileExplorer mode.
     if sidebar_open || matches!(mode, Mode::FileExplorer) {
@@ -21,9 +21,9 @@ pub fn rail_active(
     match mode {
         Mode::LiveGrep => Some(activity_rail::RailDest::LiveGrep),
         Mode::FilePicker => Some(activity_rail::RailDest::FileFinder),
-        // Tutor is active when a buffer is open but no other rail destination
-        // matches (the tutor buffer renders as a normal text buffer).
-        _ if buffer_active => Some(activity_rail::RailDest::Tutor),
+        // Tutor is active ONLY when the active buffer is the Tutor buffer
+        // (titled "Tutor"), not merely whenever any buffer is open.
+        _ if is_tutor_buffer => Some(activity_rail::RailDest::Tutor),
         _ => None,
     }
 }

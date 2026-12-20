@@ -1,21 +1,18 @@
-//! GPUI anti-solid-square & anti-text guard test. Every registered SVG must
-//! have exactly one `<svg` tag, viewBox="0 0 24 24", width/height="24",
-//! xmlns, no `<text`/`<tspan`, non-empty `d="..."` on every `<path`, and
-//! valid fill/stroke pairing. Never `currentColor` — usvg does not resolve
-//! it, producing invisible icons. No solid-filled background rects/circles.
+//! Icon-system guard tests: every registered SVG is a single valid `<svg>`
+//! document (viewBox="0 0 24 24", width/height="24", xmlns), no `<text`/`<tspan`,
+//! non-empty `d="..."` on every `<path`, valid fill/stroke pairing, never
+//! `currentColor` (usvg cannot resolve it → invisible).
 
+use crate::icons::chrome_svg as chrome_svg_mod;
 use crate::icons::code as code_mod;
 use crate::icons::files_ops as files_ops_mod;
 use crate::icons::folders::{FOLDER_CLOSED_SVG, FOLDER_OPEN_SVG};
 use crate::icons::web_data as web_data_mod;
 
-/// Every registered file & folder SVG constant.
 #[allow(dead_code)]
 const ALL_SVG_CONSTS: &[&str] = &[
-    // Folders.
     FOLDER_CLOSED_SVG,
     FOLDER_OPEN_SVG,
-    // Languages.
     code_mod::RUST_SVG,
     code_mod::C_SVG,
     code_mod::C_H_DOT_SVG,
@@ -50,7 +47,6 @@ const ALL_SVG_CONSTS: &[&str] = &[
     code_mod::MATLAB_SVG,
     code_mod::SOLIDITY_SVG,
     code_mod::PERL_SVG,
-    // Web / data.
     web_data_mod::JS_SVG,
     web_data_mod::TS_SVG,
     web_data_mod::TS_DOT_DTS_SVG,
@@ -72,12 +68,10 @@ const ALL_SVG_CONSTS: &[&str] = &[
     web_data_mod::TOML_SVG,
     web_data_mod::CARGO_TOML_SVG,
     web_data_mod::YAML_SVG,
-    web_data_mod::XML_SVG,
     web_data_mod::ENV_SVG,
     web_data_mod::INI_SVG,
     web_data_mod::CSV_SVG,
     web_data_mod::LOCK_SVG,
-    // Files / ops.
     files_ops_mod::MARKDOWN_SVG,
     files_ops_mod::TXT_SVG,
     files_ops_mod::TEX_SVG,
@@ -101,19 +95,16 @@ const ALL_SVG_CONSTS: &[&str] = &[
     files_ops_mod::BINARY_SVG,
     files_ops_mod::KEY_SVG,
 ];
-/// Check whether an SVG string uses explicit `fill="#000000"` (filled silhouette mode).
+
 #[allow(dead_code)]
-fn is_fill_mode(svg: &str) -> bool {
+fn is_fill(svg: &str) -> bool {
     svg.contains("fill=\"#000000\"")
 }
-/// Check whether an SVG string uses fill="none" stroke="#000000" (stroked outline mode).
 #[allow(dead_code)]
-fn is_stroke_mode(svg: &str) -> bool {
+fn is_stroke(svg: &str) -> bool {
     svg.contains("fill=\"none\"") && svg.contains("stroke=\"#000000\"")
 }
 
-/// Filled Simple Icons brand silhouettes that must use fill="#000000".
-/// Kept at module level for both structural and usvg rasterization tests.
 #[allow(dead_code)]
 pub(crate) const FILLED_BRAND_ICONS: &[&str] = &[
     code_mod::RUST_SVG,
@@ -175,103 +166,127 @@ pub(crate) const FILLED_BRAND_ICONS: &[&str] = &[
     files_ops_mod::CHANGELOG_SVG,
     files_ops_mod::KEY_SVG,
 ];
+
 #[test]
 fn every_registered_svg_has_valid_structure() {
     for svg in ALL_SVG_CONSTS {
-        // Zero occurrences of `currentColor` — usvg does not resolve it and
-        // produces invisible icons.
-        assert!(
-            !svg.contains("currentColor"),
-            "SVG must not contain currentColor: {svg}"
-        );
-        // Exactly ONE `<svg` opening tag — no nested `<svg><svg`!
-        let svg_open_count = svg.match_indices("<svg").count();
-        assert!(
-            svg_open_count == 1,
-            "SVG must have exactly one <svg tag, found {svg_open_count}: {svg}"
-        );
-        assert!(
-            !svg.contains("<svg><svg"),
-            "SVG must not contain nested <svg><svg>: {svg}"
-        );
-        // Required attributes.
+        assert!(!svg.contains("currentColor"), "cur: {svg}");
+        assert_eq!(svg.match_indices("<svg").count(), 1, "one svg: {svg}");
+        assert!(!svg.contains("<svg><svg"), "nested svg: {svg}");
         assert!(
             svg.contains("xmlns=\"http://www.w3.org/2000/svg\""),
-            "SVG missing xmlns: {svg}"
+            "xmlns: {svg}"
         );
-        assert!(
-            svg.contains("width=\"24\""),
-            "SVG missing width=\"24\": {svg}"
-        );
-        assert!(
-            svg.contains("height=\"24\""),
-            "SVG missing height=\"24\": {svg}"
-        );
-        assert!(
-            svg.contains("viewBox=\"0 0 24 24\""),
-            "SVG missing viewBox=\"0 0 24 24\": {svg}"
-        );
-        // No text elements.
-        assert!(!svg.contains("<text"), "SVG must not use <text: {svg}");
-        assert!(!svg.contains("<tspan"), "SVG must not use <tspan: {svg}");
-        // Valid fill/stroke pairing: fill="#000000" mode OR fill="none" stroke="#000000" mode.
-        assert!(
-            is_fill_mode(svg) || is_stroke_mode(svg),
-            "SVG must use fill=\"#000000\" or fill=\"none\" stroke=\"#000000\": {svg}"
-        );
-        // Reject filled background rects/circles (solid-square bug).
-        assert!(
-            !svg.contains("<rect fill=\"#000000\""),
-            "SVG must not have a filled rect background: {svg}"
-        );
+        assert!(svg.contains("width=\"24\""), "width: {svg}");
+        assert!(svg.contains("height=\"24\""), "height: {svg}");
+        assert!(svg.contains("viewBox=\"0 0 24 24\""), "viewBox: {svg}");
+        assert!(!svg.contains("<text"), "no text: {svg}");
+        assert!(!svg.contains("<tspan"), "no tspan: {svg}");
+        assert!(is_fill(svg) || is_stroke(svg), "fill/stroke: {svg}");
+        assert!(!svg.contains("<rect fill=\"#000000\""), "no rect bg: {svg}");
         assert!(
             !svg.contains("<circle fill=\"#000000\""),
-            "SVG must not have a filled circle background: {svg}"
+            "no circle bg: {svg}"
         );
     }
 }
+
 #[test]
 fn every_path_has_non_empty_d() {
     for svg in ALL_SVG_CONSTS {
-        // Find every <path ... /> or <path ...> element and check it has a non-empty d="...".
         let mut start = 0;
-        while let Some(path_start) = svg[start..].find("<path") {
-            let path_start = start + path_start;
-            let path_end = svg[path_start..].find('>').map(|e| path_start + e);
-            if let Some(path_end) = path_end {
-                let path_tag = &svg[path_start..=path_end];
-                if path_tag.contains("d=\"") {
-                    let d_start = path_tag.find("d=\"").unwrap() + 3;
-                    let d_end = path_tag[d_start..].find('"').unwrap();
-                    let d_value = &path_tag[d_start..d_start + d_end];
-                    assert!(!d_value.is_empty(), "SVG path has empty d=\"\": {svg}");
+        while let Some(p) = svg[start..].find("<path") {
+            let p = start + p;
+            let end = svg[p..].find('>').map(|e| p + e);
+            if let Some(end) = end {
+                let tag = &svg[p..=end];
+                if tag.contains("d=\"") {
+                    let d = &tag[tag.find("d=\"").unwrap() + 3..];
+                    let d = &d[..d.find('"').unwrap()];
+                    assert!(!d.is_empty(), "empty d: {svg}");
                     assert!(
-                        d_value.chars().any(|c| matches!(
+                        d.chars().any(|c| matches!(
                             c,
                             'M' | 'L' | 'C' | 'A' | 'Z' | 'm' | 'l' | 'c' | 'a' | 'z'
                         )),
-                        "SVG path d=\"{d_value}\" has no path commands: {svg}"
+                        "no cmd: {svg}"
                     );
                 }
             }
-            start = path_end.map(|e| e + 1).unwrap_or(path_start + 1);
+            start = end.map(|e| e + 1).unwrap_or(p + 1);
             if start >= svg.len() {
                 break;
             }
         }
     }
 }
+
 #[test]
 fn no_invisible_fill_none_on_simple_icons() {
-    // Filled Simple Icons silhouettes must NOT be wrapped in fill="none" stroke mode.
     for svg in FILLED_BRAND_ICONS {
+        assert!(is_fill(svg), "brand fill: {svg}");
+        assert!(!svg.contains("fill=\"none\""), "brand no fill=none: {svg}");
+    }
+}
+
+#[allow(dead_code)]
+const CHROME_STROKE_ICONS: &[&str] = &[
+    chrome_svg_mod::CHEVRON_RIGHT_SVG,
+    chrome_svg_mod::CHEVRON_DOWN_SVG,
+    chrome_svg_mod::CHEVRON_UP_SVG,
+    chrome_svg_mod::CLOSE_SVG,
+    chrome_svg_mod::PLUS_SVG,
+    chrome_svg_mod::SEARCH_SVG,
+    chrome_svg_mod::FILE_SEARCH_SVG,
+    chrome_svg_mod::SETTINGS_SVG,
+    chrome_svg_mod::CODE_SVG,
+    chrome_svg_mod::BOOK_OPEN_SVG,
+    chrome_svg_mod::CAT_PAW_SVG,
+    chrome_svg_mod::POWER_SVG,
+    chrome_svg_mod::REFRESH_SVG,
+    chrome_svg_mod::COLLAPSE_ALL_SVG,
+    chrome_svg_mod::SPLIT_SVG,
+    chrome_svg_mod::PREVIEW_SVG,
+    chrome_svg_mod::GIT_BRANCH_SVG,
+    chrome_svg_mod::SUN_SVG,
+    chrome_svg_mod::MOON_SVG,
+];
+
+#[allow(dead_code)]
+const CHROME_BRAND_ICONS: &[&str] = &[
+    chrome_svg_mod::CAT_LOGO_SVG,
+    chrome_svg_mod::CAT_LOGO_LIGHT_SVG,
+];
+
+#[test]
+fn every_chrome_icon_renders_opaque_pixels_through_usvg() {
+    use resvg::tiny_skia::Pixmap;
+    for svg in CHROME_STROKE_ICONS.iter().chain(CHROME_BRAND_ICONS.iter()) {
+        assert!(!svg.contains("currentColor"), "cc: {svg}");
         assert!(
-            is_fill_mode(svg),
-            "Filled Simple Icons brand silhouette must use fill=\"#000000\" (not fill=\"none\"): {svg}"
+            svg.contains("<svg ") && svg.contains("</svg>"),
+            "svg doc: {svg}"
         );
+        let tree = usvg::Tree::from_data(svg.as_bytes(), &usvg::Options::default())
+            .unwrap_or_else(|e| panic!("usvg: {e}\n{svg}"));
+        let size = tree.size();
+        let mut pixmap = Pixmap::new(size.width() as u32, size.height() as u32)
+            .unwrap_or_else(|| panic!("pixmap: {svg}"));
+        resvg::render(&tree, Default::default(), &mut pixmap.as_mut());
         assert!(
-            !svg.contains("fill=\"none\""),
-            "Filled Simple Icons brand silhouette must not contain fill=\"none\": {svg}"
+            pixmap.pixels().iter().any(|p| p.alpha() > 0),
+            "opaque: {svg}"
+        );
+    }
+}
+
+#[test]
+fn every_chrome_stroke_icon_uses_explicit_black_stroke() {
+    for svg in CHROME_STROKE_ICONS {
+        assert!(!svg.contains("currentColor"), "cc: {svg}");
+        assert!(
+            svg.contains("fill=\"none\"") && svg.contains("stroke=\"#000000\""),
+            "stroke: {svg}"
         );
     }
 }

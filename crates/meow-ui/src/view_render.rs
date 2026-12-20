@@ -162,7 +162,9 @@ impl Render for EditorView {
                         view_layout::rail_active(
                             &self.session.vim.mode,
                             self.session.workspace.sidebar_open,
-                            self.get_buffer().is_some(),
+                            self.get_buffer()
+                                .map(|b| b.title() == "Tutor")
+                                .unwrap_or(false),
                         ),
                         self.hovered_rail,
                         self.theme_picker_open,
