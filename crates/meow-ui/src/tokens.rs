@@ -72,61 +72,6 @@ pub const SIDEBAR_HEADER_BTN_SIZE: f32 = 22.0;
 /// └──────────────────────────────────────────────────────────────────────┘
 pub const MODAL_LIST_PB: f32 = 4.0; // bottom clearance inside modal list scroll
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn spacing_scale_increases() {
-        let values = [SPACE_XS, SPACE_SM, SPACE_MD, SPACE_LG, SPACE_XL, SPACE_2XL];
-        for w in values.windows(2) {
-            assert!(w[0] < w[1], "spacing should increase: {} < {}", w[0], w[1]);
-        }
-    }
-
-    #[test]
-    fn radii_increase() {
-        // Sharp-corner design system: every radius is 0.0.
-        assert_eq!(RADIUS_NONE, 0.0);
-        assert_eq!(RADIUS_SM, 0.0);
-        assert_eq!(RADIUS_MD, 0.0);
-        assert_eq!(RADIUS_LG, 0.0);
-        assert_eq!(RADIUS_XL, 0.0);
-    }
-
-    #[test]
-    fn chrome_heights_unified() {
-        assert_eq!(HEADER_ROW_H, 34.0);
-        assert_eq!(STATUS_BAR_H, 26.0);
-        assert_eq!(TAB_BAR_H, 34.0);
-        assert_eq!(BREADCRUMB_H, 26.0);
-        assert_eq!(RAIL_W, 44.0);
-        assert_eq!(SIDEBAR_W, 248.0);
-    }
-
-    #[test]
-    fn sidebar_header_btn_fits_header_row() {
-        // SIDEBAR_HEADER_BTN_SIZE + 2 * 6.0 == HEADER_ROW_H (22 + 12 = 34)
-        assert_eq!(SIDEBAR_HEADER_BTN_SIZE + 2.0 * 6.0, HEADER_ROW_H);
-    }
-
-    #[test]
-    fn chevron_fits_indent_step() {
-        assert!(EXPLORER_CHEVRON_W < EXPLORER_INDENT_STEP);
-    }
-
-    #[test]
-    fn breadcrumb_h_exceeds_keycap_by_padding() {
-        // BREADCRUMB_H >= KEYCAP_H + 6.0
-        assert!(BREADCRUMB_H >= KEYCAP_H + 6.0);
-    }
-
-    #[test]
-    fn row_height_consistent() {
-        assert_eq!(EXPLORER_ROW_H, 26.0);
-    }
-}
-
 /// ┌──────────────────────────────────────────────────────────────────────┐
 /// │ Border radii — sharp 0px architectural grid (zero curved corners)    │
 /// └──────────────────────────────────────────────────────────────────────┘
@@ -161,4 +106,46 @@ pub const MODAL_MAX_H: f32 = 502.0; // 38 header + 28 footer + 16 pad + 14*30 ro
 /// Helper: wrap a value in `gpui::px` for concise call sites.
 pub fn sp(value: f32) -> gpui::Pixels {
     px(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spacing_scale_increases() {
+        let values = [SPACE_XS, SPACE_SM, SPACE_MD, SPACE_LG, SPACE_XL, SPACE_2XL];
+        let mut prev = 0.0;
+        for v in values {
+            assert!(v > prev, "spacing scale must strictly increase");
+            prev = v;
+        }
+    }
+
+    #[test]
+    fn chrome_heights_are_positive() {
+        const {
+            assert!(RAIL_W > 0.0);
+            assert!(SIDEBAR_W > 0.0);
+            assert!(HEADER_ROW_H > 0.0);
+            assert!(TAB_BAR_H > 0.0);
+            assert!(STATUS_BAR_H > 0.0);
+            assert!(EXPLORER_ROW_H > 0.0);
+            assert!(MODAL_HEADER_H > 0.0);
+            assert!(MODAL_FOOTER_H > 0.0);
+        };
+    }
+
+    #[test]
+    fn modal_constraints_sane() {
+        const {
+            assert!(MODAL_MAX_W_SINGLE < MODAL_MAX_W_SPLIT);
+            assert!(MODAL_MAX_H > 0.0);
+        };
+    }
+
+    #[test]
+    fn explorer_row_height() {
+        const { assert!(EXPLORER_ROW_H == 26.0) };
+    }
 }

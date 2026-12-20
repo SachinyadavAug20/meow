@@ -75,6 +75,15 @@ impl IgnoreFilter {
     }
 }
 
+// Test-only helper to inject a pattern.
+impl IgnoreFilter {
+    #[cfg(test)]
+    fn with_pattern(mut self, pat: String) -> Self {
+        self.patterns.push(pat);
+        self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,14 +117,5 @@ mod tests {
         let f = IgnoreFilter::load(std::path::Path::new("/tmp/meow_ignore_test"));
         assert!(f.is_ignored(&p("node_modules")));
         assert!(!f.is_ignored(&p("src/main.rs")));
-    }
-}
-
-// Test-only helper to inject a pattern.
-impl IgnoreFilter {
-    #[cfg(test)]
-    fn with_pattern(mut self, pat: String) -> Self {
-        self.patterns.push(pat);
-        self
     }
 }

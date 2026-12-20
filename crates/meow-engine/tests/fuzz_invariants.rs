@@ -166,11 +166,11 @@ fn run_seed(seed: u64, steps: usize) -> Result<(), String> {
         "héllö wörld 🚀\nαβγ δελτα\nline with \t tabs and \u{00A0} nbsp\n",
     ];
 
-    for buf_idx in 0..4 {
+    for (buf_idx, text) in texts.iter().enumerate() {
         let mut session = EditorSession::new(Workspace::new());
         session.workspace.buffers.push(Buffer::empty());
         let buf = session.workspace.active_buffer_mut().unwrap();
-        buf.insert_str(Position::origin(), texts[buf_idx]);
+        buf.insert_str(Position::origin(), text);
         buf.set_cursor_position(Position::origin());
 
         for step in 0..steps {

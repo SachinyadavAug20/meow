@@ -23,7 +23,7 @@
 
 use crate::session::EditorSession;
 use crate::session::SessionOutcome;
-use crate::session_dialog::{btn, PendingAction};
+use crate::session_dialog::{PendingAction, btn};
 use meow_core::{BufferId, Mode};
 use std::path::PathBuf;
 
@@ -72,15 +72,18 @@ impl EditorSession {
                 let id = buf.id;
                 let filename = buf.title().to_string();
                 let rel_path = buf.path.as_ref().and_then(|p| {
-                    p.file_name().and_then(|n| n.to_str()).map(|s| s.to_string())
+                    p.file_name()
+                        .and_then(|n| n.to_str())
+                        .map(|s| s.to_string())
                 });
-                self.dialog_state.dialog = Some(crate::session_dialog::ConfirmDialog::UnsavedSingle {
-                    buffer_id: id,
-                    filename,
-                    rel_path,
-                    pending: PendingAction::CloseTab(id),
-                    focused_btn: btn::SAVE,
-                });
+                self.dialog_state.dialog =
+                    Some(crate::session_dialog::ConfirmDialog::UnsavedSingle {
+                        buffer_id: id,
+                        filename,
+                        rel_path,
+                        pending: PendingAction::CloseTab(id),
+                        focused_btn: btn::SAVE,
+                    });
                 return QuitOutcome::OpenDialog;
             }
             // `:q` on a clean tab closes ONLY that tab.
@@ -116,16 +119,18 @@ impl EditorSession {
                 let buf = &self.workspace.buffers[idx];
                 let id = buf.id;
                 let filename = buf.title().to_string();
-                let rel_path = buf.path.as_ref().and_then(|p| {
-                    p.file_name().and_then(|n| n.to_str().map(|s| s.to_owned()))
-                });
-                self.dialog_state.dialog = Some(crate::session_dialog::ConfirmDialog::UnsavedSingle {
-                    buffer_id: id,
-                    filename,
-                    rel_path,
-                    pending,
-                    focused_btn: btn::SAVE,
-                });
+                let rel_path = buf
+                    .path
+                    .as_ref()
+                    .and_then(|p| p.file_name().and_then(|n| n.to_str().map(|s| s.to_owned())));
+                self.dialog_state.dialog =
+                    Some(crate::session_dialog::ConfirmDialog::UnsavedSingle {
+                        buffer_id: id,
+                        filename,
+                        rel_path,
+                        pending,
+                        focused_btn: btn::SAVE,
+                    });
             } else {
                 let buffers: Vec<(BufferId, String, Option<String>)> = dirty
                     .iter()
@@ -137,18 +142,18 @@ impl EditorSession {
                         (b.id, b.title().to_string(), rel)
                     })
                     .collect();
-                self.dialog_state.dialog = Some(crate::session_dialog::ConfirmDialog::UnsavedMulti {
-                    buffers,
-                    pending,
-                    focused_btn: btn::SAVE,
-                });
+                self.dialog_state.dialog =
+                    Some(crate::session_dialog::ConfirmDialog::UnsavedMulti {
+                        buffers,
+                        pending,
+                        focused_btn: btn::SAVE,
+                    });
             }
             return QuitOutcome::OpenDialog;
         }
         // All tabs clean (or forced) → exit app.
         QuitOutcome::ExitApp
     }
-
 
     /// Resolve a `:wqa` / `:xa` request (save all and quit).
     pub(crate) fn resolve_quit_all_save(&mut self) -> QuitOutcome {

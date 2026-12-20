@@ -1,8 +1,7 @@
-use meow_core::{EditorCommand, KeyInput, Mode, MoveDirection, Position, Selection};
-
 use super::{Operator, PendingKey, VimEngine};
 use crate::vim::operators::motion_for_key;
 use crate::vim::scroll_z::{pending_big_z, pending_z};
+use meow_core::{EditorCommand, KeyInput, Mode, MoveDirection, Position, Selection};
 
 /// Handle pending multi-key sequences (after `g`, `gc`, `"`, `r`, `i`/`a`, `f`/`F`/`t`/`T`, `m`, `` ` ``/`'`, `q`, `@`).
 pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<EditorCommand>> {
@@ -17,9 +16,15 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                     engine.count = None;
                     if let Some(op) = engine.operator.take() {
                         let cmd = match op {
-                            Operator::Delete => EditorCommand::DeleteMotion(MoveDirection::DocumentStart, count),
-                            Operator::Change => EditorCommand::ChangeMotion(MoveDirection::DocumentStart, count),
-                            Operator::Yank => EditorCommand::YankMotion(MoveDirection::DocumentStart, count),
+                            Operator::Delete => {
+                                EditorCommand::DeleteMotion(MoveDirection::DocumentStart, count)
+                            }
+                            Operator::Change => {
+                                EditorCommand::ChangeMotion(MoveDirection::DocumentStart, count)
+                            }
+                            Operator::Yank => {
+                                EditorCommand::YankMotion(MoveDirection::DocumentStart, count)
+                            }
                             _ => return Some(Vec::new()),
                         };
                         engine.last_edit = Some(cmd.clone());
@@ -276,16 +281,7 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
             }
             return Some(Vec::new());
         }
-        PendingKey::Leader => {
-            return None;
-        }
-        PendingKey::LeaderF => {
-            return None;
-        }
-        PendingKey::LeaderB => {
-            return None;
-        }
-        PendingKey::LeaderT => {
+        PendingKey::Leader | PendingKey::LeaderF | PendingKey::LeaderB | PendingKey::LeaderT => {
             return None;
         }
         PendingKey::Z => {

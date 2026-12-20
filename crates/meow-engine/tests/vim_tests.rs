@@ -127,7 +127,7 @@ fn u_undoes_ctrl_r_redoes() {
 #[test]
 fn esc_returns_to_normal() {
     let mut engine = VimEngine::new();
-    let cmds = engine.process_key(KeyInput::Char('i'));
+    let _cmds = engine.process_key(KeyInput::Char('i'));
     assert_eq!(engine.mode, Mode::Insert);
 
     let cmds = engine.process_key(KeyInput::Esc);
@@ -142,14 +142,14 @@ fn esc_returns_to_normal() {
 #[test]
 fn colon_enters_command_mode() {
     let mut engine = VimEngine::new();
-    let cmds = engine.process_key(KeyInput::Char(':'));
+    let _cmds = engine.process_key(KeyInput::Char(':'));
     assert_eq!(engine.mode, Mode::Command);
 }
 
 #[test]
 fn slash_enters_search_mode() {
     let mut engine = VimEngine::new();
-    let cmds = engine.process_key(KeyInput::Char('/'));
+    let _cmds = engine.process_key(KeyInput::Char('/'));
     assert_eq!(engine.mode, Mode::Search { forward: true });
 }
 
@@ -167,7 +167,7 @@ fn visual_mode_d_extends_and_deletes() {
 #[test]
 fn leader_space_e_opens_file_explorer() {
     let mut engine = VimEngine::new();
-    let cmds = engine.process_key(KeyInput::Space);
+    let _cmds = engine.process_key(KeyInput::Space);
     assert_eq!(engine.pending, PendingKey::Leader);
 
     let cmds = engine.process_key(KeyInput::Char('e'));
@@ -244,7 +244,7 @@ fn ciw_starts_dot_recording() {
     assert_eq!(engine.pending, PendingKey::TextObject { inner: true });
 
     // `w` completes the change motion: begins dot recording.
-    let cmds = engine.process_key(KeyInput::Char('w'));
+    let _cmds = engine.process_key(KeyInput::Char('w'));
     assert!(engine.dot_recording);
     assert!(!engine.dot_commands.is_empty());
 }

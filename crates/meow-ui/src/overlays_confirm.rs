@@ -3,16 +3,14 @@
 //!
 //! Rendered as sharp 0px grid modals on top of the editor.
 
-use gpui::{
-    Background, Div, ParentElement, Styled, div, px,
+use crate::overlays_confirm_dialogs::{
+    render_external_conflict, render_save_as, render_unsaved_multi, render_unsaved_single,
 };
-use meow_engine::session_dialog::ConfirmDialog;
 use crate::theme::Theme;
 use crate::tokens::*;
 use crate::view::EditorView;
-use super::overlays_confirm_dialogs::{
-    render_external_conflict, render_save_as, render_unsaved_multi, render_unsaved_single,
-};
+use gpui::{Background, Div, ParentElement, Styled, div, px};
+use meow_engine::session_dialog::ConfirmDialog;
 
 /// Render the currently-open confirmation dialog (if any). Returns an empty
 /// div when no dialog is open so it can be slotted straight into the view
@@ -67,11 +65,7 @@ pub(crate) fn modal_card_view(
 }
 
 /// Primary action button (Save / Save All / Reload).
-pub(crate) fn primary_btn(
-    theme: &Theme,
-    label: &str,
-    _key: &str,
-) -> Div {
+pub(crate) fn primary_btn(theme: &Theme, label: &str, _key: &str) -> Div {
     div()
         .flex()
         .items_center()
@@ -89,11 +83,7 @@ pub(crate) fn primary_btn(
 }
 
 /// Secondary button (Don't Save / Discard All / Cancel).
-pub(crate) fn secondary_btn(
-    theme: &Theme,
-    label: &str,
-    _key: &str,
-) -> Div {
+pub(crate) fn secondary_btn(theme: &Theme, label: &str, _key: &str) -> Div {
     div()
         .flex()
         .items_center()

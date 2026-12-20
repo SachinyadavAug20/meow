@@ -199,20 +199,27 @@ mod tests {
     /// dark and light themes.
     #[test]
     fn accent_fg_picks_dark_ink_for_bright_accents_and_white_for_deep_accents() {
-        let mut theme = Theme::default();
-
         // Meow Mint — bright accent, dark ink wins.
-        theme.accent = 0xA6F0C6;
+        let theme = Theme {
+            accent: 0xA6F0C6,
+            ..Default::default()
+        };
         assert_eq!(theme.accent_fg(), 0x10131B);
 
         // GitHub Light blue — deep accent, white ink wins.
-        theme.accent = 0x0969DA;
+        let theme = Theme {
+            accent: 0x0969DA,
+            ..Default::default()
+        };
         assert_eq!(theme.accent_fg(), 0xFFFF_FFFF);
 
         // Solarized blue #268BD2 has luminance ~0.235 (above the ~0.179
         // crossover point), so dark ink actually has higher contrast —
         // verifying the helper follows WCAG math, not assumptions.
-        theme.accent = 0x268BD2;
+        let theme = Theme {
+            accent: 0x268BD2,
+            ..Default::default()
+        };
         assert_eq!(theme.accent_fg(), 0x10131B);
     }
 

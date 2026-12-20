@@ -6,6 +6,7 @@ use crate::{
 };
 use ropey::Rope;
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 /// A text buffer backed by `ropey::Rope`, with undo/redo history.
 ///
@@ -40,6 +41,10 @@ pub struct Buffer {
     /// been made to the current line since the last `U` or since the snapshot
     /// was consumed.
     pub line_undo_original: Option<(usize, String)>,
+    /// Last-known disk modification time, captured on open/save.
+    pub disk_mtime: Option<SystemTime>,
+    /// Last-known disk byte length, captured on open/save.
+    pub disk_len: Option<u64>,
 }
 
 impl Buffer {
@@ -59,6 +64,8 @@ impl Buffer {
             undo_stack: UndoStack::default(),
             redo_stack: UndoStack::default(),
             saved_revision: 0,
+            disk_mtime: None,
+            disk_len: None,
             tx_depth: 0,
             active_tx: None,
             line_undo_original: None,
@@ -93,6 +100,8 @@ impl Buffer {
                 undo_stack: UndoStack::default(),
                 redo_stack: UndoStack::default(),
                 saved_revision: 0,
+                disk_mtime: None,
+                disk_len: None,
                 tx_depth: 0,
                 active_tx: None,
                 line_undo_original: None,
@@ -120,6 +129,8 @@ impl Buffer {
                     undo_stack: UndoStack::default(),
                     redo_stack: UndoStack::default(),
                     saved_revision: 0,
+                    disk_mtime: None,
+                    disk_len: None,
                     tx_depth: 0,
                     active_tx: None,
                     line_undo_original: None,
@@ -143,6 +154,8 @@ impl Buffer {
                     undo_stack: UndoStack::default(),
                     redo_stack: UndoStack::default(),
                     saved_revision: 0,
+                    disk_mtime: None,
+                    disk_len: None,
                     tx_depth: 0,
                     active_tx: None,
                     line_undo_original: None,
@@ -247,6 +260,31 @@ impl Buffer {
 
     pub fn len_chars(&self) -> usize {
         self.rope.len_chars()
+    }
+
+    /// Record the disk modification time for change detection.
+    pub fn set_disk_mtime(&mut self, mtime: SystemTime) {
+        self.disk_mtime = Some(mtime);
+    }
+
+    /// Record the disk byte length for change detection.
+    pub fn set_disk_len(&mut self, len: u64) {
+        self.disk_len = Some(len);
+    }
+
+    /// Check if the file on disk has changed since we last recorded mtime/length.
+    pub fn disk_changed(&self) -> bool {
+        let Some(path) = &self.path else {
+            return false;
+        };
+        let Ok(metadata) = std::fs::metadata(path) else {
+            return false;
+        };
+        let mtime_changed = self
+            .disk_mtime
+            .is_none_or(|m| metadata.modified().ok() != Some(m));
+        let len_changed = self.disk_len != Some(metadata.len());
+        mtime_changed || len_changed
     }
 }
 

@@ -741,7 +741,7 @@ fn e2e_alt_1_to_4_switch_tabs() {
 }
 
 #[test]
-fn e2e_gt_gT_switch_tabs() {
+fn e2e_gt_g_t_switch_tabs() {
     let (mut session, root) = nested_workspace();
     let f1 = root.join("a.rs");
     let f2 = root.join("b.rs");
@@ -1330,7 +1330,7 @@ fn e2e_set_options() {
     type_keys(&mut session, "i");
     type_keys(&mut session, "c");
     type_keys(&mut session, "<CR>");
-    assert_eq!(session.workspace.ignorecase, false);
+    assert!(!session.workspace.ignorecase);
 
     // :set ic is hls
     type_keys(&mut session, ":");
@@ -1348,9 +1348,9 @@ fn e2e_set_options() {
     type_keys(&mut session, "l");
     type_keys(&mut session, "s");
     type_keys(&mut session, "<CR>");
-    assert_eq!(session.workspace.ignorecase, true);
-    assert_eq!(session.workspace.incsearch, true);
-    assert_eq!(session.workspace.hlsearch, true);
+    assert!(session.workspace.ignorecase);
+    assert!(session.workspace.incsearch);
+    assert!(session.workspace.hlsearch);
 
     // :set nu
     type_keys(&mut session, ":");
@@ -1361,7 +1361,7 @@ fn e2e_set_options() {
     type_keys(&mut session, "n");
     type_keys(&mut session, "u");
     type_keys(&mut session, "<CR>");
-    assert_eq!(session.workspace.number, true);
+    assert!(session.workspace.number);
 
     // :set nonu
     type_keys(&mut session, ":");
@@ -1374,7 +1374,7 @@ fn e2e_set_options() {
     type_keys(&mut session, "n");
     type_keys(&mut session, "u");
     type_keys(&mut session, "<CR>");
-    assert_eq!(session.workspace.number, false);
+    assert!(!session.workspace.number);
 
     // :set nowrap
     type_keys(&mut session, ":");
@@ -1389,7 +1389,7 @@ fn e2e_set_options() {
     type_keys(&mut session, "a");
     type_keys(&mut session, "p");
     type_keys(&mut session, "<CR>");
-    assert_eq!(session.workspace.wrap, false);
+    assert!(!session.workspace.wrap);
 
     // :set wrap
     type_keys(&mut session, ":");
@@ -1402,7 +1402,7 @@ fn e2e_set_options() {
     type_keys(&mut session, "a");
     type_keys(&mut session, "p");
     type_keys(&mut session, "<CR>");
-    assert_eq!(session.workspace.wrap, true);
+    assert!(session.workspace.wrap);
 
     // :set rnu
     type_keys(&mut session, ":");
@@ -1414,7 +1414,7 @@ fn e2e_set_options() {
     type_keys(&mut session, "n");
     type_keys(&mut session, "u");
     type_keys(&mut session, "<CR>");
-    assert_eq!(session.workspace.show_relative_numbers, true);
+    assert!(session.workspace.show_relative_numbers);
 
     // :set nornu
     type_keys(&mut session, ":");
@@ -1428,7 +1428,7 @@ fn e2e_set_options() {
     type_keys(&mut session, "n");
     type_keys(&mut session, "u");
     type_keys(&mut session, "<CR>");
-    assert_eq!(session.workspace.show_relative_numbers, false);
+    assert!(!session.workspace.show_relative_numbers);
 }
 
 // ---------------------------------------------------------------------------

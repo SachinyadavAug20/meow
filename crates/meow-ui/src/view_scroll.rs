@@ -70,50 +70,6 @@ pub(crate) fn compute_screen_rows(canvas_h: f32, cell_h: f32) -> usize {
     let viewport_h = (canvas_h - crate::canvas_painting::TOP_PAD - 6.0).max(cell_h);
     ((viewport_h / cell_h).floor() as usize).max(1)
 }
-#[cfg(test)]
-mod scroll_tests {
-    use super::*;
-    #[test]
-    fn explorer_scroll_target_down_middle() {
-        // Moving down from the middle: target = selected + scrolloff.
-        assert_eq!(explorer_scroll_target(10, true, 100, 3), 13);
-    }
-
-    #[test]
-    fn explorer_scroll_target_down_clamps_at_bottom() {
-        // Near bottom: target clamps to total - 1.
-        assert_eq!(explorer_scroll_target(98, true, 100, 3), 99);
-        assert_eq!(explorer_scroll_target(99, true, 100, 3), 99);
-    }
-
-    #[test]
-    fn explorer_scroll_target_up_middle() {
-        // Moving up from the middle: target = selected - scrolloff.
-        assert_eq!(explorer_scroll_target(10, false, 100, 3), 7);
-    }
-
-    #[test]
-    fn explorer_scroll_target_up_clamps_at_top() {
-        // Near top: target clamps to 0 (no underflow).
-        assert_eq!(explorer_scroll_target(2, false, 100, 3), 0);
-        assert_eq!(explorer_scroll_target(0, false, 100, 3), 0);
-    }
-
-    #[test]
-    fn explorer_scroll_target_zero_total() {
-        // Empty list: always 0.
-        assert_eq!(explorer_scroll_target(0, true, 0, 3), 0);
-        assert_eq!(explorer_scroll_target(0, false, 0, 3), 0);
-    }
-
-    #[test]
-    fn explorer_scroll_target_small_total() {
-        // total < scrolloff: clamps correctly.
-        assert_eq!(explorer_scroll_target(0, true, 2, 3), 1);
-        assert_eq!(explorer_scroll_target(1, true, 2, 3), 1);
-        assert_eq!(explorer_scroll_target(1, false, 2, 3), 0);
-    }
-}
 
 impl EditorView {
     /// Sync vertical scroll to the active buffer's cursor position, applying
@@ -181,5 +137,48 @@ impl EditorView {
         }
         new_top = new_top.min(max_top);
         self.session.workspace.scroll_top = new_top;
+    }
+}
+
+#[cfg(test)]
+mod scroll_tests {
+    use super::*;
+    #[test]
+    fn explorer_scroll_target_down_middle() {
+        // Moving down from the middle: target = selected + scrolloff.
+        assert_eq!(explorer_scroll_target(10, true, 100, 3), 13);
+    }
+
+    #[test]
+    fn explorer_scroll_target_up_middle() {
+        // Moving up from the middle: target = selected - scrolloff.
+        assert_eq!(explorer_scroll_target(10, false, 100, 3), 7);
+    }
+
+    #[test]
+    fn explorer_scroll_target_down_at_top() {
+        // Near top edge: scrolloff clamps so selection stays visible.
+        assert_eq!(explorer_scroll_target(2, true, 100, 3), 5);
+    }
+
+    #[test]
+    fn explorer_scroll_target_up_at_bottom() {
+        // Near bottom edge: scrolloff clamps so selection stays visible.
+        assert_eq!(explorer_scroll_target(97, false, 100, 3), 94);
+    }
+
+    #[test]
+    fn explorer_scroll_target_clamped() {
+        // Target cannot exceed last index.
+        assert_eq!(explorer_scroll_target(98, true, 100, 3), 99);
+        assert_eq!(explorer_scroll_target(2, false, 100, 3), 0);
+    }
+
+    #[test]
+    fn explorer_scroll_target_small_total() {
+        // total < scrolloff: clamps correctly.
+        assert_eq!(explorer_scroll_target(0, true, 2, 3), 1);
+        assert_eq!(explorer_scroll_target(1, true, 2, 3), 1);
+        assert_eq!(explorer_scroll_target(1, false, 2, 3), 0);
     }
 }

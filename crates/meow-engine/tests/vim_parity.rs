@@ -99,7 +99,7 @@ fn find_t_semicolon_comma_move_accurately() {
     set_cursor(&mut ws, Position { line: 0, col: 0 });
     let mut vim = VimEngine::new();
 
-    let cmds = vim.process_key(KeyInput::Char('f'));
+    let _cmds = vim.process_key(KeyInput::Char('f'));
     assert_eq!(
         vim.pending,
         PendingKey::Find {
@@ -123,7 +123,7 @@ fn find_t_semicolon_comma_move_accurately() {
     );
 
     set_cursor(&mut ws, Position { line: 0, col: 0 });
-    let cmds = vim.process_key(KeyInput::Char('t'));
+    let _cmds = vim.process_key(KeyInput::Char('t'));
     assert_eq!(
         vim.pending,
         PendingKey::Find {
@@ -140,7 +140,7 @@ fn find_t_semicolon_comma_move_accurately() {
     );
 
     set_cursor(&mut ws, Position { line: 0, col: 7 });
-    let cmds = vim.process_key(KeyInput::Char(','));
+    let _cmds = vim.process_key(KeyInput::Char(','));
     let cmds = vim.process_key(KeyInput::Char(')'));
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(
@@ -157,9 +157,9 @@ fn find_with_count() {
     set_cursor(&mut ws, Position { line: 0, col: 0 });
     let mut vim = VimEngine::new();
 
-    let cmds = vim.process_key(KeyInput::Char('2'));
+    let _cmds = vim.process_key(KeyInput::Char('2'));
     assert_eq!(vim.count, Some(2));
-    let cmds = vim.process_key(KeyInput::Char('f'));
+    let _cmds = vim.process_key(KeyInput::Char('f'));
     let cmds = vim.process_key(KeyInput::Char('.'));
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(
@@ -177,8 +177,8 @@ fn text_objects_ci_di_da_yiw_dip() {
     set_cursor(&mut ws, Position { line: 0, col: 10 });
     let mut vim = VimEngine::new();
 
-    let cmds = vim.process_key(KeyInput::Char('c'));
-    let cmds = vim.process_key(KeyInput::Char('i'));
+    let _cmds = vim.process_key(KeyInput::Char('c'));
+    let _cmds = vim.process_key(KeyInput::Char('i'));
     let cmds = vim.process_key(KeyInput::Char('"'));
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(line(&ws), "let x = \"\";");
@@ -191,8 +191,8 @@ fn text_objects_ci_di_da_yiw_dip() {
     set_cursor(&mut ws, Position { line: 0, col: 10 });
     let mut vim = VimEngine::new();
 
-    let cmds = vim.process_key(KeyInput::Char('d'));
-    let cmds = vim.process_key(KeyInput::Char('i'));
+    let _cmds = vim.process_key(KeyInput::Char('d'));
+    let _cmds = vim.process_key(KeyInput::Char('i'));
     let cmds = vim.process_key(KeyInput::Char('{'));
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(line(&ws), "fn f() {}");
@@ -204,8 +204,8 @@ fn text_objects_ci_di_da_yiw_dip() {
     set_cursor(&mut ws, Position { line: 0, col: 4 });
     let mut vim = VimEngine::new();
 
-    let cmds = vim.process_key(KeyInput::Char('d'));
-    let cmds = vim.process_key(KeyInput::Char('a'));
+    let _cmds = vim.process_key(KeyInput::Char('d'));
+    let _cmds = vim.process_key(KeyInput::Char('a'));
     let cmds = vim.process_key(KeyInput::Char('('));
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(line(&ws), "foo");
@@ -217,8 +217,8 @@ fn text_objects_ci_di_da_yiw_dip() {
     set_cursor(&mut ws, Position { line: 0, col: 0 });
     let mut vim = VimEngine::new();
 
-    let cmds = vim.process_key(KeyInput::Char('y'));
-    let cmds = vim.process_key(KeyInput::Char('i'));
+    let _cmds = vim.process_key(KeyInput::Char('y'));
+    let _cmds = vim.process_key(KeyInput::Char('i'));
     let cmds = vim.process_key(KeyInput::Char('w'));
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(vim.register.text, "hello");
@@ -232,7 +232,7 @@ fn cw_equals_ce() {
     set_cursor(&mut ws, Position { line: 0, col: 0 });
     let mut vim = VimEngine::new();
 
-    let cmds = vim.process_key(KeyInput::Char('c'));
+    let _cmds = vim.process_key(KeyInput::Char('c'));
     assert_eq!(vim.operator, Some(Operator::Change));
     let cmds = vim.process_key(KeyInput::Char('w'));
     assert!(
@@ -252,16 +252,16 @@ fn gcc_toggles_comment() {
     ws.active_buffer_mut().unwrap().language = meow_core::Language::Rust;
     let mut vim = VimEngine::new();
 
-    let cmds = vim.process_key(KeyInput::Char('g'));
+    let _cmds = vim.process_key(KeyInput::Char('g'));
     assert_eq!(vim.pending, PendingKey::G);
-    let cmds = vim.process_key(KeyInput::Char('c'));
+    let _cmds = vim.process_key(KeyInput::Char('c'));
     assert_eq!(vim.pending, PendingKey::Comment);
     let cmds = vim.process_key(KeyInput::Char('c'));
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(line(&ws), "hello world");
 
-    let cmds = vim.process_key(KeyInput::Char('g'));
-    let cmds = vim.process_key(KeyInput::Char('c'));
+    let _cmds = vim.process_key(KeyInput::Char('g'));
+    let _cmds = vim.process_key(KeyInput::Char('c'));
     let cmds = vim.process_key(KeyInput::Char('c'));
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(line(&ws), "// hello world");
@@ -295,9 +295,9 @@ fn macro_record_and_replay() {
     let mut vim = VimEngine::new();
 
     // Record `dw` into register 'a' (both keys are Normal-mode keys).
-    let cmds = vim.process_key(KeyInput::Char('q'));
+    let _cmds = vim.process_key(KeyInput::Char('q'));
     assert_eq!(vim.pending, PendingKey::MacroRecord(' '));
-    let cmds = vim.process_key(KeyInput::Char('a'));
+    let _cmds = vim.process_key(KeyInput::Char('a'));
     assert_eq!(vim.recording_macro, Some('a'));
 
     // `dw` deletes "hello ".
@@ -307,7 +307,7 @@ fn macro_record_and_replay() {
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(line(&ws), "world");
 
-    let cmds = vim.process_key(KeyInput::Char('q'));
+    let _cmds = vim.process_key(KeyInput::Char('q'));
     assert_eq!(vim.recording_macro, None);
     assert_eq!(vim.last_macro, Some('a'));
 
@@ -316,7 +316,7 @@ fn macro_record_and_replay() {
     ws2.buffers.push(meow_core::Buffer::empty());
     insert(&mut ws2, "hello world");
     set_cursor(&mut ws2, Position { line: 0, col: 0 });
-    let cmds = vim.process_key(KeyInput::Char('@'));
+    let _cmds = vim.process_key(KeyInput::Char('@'));
     let cmds = vim.process_key(KeyInput::Char('@'));
     run_cmds(&mut ws2, &mut vim, cmds);
     assert_eq!(line(&ws2), "world");
@@ -330,14 +330,14 @@ fn marks_set_and_jump() {
     let mut vim = VimEngine::new();
 
     set_cursor(&mut ws, Position { line: 0, col: 3 });
-    let cmds = vim.process_key(KeyInput::Char('m'));
+    let _cmds = vim.process_key(KeyInput::Char('m'));
     assert_eq!(vim.pending, PendingKey::MarkSet);
     let cmds = vim.process_key(KeyInput::Char('a'));
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(vim.marks.get(&'a'), Some(&Position { line: 0, col: 3 }));
 
     set_cursor(&mut ws, Position { line: 1, col: 0 });
-    let cmds = vim.process_key(KeyInput::Char('`'));
+    let _cmds = vim.process_key(KeyInput::Char('`'));
     assert_eq!(vim.pending, PendingKey::MarkJump);
     let cmds = vim.process_key(KeyInput::Char('a'));
     run_cmds(&mut ws, &mut vim, cmds);
@@ -354,18 +354,18 @@ fn named_register_yank_and_put() {
     insert(&mut ws, "hello world");
     let mut vim = VimEngine::new();
 
-    let cmds = vim.process_key(KeyInput::Char('"'));
+    let _cmds = vim.process_key(KeyInput::Char('"'));
     assert_eq!(vim.pending, PendingKey::Register);
-    let cmds = vim.process_key(KeyInput::Char('a'));
+    let _cmds = vim.process_key(KeyInput::Char('a'));
     assert_eq!(vim.pending_register, Some('a'));
-    let cmds = vim.process_key(KeyInput::Char('y'));
+    let _cmds = vim.process_key(KeyInput::Char('y'));
     let cmds = vim.process_key(KeyInput::Char('y'));
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(vim.registers.named.get(&'a').unwrap().text, "hello world");
 
     // "ap pastes linewise on a new line below.
-    let cmds = vim.process_key(KeyInput::Char('"'));
-    let cmds = vim.process_key(KeyInput::Char('a'));
+    let _cmds = vim.process_key(KeyInput::Char('"'));
+    let _cmds = vim.process_key(KeyInput::Char('a'));
     let cmds = vim.process_key(KeyInput::Char('p'));
     run_cmds(&mut ws, &mut vim, cmds);
     let buf = ws.active_buffer().unwrap();
@@ -382,7 +382,7 @@ fn substitute_global_replaces_all() {
     let mut vim = VimEngine::new();
 
     // :%s/foo/bar/g via command mode.
-    let cmds = vim.process_key(KeyInput::Char(':'));
+    let _cmds = vim.process_key(KeyInput::Char(':'));
     assert_eq!(vim.mode, Mode::Command);
     for ch in "%s/foo/bar/g".chars() {
         let cmds = vim.process_key(KeyInput::Char(ch));
@@ -404,7 +404,7 @@ fn dot_repeat_last_edit() {
     set_cursor(&mut ws, Position { line: 0, col: 0 });
     let mut vim = VimEngine::new();
 
-    let cmds = vim.process_key(KeyInput::Char('d'));
+    let _cmds = vim.process_key(KeyInput::Char('d'));
     let cmds = vim.process_key(KeyInput::Char('w'));
     run_cmds(&mut ws, &mut vim, cmds);
     assert_eq!(line(&ws), "world");
@@ -421,7 +421,7 @@ fn visual_selection_and_delete() {
     insert(&mut ws, "hello world");
     let mut vim = VimEngine::new();
 
-    let cmds = vim.process_key(KeyInput::Char('v'));
+    let _cmds = vim.process_key(KeyInput::Char('v'));
     assert_eq!(vim.mode, Mode::Visual);
     // `d` in visual mode produces DeleteSelection.
     let cmds = vim.process_key(KeyInput::Char('d'));

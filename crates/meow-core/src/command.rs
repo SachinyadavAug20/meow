@@ -1,7 +1,6 @@
 use crate::Position;
 use std::path::PathBuf;
-/// Commands that can be dispatched to the editor engine, either from the UI
-/// or from the Vim keybinding engine.
+/// Commands dispatched to the editor engine from UI or Vim engine.
 #[derive(Debug, Clone)]
 pub enum EditorCommand {
     /// Insert text at the current cursor.
@@ -27,16 +26,14 @@ pub enum EditorCommand {
         inner: bool,
         target: char,
     },
-    /// Move the cursor to the next/previous occurrence of `ch` on the current line.
-    /// `forward` = `f`/`t`, `till` = stop *before* the char (`t`/`T`).
+    /// Move to next/prev occurrence of `ch` on current line. `forward` = `f`/`t`, `till` = stop before char (`t`/`T`).
     FindChar {
         forward: bool,
         till: bool,
         ch: char,
         count: usize,
     },
-    /// Operator + find: `d`/`c`/`y` followed by `f`/`F`/`t`/`T`. Operates on the
-    /// range from the cursor to the found character.
+    /// Operator + find: `d`/`c`/`y` followed by `f`/`F`/`t`/`T`. Operates on range from cursor to found char.
     FindOp {
         operator: char,
         forward: bool,
@@ -47,23 +44,29 @@ pub enum EditorCommand {
     /// Toggle the line comment on the current line (`gcc`).
     ToggleComment,
     /// Increment the number under/after the cursor (`Ctrl-a`).
-    IncNumber { count: usize },
+    IncNumber {
+        count: usize,
+    },
     /// Decrement the number under/after the cursor (`Ctrl-x`).
-    DecNumber { count: usize },
-    /// Jump to the next/previous match of the last search pattern.
-    FindNext { forward: bool },
-    /// Search for the word under the cursor, then jump to the next match.
-    SearchWord { forward: bool },
-    /// Clear the last search pattern and its highlights (`:noh`).
+    DecNumber {
+        count: usize,
+    },
+    /// Jump to next/prev match of last search pattern.
+    FindNext {
+        forward: bool,
+    },
+    /// Search for word under cursor, then jump to next match.
+    SearchWord {
+        forward: bool,
+    },
+    /// Clear last search pattern and highlights (`:noh`).
     ClearSearch,
     /// Set a mark (`m<a-z>`).
     SetMark(char),
     /// Jump to a mark (`` `<a-z> ``).
     JumpToMark(char),
-    /// Substitute `:s/old/new/` / `:%s/old/new/g` / `:'<,'>s/old/new/g`.
-    /// `whole_buffer` = `%` range, `global` = replace all occurrences on the line(s).
-    /// `range_start`/`range_end` = visual line range (inclusive) for `:'<,'>`.
-    /// `confirm` = prompt `(y/n/a/q)` for each match (`c` flag).
+    /// Substitute `:s/old/new/` / `:%s/old/new/g`. `whole_buffer` = `%` range, `global` = replace all on line(s).
+    /// `range_start`/`range_end` = visual line range for `:'<,'>`. `confirm` = prompt per match (`c` flag).
     Substitute {
         pattern: String,
         replacement: String,
@@ -73,77 +76,77 @@ pub enum EditorCommand {
         range_end: usize,
         confirm: bool,
     },
-    /// Read a file and insert its lines below the cursor (`:r <file>`).
+    /// Read a file and insert its lines below cursor (`:r <file>`).
     ReadFile(PathBuf),
-    /// Read shell command output and insert lines below the cursor (`:r !<cmd>`).
+    /// Read shell command output and insert lines below cursor (`:r !<cmd>`).
     ReadShell(String),
-    /// Execute a shell command and display output (`:!<cmd>`).
+    /// Execute shell command and display output (`:!<cmd>`).
     Shell(String),
-    /// Set/unset a boolean editor option (`:set ic`, `:set noic`, `:set invwrap`).
+    /// Set/unset boolean editor option (`:set ic`, `:set noic`, `:set invwrap`).
     SetOption(String, bool),
-    /// Open the help buffer (`:help` / `<F1>`).
+    /// Open help buffer (`:help` / `<F1>`).
     Help,
     /// Set the selection directly.
     SetSelection(crate::Selection),
-    /// Swap the selection anchor and head (visual-mode `o`).
+    /// Swap selection anchor and head (visual-mode `o`).
     SwapSelection,
     /// Change editor mode.
     SetMode(crate::Mode),
-    /// Save the active buffer.
+    /// Save active buffer.
     SaveBuffer,
-    /// Save the active buffer to a specific path.
+    /// Save active buffer to specific path.
     SaveBufferAs(PathBuf),
-    /// Open a file in a new buffer tab.
+    /// Open file in new buffer tab.
     OpenFile(PathBuf),
-    /// Close the current buffer tab.
+    /// Close current buffer tab.
     CloseBuffer,
     /// Switch to buffer tab at `idx` (0-based).
     SwitchBuffer(usize),
-    /// Switch to the next buffer tab.
+    /// Switch to next buffer tab.
     NextBuffer,
-    /// Switch to the previous buffer tab.
+    /// Switch to previous buffer tab.
     PrevBuffer,
-    /// Toggle the file explorer sidebar.
+    /// Toggle file explorer sidebar.
     ToggleSidebar,
-    /// Open the fuzzy file picker.
+    /// Open fuzzy file picker.
     OpenFilePicker,
-    /// Switch the editor theme by id (empty string opens the Theme Picker).
+    /// Switch editor theme by id (empty string opens Theme Picker).
     SetTheme(String),
     /// Reload global + workspace config from disk.
     ConfigReload,
-    /// Open the global user config (`~/.config/meow/config.toml`) in a tab.
+    /// Open global user config (`~/.config/meow/config.toml`) in a tab.
     ConfigOpenGlobal,
-    /// Initialize + open the workspace config (`<root>/.meow/config.toml`).
+    /// Initialize + open workspace config (`<root>/.meow/config.toml`).
     ConfigOpenLocal,
-    /// Quit the application. If `force`, ignore dirty buffers.
-    Quit { force: bool },
-    /// Quit all tabs. If `force`, discard all unsaved changes and exit
-    /// immediately; if any tab is dirty, refuse and focus the first dirty tab.
-    QuitAll { force: bool },
-    /// Save all dirty named tabs and quit the application.
+    /// Quit application. If `force`, ignore dirty buffers.
+    Quit {
+        force: bool,
+    },
+    /// Quit all tabs. If `force`, discard all unsaved changes and exit immediately.
+    QuitAll {
+        force: bool,
+    },
+    /// Save all dirty named tabs and quit application.
     QuitAllSave,
-    /// Close the current buffer tab, force-discarding unsaved changes.
+    /// Close current buffer tab, force-discarding unsaved changes.
     CloseTabForce,
-    /// Close all other tabs (keep active tab and any dirty tabs).
+    /// Close all other tabs (keep active tab and dirty tabs).
     CloseOtherTabs,
-    /// Reload the active file from disk. If `force`, reload even if dirty.
-    ReloadFile { force: bool },
-    /// Write the active buffer to `<path>`, attach the path, re-detect
-    /// language/syntax, update tab title & breadcrumb, and refresh Explorer.
+    /// Reload active file from disk. If `force`, reload even if dirty.
+    ReloadFile {
+        force: bool,
+    },
+    /// Write active buffer to `<path>`, attach path, re-detect language/syntax, update tab title & breadcrumb, refresh Explorer.
     WriteToPath(PathBuf),
-    /// Undo the last edit.
+    /// Undo last edit.
     Undo,
-    /// Redo the last undone edit.
+    /// Redo last undone edit.
     Redo,
-    /// Undo all changes on the current line (`U`).
+    /// Undo all changes on current line (`U`).
     LineUndo,
-    /// Begin a nestable undo transaction. Emitted by the Vim engine before an
-    /// insert-mode entry that is preceded by a buffer mutation (e.g. `o`, `O`,
-    /// `cc`, `C`, `s`, `c<motion>`) so the mutation and subsequent insert-mode
-    /// edits are grouped into one atomic undo step. Plain `i`/`a` entry is
-    /// still begun by `SetMode(Insert)` via `begin_insert_session`.
+    /// Begin nestable undo transaction. Emitted before insert-mode entry preceded by buffer mutation.
     BeginUndoTransaction,
-    /// Commit the current undo transaction.
+    /// Commit current undo transaction.
     EndUndoTransaction,
     /// Set a status message.
     StatusMessage(String),
@@ -155,77 +158,74 @@ pub enum EditorCommand {
     SetWrap(bool),
     /// Toggle soft line wrapping (`:set invwrap`).
     ToggleWrap,
-    /// Enable/disable the code-bar minimap.
+    /// Enable/disable code-bar minimap.
     SetMinimap(bool),
-    /// Set the scrolloff margin (`:set so=N`).
+    /// Set scrolloff margin (`:set so=N`).
     SetScrolloff(usize),
-    /// Scroll the viewport without moving the cursor (unless it leaves the
-    /// viewport). UI-agnostic viewport command.
+    /// Scroll viewport without moving cursor (unless it leaves viewport). UI-agnostic viewport command.
     ViewportScroll(ViewportScroll),
-    /// Delete text starting at the cursor in `direction` for `count` repetitions.
+    /// Delete text starting at cursor in `direction` for `count` repetitions.
     DeleteMotion(MoveDirection, usize),
-    /// Delete `count` whole lines starting at the cursor line (linewise); used by `dd`/`cc`/`yy` and Visual-line `d`.
-    DeleteLine { count: usize },
+    /// Delete `count` whole lines starting at cursor line (linewise); used by `dd`/`cc`/`yy` and Visual-line `d`.
+    DeleteLine {
+        count: usize,
+    },
     IndentMotion(MoveDirection, usize),
     OutdentMotion(MoveDirection, usize),
-    /// Yank text starting at the cursor in `direction` for `count` repetitions.
+    /// Yank text starting at cursor in `direction` for `count` repetitions.
     YankMotion(MoveDirection, usize),
-    /// Delete text starting at the cursor in `direction` for `count` repetitions,
-    /// then enter Insert mode.
+    /// Delete text starting at cursor in `direction` for `count` repetitions, then enter Insert mode.
     ChangeMotion(MoveDirection, usize),
-    /// Insert a newline at the current cursor, copying the previous line's
-    /// leading whitespace (smart auto-indent).
+    /// Insert newline at cursor, copying previous line's leading whitespace (smart auto-indent).
     InsertNewlineAutoIndent,
-    /// Open a new line below the current line, copying its leading whitespace,
-    /// then enter Insert mode (`o`).
+    /// Open new line below current line, copying leading whitespace, then enter Insert mode (`o`).
     OpenLineBelow,
-    /// Delete the word before the cursor (Insert-mode Ctrl-w).
+    /// Delete word before cursor (Insert-mode Ctrl-w).
     DeleteWordBackward,
     /// Delete from cursor to start of line (Insert-mode Ctrl-u).
     DeleteToLineStart,
-    /// Indent the current line (Insert-mode Ctrl-t).
+    /// Indent current line (Insert-mode Ctrl-t).
     IndentLine,
-    /// Dedent the current line (Insert-mode Ctrl-d).
+    /// Dedent current line (Insert-mode Ctrl-d).
     DedentLine,
-    /// Open a new line above the current line, copying its leading whitespace,
-    /// then enter Insert mode (`O`).
+    /// Open new line above current line, copying leading whitespace, then enter Insert mode (`O`).
     OpenLineAbove,
-    /// Join the current line with the next line. If `add_space` is true, insert
-    /// a single space between them (unless the current line ends with whitespace
-    /// or the next line begins with whitespace); otherwise join with no space and
-    /// no trimming (`J` / `gJ`).
-    JoinLines { add_space: bool },
-    /// Replace the character under the cursor with `ch` in place, without moving
-    /// the cursor (`r<c>`). No-op on an empty line.
+    /// Join current line with next. If `add_space`, insert single space between them (unless line ends with whitespace or next begins with whitespace); otherwise join with no space and no trim (`J` / `gJ`).
+    JoinLines {
+        add_space: bool,
+    },
+    /// Replace char under cursor with `ch` in place, without moving cursor (`r<c>`). No-op on empty line.
     ReplaceChar(char),
-    /// Clear the current line's content while preserving its leading whitespace,
-    /// yank the line linewise, and enter Insert mode at the first non-blank
-    /// column (`S` / `cc`).
+    /// Clear current line content preserving leading whitespace, yank line linewise, enter Insert mode at first non-blank (`S` / `cc`).
     ChangeLine,
-    /// Put register text. `after = true` pastes after the cursor (charwise) or
-    /// below the current line (linewise); `after = false` pastes before the
-    /// cursor or above the current line (`p` / `P`).
-    Put { after: bool },
-    /// Delete the character after (`after = true`, `x`) or before (`after =
-    /// false`, `X`) the cursor, yanking it charwise into the unnamed register,
-    /// then clamping the cursor to the end of line.
-    DeleteChar { after: bool },
-    /// Toggle the case of the character under the cursor and advance one
-    /// position right (`~`). No-op at end of line.
+    /// Put register text. `after = true` pastes after cursor (charwise) or below line (linewise); `after = false` pastes before cursor or above line (`p` / `P`).
+    Put {
+        after: bool,
+    },
+    /// Delete char after (`after = true`, `x`) or before (`after = false`, `X`) cursor, yanking charwise into unnamed register, clamping cursor to end of line.
+    DeleteChar {
+        after: bool,
+    },
+    /// Toggle case of char under cursor and advance right (`~`). No-op at end of line.
     ToggleCase,
-    /// Jump to the matching bracket (`%`). Scans forward on the current line
-    /// for the first bracket when the cursor is not on one.
+    /// Jump to matching bracket (`%`). Scans forward on current line for first bracket when cursor not on one.
     MatchBracket,
-    /// Write selected lines to a file (`:'<,'>w <file>`).
+    /// Write selected lines to file (`:'<,'>w <file>`).
     WriteRange {
         start_line: usize,
         end_line: usize,
         path: PathBuf,
     },
     /// Delete selected lines (`:'<,'>d`).
-    DeleteRange { start_line: usize, end_line: usize },
+    DeleteRange {
+        start_line: usize,
+        end_line: usize,
+    },
     /// Yank selected lines (`:'<,'>y`).
-    YankRange { start_line: usize, end_line: usize },
+    YankRange {
+        start_line: usize,
+        end_line: usize,
+    },
 }
 /// Direction for cursor movement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

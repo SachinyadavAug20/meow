@@ -253,7 +253,6 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         // If the whole file were read, this would allocate 10 MB — the test
         // passing (without OOM) proves the bounded read works.
-        assert!(true);
     }
 
     #[test]
@@ -267,6 +266,5 @@ mod tests {
         let _el = hex_dump(&path, &theme);
         let _ = std::fs::remove_file(&path);
         // Bounded read: only 512 bytes should have been read from a 10 MB file.
-        assert!(true);
     }
 }

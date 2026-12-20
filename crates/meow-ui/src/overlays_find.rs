@@ -229,7 +229,6 @@ pub fn render_file_picker(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::overlays_fuzzy::{fuzzy_match, split_display_path};
     use meow_engine::workspace::FileEntry;
 

@@ -1,8 +1,8 @@
 #[cfg(test)]
-mod home_files_tests {
+mod tests {
     use crate::home_files::{home_digit_index, home_file_entries};
     use meow_engine::workspace::{FileEntry, Workspace};
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -108,10 +108,9 @@ mod home_files_tests {
         // The existing png should not come before source files.
         let main_idx = entries.iter().position(|e| e == &main_path).unwrap();
         let png_idx = entries.iter().position(|e| e == &png);
-        match png_idx {
-            Some(i) => assert!(i > main_idx, "png should come after main.rs"),
-            None => {} // excluded by cap is fine
-        }
+        if let Some(i) = png_idx {
+            assert!(i > main_idx, "png should come after main.rs");
+        } // excluded by cap is fine
         let _ = std::fs::remove_file(&png);
     }
 
@@ -146,12 +145,12 @@ mod home_files_tests {
 
         // The nonexistent path must not appear.
         assert!(
-            !entries.iter().any(|e| *e == nonexistent),
+            !entries.contains(&nonexistent),
             "nonexistent path should be filtered out"
         );
         // The existing temp file and main.rs should appear.
         assert!(entries.iter().any(|e| e == &existing));
-        assert!(entries.iter().any(|e| *e == PathBuf::from("/repo/main.rs")));
+        assert!(entries.iter().any(|e| e == Path::new("/repo/main.rs")));
 
         let _ = std::fs::remove_file(&existing);
     }
@@ -169,11 +168,11 @@ mod home_files_tests {
 
         // The directory must not appear even though `.exists()` is true.
         assert!(
-            !entries.iter().any(|e| *e == subdir),
+            !entries.contains(&subdir),
             "directory should be filtered out by is_file()"
         );
         // main.rs should still appear.
-        assert!(entries.iter().any(|e| *e == PathBuf::from("/repo/main.rs")));
+        assert!(entries.iter().any(|e| e == Path::new("/repo/main.rs")));
 
         let _ = std::fs::remove_dir(&subdir);
     }
@@ -221,14 +220,14 @@ mod home_files_tests {
 
         // The outside file must not appear.
         assert!(
-            !entries.iter().any(|e| *e == outside),
+            !entries.contains(&outside),
             "outside-workspace file must be excluded when root_dir is set"
         );
         // The workspace file should still appear.
         assert!(
             entries
                 .iter()
-                .any(|e| *e == PathBuf::from("/workspace/src/main.rs")),
+                .any(|e| e == Path::new("/workspace/src/main.rs")),
             "workspace file should appear"
         );
 

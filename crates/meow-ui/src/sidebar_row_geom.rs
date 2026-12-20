@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn chevron_fits_indent_step() {
-        assert!(EXPLORER_CHEVRON_W < EXPLORER_INDENT_STEP);
+        const { assert!(EXPLORER_CHEVRON_W < EXPLORER_INDENT_STEP) };
     }
 
     #[test]

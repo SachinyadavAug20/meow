@@ -164,8 +164,7 @@ fn parse_markdown_empty_input_ok() {
 fn parse_markdown_too_many_blocks_returns_err() {
     // 25,000 isolated blocks exceeds the MAX_BLOCKS cap (20,000): parsing must
     // return an error rather than loop or grow without bound.
-    let src = std::iter::repeat("x")
-        .take(25_000)
+    let src = std::iter::repeat_n("x", 25_000)
         .collect::<Vec<_>>()
         .join("\n\n");
     let result = parse_markdown(&src);

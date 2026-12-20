@@ -1,14 +1,9 @@
-//! Dialog state machine for unsaved-changes confirmation, Save-As, and
-//! external file-conflict resolution.
-//!
-//! Kept in `meow-engine` (pure state, no `gpui`) so the UI layer (`meow-ui`)
-//! can render the dialogs and drive them via [`EditorSession`] methods.
-
+//! Dialog state machine for unsaved-changes confirmation, Save-As, and external file-conflict resolution.
+//! Kept in meow-engine (pure state, no gpui) so the UI layer can render dialogs.
 use crate::session::{EditorSession, SessionOutcome};
 use meow_core::BufferId;
-
-/// The action that is pending while a confirmation dialog is open. Once the
-/// user picks a button, this action is either executed or discarded.
+use std::path::PathBuf;
+/// The action pending while a dialog is open. Executed or discarded after button pick.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PendingAction {
     /// Close only this buffer tab.
@@ -18,13 +13,10 @@ pub enum PendingAction {
     /// Quit the application.
     QuitApp,
 }
-
-/// One open confirmation dialog. The UI layer renders this and calls the
-/// matching [`EditorSession`] dialog methods when the user clicks a button or
-/// presses a key.
+/// One open confirmation dialog. UI renders this; EditorSession methods drive it.
 #[derive(Debug, Clone)]
 pub enum ConfirmDialog {
-    /// One dirty buffer: "Do you want to save the changes you made to X?"
+    /// One dirty buffer: "Do you want to save changes to X?"
     UnsavedSingle {
         buffer_id: BufferId,
         filename: String,
@@ -40,7 +32,7 @@ pub enum ConfirmDialog {
         /// 0 = Save All, 1 = Discard All, 2 = Cancel.
         focused_btn: usize,
     },
-    /// External conflict: buffer is dirty and the file changed on disk.
+    /// External conflict: buffer dirty and file changed on disk.
     ExternalConflict {
         buffer_id: BufferId,
         filename: String,
@@ -56,19 +48,16 @@ pub enum ConfirmDialog {
         after_save: Option<PendingAction>,
     },
 }
-
 /// Dialog state stored on the session.
 #[derive(Debug, Clone, Default)]
 pub struct DialogState {
     pub dialog: Option<ConfirmDialog>,
 }
-
 impl DialogState {
     pub fn is_open(&self) -> bool {
         self.dialog.is_some()
     }
 }
-
 /// Index of each button role within a dialog row.
 pub mod btn {
     pub const SAVE: usize = 0;
@@ -79,7 +68,6 @@ pub mod btn {
     pub const KEEP: usize = 1;
     pub const SAVE_AS: usize = 2;
 }
-
 impl EditorSession {
     /// Return the indices of all dirty buffers.
     pub fn dirty_buffer_indices(&self) -> Vec<usize> {
@@ -91,57 +79,53 @@ impl EditorSession {
             .map(|(i, _)| i)
             .collect()
     }
-
     /// Number of dirty buffers.
     pub fn dirty_count(&self) -> usize {
         self.dirty_buffer_indices().len()
     }
-
+    /// Find a mutable buffer by id.
+    fn buffer_by_id(&mut self, id: BufferId) -> Option<&mut meow_core::Buffer> {
+        self.workspace.buffers.iter_mut().find(|b| b.id == id)
+    }
     /// Returns `Some(dialog)` if a confirmation dialog is currently open.
     pub fn dialog(&self) -> Option<&ConfirmDialog> {
         self.dialog_state.dialog.as_ref()
     }
-
-    /// Returns `true` if any dialog is open (the editor should not process
-    /// normal editing keys while a dialog is open).
+    /// Returns true if any dialog is open.
     pub fn is_dialog_open(&self) -> bool {
         self.dialog_state.is_open()
     }
-
     /// Close a dialog without executing its pending action.
     pub fn dialog_cancel(&mut self) {
         self.dialog_state.dialog = None;
     }
-
-    /// Execute the pending action of the current dialog (Save or Save All
-    /// path) after the buffer(s) have been written, then clear the dialog.
+    /// Execute the pending action of the current dialog (Save/Save All path).
     fn finish_pending(&mut self) -> Option<PendingAction> {
         let dialog = self.dialog_state.dialog.take();
         match dialog {
             Some(ConfirmDialog::UnsavedSingle { pending, .. })
             | Some(ConfirmDialog::UnsavedMulti { pending, .. }) => Some(pending),
-            Some(ConfirmDialog::ExternalConflict { .. })
-            | Some(ConfirmDialog::SaveAs { .. }) => None,
+            Some(ConfirmDialog::ExternalConflict { .. }) | Some(ConfirmDialog::SaveAs { .. }) => {
+                None
+            }
             None => None,
         }
     }
-
-    /// Button handler: Save (or Save All). Writes the dirty buffer(s) and,
-    /// once written, returns the pending action to execute.
+    /// Button handler: Save (or Save All). Writes dirty buffers, returns pending action.
     pub fn dialog_save(&mut self) -> Option<PendingAction> {
         let dialog = self.dialog_state.dialog.take();
         match dialog {
             Some(ConfirmDialog::UnsavedSingle { buffer_id, .. }) => {
-                if let Some(buf) = self.workspace.buffers.iter_mut().find(|b| b.id == buffer_id) {
-                    Self::write_buffer(buf);
+                if let Some(buf) = self.buffer_by_id(buffer_id) {
+                    let _ = buf.save();
                 }
                 None
             }
             Some(ConfirmDialog::UnsavedMulti { buffers, .. }) => {
                 let ids: Vec<BufferId> = buffers.iter().map(|(id, _, _)| *id).collect();
                 for id in ids {
-                    if let Some(buf) = self.workspace.buffers.iter_mut().find(|b| b.id == id) {
-                        Self::write_buffer(buf);
+                    if let Some(buf) = self.buffer_by_id(id) {
+                        let _ = buf.save();
                     }
                 }
                 None
@@ -152,25 +136,15 @@ impl EditorSession {
             }
         }
     }
-
-    /// Button handler: Don't Save / Discard All. Discards changes and returns
-    /// the pending action to execute.
+    /// Button handler: Don't Save / Discard All.
     pub fn dialog_dont_save(&mut self) -> Option<PendingAction> {
         self.finish_pending()
     }
-
-    /// Execute the action that was pending when a dialog opened, after the user
-    /// has chosen Save / Don't Save. Called by the UI layer once the dialog
-    /// result is known.
+    /// Execute pending action after dialog result is known.
     pub fn execute_pending(&mut self, pending: PendingAction, outcome: &mut SessionOutcome) {
         match pending {
             PendingAction::CloseTab(id) => {
-                if let Some(idx) = self
-                    .workspace
-                    .buffers
-                    .iter()
-                    .position(|b| b.id == id)
-                {
+                if let Some(idx) = self.workspace.buffers.iter().position(|b| b.id == id) {
                     let _ = self.workspace.close_buffer_at(idx);
                 }
             }
@@ -196,19 +170,131 @@ impl EditorSession {
             }
         }
     }
-
-    /// Write `buf` to its current path. Returns true on success.
-    fn write_buffer(buf: &mut meow_core::Buffer) -> bool {
-        if buf.path.is_none() {
-            return false;
-        }
-        match std::fs::write(buf.path.as_ref().unwrap(), buf.rope.to_string()) {
-            Ok(()) => {
-                buf.dirty = false;
-                buf.saved_revision = buf.revision;
-                true
+    /// Button handler: Save As. Write buffer to path, return after_save action.
+    pub fn dialog_save_as(&mut self, path: PathBuf) -> Option<PendingAction> {
+        let dialog = self.dialog_state.dialog.take();
+        match dialog {
+            Some(ConfirmDialog::SaveAs {
+                buffer_id,
+                after_save,
+                ..
+            }) => {
+                if let Some(buf) = self.buffer_by_id(buffer_id) {
+                    match buf.save_as(path.clone()) {
+                        Ok(()) => {}
+                        Err(_) => {
+                            // Write failed: re-open dialog with error
+                            self.dialog_state.dialog = Some(ConfirmDialog::SaveAs {
+                                buffer_id,
+                                input: path.to_string_lossy().to_string(),
+                                cursor: 0,
+                                error: Some("Failed to write file".to_string()),
+                                after_save,
+                            });
+                            return None;
+                        }
+                    }
+                }
+                after_save
             }
-            Err(_) => false,
+            other => {
+                self.dialog_state.dialog = other;
+                None
+            }
+        }
+    }
+    /// Button handler: External conflict - Reload from Disk.
+    pub fn dialog_external_conflict_reload(&mut self) -> Option<PendingAction> {
+        let dialog = self.dialog_state.dialog.take();
+        match dialog {
+            Some(ConfirmDialog::ExternalConflict { buffer_id, .. }) => {
+                if let Some(buf) = self.buffer_by_id(buffer_id)
+                    && let Some(path) = buf.path.clone()
+                {
+                    match meow_core::Buffer::from_file(&path) {
+                        Ok(new_buf) => {
+                            *buf = new_buf;
+                            buf.dirty = false;
+                            buf.saved_revision = buf.revision;
+                        }
+                        Err(_) => {
+                            // Reload failed: re-open dialog
+                            self.dialog_state.dialog = Some(ConfirmDialog::ExternalConflict {
+                                buffer_id,
+                                filename: buf.title().to_string(),
+                                focused_btn: btn::RELOAD,
+                            });
+                            return None;
+                        }
+                    }
+                }
+                None
+            }
+            other => {
+                self.dialog_state.dialog = other;
+                None
+            }
+        }
+    }
+    /// Button handler: External conflict - Keep My Changes.
+    pub fn dialog_external_conflict_keep(&mut self) -> Option<PendingAction> {
+        let dialog = self.dialog_state.dialog.take();
+        match dialog {
+            Some(ConfirmDialog::ExternalConflict { buffer_id, .. }) => {
+                if let Some(buf) = self.buffer_by_id(buffer_id)
+                    && let Some(path) = buf.path.clone()
+                    && let Ok(metadata) = std::fs::metadata(&path)
+                    && let Ok(mtime) = metadata.modified()
+                {
+                    // Update baseline by re-reading from disk
+                    if let Ok(_new_buf) = meow_core::Buffer::from_file(&path) {
+                        // Keep dirty state but update revision baseline
+                        buf.saved_revision = buf.revision;
+                        // Store mtime for future checks
+                        buf.set_disk_mtime(mtime);
+                        buf.set_disk_len(metadata.len());
+                    }
+                }
+                None
+            }
+            other => {
+                self.dialog_state.dialog = other;
+                None
+            }
+        }
+    }
+    /// Button handler: External conflict - Save As. Transitions to SaveAs dialog.
+    pub fn dialog_external_conflict_save_as(&mut self) -> Option<PendingAction> {
+        let dialog = self.dialog_state.dialog.take();
+        match dialog {
+            Some(ConfirmDialog::ExternalConflict { buffer_id, .. }) => {
+                if let Some(buf) = self.buffer_by_id(buffer_id) {
+                    let input = buf
+                        .path
+                        .as_ref()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    let cursor = input.chars().count();
+                    self.dialog_state.dialog = Some(ConfirmDialog::SaveAs {
+                        buffer_id,
+                        input,
+                        cursor,
+                        error: None,
+                        after_save: None,
+                    });
+                } else {
+                    self.dialog_state.dialog = Some(ConfirmDialog::ExternalConflict {
+                        buffer_id,
+                        filename: String::new(),
+                        focused_btn: btn::RELOAD,
+                    });
+                }
+                None
+            }
+            other => {
+                self.dialog_state.dialog = other;
+                None
+            }
         }
     }
 }

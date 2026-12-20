@@ -1,10 +1,9 @@
 use crate::vim::{RegisterKind, VimEngine, text_objects};
-use text_objects::TextObjTarget;
 use crate::workspace::Workspace;
 use crate::workspace_edits::apply_linewise_delete;
 use crate::workspace_number::{comment_prefix, substitute_line};
 use meow_core::{Mode, MoveDirection, Position};
-
+use text_objects::TextObjTarget;
 /// Apply a delete/yank/change motion command. `kind` distinguishes the
 /// operation: 0=delete, 1=yank, 2=change.
 pub(crate) fn apply_motion_cmd(
@@ -22,7 +21,10 @@ pub(crate) fn apply_motion_cmd(
     }
     let linewise = matches!(
         dir,
-        MoveDirection::Up | MoveDirection::Down | MoveDirection::DocumentStart | MoveDirection::DocumentEnd
+        MoveDirection::Up
+            | MoveDirection::Down
+            | MoveDirection::DocumentStart
+            | MoveDirection::DocumentEnd
     ) || (kind != 0 && dir == MoveDirection::LineEnd);
     if linewise && kind == 0 {
         if pos.line == start_pos.line {
@@ -88,7 +90,6 @@ pub(crate) fn apply_motion_cmd(
         }
     }
 }
-
 /// Apply a text object (`di"`, `ci{`, `yiw`, ...). `operator` is one of `d`,
 /// `c`, `y`, `>`, `<`.
 pub(crate) fn apply_text_object(
@@ -216,7 +217,6 @@ pub(crate) fn apply_text_object(
     });
     Some(buf.cursor_position())
 }
-
 pub(crate) fn apply_toggle_comment(workspace: &mut Workspace) -> Option<Position> {
     let buf = workspace.active_buffer_mut()?;
     let pos = buf.cursor_position();

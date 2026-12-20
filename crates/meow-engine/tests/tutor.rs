@@ -44,7 +44,7 @@ fn tutor_dedup_finds_first_tutor_tab() {
     let buf_b = Buffer::empty();
     let buf_c = Buffer::empty();
 
-    let buffers = vec![buf_a, buf_b, buf_c];
+    let buffers = [buf_a, buf_b, buf_c];
     let tutor_idx = buffers.iter().position(|b| b.title() == "Tutor");
     assert_eq!(tutor_idx, Some(0));
 }

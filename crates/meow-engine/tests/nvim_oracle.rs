@@ -293,7 +293,11 @@ oracle_case!(oracle_df_with_count, "a.b.c.d", "d2f.<Esc>");
 oracle_case!(oracle_semicolon_repeat_find, "a.b.c", "f.;<Esc>");
 
 // Text objects: ci" (seek forward when not inside), di", ca", ciw, daw
-oracle_case!(oracle_ci_quotes_seek_forward, "say \"hi\" there", "ci\"<Esc>");
+oracle_case!(
+    oracle_ci_quotes_seek_forward,
+    "say \"hi\" there",
+    "ci\"<Esc>"
+);
 oracle_case!(oracle_di_quotes, "say \"hi\"", "di\"<Esc>");
 oracle_case!(oracle_ca_quotes, "say \"hi\"", "ca\"<Esc>");
 oracle_case!(oracle_ciw_word, "hello world", "ciw<Esc>");
@@ -311,4 +315,3 @@ oracle_case!(oracle_shift_right, "foo\nbar", ">>><Esc>");
 oracle_case!(oracle_dot_after_dd, "a\nb\nc", "dd.<Esc>");
 oracle_case!(oracle_dot_after_cw, "hello world", "cwX<Esc>.");
 oracle_case!(oracle_undo_then_redo, "hello", "ix<Esc>u<Esc><C-r>");
-

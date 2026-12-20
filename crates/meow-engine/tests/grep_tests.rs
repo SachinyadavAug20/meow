@@ -83,11 +83,7 @@ fn caps_at_max_matches() {
     fs::create_dir_all(&dir).unwrap();
     // Create many files each with one matching line.
     for i in 0..(meow_engine::grep::MAX_MATCHES + 50) {
-        write_tmp(
-            &dir,
-            &format!("file_{i:04}.txt"),
-            &format!("match_query_here\n"),
-        );
+        write_tmp(&dir, &format!("file_{i:04}.txt"), "match_query_here\n");
     }
     let mut grep = LiveGrep::new(&dir);
     grep.set_query("match_query_here".to_string());

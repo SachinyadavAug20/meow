@@ -1,10 +1,9 @@
+use crate::theme::Theme;
+use crate::view::EditorView;
 use gpui::{
     Background, Bounds, Context, Corners, Edges, Hsla, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Styled, div, point, px, size,
 };
-
-use crate::theme::Theme;
-use crate::view::EditorView;
 
 /// Width of the minimap strip.
 pub const MINIMAP_WIDTH: f32 = 56.0;
@@ -284,16 +283,18 @@ mod tests {
     #[test]
     fn minimap_bar_alpha_is_visible() {
         // Micro-line quads must carry enough alpha to be seen (>= 0.45).
-        assert!(
-            MINIMAP_BAR_ALPHA >= 0.45,
-            "minimap bar alpha {MINIMAP_BAR_ALPHA} must be >= 0.45"
-        );
+        const {
+            assert!(
+                MINIMAP_BAR_ALPHA >= 0.45,
+                "minimap bar alpha must be >= 0.45"
+            )
+        };
     }
 
     #[test]
     fn minimap_bar_dimensions_are_positive() {
         // Bar height and pitch must be strictly positive so quads have area.
-        assert!(BAR_HEIGHT > 0.0, "minimap bar height must be positive");
-        assert!(BAR_PITCH > 0.0, "minimap bar pitch must be positive");
+        const { assert!(BAR_HEIGHT > 0.0, "minimap bar height must be positive") };
+        const { assert!(BAR_PITCH > 0.0, "minimap bar pitch must be positive") };
     }
 }

@@ -257,9 +257,9 @@ mod advanced {
         type_keys(&mut session, "x");
         type_keys(&mut session, "<Esc>");
         assert_eq!(buf_lines(&session.workspace), ["\"x\""]);
-        // . repeats the text object change (deletes inside quotes again)
+        // . repeats the text object change (deletes inside quotes and re-inserts text)
         type_keys(&mut session, ".");
-        assert_eq!(buf_lines(&session.workspace), ["\"\""]);
+        assert_eq!(buf_lines(&session.workspace), ["\"x\""]);
     }
 
     #[test]

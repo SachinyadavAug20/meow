@@ -1,5 +1,4 @@
-use meow_core::config::{AppConfig, merge, resolve};
-use meow_engine::config::{load_global_config, load_workspace_config, resolve_config};
+use meow_core::config::{AppConfig, merge};
 use std::fs;
 use std::path::{Path, PathBuf};
 
