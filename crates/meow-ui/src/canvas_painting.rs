@@ -70,11 +70,18 @@ pub fn measure_cell_metrics(
     let font_id = text_system.resolve_font(&font);
     let font_size_px = gpui::px(font_size);
 
-    let cell_w = text_system
-        .advance(font_id, font_size_px, 'M')
-        .map(|s| s.width.to_f64() as f32)
-        .unwrap_or(6.0)
-        .max(6.0);
+    let cell_w = {
+        let shaped = text_system.shape_line(
+            gpui::SharedString::new("MMMMMMMMMM"),
+            font_size_px,
+            &[],
+            None,
+        );
+        // Measure from shaping "MMMMMMMMMM" (10 chars) and divide by 10
+        // to get the per-character advance width for monospace fonts.
+        shaped.x_for_index("MMMMMMMMMM".len()).to_f64() as f32 / 10.0
+    }
+    .max(6.0);
 
     let cell_h = text_system.ascent(font_id, font_size_px).to_f64() as f32
         + text_system.descent(font_id, font_size_px).to_f64().abs() as f32;

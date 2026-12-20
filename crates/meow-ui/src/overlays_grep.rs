@@ -265,7 +265,7 @@ fn context_line(
                 .w(px(36.0))
                 .flex_shrink_0()
                 .flex()
-                .items_end()
+                .justify_end()
                 .pr(px(10.0))
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(theme.fg_muted))

@@ -7,9 +7,8 @@
 use std::ops::Range;
 
 use gpui::{
-    AbsoluteLength, Background, FontStyle, FontWeight, HighlightStyle, Hsla, InteractiveText,
-    IntoElement, ParentElement, StrikethroughStyle, Styled, StyledText, TextStyle, UnderlineStyle,
-    div, px, rgb,
+    AbsoluteLength, FontStyle, FontWeight, HighlightStyle, Hsla, InteractiveText, IntoElement,
+    StrikethroughStyle, StyledText, TextStyle, UnderlineStyle, px, rgb,
 };
 use meow_core::MarkdownSpan;
 
@@ -38,77 +37,21 @@ pub(crate) fn render_spans(
     let mut pieces: Vec<(String, HighlightStyle, Option<String>)> = Vec::new();
     collect_spans(spans, theme, &mut pieces);
 
-    // Build a flex row container so inline code spans render as bordered chips
-    // alongside plain text runs.
-    let mut row = div().flex().flex_row().items_center();
+    let (text, highlights, links) = build_styled_runs(&pieces);
 
-    // Non-code inline pieces are accumulated into a StyledText run and flushed
-    // as a single element. Code spans render as individual bordered chips so
-    // they can carry a 1px border (StyledText runs cannot paint borders).
-    let mut text_pieces: Vec<(String, HighlightStyle, Option<String>)> = Vec::new();
+    let styled = StyledText::new(text).with_default_highlights(&base, highlights);
 
-    for (txt, style, url) in pieces {
-        if txt.trim().is_empty() {
-            continue;
-        }
-
-        // Inline code spans render as bordered monospace chips so they are
-        // visually distinct from prose and accent-underlined links.
-        if style.background_color.is_some() {
-            // Flush any accumulated non-code text as a StyledText run.
-            if !text_pieces.is_empty() {
-                let (t, h, links) = build_styled_runs(&text_pieces);
-                let styled = StyledText::new(t).with_default_highlights(&base, h);
-                let mut interactive = InteractiveText::new(("md-inline", id_seed), styled);
-                if !links.is_empty() {
-                    let ranges: Vec<Range<usize>> = links.iter().map(|(r, _)| r.clone()).collect();
-                    let urls: Vec<String> = links.iter().map(|(_, u)| u.clone()).collect();
-                    interactive = interactive.on_click(ranges, move |ix, _window, app| {
-                        if let Some(url) = urls.get(ix) {
-                            app.open_url(url);
-                        }
-                    });
-                }
-                row = row.child(interactive);
-                text_pieces.clear();
+    let mut interactive = InteractiveText::new(("md-inline", id_seed), styled);
+    if !links.is_empty() {
+        let ranges: Vec<Range<usize>> = links.iter().map(|(r, _)| r.clone()).collect();
+        let urls: Vec<String> = links.iter().map(|(_, u)| u.clone()).collect();
+        interactive = interactive.on_click(ranges, move |ix, _window, app| {
+            if let Some(url) = urls.get(ix) {
+                app.open_url(url);
             }
-
-            row = row.child(
-                div()
-                    .flex_shrink_0()
-                    .bg(Background::from(gpui::rgb(theme.bg_panel)))
-                    .border_1()
-                    .border_color(gpui::rgb(theme.border_subtle))
-                    .px(px(4.0))
-                    .font_family(theme.code_font.clone())
-                    .text_size(px(12.0))
-                    .text_color(gpui::rgb(theme.fg_primary))
-                    .whitespace_nowrap()
-                    .child(txt.clone()),
-            );
-        } else {
-            text_pieces.push((txt.clone(), style, url.clone()));
-        }
+        });
     }
-
-    // Flush any remaining non-code text runs.
-    if !text_pieces.is_empty() {
-        let (t, h, links) = build_styled_runs(&text_pieces);
-        let styled = StyledText::new(t).with_default_highlights(&base, h);
-        let mut interactive = InteractiveText::new(("md-inline", id_seed), styled);
-        if !links.is_empty() {
-            let ranges: Vec<Range<usize>> = links.iter().map(|(r, _)| r.clone()).collect();
-            let urls: Vec<String> = links.iter().map(|(_, u)| u.clone()).collect();
-            interactive = interactive.on_click(ranges, move |ix, _window, app| {
-                if let Some(url) = urls.get(ix) {
-                    app.open_url(url);
-                }
-            });
-        }
-        row = row.child(interactive);
-    }
-
-    row
+    interactive
 }
 
 type StyledRuns = (
@@ -193,11 +136,13 @@ fn collect_spans(
             MarkdownSpan::Code(s) => {
                 // Inline code: monospace chip with subtle background so it
                 // reads as distinct from links (accent + underline) and prose.
+                // Pad with thin spaces so the background color breathes around
+                // the text.
                 if s.trim().is_empty() {
                     continue;
                 }
                 out.push((
-                    s.clone(),
+                    format!("\u{2009}{}\u{2009}", s),
                     HighlightStyle {
                         color: Some(accent),
                         background_color: Some({
@@ -253,11 +198,11 @@ mod tests {
         };
         let pieces = vec![
             ("ab — cd".to_string(), s1, None),
-            ("`x`".to_string(), s2, None),
+            ("\u{2009}x\u{2009}".to_string(), s2, None),
             (" ef".to_string(), s1, None),
         ];
         let (text, highlights, _links) = build_styled_runs(&pieces);
-        assert_eq!(text, "ab — cd`x` ef");
+        assert_eq!(text, "ab — cd\u{2009}x\u{2009} ef");
         let mut prev_end = 0usize;
         for (i, (r, _)) in highlights.iter().enumerate() {
             assert!(text.is_char_boundary(r.start) && text.is_char_boundary(r.end));
@@ -265,6 +210,9 @@ mod tests {
             assert_eq!(&text[r.start..r.end], pieces[i].0);
             prev_end = r.end;
         }
-        assert_eq!(&text[highlights[1].0.start..highlights[1].0.end], "`x`");
+        assert_eq!(
+            &text[highlights[1].0.start..highlights[1].0.end],
+            "\u{2009}x\u{2009}"
+        );
     }
 }
