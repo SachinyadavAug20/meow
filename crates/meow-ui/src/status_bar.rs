@@ -5,9 +5,9 @@ use crate::tokens::TEXT_CHROME;
 use crate::view::EditorView;
 
 use crate::status_bar_cells::{
-    language_label, status_cursor_cell, status_encoding_cell, status_file_cell,
-    status_git_branch_cell, status_language_cell, status_mode_cell, status_preview_meta_cell,
-    status_wrap_cell,
+    language_label, status_cursor_cell, status_diagnostic_cell, status_encoding_cell,
+    status_file_cell, status_git_branch_cell, status_language_cell, status_mode_cell,
+    status_preview_meta_cell, status_server_cell, status_wrap_cell,
 };
 
 pub const STATUS_BAR_HEIGHT: f32 = crate::tokens::STATUS_BAR_H;
@@ -34,6 +34,9 @@ pub fn render_status_bar(
     line_count: usize,
     language: meow_core::Language,
     preview_meta: Option<&str>,
+    errors: usize,
+    warnings: usize,
+    server_name: Option<&str>,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Div {
@@ -84,6 +87,12 @@ pub fn render_status_bar(
         right.push(status_encoding_cell(theme));
         if wrap {
             right.push(status_wrap_cell(cx, theme));
+        }
+        if errors > 0 || warnings > 0 {
+            right.push(status_diagnostic_cell(errors, warnings, theme));
+        }
+        if let Some(server) = server_name {
+            right.push(status_server_cell(server, theme));
         }
         right.push(status_language_cell(language_str, theme));
     }

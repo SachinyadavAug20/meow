@@ -239,4 +239,25 @@ impl EditorView {
         self.session.vim.mode = Mode::Visual;
         cx.notify();
     }
+
+    /// Refresh the async git-status cache for the current workspace root.
+    pub(crate) fn refresh_git_status(&mut self, cx: &mut Context<Self>) {
+        let Some(root) = self.session.workspace.root_dir.clone() else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            let status = cx
+                .background_executor()
+                .spawn(async move { meow_engine::git_status::GitStatus::refresh(&root) })
+                .await;
+            if let Some(view) = this.upgrade() {
+                view.update(cx, |view, cx| {
+                    view.git_status = status;
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
 }

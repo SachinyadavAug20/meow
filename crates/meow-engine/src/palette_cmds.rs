@@ -170,6 +170,24 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         Some("Ctrl+Shift+T"),
     ),
     (
+        "file.save-as",
+        "File: Save As...",
+        "File",
+        Some("Ctrl+Shift+S"),
+    ),
+    (
+        "tab.close-other-tabs",
+        "Tab: Close Other Tabs",
+        "Navigation",
+        None,
+    ),
+    (
+        "tab.close-all-saved-tabs",
+        "Tab: Close All Saved Tabs",
+        "Navigation",
+        None,
+    ),
+    (
         "explorer.collapse-all",
         "Explorer: Collapse All Folders",
         "Navigation",

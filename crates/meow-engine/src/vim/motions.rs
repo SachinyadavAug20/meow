@@ -53,6 +53,14 @@ pub fn normal_motions(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
             engine.pending = super::PendingKey::G;
             Vec::new()
         }
+        KeyInput::Char('[') => {
+            engine.pending = super::PendingKey::LBracket;
+            Vec::new()
+        }
+        KeyInput::Char(']') => {
+            engine.pending = super::PendingKey::RBracket;
+            Vec::new()
+        }
         KeyInput::Char('G') => {
             vec![EditorCommand::MoveCursor(MoveDirection::DocumentEnd, count)]
         }

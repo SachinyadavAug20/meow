@@ -3,6 +3,7 @@ use meow_core::{EditorCommand, KeyInput, Mode, Position, Selection};
 use crate::explorer::FileExplorer;
 use crate::explorer_cmd::handle_explorer_key;
 use crate::grep::LiveGrep;
+use crate::lsp_state::LspState;
 use crate::session_dialog::DialogState;
 use crate::session_viewport::ensure_cursor_visible_with_scrolloff;
 use crate::vim::VimEngine;
@@ -25,6 +26,8 @@ pub struct EditorSession {
     /// Open confirmation dialog (unsaved changes, save-as, external
     /// conflict). `None` when no dialog is open.
     pub dialog_state: DialogState,
+    /// Pure LSP state: diagnostics, hover card, jumplist, active servers.
+    pub lsp_state: LspState,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -59,6 +62,7 @@ impl EditorSession {
             explorer,
             grep: None,
             dialog_state: DialogState::default(),
+            lsp_state: LspState::default(),
         }
     }
 
@@ -174,6 +178,30 @@ impl EditorSession {
     /// explicit ViewportScroll command set `viewport_scroll_dirty`.
     pub fn apply_scrolloff_auto_follow(&mut self) {
         let _ = ensure_cursor_visible_with_scrolloff(&mut self.workspace, &mut self.vim);
+    }
+
+    /// Move the cursor to the next/previous diagnostic on the active buffer's
+    /// path and set a status message. Returns true if a jump occurred.
+    pub(crate) fn lsp_jump_to_diagnostic(&mut self, next: bool) -> bool {
+        let Some(buf) = self.workspace.active_buffer_mut() else {
+            return false;
+        };
+        let Some(path) = buf.path.as_ref() else {
+            return false;
+        };
+        let pos = buf.cursor_position();
+        let target = if next {
+            self.lsp_state.next_diagnostic(path, pos.line, pos.col)
+        } else {
+            self.lsp_state.prev_diagnostic(path, pos.line, pos.col)
+        };
+        let Some((line, col)) = target else {
+            return false;
+        };
+        buf.set_cursor_position(meow_core::Position { line, col });
+        self.workspace
+            .set_status(format!("Diagnostic at line {}", line + 1));
+        true
     }
 
     /// Handle one key press while the live-grep modal is focused.

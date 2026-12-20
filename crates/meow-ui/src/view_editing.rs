@@ -65,6 +65,24 @@ impl EditorView {
                     }
                     return true;
                 }
+                "o" => {
+                    // Ctrl+O -> jump back through the LSP jumplist (Normal mode).
+                    if matches!(self.session.vim.mode, Mode::Normal)
+                        && let Some(entry) = self.session.lsp_state.jumplist.jump_back()
+                    {
+                        self.open_file_at(entry.path, entry.line, entry.col, cx);
+                    }
+                    return true;
+                }
+                "i" => {
+                    // Ctrl+I -> jump forward through the LSP jumplist (Normal mode).
+                    if matches!(self.session.vim.mode, Mode::Normal)
+                        && let Some(entry) = self.session.lsp_state.jumplist.jump_forward()
+                    {
+                        self.open_file_at(entry.path, entry.line, entry.col, cx);
+                    }
+                    return true;
+                }
                 "d" => {
                     // Ctrl+D -> select word / add cursor.
                     self.select_word_or_add_cursor(cx);

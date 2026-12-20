@@ -11,7 +11,9 @@ use meow_core::{Buffer, Position};
 use meow_engine::{
     EditorSession, luna::LunaEngine, palette::PaletteRegistry, workspace::Workspace,
 };
+use meow_lsp::manager::LspManager;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 pub struct EditorView {
     pub(crate) session: EditorSession,
     pub(crate) theme: Theme,
@@ -122,6 +124,11 @@ pub struct EditorView {
     pub(crate) luna_input: String,
     /// Files attached as context pills (`@file` mentions).
     pub(crate) luna_context: Vec<meow_core::luna::ContextPill>,
+    /// The LSP manager owning all language-server processes.
+    pub(crate) lsp: LspManager,
+    /// Last LSP document version sent per path, used to avoid resending
+    /// unchanged text on every edit.
+    pub(crate) doc_versions: HashMap<PathBuf, i32>,
 }
 impl Focusable for EditorView {
     fn focus_handle(&self, _cx: &App) -> FocusHandle {
@@ -194,6 +201,8 @@ impl EditorView {
             luna_open: false,
             luna_input: String::new(),
             luna_context: Vec::new(),
+            lsp: LspManager::new(None),
+            doc_versions: HashMap::new(),
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.as_deref() {
@@ -238,6 +247,10 @@ impl EditorView {
         // Trigger an immediate first paint so GPUI never submits a blank/black
         // first frame on Wayland/Hyprland cold start.
         cx.notify();
+        // Initialize the LSP manager + zero-polling wake task.
+        view.lsp_init(cx);
+        // Open the active buffer's document (lazily spawns its language server).
+        view.lsp_open_active_document();
         view
     }
     pub(crate) fn get_buffer(&self) -> Option<&Buffer> {

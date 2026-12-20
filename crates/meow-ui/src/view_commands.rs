@@ -2,6 +2,7 @@
 //! `view_tasks.rs` so they survive the bottom-drawer removal.
 use gpui::{Context, Keystroke};
 use meow_core::Mode;
+use meow_engine::session::SessionOutcome;
 
 use crate::view::EditorView;
 
@@ -21,11 +22,61 @@ impl EditorView {
     ///
     /// Supports: `w` (save), `theme` (picker), `config` (global config),
     /// `find_files`, `live_grep`, `toggle_explorer`, `command_palette`,
-    /// `quit`, `help.tutor`, `buffer.new-file`, `buffer.close-tab`.
+    /// `quit`, `help.tutor`, `buffer.new-file`, `buffer.close-tab`,
+    /// `file.save-as`, `tab.close-other-tabs`, `tab.close-all-saved-tabs`.
     pub(crate) fn execute_custom_command(&mut self, command: &str, cx: &mut Context<Self>) {
         match command {
             "w" => {
                 self.close_buffer(cx);
+            }
+            "file.save-as" => {
+                if let Some(buf) = self.session.workspace.active_buffer() {
+                    let input = buf
+                        .path
+                        .as_ref()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    let cursor = input.chars().count();
+                    self.session.dialog_state.dialog =
+                        Some(meow_engine::session_dialog::ConfirmDialog::SaveAs {
+                            buffer_id: buf.id,
+                            input,
+                            cursor,
+                            error: None,
+                            after_save: None,
+                        });
+                    cx.notify();
+                }
+            }
+            "tab.close-other-tabs" => {
+                self.session
+                    .execute_close_other_tabs(&mut SessionOutcome::default());
+                cx.notify();
+            }
+            "tab.close-all-saved-tabs" => {
+                let active_idx = self.session.workspace.active_buffer;
+                let mut closed_any = false;
+                for i in (0..self.session.workspace.buffers.len()).rev() {
+                    if i == active_idx {
+                        continue;
+                    }
+                    if self.session.workspace.buffers[i].dirty {
+                        continue;
+                    }
+                    self.session.workspace.buffers.remove(i);
+                    closed_any = true;
+                }
+                if closed_any {
+                    if self.session.workspace.active_buffer >= self.session.workspace.buffers.len()
+                    {
+                        self.session.workspace.active_buffer =
+                            self.session.workspace.buffers.len().saturating_sub(1);
+                    }
+                    self.session
+                        .workspace
+                        .set_status(format!("Closed {} tab(s)", closed_any));
+                }
+                cx.notify();
             }
             "theme" => {
                 self.theme_picker_open(cx);

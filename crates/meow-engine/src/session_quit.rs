@@ -3,24 +3,14 @@
 //! `:tabonly`, `:only`, `:wa`, `:e`, `:e!`, and `Ctrl+Q`.
 //!
 //! Priority rules (highest first):
-//! 1. If a modal / overlay / find widget is open, close ONLY that modal
-//!    (handled by the UI layer via `is_text_input_modal_open`); never close a
-//!    tab or exit `meow`.
-//! 2. If the Explorer sidebar is focused, close ONLY the explorer and return
-//!    focus to the active editor tab (or Home Screen if no tabs).
-//! 3. If file tabs are open:
-//!    - `:q` closes ONLY the active tab. Refuses on dirty tabs.
-//!    - `:q!` / `ZQ` force-close ONLY the active tab.
-//!    - `:wq` / `:wq!` / `:x` / `ZZ` save (if dirty) and close ONLY the tab.
-//!    - Closing the last tab transitions to the Home Screen (never exits).
-//! 4. On the Home Screen (no tabs, explorer not focused): `:q` / `:q!` / `ZZ`
-//!    / `ZQ` exit `meow` cleanly.
-//! 5. `:qa` / `Ctrl+Q`: if any tab is dirty, switch to the first dirty tab and
-//!    refuse; if all clean, exit `meow`.
-//!    `:qa!` exits immediately, discarding all unsaved changes.
-//!    `:wqa` / `:xa` save all dirty named tabs and exit (or focus an unnamed
-//!    dirty scratch buffer and refuse).
-
+//! 1. If a modal / overlay / find widget is open, close ONLY that modal.
+//! 2. If the Explorer sidebar is focused, close ONLY the explorer.
+//! 3. If file tabs are open: `:q` closes ONLY the active tab (dialog if dirty).
+//!    `:q!` / `ZQ` force-close. `:wq` / `:x` / `ZZ` save then close.
+//!    Closing the last tab transitions to Home Screen.
+//! 4. Home Screen (no tabs): `:q` / `:q!` / `ZZ` / `ZQ` exit the app.
+//! 5. `:qa` / `Ctrl+Q`: if any tab is dirty, open dialog; else exit app.
+//!    `:qa!` exits immediately. `:wqa` / `:xa` save all dirty tabs and exit.
 use crate::session::EditorSession;
 use crate::session::SessionOutcome;
 use crate::session_dialog::{PendingAction, btn};
@@ -44,12 +34,11 @@ pub enum QuitOutcome {
     /// Exit the application.
     ExitApp,
 }
-
 impl EditorSession {
     /// Resolve a `:q` / `:q!` / `ZZ` / `ZQ` request for the active tab.
     ///
     /// `force` is `true` for `:q!`, `ZQ` — force-close even if dirty.
-    pub(crate) fn resolve_quit(&mut self, force: bool) -> QuitOutcome {
+    pub fn resolve_quit(&mut self, force: bool) -> QuitOutcome {
         // Rule 2: Explorer sidebar focused → close ONLY the explorer.
         if self.vim.mode == Mode::FileExplorer {
             return QuitOutcome::CloseExplorer;
@@ -59,7 +48,6 @@ impl EditorSession {
         let has_tabs = !self.workspace.buffers.is_empty();
         if has_tabs {
             let active_dirty = self.workspace.active_buffer().is_some_and(|b| b.dirty);
-
             if force {
                 // `:q!` / `ZQ` force-close ONLY the active tab.
                 return QuitOutcome::CloseContext;
@@ -94,10 +82,6 @@ impl EditorSession {
         QuitOutcome::ExitApp
     }
 
-    /// Resolve a `:qa` / `Ctrl+Q` request (quit all tabs).
-    ///
-    /// `force` is `true` for `:qa!` / `Ctrl+Q` — exit immediately, discarding
-    /// all unsaved changes.
     /// Resolve a `:qa` / `Ctrl+Q` request (quit all tabs).
     ///
     /// `force` is `true` for `:qa!` / `Ctrl+Q` — exit immediately, discarding
@@ -156,25 +140,23 @@ impl EditorSession {
     }
 
     /// Resolve a `:wqa` / `:xa` request (save all and quit).
-    pub(crate) fn resolve_quit_all_save(&mut self) -> QuitOutcome {
+    pub fn resolve_quit_all_save(&mut self) -> QuitOutcome {
         // Save all dirty named tabs first.
-        let mut any_dirty = false;
-        for buf in self.workspace.buffers.iter() {
+        let dirty_count = self.workspace.buffers.iter().filter(|b| b.dirty).count();
+        for buf in self.workspace.buffers.iter_mut() {
             if buf.dirty {
-                any_dirty = true;
                 // Unnamed scratch buffer (no path) cannot be saved via :wqa.
                 if buf.path.is_none() {
                     self.workspace
                         .set_status("Unnamed buffer has unsaved changes (use :w <path> or :qa!)");
                     return QuitOutcome::Ignore;
                 }
+                let _ = buf.save();
             }
         }
-        if any_dirty {
-            self.workspace.set_status(format!(
-                "Saved {} file(s)",
-                self.workspace.buffers.iter().filter(|b| b.dirty).count()
-            ));
+        if dirty_count > 0 {
+            self.workspace
+                .set_status(format!("Saved {} file(s)", dirty_count));
         } else {
             self.workspace.set_status("No modified files".to_string());
         }
@@ -182,7 +164,7 @@ impl EditorSession {
     }
 
     /// Execute a `:q` / `:q!` / `ZZ` / `ZQ` command.
-    pub(crate) fn execute_quit(&mut self, force: bool, outcome: &mut SessionOutcome) {
+    pub fn execute_quit(&mut self, force: bool, outcome: &mut SessionOutcome) {
         match self.resolve_quit(force) {
             QuitOutcome::CloseContext => {
                 self.workspace.close_active_buffer();
@@ -205,13 +187,13 @@ impl EditorSession {
     }
 
     /// Execute a `:bd!` / `CloseTabForce` command.
-    pub(crate) fn execute_close_tab_force(&mut self, outcome: &mut SessionOutcome) {
+    pub fn execute_close_tab_force(&mut self, outcome: &mut SessionOutcome) {
         self.workspace.close_active_buffer();
         outcome.needs_redraw = true;
     }
 
     /// Execute a `:qa` / `Ctrl+Q` command.
-    pub(crate) fn execute_quit_all(&mut self, force: bool, outcome: &mut SessionOutcome) {
+    pub fn execute_quit_all(&mut self, force: bool, outcome: &mut SessionOutcome) {
         match self.resolve_quit_all(force) {
             QuitOutcome::ExitApp => outcome.quit = true,
             QuitOutcome::Ignore => {}
@@ -229,14 +211,35 @@ impl EditorSession {
     }
 
     /// Execute a `:tabonly` / `:only` command.
-    pub(crate) fn execute_close_other_tabs(&mut self, _outcome: &mut SessionOutcome) {
+    pub fn execute_close_other_tabs(&mut self, outcome: &mut SessionOutcome) {
         let active_idx = self.workspace.active_buffer;
+        let dirty_others: Vec<usize> = (0..self.workspace.buffers.len())
+            .filter(|&i| i != active_idx && self.workspace.buffers[i].dirty)
+            .collect();
+        if !dirty_others.is_empty() {
+            let pending = PendingAction::CloseOtherTabs(self.workspace.buffers[active_idx].id);
+            let buffers: Vec<(BufferId, String, Option<String>)> = dirty_others
+                .iter()
+                .map(|&i| {
+                    let b = &self.workspace.buffers[i];
+                    let rel = b
+                        .path
+                        .as_ref()
+                        .and_then(|p| p.file_name().and_then(|n| n.to_str().map(|s| s.to_owned())));
+                    (b.id, b.title().to_string(), rel)
+                })
+                .collect();
+            self.dialog_state.dialog = Some(crate::session_dialog::ConfirmDialog::UnsavedMulti {
+                buffers,
+                pending,
+                focused_btn: btn::SAVE,
+            });
+            outcome.needs_redraw = true;
+            return;
+        }
         let mut closed_any = false;
         for i in (0..self.workspace.buffers.len()).rev() {
             if i == active_idx {
-                continue;
-            }
-            if self.workspace.buffers[i].dirty {
                 continue;
             }
             self.workspace.buffers.remove(i);
@@ -249,6 +252,7 @@ impl EditorSession {
             self.workspace
                 .set_status(format!("Closed {} tab(s)", closed_any));
         }
+        outcome.needs_redraw = true;
     }
 
     /// Execute an `:e` / `:e!` command.
@@ -280,11 +284,8 @@ impl EditorSession {
         let Some(buf) = self.workspace.active_buffer_mut() else {
             return;
         };
-        match std::fs::write(&path, buf.line_str(0).unwrap_or_default()) {
+        match buf.save_as(path.clone()) {
             Ok(()) => {
-                buf.path = Some(path.clone());
-                buf.language = meow_core::Language::from_path(&path);
-                buf.dirty = false;
                 self.workspace
                     .set_status(format!("Wrote {}", path.display()));
                 self.workspace.build_file_tree();

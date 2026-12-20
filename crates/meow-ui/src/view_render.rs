@@ -1,8 +1,9 @@
 use crate::{
     activity_rail, canvas_painting, find_widget, luna, overlays, overlays_confirm, overlays_find,
-    overlays_grep, status_bar, tab_bar, view::EditorView, view_layout, view_scroll,
+    overlays_grep, overlays_hover, status_bar, tab_bar, view::EditorView, view_layout, view_scroll,
     view_search_match, view_status_meta,
 };
+use crate::view_lsp::language_id_string;
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
     Styled, Window, div, px,
@@ -129,6 +130,18 @@ impl Render for EditorView {
             status_preview_meta,
         ) = view_status_meta::status_bar_metadata(self, window, &theme);
 
+        // Diagnostic counts and active LSP server name for the status bar.
+        let (status_errors, status_warnings) = self
+            .get_buffer()
+            .and_then(|buf| buf.path.as_ref())
+            .map(|path| self.session.lsp_state.counts_for(path))
+            .unwrap_or((0, 0));
+        let status_server = self
+            .get_buffer()
+            .map(|buf| language_id_string(buf.language))
+            .filter(|id| !id.is_empty())
+            .and_then(|id| self.session.lsp_state.active_server(&id).cloned());
+
         // Root shell: top row (rail | explorer | main panel) plus a continuous
         // Status Bar row below it (spans x = 44..W).
         div()
@@ -210,6 +223,9 @@ impl Render for EditorView {
                             status_line_count,
                             status_language,
                             status_preview_meta.as_deref(),
+                            status_errors,
+                            status_warnings,
+                            status_server.as_deref(),
                             &theme,
                             cx,
                         )
@@ -295,6 +311,29 @@ impl Render for EditorView {
                 overlays_confirm::render_confirm_dialog(Some(dlg), &theme, cx)
             } else {
                 div()
+            })
+            // Hover card (`K` / LSP hover), anchored at the cursor and clamped
+            // inside the canvas bounds.
+            .child({
+                let gutter_w = {
+                    let digits = status_line_count.to_string().len().max(4);
+                    (digits as f32 + 1.0) * self.cell_w + 8.0
+                };
+                let canvas_top = crate::tokens::TAB_BAR_H + breadcrumb_h;
+                overlays_hover::hover_anchor(self, self.cell_w, self.cell_h, gutter_w, canvas_top)
+                    .and_then(|(anchor_x, anchor_y)| {
+                        overlays_hover::render_hover_card(
+                            self,
+                            &theme,
+                            anchor_x,
+                            anchor_y,
+                            win_w,
+                            win_h,
+                            self.cell_w,
+                            self.cell_h,
+                        )
+                    })
+                    .unwrap_or_else(|| div())
             })
     }
 }

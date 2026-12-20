@@ -62,6 +62,10 @@ pub mod view_input;
 #[cfg(feature = "gpui")]
 pub mod view_input_extra;
 #[cfg(feature = "gpui")]
+pub mod view_input_nav;
+#[cfg(feature = "gpui")]
+pub mod view_lsp;
+#[cfg(feature = "gpui")]
 pub mod view_layout;
 #[cfg(feature = "gpui")]
 pub mod view_mouse;
@@ -125,6 +129,8 @@ pub mod overlays_confirm_dialogs;
 pub mod overlays_grep;
 #[cfg(feature = "gpui")]
 pub mod overlays_grep_rows;
+#[cfg(feature = "gpui")]
+pub mod overlays_hover;
 #[cfg(feature = "gpui")]
 pub mod overlays_palette;
 pub mod sidebar;

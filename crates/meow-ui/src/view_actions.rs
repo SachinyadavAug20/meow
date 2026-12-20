@@ -12,6 +12,7 @@ impl EditorView {
             self.session.workspace.switch_buffer(idx);
             self.reveal_active_file_if_explorer();
             self.sync_preview_state(cx);
+            self.lsp_open_active_document();
             cx.notify();
         }
     }
@@ -22,16 +23,36 @@ impl EditorView {
         if len == 0 {
             return;
         }
-        // Check dirty guard.
+        // Check dirty guard → open ConfirmDialog instead of just refusing.
         if let Some(buf) = self.session.workspace.active_buffer()
             && buf.dirty
         {
-            self.session
-                .workspace
-                .set_status("No write since last change (use :q! to override)");
+            let id = buf.id;
+            let filename = buf.title().to_string();
+            let rel_path = buf.path.as_ref().and_then(|p| {
+                p.file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|s| s.to_string())
+            });
+            self.session.dialog_state.dialog =
+                Some(meow_engine::session_dialog::ConfirmDialog::UnsavedSingle {
+                    buffer_id: id,
+                    filename,
+                    rel_path,
+                    pending: meow_engine::session_dialog::PendingAction::CloseTab(id),
+                    focused_btn: meow_engine::session_dialog::btn::SAVE,
+                });
+            cx.notify();
             return;
         }
+        // Capture the closing buffer's identity before it is removed.
+        let closing = self.session.workspace.active_buffer().map(|buf| {
+            (buf.path.clone(), buf.language)
+        });
         self.session.workspace.close_active_buffer();
+        if let Some((Some(path), language)) = closing {
+            self.lsp_close_document_for_path(&path, language);
+        }
         self.sync_preview_state(cx);
         cx.notify();
     }
@@ -52,6 +73,7 @@ impl EditorView {
             self.scroll_explorer_to(e.selected, ScrollStrategy::Center);
         }
         self.sync_preview_state(cx);
+        self.lsp_open_active_document();
         // Reset the preview scroll so each newly opened preview starts at top.
         self.preview_scroll_handle = ScrollHandle::new();
         cx.notify();
@@ -83,6 +105,7 @@ impl EditorView {
             self.scroll_explorer_to(e.selected, ScrollStrategy::Center);
         }
         self.sync_preview_state(cx);
+        self.lsp_open_active_document();
         // Reset the preview scroll so each newly opened preview starts at top.
         self.preview_scroll_handle = ScrollHandle::new();
         cx.notify();
@@ -109,11 +132,25 @@ impl EditorView {
         if idx >= self.session.workspace.buffers.len() {
             return;
         }
-        // Check dirty guard on the targeted buffer.
-        if self.session.workspace.buffers[idx].dirty {
-            self.session
-                .workspace
-                .set_status("No write since last change (use :q! to override)");
+        // Check dirty guard on the targeted buffer → open ConfirmDialog.
+        let buf = &self.session.workspace.buffers[idx];
+        if buf.dirty {
+            let id = buf.id;
+            let filename = buf.title().to_string();
+            let rel_path = buf.path.as_ref().and_then(|p| {
+                p.file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|s| s.to_string())
+            });
+            self.session.dialog_state.dialog =
+                Some(meow_engine::session_dialog::ConfirmDialog::UnsavedSingle {
+                    buffer_id: id,
+                    filename,
+                    rel_path,
+                    pending: meow_engine::session_dialog::PendingAction::CloseTab(id),
+                    focused_btn: meow_engine::session_dialog::btn::SAVE,
+                });
+            cx.notify();
             return;
         }
         if self.session.workspace.close_buffer_at(idx) {

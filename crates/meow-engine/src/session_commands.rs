@@ -1,4 +1,5 @@
 use super::session::EditorSession;
+use crate::lsp_state::{JumpEntry, LspPendingAction};
 use crate::session::SessionOutcome;
 use crate::workspace::Workspace;
 use meow_core::{EditorCommand, Mode, Selection};
@@ -153,6 +154,30 @@ impl EditorSession {
                 }
                 EditorCommand::SwapSelection => {
                     self.selection = Selection::new(self.selection.head, self.selection.anchor);
+                }
+                EditorCommand::GotoDefinition => {
+                    // Push the current position onto the path-aware LSP
+                    // jumplist so `Ctrl+o` can return here, then tell the UI
+                    // layer to resolve the definition target via meow-lsp.
+                    if let Some(buf) = self.workspace.active_buffer() {
+                        let pos = buf.cursor_position();
+                        let path = buf.path.clone().unwrap_or_default();
+                        self.lsp_state.jumplist.push(JumpEntry {
+                            path,
+                            line: pos.line,
+                            col: pos.col,
+                        });
+                        self.lsp_state.pending_lsp_action = Some(LspPendingAction::GoToDefinition);
+                    }
+                }
+                EditorCommand::RequestHover => {
+                    self.lsp_state.pending_lsp_action = Some(LspPendingAction::RequestHover);
+                }
+                EditorCommand::NextDiagnostic => {
+                    self.lsp_jump_to_diagnostic(true);
+                }
+                EditorCommand::PrevDiagnostic => {
+                    self.lsp_jump_to_diagnostic(false);
                 }
                 other => {
                     if let Some(pos) =

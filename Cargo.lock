@@ -3190,6 +3190,7 @@ dependencies = [
  "image",
  "meow-core",
  "meow-engine",
+ "meow-lsp",
  "resvg",
  "toml 0.8.23",
  "usvg",

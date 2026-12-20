@@ -4,6 +4,7 @@ use crate::canvas_row::CanvasRow;
 use crate::theme::Theme;
 use gpui::{Font, IntoElement, ShapedLine, Styled};
 use meow_core::{Mode, Position, Selection};
+use meow_engine::lsp_state::EngineDiagnostic;
 ///
 /// All data is owned so it can be moved into the `'static` GPU paint closures.
 pub struct CanvasProps {
@@ -32,6 +33,9 @@ pub struct CanvasProps {
     /// Active line-height multiplier — used (with `font_size`) as the single
     /// source of truth for cell metrics via `canvas_painting::measure_cell_metrics`.
     pub line_height: f32,
+    /// Diagnostics for the active buffer (already filtered by path), used to
+    /// paint line underlines and gutter indicators.
+    pub diagnostics: Vec<EngineDiagnostic>,
 }
 
 /// Build the editor canvas element from the given props.
@@ -53,6 +57,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
         font,
         font_size,
         line_height,
+        diagnostics,
     } = props;
 
     gpui::canvas(
@@ -76,6 +81,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 scroll_left,
                 show_relative,
                 show_line_numbers,
+                diagnostics,
             )
         },
         move |bounds,
@@ -96,6 +102,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
             scroll_left,
             show_relative,
             show_line_numbers,
+            diagnostics,
         ),
               window,
               cx| {
@@ -119,6 +126,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 show_relative,
                 show_line_numbers,
                 search_pattern.as_deref(),
+                &diagnostics,
             );
         },
     )

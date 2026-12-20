@@ -231,6 +231,63 @@ pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme) -> D
         )
 }
 
+/// Right diagnostic counts cell (`E:2 W:1`), shown only when non-zero. Error
+/// count renders in `theme.error`, warnings in `theme.warning`.
+pub(crate) fn status_diagnostic_cell(errors: usize, warnings: usize, theme: &Theme) -> Div {
+    if errors == 0 && warnings == 0 {
+        return div();
+    }
+    let mut parts: Vec<Div> = Vec::new();
+    if errors > 0 {
+        parts.push(
+            div()
+                .text_color(gpui::rgb(theme.error))
+                .text_size(px(TEXT_CHROME))
+                .child(format!("E:{}", errors)),
+        );
+    }
+    if warnings > 0 {
+        parts.push(
+            div()
+                .text_color(gpui::rgb(theme.warning))
+                .text_size(px(TEXT_CHROME))
+                .child(format!("W:{}", warnings)),
+        );
+    }
+    div()
+        .h_full()
+        .px(px(CELL_PAD_X))
+        .flex()
+        .items_center()
+        .flex_shrink_0()
+        .border_l_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .children(parts)
+}
+
+/// Right server name cell (`· rust-analyzer`), shown only when an LSP server
+/// is active for the current language.
+pub(crate) fn status_server_cell(server_name: &str, theme: &Theme) -> Div {
+    if server_name.is_empty() {
+        return div();
+    }
+    div()
+        .h_full()
+        .px(px(CELL_PAD_X))
+        .pr(px(CELL_PAD_X))
+        .flex()
+        .items_center()
+        .flex_shrink_0()
+        .border_l_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .child(
+            div()
+                .text_color(gpui::rgb(theme.fg_muted))
+                .text_size(px(TEXT_CHROME))
+                .child(format!("· {server_name}")),
+        )
+}
+
 /// Right language / file type cell (rightmost, gets `pr(CELL_PAD_X)`).
 pub(crate) fn status_language_cell(language_str: &str, theme: &Theme) -> Div {
     div()

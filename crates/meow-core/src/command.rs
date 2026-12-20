@@ -3,21 +3,14 @@ use std::path::PathBuf;
 /// Commands dispatched to the editor engine from UI or Vim engine.
 #[derive(Debug, Clone)]
 pub enum EditorCommand {
-    /// Insert text at the current cursor.
     InsertText(String),
-    /// Insert a newline at the current cursor.
     InsertNewline,
-    /// Delete the character before the cursor (backspace).
     DeleteBackward,
-    /// Delete the character under the cursor (forward delete).
     DeleteForward,
     /// Delete from cursor to end of line.
     DeleteToEndOfLine,
-    /// Delete the current selection.
     DeleteSelection,
-    /// Move the cursor.
     MoveCursor(MoveDirection, usize),
-    /// Move the cursor to an absolute position (used by the jump list).
     MoveCursorTo(Position),
     /// Operator applied to a text object (e.g. `di"`, `ci{`, `yiw`).
     /// `operator` is one of `d`, `c`, `y`, `>`, `<`.
@@ -41,13 +34,10 @@ pub enum EditorCommand {
         ch: char,
         count: usize,
     },
-    /// Toggle the line comment on the current line (`gcc`).
     ToggleComment,
-    /// Increment the number under/after the cursor (`Ctrl-a`).
     IncNumber {
         count: usize,
     },
-    /// Decrement the number under/after the cursor (`Ctrl-x`).
     DecNumber {
         count: usize,
     },
@@ -152,6 +142,16 @@ pub enum EditorCommand {
     StatusMessage(String),
     /// Show file info (`:file` / `g<C-g>`).
     FileInfo,
+    /// Go to definition of the symbol under the cursor. The engine pushes the
+    /// current position onto the LSP jumplist; the UI layer resolves the
+    /// target via `meow-lsp` (or the zero-LSP local fallback).
+    GotoDefinition,
+    /// Request hover documentation for the symbol under the cursor (`K`).
+    RequestHover,
+    /// Jump to the next diagnostic on the active buffer (`]d`).
+    NextDiagnostic,
+    /// Jump to the previous diagnostic on the active buffer (`[d`).
+    PrevDiagnostic,
     /// Enable/disable relative line numbers.
     SetRelativeNumbers(bool),
     /// Enable/disable soft line wrapping.

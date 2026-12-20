@@ -44,6 +44,10 @@ pub enum PendingKey {
     None,
     /// Waiting for second 'g' (gg) or count+g
     G,
+    /// Waiting for `d` after `[` (`[d` → previous diagnostic).
+    LBracket,
+    /// Waiting for `d` after `]` (`]d` → next diagnostic).
+    RBracket,
     /// f/F/t/T waiting for the target character. `operator` is set when the
     /// find was preceded by an operator (e.g. `df)`), in which case resolving
     /// the find performs the operation up to the found character.
@@ -254,6 +258,8 @@ impl VimEngine {
         let key: String = match self.pending {
             PendingKey::None => return None,
             PendingKey::G => "g".into(),
+            PendingKey::LBracket => "[".into(),
+            PendingKey::RBracket => "]".into(),
             PendingKey::Find {
                 forward: true,
                 till: false,

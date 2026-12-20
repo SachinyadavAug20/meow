@@ -3,9 +3,6 @@ use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::Mode;
 use meow_engine::session::SessionOutcome;
 impl EditorView {
-    /// Returns true when any text-input modal/prompt is open over the editor.
-    /// Covers Theme Picker, Command Palette, Fuzzy Finder, Live Grep,
-    /// Command Bar, Search widget, and Explorer inline prompts.
     pub(crate) fn is_text_input_modal_open(&self) -> bool {
         self.theme_picker_open
             || self.palette_open
@@ -150,6 +147,10 @@ impl EditorView {
             // handling the key, so ViewportScroll math uses current rows.
             self.session.workspace.viewport_rows = self.screen_rows.max(1);
             let outcome = self.session.handle_key(key_input.to_core_key());
+            // Keep LSP documents in sync and dispatch pending LSP actions
+            // (`gd`, `K`, `]d`, `[d`) set by the engine.
+            self.lsp_sync_active_document();
+            self.lsp_dispatch_pending(cx);
             if outcome.quit {
                 cx.quit();
             }
@@ -179,6 +180,7 @@ impl EditorView {
             }
             if outcome.saved {
                 self.refresh_git_status(cx);
+                self.lsp_save_active_document();
             }
             view_editing::sync_cursor_view(self, window);
             // --- Viewport scroll sync (Phase 3) ---
@@ -195,9 +197,6 @@ impl EditorView {
         }
         cx.notify();
     }
-    /// Handle a key press while a confirmation dialog is open.
-    ///
-    /// Returns `true` if the key was consumed by the dialog.
     fn handle_confirm_dialog_key(
         &mut self,
         key: &gpui::KeyDownEvent,

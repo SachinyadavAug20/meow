@@ -1,4 +1,4 @@
-//! Dialog state machine for unsaved-changes confirmation, Save-As, and external file-conflict resolution.
+//! Dialog state machine for unsaved-changes confirmation, Save-As, and external file conflicts.
 //! Kept in meow-engine (pure state, no gpui) so the UI layer can render dialogs.
 use crate::session::{EditorSession, SessionOutcome};
 use meow_core::BufferId;
@@ -69,7 +69,7 @@ pub mod btn {
     pub const SAVE_AS: usize = 2;
 }
 impl EditorSession {
-    /// Return the indices of all dirty buffers.
+    /// Number of dirty buffers.
     pub fn dirty_buffer_indices(&self) -> Vec<usize> {
         self.workspace
             .buffers
@@ -78,10 +78,6 @@ impl EditorSession {
             .filter(|(_, b)| b.dirty)
             .map(|(i, _)| i)
             .collect()
-    }
-    /// Number of dirty buffers.
-    pub fn dirty_count(&self) -> usize {
-        self.dirty_buffer_indices().len()
     }
     /// Find a mutable buffer by id.
     fn buffer_by_id(&mut self, id: BufferId) -> Option<&mut meow_core::Buffer> {
@@ -99,7 +95,6 @@ impl EditorSession {
     pub fn dialog_cancel(&mut self) {
         self.dialog_state.dialog = None;
     }
-    /// Execute the pending action of the current dialog (Save/Save All path).
     fn finish_pending(&mut self) -> Option<PendingAction> {
         let dialog = self.dialog_state.dialog.take();
         match dialog {
@@ -115,20 +110,24 @@ impl EditorSession {
     pub fn dialog_save(&mut self) -> Option<PendingAction> {
         let dialog = self.dialog_state.dialog.take();
         match dialog {
-            Some(ConfirmDialog::UnsavedSingle { buffer_id, .. }) => {
+            Some(ConfirmDialog::UnsavedSingle {
+                buffer_id, pending, ..
+            }) => {
                 if let Some(buf) = self.buffer_by_id(buffer_id) {
                     let _ = buf.save();
                 }
-                None
+                Some(pending)
             }
-            Some(ConfirmDialog::UnsavedMulti { buffers, .. }) => {
+            Some(ConfirmDialog::UnsavedMulti {
+                buffers, pending, ..
+            }) => {
                 let ids: Vec<BufferId> = buffers.iter().map(|(id, _, _)| *id).collect();
                 for id in ids {
                     if let Some(buf) = self.buffer_by_id(id) {
                         let _ = buf.save();
                     }
                 }
-                None
+                Some(pending)
             }
             other => {
                 self.dialog_state.dialog = other;

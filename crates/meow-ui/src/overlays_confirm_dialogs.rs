@@ -248,9 +248,23 @@ pub(crate) fn render_save_as(
     let mut save_btn = primary_btn(theme, "Save", "Enter");
     save_btn
         .interactivity()
-        .on_click(cx.listener(move |view, _event, _window, _cx| {
-            view.session.dialog_cancel();
-            _cx.notify();
+        .on_click(cx.listener(move |view, _event, _window, cx| {
+            let input = view.session.dialog_state.dialog.clone().and_then(|d| {
+                if let meow_engine::session_dialog::ConfirmDialog::SaveAs { input, .. } = d {
+                    Some(input)
+                } else {
+                    None
+                }
+            });
+            if let Some(path_str) = input {
+                let path = std::path::PathBuf::from(path_str);
+                view.session.dialog_cancel();
+                if let Some(pending) = view.session.dialog_save_as(path) {
+                    view.session
+                        .execute_pending(pending, &mut SessionOutcome::default());
+                }
+            }
+            cx.notify();
         }));
 
     let footer = div()

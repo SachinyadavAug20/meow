@@ -117,6 +117,11 @@ impl EditorView {
                 font,
                 font_size: self.font_size,
                 line_height: self.line_height,
+                diagnostics: self
+                    .get_buffer()
+                    .and_then(|buf| buf.path.as_ref())
+                    .map(|path| self.session.lsp_state.diagnostics_for(path).to_vec())
+                    .unwrap_or_default(),
             }));
         editor_area = editor_area.on_mouse_down(
             MouseButton::Left,

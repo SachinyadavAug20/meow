@@ -132,6 +132,11 @@ pub(crate) fn normal_misc_keys(
             engine.count = None;
             cmds.push(EditorCommand::JoinLines { add_space: true });
         }
+        KeyInput::Char('K') => {
+            engine.operator = None;
+            engine.count = None;
+            cmds.push(EditorCommand::RequestHover);
+        }
         KeyInput::Char('g') => {
             // `gJ` handled below via the pending `g` sequence; a bare `g`
             // starts `PendingKey::G` in `normal_motions`.

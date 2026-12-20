@@ -2,7 +2,7 @@
 //! git-status refresh. Kept separate so `view_input.rs` stays under 300 LOC.
 
 use crate::{luna, view::EditorView, view_editing};
-use gpui::{Context, Keystroke, Window};
+use gpui::{Context, Window};
 use meow_core::{KeyInput, Mode};
 use meow_engine::session_quit::QuitOutcome;
 
@@ -47,27 +47,6 @@ impl EditorView {
             return true;
         }
         false
-    }
-
-    /// Refresh the async git-status cache for the current workspace root.
-    pub(crate) fn refresh_git_status(&mut self, cx: &mut Context<Self>) {
-        let Some(root) = self.session.workspace.root_dir.clone() else {
-            return;
-        };
-        cx.spawn(async move |this, cx| {
-            let status = cx
-                .background_executor()
-                .spawn(async move { meow_engine::git_status::GitStatus::refresh(&root) })
-                .await;
-            if let Some(view) = this.upgrade() {
-                view.update(cx, |view, cx| {
-                    view.git_status = status;
-                    cx.notify();
-                })
-                .ok();
-            }
-        })
-        .detach();
     }
 
     /// Global chords that work everywhere (font zoom, Ctrl+p/f/g/j/l/Tab,
@@ -167,6 +146,48 @@ impl EditorView {
                     }
                     return true;
                 }
+                "s" if keystroke.modifiers.shift => {
+                    // Ctrl+Shift+S → Save As dialog.
+                    if let Some(buf) = self.session.workspace.active_buffer() {
+                        let input = buf
+                            .path
+                            .as_ref()
+                            .map(|p| p.to_string_lossy().to_string())
+                            .unwrap_or_default();
+                        let cursor = input.chars().count();
+                        self.session.dialog_state.dialog =
+                            Some(meow_engine::session_dialog::ConfirmDialog::SaveAs {
+                                buffer_id: buf.id,
+                                input,
+                                cursor,
+                                error: None,
+                                after_save: None,
+                            });
+                        cx.notify();
+                        return true;
+                    }
+                }
+                "s" => {
+                    // Ctrl+S → save. Untitled buffer opens Save-As dialog.
+                    if let Some(buf) = self.session.workspace.active_buffer() {
+                        if buf.path.is_none() {
+                            self.session.dialog_state.dialog =
+                                Some(meow_engine::session_dialog::ConfirmDialog::SaveAs {
+                                    buffer_id: buf.id,
+                                    input: String::new(),
+                                    cursor: 0,
+                                    error: None,
+                                    after_save: None,
+                                });
+                            cx.notify();
+                            return true;
+                        }
+                        let _ = self.session.workspace.active_buffer_mut().unwrap().save();
+                        self.session.workspace.set_status("Saved".to_string());
+                        self.session.workspace.build_file_tree();
+                    }
+                    return true;
+                }
                 "t" if keystroke.modifiers.shift => {
                     // Ctrl+Shift+T -> reopen closed tab.
                     self.reopen_closed_tab(cx);
@@ -181,104 +202,5 @@ impl EditorView {
             }
         }
         false
-    }
-
-    /// Check custom keymap bindings (.meow/keymaps.toml) before dispatching to
-    /// the vim engine. Returns `true` if a custom command was matched and run.
-    pub(crate) fn handle_custom_keymaps(
-        &mut self,
-        keystroke: &gpui::Keystroke,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        // Check custom bindings before dispatching to the vim engine.
-        let key_str = keystroke.key.as_str();
-        let key_char = keystroke.key_char.as_deref().unwrap_or(key_str);
-        let vim_mode = self.session.vim.mode;
-        let mode_str = match vim_mode {
-            Mode::Normal => "normal",
-            Mode::Insert => "insert",
-            Mode::Visual | Mode::VisualLine => "visual",
-            Mode::Replace => "replace",
-            Mode::Command => "command",
-            Mode::Search { .. } => "command",
-            Mode::FilePicker => "picker",
-            Mode::FileExplorer => "explorer",
-            Mode::LiveGrep => "grep",
-        };
-        if self.session.workspace.home_screen || self.theme_picker_open || self.palette_open {
-            return false;
-        }
-        let Some(cmd) = self
-            .custom_keymaps
-            .iter()
-            .find(|km| km.mode == mode_str && (km.keys == key_str || km.keys == key_char))
-        else {
-            return false;
-        };
-        let command = cmd.command.clone();
-        self.execute_custom_command(&command, cx);
-        cx.notify();
-        true
-    }
-
-    /// Handle Fuzzy Finder / Quick Open navigation.
-    ///
-    /// Consumes ONLY navigation keys: `↑`/`↓`, `PageUp`/`PageDown`, and
-    /// `Ctrl+J/K/N/P/D/U` (checked via `modifiers.control`). Bare `j`, `k`
-    /// and `G` are deliberately NOT consumed so filenames like `keymap.rs`,
-    /// `Cargo.lock` or `json` stay typeable. All other keys return `false`
-    /// so the engine handles them via
-    /// [`meow_engine::session::EditorSession::handle_key`].
-    ///
-    /// The picker renders at most 14 rows, so the selection is clamped to
-    /// `0..=13` to match the engine's clamp in `handle_file_picker_key`.
-    pub(crate) fn handle_file_picker_nav(
-        &mut self,
-        keystroke: &Keystroke,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let key = keystroke.key.as_str();
-        let ctrl = keystroke.modifiers.control;
-        let sel = &mut self.session.vim.file_picker_selected;
-        let consumed = match key {
-            "down" => {
-                *sel = (*sel + 1).min(13);
-                true
-            }
-            "up" => {
-                *sel = sel.saturating_sub(1);
-                true
-            }
-            "pagedown" => {
-                *sel = (*sel + 7).min(13);
-                true
-            }
-            "pageup" => {
-                *sel = sel.saturating_sub(7);
-                true
-            }
-            "j" | "n" if ctrl => {
-                *sel = (*sel + 1).min(13);
-                true
-            }
-            "k" | "p" if ctrl => {
-                *sel = sel.saturating_sub(1);
-                true
-            }
-            "d" if ctrl => {
-                *sel = (*sel + 7).min(13);
-                true
-            }
-            "u" if ctrl => {
-                *sel = sel.saturating_sub(7);
-                true
-            }
-            _ => false,
-        };
-        if consumed {
-            self.file_picker_scroll_handle.scroll_to_item(*sel);
-            cx.notify();
-        }
-        consumed
     }
 }

@@ -1,11 +1,14 @@
 use gpui::{Bounds, Pixels, ShapedLine, Window, px};
 
 use meow_core::{Mode, Position, Selection};
+use meow_engine::lsp_state::{DiagnosticSeverity, EngineDiagnostic};
 
 use crate::canvas_brackets::paint_matching_brackets;
 use crate::canvas_cursor::{find_cursor_row_idx, row_x_for_col};
 use crate::canvas_cursor_paint::paint_cursor;
-use crate::canvas_gutter::{paint_active_line_highlight, paint_gutter_line_numbers};
+use crate::canvas_gutter::{
+    paint_active_line_highlight, paint_gutter_line_numbers,
+};
 use crate::canvas_painting::{LEFT_PAD, TOP_PAD, paint_quad, paint_row_owned};
 use crate::canvas_row::CanvasRow;
 use crate::canvas_search::paint_search_highlights;
@@ -47,6 +50,7 @@ impl EditorCanvas {
         show_relative: bool,
         show_line_numbers: bool,
         search_pattern: Option<&str>,
+        diagnostics: &[EngineDiagnostic],
     ) {
         let origin_x = bounds.origin.x.to_f64() as f32;
         let origin_y = bounds.origin.y.to_f64() as f32;
@@ -262,6 +266,90 @@ impl EditorCanvas {
                 window, cx, &row.text, &row.spans, code_x, row_y, cell_w, cell_h, font,
                 0, // scroll_left: text is already sliced to the segment
                 theme,
+            );
+        }
+
+        // Diagnostic underlines: paint a crisp underline beneath any visible
+        // row that intersects a diagnostic for the active buffer.
+        let underline_thickness = 1.5;
+        for (i, row) in visible_lines.iter().enumerate() {
+            let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
+            if row_y < origin_y || row_y >= origin_y + h {
+                continue;
+            }
+            let line_diags: Vec<&EngineDiagnostic> = diagnostics
+                .iter()
+                .filter(|d| d.line == row.logical_line)
+                .collect();
+            if line_diags.is_empty() {
+                continue;
+            }
+            // Highest severity on this line determines the underline color.
+            let severity = line_diags
+                .iter()
+                .map(|d| d.severity)
+                .max()
+                .unwrap_or(DiagnosticSeverity::Hint);
+            let color = match severity {
+                DiagnosticSeverity::Error => theme.error,
+                DiagnosticSeverity::Warning => theme.warning,
+                DiagnosticSeverity::Info => theme.accent,
+                DiagnosticSeverity::Hint => theme.fg_muted,
+            };
+            // Underline spans the full text segment of the row.
+            let (x_start, _) =
+                row_x_for_col(code_x, row, shaped_lines.get(i), row.start_char, cell_w);
+            let (_, x_end) = row_x_for_col(
+                code_x,
+                row,
+                shaped_lines.get(i),
+                row.end_char.max(1),
+                cell_w,
+            );
+            let width = (x_end - x_start).max(cell_w);
+            let baseline_y = row_y + cell_h - 2.0;
+            paint_quad(
+                window,
+                Bounds::new(
+                    gpui::point(px(x_start), px(baseline_y)),
+                    gpui::size(px(width), px(underline_thickness)),
+                ),
+                color,
+            );
+        }
+
+        // Gutter diagnostic indicator: a 2px vertical bar on the gutter's
+        // left edge for any line carrying an Error or Warning.
+        for (i, row) in visible_lines.iter().enumerate() {
+            if !row.is_first_segment {
+                continue;
+            }
+            let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
+            if row_y < origin_y || row_y >= origin_y + h {
+                continue;
+            }
+            let has_error = diagnostics.iter().any(|d| {
+                d.line == row.logical_line && d.severity == DiagnosticSeverity::Error
+            });
+            let has_warning = !has_error
+                && diagnostics.iter().any(|d| {
+                    d.line == row.logical_line && d.severity == DiagnosticSeverity::Warning
+                });
+            if !has_error && !has_warning {
+                continue;
+            }
+            let bar_color = if has_error {
+                theme.error
+            } else {
+                theme.warning
+            };
+            paint_quad(
+                window,
+                Bounds::new(
+                    gpui::point(px(gutter_x), px(row_y)),
+                    gpui::size(px(2.0), px(cell_h)),
+                ),
+                bar_color,
             );
         }
 

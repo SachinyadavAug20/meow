@@ -2,16 +2,12 @@ use super::{Operator, PendingKey, VimEngine};
 use crate::vim::operators::motion_for_key;
 use crate::vim::scroll_z::{pending_big_z, pending_z};
 use meow_core::{EditorCommand, KeyInput, Mode, MoveDirection, Position, Selection};
-
-/// Handle pending multi-key sequences (after `g`, `gc`, `"`, `r`, `i`/`a`, `f`/`F`/`t`/`T`, `m`, `` ` ``/`'`, `q`, `@`).
 pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<EditorCommand>> {
     match engine.pending {
         PendingKey::G => {
             engine.pending = PendingKey::None;
             let cmds = match key {
                 KeyInput::Char('g') => {
-                    // `gg`: jump to line 1 (linewise motion when preceded by an
-                    // operator, e.g. `dgg`/`cgg`/`ygg`).
                     let count = engine.count.take().unwrap_or(1);
                     engine.count = None;
                     if let Some(op) = engine.operator.take() {
@@ -40,18 +36,14 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                     cmds
                 }
                 KeyInput::Char('e') => {
-                    // ge: move backward to end of previous word.
-                    let count = engine.count.unwrap_or(1);
-                    engine.count = None;
+                    let count = engine.count.take().unwrap_or(1);
                     vec![EditorCommand::MoveCursor(
                         MoveDirection::WordBackward,
                         count,
                     )]
                 }
                 KeyInput::Char('E') => {
-                    // gE: move backward to end of previous WORD.
-                    let count = engine.count.unwrap_or(1);
-                    engine.count = None;
+                    let count = engine.count.take().unwrap_or(1);
                     vec![EditorCommand::MoveCursor(
                         MoveDirection::WordBackwardBig,
                         count,
@@ -70,17 +62,14 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                     vec![EditorCommand::MoveCursor(MoveDirection::LineStart, 1)]
                 }
                 KeyInput::Char('^') => {
-                    // g^: move to first non-blank of visual display line.
                     engine.count = None;
                     vec![EditorCommand::MoveCursor(MoveDirection::FirstNonBlank, 1)]
                 }
                 KeyInput::Char('$') => {
-                    // g$: move to end of visual display line.
                     engine.count = None;
                     vec![EditorCommand::MoveCursor(MoveDirection::LineEnd, 1)]
                 }
                 KeyInput::Char('v') => {
-                    // gv: reselect the last visual selection.
                     engine.count = None;
                     if let Some((start, end)) = engine.visual_range {
                         vec![
@@ -102,13 +91,16 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                     }
                 }
                 KeyInput::Char('i') => {
-                    // gi: enter Insert mode at current position (last insert exit).
                     engine.count = None;
                     vec![EditorCommand::SetMode(Mode::Insert)]
                 }
                 KeyInput::Char('c') => {
                     engine.pending = PendingKey::Comment;
                     Vec::new()
+                }
+                KeyInput::Char('d') => {
+                    engine.count = None;
+                    vec![EditorCommand::GotoDefinition]
                 }
                 KeyInput::Char('J') => {
                     engine.count = None;
@@ -127,7 +119,6 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                     vec![EditorCommand::PrevBuffer]
                 }
                 KeyInput::Char(c) if c.is_ascii_digit() => {
-                    // Accumulate count for `10gg` style jumps.
                     let n = c.to_digit(10).unwrap() as usize;
                     engine.count = Some(engine.count.unwrap_or(0) * 10 + n);
                     engine.pending = PendingKey::G;
@@ -139,7 +130,36 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                     vec![EditorCommand::FileInfo]
                 }
                 _ => {
-                    // Unknown key after g: reset cleanly, never get stuck.
+                    engine.count = None;
+                    engine.operator = None;
+                    Vec::new()
+                }
+            };
+            return Some(cmds);
+        }
+        PendingKey::RBracket => {
+            engine.pending = PendingKey::None;
+            let cmds = match key {
+                KeyInput::Char('d') => {
+                    engine.count = None;
+                    vec![EditorCommand::NextDiagnostic]
+                }
+                _ => {
+                    engine.count = None;
+                    engine.operator = None;
+                    Vec::new()
+                }
+            };
+            return Some(cmds);
+        }
+        PendingKey::LBracket => {
+            engine.pending = PendingKey::None;
+            let cmds = match key {
+                KeyInput::Char('d') => {
+                    engine.count = None;
+                    vec![EditorCommand::PrevDiagnostic]
+                }
+                _ => {
                     engine.count = None;
                     engine.operator = None;
                     Vec::new()
@@ -261,16 +281,15 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
                 target,
             };
             engine.last_edit = Some(cmd.clone());
-            // Begin dot recording for change text-objects (`ciw`, `ci"`, etc.)
-            // and delete text-objects (`di"`, `da(`) so `.` can replay them.
-            if matches!(op, Some(super::Operator::Change)) {
+            if matches!(
+                op,
+                Some(super::Operator::Change) | Some(super::Operator::Delete)
+            ) {
                 engine.dot_begin();
                 engine.dot_record_cmd(cmd.clone());
-            }
-            if matches!(op, Some(super::Operator::Delete)) {
-                engine.dot_begin();
-                engine.dot_record_cmd(cmd.clone());
-                engine.dot_end_normal();
+                if matches!(op, Some(super::Operator::Delete)) {
+                    engine.dot_end_normal();
+                }
             }
             return Some(vec![cmd]);
         }
@@ -284,12 +303,8 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
         PendingKey::Leader | PendingKey::LeaderF | PendingKey::LeaderB | PendingKey::LeaderT => {
             return None;
         }
-        PendingKey::Z => {
-            return pending_z(engine, key);
-        }
-        PendingKey::BigZ => {
-            return pending_big_z(engine, key);
-        }
+        PendingKey::Z => return pending_z(engine, key),
+        PendingKey::BigZ => return pending_big_z(engine, key),
         PendingKey::None => {}
     }
     None
