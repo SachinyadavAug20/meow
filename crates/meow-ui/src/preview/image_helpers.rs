@@ -73,7 +73,7 @@ where
     let mut btn = div()
         .id(id)
         .h(px(22.0))
-        .px(px(6.0))
+        .px(px(8.0))
         .flex()
         .items_center()
         .justify_center()
@@ -153,7 +153,7 @@ pub(crate) fn render_zoom_group(
     let mut group = div()
         .flex()
         .items_center()
-        .gap(px(2.0))
+        .gap(px(6.0))
         .text_xs()
         .text_color(gpui::rgb(theme.fg_secondary));
 

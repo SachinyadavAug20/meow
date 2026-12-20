@@ -128,6 +128,7 @@ fn open_as_text_button(
         .flex()
         .items_center()
         .justify_center()
+        .px(px(10.0))
         .rounded_none()
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))

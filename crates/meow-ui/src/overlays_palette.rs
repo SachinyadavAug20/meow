@@ -6,7 +6,7 @@ use crate::modal_shell::{
 };
 use crate::theme::Theme;
 use crate::theme::ThemeEngine;
-use crate::tokens::{SPACE_LG, SPACE_XS};
+use crate::tokens::{KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, SPACE_LG, SPACE_XS};
 use crate::view::EditorView;
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -214,9 +214,9 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
         .map(|key| {
             let is_active = is_sel;
             div()
-                .h(px(20.0))
+                .h(px(KEYCAP_H))
                 .min_w(px(20.0))
-                .px(px(6.0))
+                .px(px(KEYCAP_PAD_X))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -230,7 +230,7 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
                 })
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .text_size(px(11.0))
+                .text_size(px(KEYCAP_FONT))
                 .font_weight(FontWeight::SEMIBOLD)
                 .font_family(theme.code_font.clone())
                 .text_color(gpui::rgb(if is_active {

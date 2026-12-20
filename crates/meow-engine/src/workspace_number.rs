@@ -1,4 +1,4 @@
-use meow_core::{Buffer, Language, Position};
+use meow_core::{Buffer, Position};
 
 /// Replace `pattern` with `replacement` on a single line. Returns true if the
 /// line changed.
@@ -73,10 +73,4 @@ pub(crate) fn edit_number(buf: &mut Buffer, pos: Position, delta: i64) -> Option
 }
 
 /// Returns the line-comment prefix for a language, if any.
-pub(crate) fn comment_prefix(language: Language) -> Option<&'static str> {
-    match language {
-        Language::Rust | Language::TypeScript | Language::JavaScript | Language::Go => Some("//"),
-        Language::Python | Language::Toml => Some("#"),
-        _ => None,
-    }
-}
+pub(crate) use meow_core::comment::comment_prefix;

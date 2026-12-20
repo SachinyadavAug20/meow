@@ -69,7 +69,7 @@ pub fn render_theme_picker(
             // exact same X coordinate — no vertical misalignment.
             .child(
                 div()
-                    .w(px(40.0))
+                    .w(px(38.0))
                     .h(px(18.0))
                     .flex()
                     .items_center()

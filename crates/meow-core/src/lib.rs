@@ -6,6 +6,7 @@ pub mod buffer_kind;
 pub mod buffer_session;
 pub mod buffer_word;
 pub mod command;
+pub mod comment;
 pub mod config;
 pub mod error;
 pub mod event;

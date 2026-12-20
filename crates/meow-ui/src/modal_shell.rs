@@ -119,7 +119,7 @@ pub fn query_text_div(theme: &Theme, query: &str, placeholder: &str) -> Div {
         .when(!has_text, |this| {
             this.child(make_caret()).child(
                 div()
-                    .ml(px(4.0))
+                    .ml(px(2.0))
                     .whitespace_nowrap()
                     .child(placeholder.to_string()),
             )

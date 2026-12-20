@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::{theme::Theme, view::EditorView};
+use crate::{theme::Theme, tokens::TEXT_CHROME, view::EditorView};
 use gpui::prelude::FluentBuilder;
 use gpui::{Background, Context, Div, ObjectFit, ParentElement, Styled, StyledImage, div, px};
 
@@ -88,12 +88,12 @@ pub(crate) fn render_image_block(
         .flex_col()
         .items_center()
         .gap(px(8.0))
-        .my(px(10.0))
+        .mt(px(6.0))
         .child(image_surface)
         .when(has_descriptive_alt, |this| {
             this.child(
                 div()
-                    .text_xs()
+                    .text_size(px(TEXT_CHROME))
                     .text_color(gpui::rgb(theme.fg_muted))
                     .child(alt.to_string()),
             )
