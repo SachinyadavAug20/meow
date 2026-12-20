@@ -20,6 +20,8 @@ impl Render for EditorView {
         let mode_label = self.session.vim.mode_label().to_string();
         let mode_color = self.theme.mode_color(self.session.vim.mode);
         let theme = self.theme.clone();
+        // Clamp the active buffer's scroll to its bounds every frame (blank-black-canvas tab-close bug).
+        self.session.workspace.clamp_scroll_for_active_buffer();
         let cursor_visible = matches!(
             self.session.vim.mode,
             Mode::Normal | Mode::Insert | Mode::Visual | Mode::VisualLine | Mode::Replace

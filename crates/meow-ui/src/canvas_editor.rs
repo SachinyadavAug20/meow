@@ -278,6 +278,7 @@ impl EditorCanvas {
                 cursor_y,
                 cursor_w,
                 cell_h,
+                crate::canvas_painting::FONT_SIZE,
                 vim_mode,
                 cursor_visible,
                 line_count,

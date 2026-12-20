@@ -1,5 +1,7 @@
 use crate::workspace_index::WorkspaceIndex;
+use crate::workspace_scroll::BufferScrollState;
 use meow_core::{Buffer, BufferId, Language, Position};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 #[derive(Debug, Clone)]
 pub struct FileEntry {
@@ -48,32 +50,28 @@ pub struct Workspace {
     pub incsearch: bool,
     /// Show absolute line numbers (`:set nu` / `:set nonu`).
     pub number: bool,
-    /// Minimum scroll margin: keeps the cursor at least this many lines away
-    /// from the top/bottom edge during normal cursor movement (`:set so=N`).
+    /// Minimum scroll margin (`:set so=N`).
     pub scrolloff: usize,
-    /// Viewport top line (0-based logical), synced bidirectionally with
-    /// EditorView.scroll_top. Updated explicitly by ViewportScroll commands.
+    /// Viewport top line, synced bidirectionally with EditorView.
     pub viewport_top: usize,
-    /// Visible row count, updated every frame from EditorView viewport height
-    /// / line_h. Default 30.
+    /// Visible row count, updated every frame from viewport height / line_h.
     pub viewport_rows: usize,
-    /// Set to true whenever ViewportScroll explicitly updates viewport_top,
-    /// telling EditorView to apply viewport_top without fighting auto-follow.
+    /// Set when ViewportScroll explicitly updates `viewport_top`.
     pub viewport_scroll_dirty: bool,
     /// Resolved git branch name (read once from `.git/HEAD` on workspace open).
     pub git_branch: Option<String>,
     pub status_message: Option<String>,
     /// When true, the Home Screen is shown instead of an editor buffer.
     pub home_screen: bool,
-    /// `<Space>` leader was just pressed; the next key completes the sequence.
-    /// Used for `<Space>ff`, `<Space>fg`, `<Space>th`, `<Space>p`, `<Space>e`
-    /// from the Home Screen and Normal mode.
+    /// `<Space>` leader pending; next key completes the sequence (`<Space>ff`,
+    /// `<Space>fg`, `<Space>th`, `<Space>p`, `<Space>e`).
     pub space_leader_pending: bool,
     /// Auto-insert closing brackets/quotes in Insert mode. Default `true`.
     pub autopairs: bool,
-    /// Recently closed file tabs, for `Ctrl+Shift+T` reopen.
-    /// Stores `(path, cursor_line, cursor_col)` so reopening restores position.
+    /// Recently closed file tabs (`Ctrl+Shift+T` reopen).
     pub closed_tabs: Vec<(PathBuf, usize, usize)>,
+    /// Per-buffer scroll/viewport state, keyed by `BufferId` (tab-close blank-canvas fix).
+    pub buffer_scroll: HashMap<BufferId, BufferScrollState>,
     pub highlighter: crate::syntax::Highlighter,
     /// Background file index for the fuzzy finder and live grep. Populated on a
     /// background thread once the workspace root is known; empty until ready.
@@ -106,6 +104,7 @@ impl Workspace {
             space_leader_pending: false,
             autopairs: true,
             closed_tabs: Vec::new(),
+            buffer_scroll: HashMap::new(),
             highlighter: crate::syntax::Highlighter::new(),
             index: WorkspaceIndex::new(),
         }
@@ -165,14 +164,19 @@ impl Workspace {
                 self.buffers[0] = new_buf;
                 self.active_buffer = 0;
                 self.home_screen = false;
+                // Replaced scratch content: reset scroll to top of the new file.
+                self.scroll_top = 0;
+                self.scroll_left = 0;
                 return 0;
             }
         }
         match Buffer::from_file(path) {
             Ok(buffer) => {
+                self.save_active_scroll();
                 self.active_buffer = self.buffers.len();
                 self.buffers.push(buffer);
                 self.home_screen = false;
+                self.load_active_scroll();
                 self.active_buffer
             }
             Err(_) => self.active_buffer,
@@ -202,11 +206,15 @@ impl Workspace {
             self.buffers.push(Buffer::empty());
             self.active_buffer = 0;
             self.home_screen = true;
+            self.scroll_top = 0;
+            self.scroll_left = 0;
+            self.buffer_scroll.clear();
             return;
         }
         if self.active_buffer >= self.buffers.len() {
             self.active_buffer = self.buffers.len() - 1;
         }
+        self.load_active_scroll();
     }
     pub fn next_buffer(&mut self) {
         if self.buffers.is_empty() {

@@ -25,6 +25,7 @@ pub fn paint_cursor(
     cursor_y: f32,
     cursor_w: f32,
     cell_h: f32,
+    font_size: f32,
     vim_mode: Mode,
     cursor_visible: bool,
     line_count: usize,
@@ -39,22 +40,24 @@ pub fn paint_cursor(
     let cursor_color = theme.cursor;
     match vim_mode {
         Mode::Normal | Mode::Visual | Mode::VisualLine => {
-            // On an empty line (or at EOL) paint a full cell_w x cell_h Mint
-            // block at col 0 representing the newline character (Neovim/Zed
-            // style), so the cursor never vanishes on blank lines.
+            // On an empty line (or at EOL) paint a full cell_w block at col 0
+            // representing the newline character (Neovim/Zed style), so the
+            // cursor never vanishes on blank lines. Inset vertically by 1.5px
+            // top & bottom so it feels crisp rather than a harsh full-height
+            // wall, and render the character underneath in high-contrast
+            // inverted ink.
             let at_eol = cursor_row
                 .map(|r| cursor_pos.col >= r.end_char)
                 .unwrap_or(false);
             let is_empty_line = cursor_row.map(|r| r.text.is_empty()).unwrap_or(false);
             if is_empty_line || at_eol {
-                // Paint the full block on the newline cell. On a blank line
-                // col is 0; at EOL col may be > 0 but row_x_for_col already
-                // returned the exact pixel right edge of the line.
+                let inset_y = cursor_y + 1.5;
+                let inset_h = (cell_h - 3.0).max(font_size);
                 paint_quad(
                     window,
                     Bounds::new(
-                        point(px(cursor_x), px(cursor_y)),
-                        size(px(cursor_w), px(cell_h)),
+                        point(px(cursor_x), px(inset_y)),
+                        size(px(cursor_w), px(inset_h)),
                     ),
                     cursor_color,
                 );
@@ -82,8 +85,8 @@ pub fn paint_cursor(
                                 .text_system()
                                 .shape_line(text, gpui::px(FONT_SIZE), &runs, None);
                         let _ = shaped.paint(
-                            point(px(cursor_x), px(cursor_y)),
-                            gpui::px(cell_h),
+                            point(px(cursor_x), px(inset_y)),
+                            gpui::px(inset_h),
                             window,
                             cx,
                         );
@@ -92,11 +95,13 @@ pub fn paint_cursor(
                 return;
             }
 
+            let inset_y = cursor_y + 1.5;
+            let inset_h = (cell_h - 3.0).max(font_size);
             paint_quad(
                 window,
                 Bounds::new(
-                    point(px(cursor_x), px(cursor_y)),
-                    size(px(cursor_w), px(cell_h)),
+                    point(px(cursor_x), px(inset_y)),
+                    size(px(cursor_w), px(inset_h)),
                 ),
                 cursor_color,
             );
@@ -123,8 +128,8 @@ pub fn paint_cursor(
                             .text_system()
                             .shape_line(text, gpui::px(FONT_SIZE), &runs, None);
                     let _ = shaped.paint(
-                        point(px(cursor_x), px(cursor_y)),
-                        gpui::px(cell_h),
+                        point(px(cursor_x), px(inset_y)),
+                        gpui::px(inset_h),
                         window,
                         cx,
                     );
@@ -132,25 +137,19 @@ pub fn paint_cursor(
             }
         }
         Mode::Insert | Mode::Replace => {
-            // Always paint a crisp 2px x cell_h Mint vertical beam at cursor_x
-            // (even on blank lines and at EOL after the last typed character).
-            // cursor_visible defaults to true whenever typing/moving so the
-            // beam never blinks away mid-typing.
+            // Always paint a crisp vertical `|` beam at cursor_x, inset
+            // vertically inside the row (top = row_y + 3.0, height =
+            // cell_h - 6.0) so it matches the optical cap-to-descender height
+            // of the text instead of slamming into the active-line band's
+            // top/bottom borders. Width: 2.0px for Insert (crisp on 1x
+            // displays), full glyph width for Replace.
             let width = if matches!(vim_mode, Mode::Replace) {
                 cursor_w
             } else {
                 2.0
             };
-            let height = if matches!(vim_mode, Mode::Replace) {
-                2.0
-            } else {
-                cell_h
-            };
-            let y_offset = if matches!(vim_mode, Mode::Replace) {
-                cursor_y + cell_h - 2.0
-            } else {
-                cursor_y
-            };
+            let y_offset = cursor_y + 3.0;
+            let height = (cell_h - 6.0).max(font_size);
             paint_quad(
                 window,
                 Bounds::new(

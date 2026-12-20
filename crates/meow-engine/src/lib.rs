@@ -33,6 +33,7 @@ pub mod workspace_line_ops;
 pub mod workspace_line_put;
 pub mod workspace_number;
 pub mod workspace_root;
+pub mod workspace_scroll;
 pub mod workspace_search;
 pub mod workspace_tree;
 pub mod workspace_viewport;
