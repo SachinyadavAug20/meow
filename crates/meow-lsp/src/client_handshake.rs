@@ -114,7 +114,7 @@ pub(crate) fn perform_handshake(
             c.formatting_provider = fmt.is_object() || fmt.as_bool().unwrap_or(false);
         }
     }
-    *capabilities.lock().unwrap() = c;
+    *capabilities.lock().unwrap_or_else(|e| e.into_inner()) = c;
 
     // `initialized` is a notification (no response expected).
     let initialized_msg = serde_json::json!({
@@ -128,7 +128,11 @@ pub(crate) fn perform_handshake(
     initialized.store(true, Ordering::Relaxed);
 
     // Flush any notifications queued before `initialized`, in order.
-    let queued = std::mem::take(&mut *pending_notifications.lock().unwrap());
+    let queued = std::mem::take(
+        &mut *pending_notifications
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()),
+    );
     for msg in queued {
         let _ = sender.send(msg);
     }

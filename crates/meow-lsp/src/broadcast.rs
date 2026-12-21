@@ -17,7 +17,7 @@ pub(crate) struct Broadcaster {
 
 impl Broadcaster {
     pub(crate) fn send(&self, msg: serde_json::Value) {
-        let senders = self.senders.lock().unwrap();
+        let senders = self.senders.lock().unwrap_or_else(|e| e.into_inner());
         let mut dead: Vec<usize> = Vec::new();
         for (i, s) in senders.iter().enumerate() {
             if s.send(msg.clone()).is_err() {
@@ -25,7 +25,7 @@ impl Broadcaster {
             }
         }
         if !dead.is_empty() {
-            let mut senders = self.senders.lock().unwrap();
+            let mut senders = self.senders.lock().unwrap_or_else(|e| e.into_inner());
             for i in dead.into_iter().rev() {
                 senders.remove(i);
             }
@@ -34,7 +34,10 @@ impl Broadcaster {
 
     pub(crate) fn add_receiver(&self) -> mpsc::Receiver<serde_json::Value> {
         let (tx, rx) = mpsc::channel();
-        self.senders.lock().unwrap().push(tx);
+        self.senders
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(tx);
         rx
     }
 }

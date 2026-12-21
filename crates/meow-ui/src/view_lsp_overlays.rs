@@ -75,7 +75,7 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
     let (x, y) = cursor_anchor(view, ctx);
     let mut x = x;
     let mut y = y + ctx.cell_h; // below the cursor line
-    let w = 320.0;
+    let w = 340.0;
     if x + w > ctx.win_w {
         x = (ctx.win_w - w).max(44.0 + ctx.gutter_w);
     }
@@ -88,7 +88,7 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
         .absolute()
         .left(px(x))
         .top(px(y))
-        .w(px(w))
+        .w(px(340.0))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border))
@@ -118,13 +118,23 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
             } else {
                 gpui::rgb(theme.fg_secondary)
             });
+        let ink = if is_sel {
+            gpui::rgb(theme.accent_fg())
+        } else {
+            gpui::rgb(theme.fg_secondary)
+        };
         row = row.child(
             div()
-                .w(px(20.0))
+                .w(px(26.0))
                 .flex_shrink_0()
+                .whitespace_nowrap()
                 .text_size(px(10.0))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(gpui::rgb(theme.accent))
+                .text_color(if is_sel {
+                    gpui::rgb(theme.accent_fg())
+                } else {
+                    gpui::rgb(theme.accent)
+                })
                 .child(item.kind.badge_label().to_string()),
         );
         row = row.child(
@@ -133,13 +143,18 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
                 .min_w_0()
                 .overflow_hidden()
                 .text_ellipsis()
+                .text_color(ink)
                 .child(item.label.clone()),
         );
         if let Some(detail) = &item.detail {
             row = row.child(
                 div()
                     .text_size(px(10.0))
-                    .text_color(gpui::rgb(theme.fg_muted))
+                    .text_color(if is_sel {
+                        gpui::rgb(theme.accent_fg())
+                    } else {
+                        gpui::rgb(theme.fg_muted)
+                    })
                     .child(detail.clone()),
             );
         }
@@ -167,6 +182,9 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
 }
 
 /// Slim floating Signature Help bar anchored near the cursor.
+///
+/// Anchored **above** the cursor line (`cursor_y - bar_h - 6.0`), clamped
+/// inside canvas bounds so it never overlaps the Rename prompt below.
 fn render_signature_help(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> Option<Div> {
     let sig = &view.session.completion_state.signature;
     if !sig.visible {
@@ -178,10 +196,16 @@ fn render_signature_help(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> O
     if x + w > ctx.win_w {
         x = (ctx.win_w - w).max(44.0 + ctx.gutter_w);
     }
+    // Anchor above the cursor line, clamped inside canvas bounds.
+    const SIGNATURE_BAR_H: f32 = 34.0;
+    let mut y = (y - SIGNATURE_BAR_H - 6.0).max(ctx.canvas_top);
+    if y + SIGNATURE_BAR_H > ctx.win_h {
+        y = (ctx.win_h - SIGNATURE_BAR_H).max(ctx.canvas_top);
+    }
     let mut card = div()
         .absolute()
         .left(px(x))
-        .top(px((y - ctx.cell_h * 0.5).max(0.0)))
+        .top(px(y))
         .w(px(w))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
@@ -213,6 +237,9 @@ fn render_signature_help(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> O
 
 /// Sharp `0px` `grn` Rename prompt pre-filled with the identifier under the
 /// cursor.
+///
+/// Anchored **below** the cursor line (`cursor_y + cell_h + 6.0`), clamped
+/// inside canvas bounds so it never overlaps the Signature Help bar above.
 fn render_rename_prompt(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> Option<Div> {
     let rename = &view.session.completion_state.rename;
     if !rename.visible {
@@ -220,6 +247,12 @@ fn render_rename_prompt(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> Op
     }
     let x = 44.0 + ctx.gutter_w + LEFT_PAD + rename.col as f32 * ctx.cell_w;
     let y = ctx.canvas_top + TOP_PAD + rename.line as f32 * ctx.cell_h;
+    // Anchor below the cursor line, clamped inside canvas bounds.
+    const PROMPT_H: f32 = 50.0;
+    let mut y = y + ctx.cell_h + 6.0;
+    if y + PROMPT_H > ctx.win_h {
+        y = (ctx.win_h - PROMPT_H).max(ctx.canvas_top + TOP_PAD);
+    }
     Some(
         div()
             .absolute()
@@ -251,6 +284,7 @@ fn render_rename_prompt(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> Op
                     .flex()
                     .items_center()
                     .px(px(6.0))
+                    .text_color(gpui::rgb(theme.fg_primary))
                     .child(rename.input.clone()),
             )
             .child(

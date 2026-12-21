@@ -17,9 +17,15 @@ pub struct EngineCompletionItem {
 /// A text edit in char-index form (UTF-16 LSP columns are converted to char
 /// columns by the UI layer before calling
 /// [`crate::completion_state::apply_text_edits`]).
+///
+/// `start_line`/`start_char` and `end_line`/`end_char` are Rust `char` column
+/// indices on their respective lines; `apply_text_edits` converts them to
+/// absolute rope indices before applying.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextEdit {
+    pub start_line: usize,
     pub start_char: usize,
+    pub end_line: usize,
     pub end_char: usize,
     pub new_text: String,
 }

@@ -131,21 +131,21 @@ impl EditorView {
             let line_sigs: &[(f32, Option<u32>)] =
                 match self.minimap_cache.sigs_for(s.buffer_id, s.revision) {
                     Some(sigs) => sigs,
-                    None => {
-                        let buf = self
-                            .get_buffer()
-                            .expect("active buffer for minimap signatures");
-                        let sigs = minimap::compute_line_sigs(
-                            s.line_count,
-                            buf,
-                            &self.session.workspace.highlighter,
-                            s.language,
-                        );
-                        self.minimap_cache.set_sigs(s.buffer_id, s.revision, sigs);
-                        self.minimap_cache
-                            .sigs_for(s.buffer_id, s.revision)
-                            .expect("just stored minimap signatures")
-                    }
+                    None => match self.get_buffer() {
+                        Some(buf) => {
+                            let sigs = minimap::compute_line_sigs(
+                                s.line_count,
+                                buf,
+                                &self.session.workspace.highlighter,
+                                s.language,
+                            );
+                            self.minimap_cache.set_sigs(s.buffer_id, s.revision, sigs);
+                            self.minimap_cache
+                                .sigs_for(s.buffer_id, s.revision)
+                                .unwrap_or(&[])
+                        }
+                        None => &[],
+                    },
                 };
             editor_area = editor_area.child(minimap::render_minimap(
                 s.line_count,

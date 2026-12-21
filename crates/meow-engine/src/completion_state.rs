@@ -23,18 +23,28 @@ pub struct CompletionState {
 /// Apply a set of text edits to `buffer` as a single atomic undo group.
 ///
 /// Edits are applied in reverse document order (bottom-to-top,
-/// right-to-left) by char index so earlier offsets never shift. `start_char`
-/// and `end_char` are Rust `char` column indices on the edit's line.
+/// right-to-left) by absolute char index so earlier offsets never shift.
+/// `start_line`/`start_char` and `end_line`/`end_char` are Rust `char` column
+/// indices on their respective lines and are converted to absolute rope
+/// indices before applying. Out-of-range positions are clamped safely.
 pub fn apply_text_edits(buffer: &mut Buffer, edits: Vec<TextEdit>) {
-    let mut edits = edits;
-    edits.sort_by(|a, b| {
-        b.start_char
-            .cmp(&a.start_char)
-            .then_with(|| b.end_char.cmp(&a.end_char))
-    });
-    buffer.begin_transaction();
+    let mut abs_edits: Vec<(usize, usize, String)> = Vec::new();
     for edit in edits {
-        buffer.replace_range(edit.start_char, edit.end_char, &edit.new_text);
+        let start_abs = buffer.pos_to_char(meow_core::Position {
+            line: edit.start_line,
+            col: edit.start_char,
+        });
+        let end_abs = buffer.pos_to_char_inclusive(meow_core::Position {
+            line: edit.end_line,
+            col: edit.end_char,
+        });
+        abs_edits.push((start_abs, end_abs, edit.new_text));
+    }
+    // Sort in reverse document order so earlier offsets never shift.
+    abs_edits.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+    buffer.begin_transaction();
+    for (start, end, new_text) in abs_edits {
+        buffer.replace_range(start, end, &new_text);
     }
     buffer.commit_transaction();
 }
@@ -122,12 +132,16 @@ mod tests {
             &mut buf,
             vec![
                 TextEdit {
+                    start_line: 0,
                     start_char: 0,
+                    end_line: 0,
                     end_char: 3,
                     new_text: "X".to_string(),
                 },
                 TextEdit {
+                    start_line: 0,
                     start_char: 3,
+                    end_line: 0,
                     end_char: 6,
                     new_text: "Y".to_string(),
                 },

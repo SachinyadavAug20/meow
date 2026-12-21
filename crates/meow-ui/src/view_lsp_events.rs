@@ -95,7 +95,9 @@ impl EditorView {
                                 e.range.end.col,
                             );
                             meow_engine::completion_state::TextEdit {
+                                start_line: e.range.start.line as usize,
                                 start_char: start,
+                                end_line: e.range.end.line as usize,
                                 end_char: end,
                                 new_text: e.new_text,
                             }

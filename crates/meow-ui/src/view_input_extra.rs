@@ -182,7 +182,9 @@ impl EditorView {
                             cx.notify();
                             return true;
                         }
-                        let _ = self.session.workspace.active_buffer_mut().unwrap().save();
+                        if let Some(buf) = self.session.workspace.active_buffer_mut() {
+                            let _ = buf.save();
+                        }
                         self.session.workspace.set_status("Saved".to_string());
                         self.session.workspace.build_file_tree();
                     }

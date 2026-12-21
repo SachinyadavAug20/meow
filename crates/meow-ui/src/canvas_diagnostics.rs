@@ -8,7 +8,6 @@ use gpui::{Bounds, Window, px};
 
 use meow_engine::lsp_state::{DiagnosticSeverity, EngineDiagnostic};
 
-use crate::canvas_cursor::row_x_for_col;
 use crate::canvas_painting::{TOP_PAD, paint_quad};
 use crate::canvas_row::CanvasRow;
 use crate::theme::Theme;
@@ -54,16 +53,34 @@ pub fn paint_diagnostic_underlines(
             DiagnosticSeverity::Hint => theme.fg_muted,
         };
         // Underline spans the union of all diagnostic ranges on this line.
+        // Convert character columns to UTF-8 byte offsets and use
+        // `ShapedLine::x_for_index` for exact pixel geometry (not 2-char stubs).
+        let shaped = shaped_lines.get(i);
+        let text = shaped.map(|s| s.text.as_str()).unwrap_or("");
         let min_start = line_diags.iter().map(|d| d.start_col).min().unwrap_or(0);
-        let max_end = line_diags.iter().map(|d| d.end_col).max().unwrap_or(1);
-        let (x_start, _) = row_x_for_col(code_x, row, shaped_lines.get(i), min_start, cell_w);
-        let (_, x_end) = row_x_for_col(
-            code_x,
-            row,
-            shaped_lines.get(i),
-            max_end.max(min_start + 1),
-            cell_w,
-        );
+        let max_end = line_diags
+            .iter()
+            .map(|d| d.end_col)
+            .max()
+            .unwrap_or(min_start + 1);
+        let start_byte = text
+            .char_indices()
+            .nth(min_start)
+            .map(|(b, _)| b)
+            .unwrap_or(text.len());
+        let end_byte = text
+            .char_indices()
+            .nth(max_end)
+            .map(|(b, _)| b)
+            .unwrap_or(text.len());
+        let x_start = code_x
+            + shaped
+                .map(|s| s.x_for_index(start_byte).to_f64() as f32)
+                .unwrap_or(min_start as f32 * cell_w);
+        let x_end = code_x
+            + shaped
+                .map(|s| s.x_for_index(end_byte).to_f64() as f32)
+                .unwrap_or(max_end as f32 * cell_w);
         let width = (x_end - x_start).max(cell_w);
         let baseline_y = row_y + cell_h - 2.0;
         paint_quad(

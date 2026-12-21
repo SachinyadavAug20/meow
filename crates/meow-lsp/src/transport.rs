@@ -63,6 +63,16 @@ impl Transport {
     }
 }
 
+impl Drop for Transport {
+    /// Kill the child server process and reap it on drop, so no zombie or
+    /// orphan `rust-analyzer`/language-server processes ever linger after the
+    /// client is closed.
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
 /// Write a single framed JSON-RPC message to `writer`.
 pub fn write_message(
     writer: &mut BufWriter<ChildStdin>,

@@ -247,6 +247,7 @@ pub(crate) fn render_save_as(
                 .border_color(gpui::rgb(theme.border_subtle))
                 .rounded_none()
                 .px(px(8.0))
+                .text_color(gpui::rgb(theme.fg_primary))
                 .child(_input.to_string()),
         );
 

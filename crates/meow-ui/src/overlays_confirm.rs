@@ -77,7 +77,7 @@ pub(crate) fn primary_btn(theme: &Theme, label: &str, _key: &str) -> Div {
         .border_color(gpui::rgb(theme.border_subtle))
         .rounded_none()
         .text_size(px(TEXT_CHROME))
-        .text_color(gpui::rgb(theme.fg_primary))
+        .text_color(gpui::rgb(theme.accent_fg()))
         .cursor_pointer()
         .child(label.to_string())
 }

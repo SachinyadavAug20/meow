@@ -11,13 +11,10 @@ use std::thread;
 use crate::broadcast::Broadcaster;
 pub use crate::client_error::LspError;
 use crate::client_handshake;
-use crate::registry::{find_binary_in_path, path_to_file_uri, spec_for_language};
+use crate::registry::{find_binary_in_path, spec_for_language};
 use crate::transport::{Transport, read_message};
 use crate::types::*;
-use lsp_types::notification::{
-    DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, DidSaveTextDocument, Exit,
-    Notification,
-};
+use lsp_types::notification::{Exit, Notification};
 use lsp_types::request::{Request, Shutdown};
 
 /// Debug tracing gated behind `MEOW_LSP_DEBUG=1`. Prints to stderr so users
@@ -207,66 +204,12 @@ impl LspClient {
         let _ = self.transport.sender.send(msg);
     }
 
-    pub fn did_open(&self, path: &Path, language_id: &str, text: &str, version: i32) {
-        let msg = serde_json::json!({
-            "jsonrpc": "2.0",
-            "method": DidOpenTextDocument::METHOD,
-            "params": {
-                "textDocument": {
-                    "uri": path_to_file_uri(path),
-                    "languageId": language_id,
-                    "version": version,
-                    "text": text,
-                },
-            },
-        });
-        if self.initialized.load(Ordering::Relaxed) {
-            let _ = self.transport.sender.send(msg);
-        } else {
-            self.pending_notifications.lock().unwrap().push(msg);
-        }
-    }
-
-    pub fn did_change(&self, path: &Path, text: &str, version: i32) {
-        let msg = serde_json::json!({
-            "jsonrpc": "2.0",
-            "method": DidChangeTextDocument::METHOD,
-            "params": {
-                "textDocument": { "uri": path_to_file_uri(path), "version": version },
-                "contentChanges": [{ "text": text }],
-            },
-        });
-        if self.initialized.load(Ordering::Relaxed) {
-            let _ = self.transport.sender.send(msg);
-        } else {
-            self.pending_notifications.lock().unwrap().push(msg);
-        }
-    }
-
-    pub fn did_save(&self, path: &Path) {
-        let msg = serde_json::json!({
-            "jsonrpc": "2.0",
-            "method": DidSaveTextDocument::METHOD,
-            "params": { "textDocument": { "uri": path_to_file_uri(path) } },
-        });
-        if self.initialized.load(Ordering::Relaxed) {
-            let _ = self.transport.sender.send(msg);
-        } else {
-            self.pending_notifications.lock().unwrap().push(msg);
-        }
-    }
-
-    pub fn did_close(&self, path: &Path) {
-        let msg = serde_json::json!({
-            "jsonrpc": "2.0",
-            "method": DidCloseTextDocument::METHOD,
-            "params": { "textDocument": { "uri": path_to_file_uri(path) } },
-        });
-        if self.initialized.load(Ordering::Relaxed) {
-            let _ = self.transport.sender.send(msg);
-        } else {
-            self.pending_notifications.lock().unwrap().push(msg);
-        }
+    /// Queue a notification for sending after `initialized` completes.
+    pub(crate) fn push_pending(&self, msg: serde_json::Value) {
+        self.pending_notifications
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(msg);
     }
 
     pub fn shutdown(&mut self) {

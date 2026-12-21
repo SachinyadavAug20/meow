@@ -44,7 +44,10 @@ pub(crate) fn dispatch_raw(
 
     // Response to a client request: has `id`, no `method`.
     if let Some(id) = value.get("id").and_then(|v| v.as_u64())
-        && let Some((kind, path)) = pending.lock().unwrap().remove(&id)
+        && let Some((kind, path)) = pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&id)
     {
         return build_response_event(kind, path, &value);
     }

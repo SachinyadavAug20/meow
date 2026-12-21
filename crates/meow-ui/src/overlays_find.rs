@@ -238,9 +238,8 @@ mod tests {
             path: std::path::PathBuf::from(path),
             name: std::path::Path::new(path)
                 .file_name()
-                .unwrap()
-                .to_string_lossy()
-                .to_string(),
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| path.to_string()),
             is_dir,
             open: false,
             children: Vec::new(),

@@ -44,20 +44,22 @@ impl EditorView {
         self.session.lsp_state.set_diagnostics(
             path,
             vec![
+                // `activity_rail` on Line 2 (0-indexed line 1) as Error — full token span.
                 EngineDiagnostic {
-                    line: 0,
-                    start_col: 0,
-                    end_col: 3,
+                    line: 1,
+                    start_col: 4,
+                    end_col: 17,
                     severity: DiagnosticSeverity::Error,
-                    message: "cannot find value `x` in this scope".to_string(),
+                    message: "cannot find value `activity_rail` in this scope".to_string(),
                     source: None,
                 },
+                // `PreviewState` on Line 4 (0-indexed line 3) as Warning — full token span.
                 EngineDiagnostic {
                     line: 3,
-                    start_col: 5,
-                    end_col: 8,
+                    start_col: 13,
+                    end_col: 25,
                     severity: DiagnosticSeverity::Warning,
-                    message: "unused variable: `y`".to_string(),
+                    message: "unused import: `PreviewState`".to_string(),
                     source: None,
                 },
             ],
@@ -162,7 +164,10 @@ impl EditorView {
         self.open_file(path.clone(), cx);
         self.session.lsp_state.show_hover(
             "pub fn apply_qa_lsp_action(action: &str, cx: &mut Context<Self>) -> bool\n\nApplies a one-off LSP/dialog QA action requested via `MEOW_QA_ACTION`.".to_string(),
-            vec!["E:1 W:1".to_string()],
+            vec![
+                "error: cannot find value `activity_rail` in this scope".to_string(),
+                "warning: unused import: `PreviewState`".to_string(),
+            ],
             0,
             0,
         );
@@ -170,11 +175,21 @@ impl EditorView {
         true
     }
 
-    /// Show both the slim floating Signature Help bar and the sharp `grn`
-    /// Rename prompt pre-filled with the identifier under the cursor.
+    /// Show both the slim floating Signature Help bar (above) and the sharp
+    /// `grn` Rename prompt (below) pre-filled with the identifier under the
+    /// cursor, placed on a mid-screen line so both sit cleanly on screen.
     fn qa_lsp_rename(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("crates/meow-ui/src/view.rs");
         self.open_file(path.clone(), cx);
+        // Place the cursor on a mid-screen line (Line 12) so the Signature
+        // Help bar (above) and Rename prompt (below) both fit on screen.
+        let rename_line = 12usize;
+        if let Some(b) = self.session.workspace.active_buffer_mut() {
+            b.set_cursor_position(meow_core::Position {
+                line: rename_line,
+                col: 0,
+            });
+        }
         let buf = self
             .session
             .workspace

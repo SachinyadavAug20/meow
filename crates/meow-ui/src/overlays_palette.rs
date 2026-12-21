@@ -89,6 +89,12 @@ fn render_command_groups(
 
     let mut out: Vec<Div> = Vec::new();
     for (gi, (category, items)) in groups.iter().enumerate() {
+        // Suppress trailing empty category headers: never render a header
+        // with 0 command rows beneath it (orphan header at the bottom of the
+        // visible viewport).
+        if items.is_empty() {
+            continue;
+        }
         out.push(
             div()
                 .flex_shrink_0()

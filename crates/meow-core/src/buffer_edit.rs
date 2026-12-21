@@ -91,7 +91,6 @@ impl Buffer {
         let char_idx = self.pos_to_char(pos);
         self.rope.insert_char(char_idx, ch);
         self.dirty = true;
-        self.revision += 1;
         self.cursor = self.char_to_pos(char_idx + 1);
         self.record_atomic_edit(AtomicEdit {
             char_start: char_idx,
@@ -107,7 +106,6 @@ impl Buffer {
         let char_idx = self.pos_to_char_inclusive(pos);
         self.rope.insert(char_idx, s);
         self.dirty = true;
-        self.revision += 1;
         let end = char_idx + s.chars().count();
         self.cursor = self.char_to_pos(end);
         self.record_atomic_edit(AtomicEdit {
@@ -133,7 +131,6 @@ impl Buffer {
             .map_or(String::new(), |s| s.to_string());
         self.rope.remove(char_start..char_end);
         self.dirty = true;
-        self.revision += 1;
         self.cursor = self.char_to_pos(char_start);
         self.record_atomic_edit(AtomicEdit {
             char_start,
@@ -158,7 +155,6 @@ impl Buffer {
         self.rope.remove(char_start..char_end);
         self.rope.insert(char_start, s);
         self.dirty = true;
-        self.revision += 1;
         let end = char_start + s.chars().count();
         self.cursor = self.char_to_pos(end);
         self.record_atomic_edit(AtomicEdit {
@@ -254,7 +250,6 @@ impl Buffer {
         self.rope.remove(start_char..end_char);
         self.rope.insert(start_char, &snap_text);
         self.dirty = true;
-        self.revision += 1;
         // Push an undo record so `u` can undo the `U`.
         self.record_atomic_edit(AtomicEdit {
             char_start: start_char,

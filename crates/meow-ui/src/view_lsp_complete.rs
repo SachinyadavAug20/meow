@@ -97,9 +97,11 @@ impl EditorView {
         let Some(buf) = self.session.workspace.active_buffer_mut() else {
             return;
         };
-        let end_col = cur_col;
+        let (cur_pos, end_col) = (buf.cursor_position(), cur_col);
         let edits = vec![TextEdit {
+            start_line: cur_pos.line,
             start_char: start_col,
+            end_line: cur_pos.line,
             end_char: end_col,
             new_text: insert_text,
         }];
@@ -238,7 +240,9 @@ impl EditorView {
                         e.range.end.col,
                     );
                     TextEdit {
+                        start_line: e.range.start.line as usize,
                         start_char: start,
+                        end_line: e.range.end.line as usize,
                         end_char: end,
                         new_text: e.new_text,
                     }

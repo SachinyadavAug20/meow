@@ -134,7 +134,8 @@ fn current_token(text: &str, cursor_line: usize, cursor_col: usize) -> String {
         if line_idx != cursor_line {
             continue;
         }
-        let mut col = cursor_col.min(line.len());
+        let char_count = line.chars().count();
+        let mut col = cursor_col.min(char_count);
         while col > 0 {
             let ch = line.chars().nth(col - 1).unwrap();
             if is_id_char(ch) {

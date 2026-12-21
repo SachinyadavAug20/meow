@@ -8,7 +8,7 @@ use gpui::{Background, Div, ParentElement, Styled, div, px};
 
 use crate::canvas_painting::LEFT_PAD;
 use crate::theme::Theme;
-use crate::tokens::{SPACE_MD, SPACE_SM, TEXT_CHROME, TEXT_UI};
+use crate::tokens::{SPACE_MD, SPACE_SM, SPACE_XS, TEXT_CHROME, TEXT_UI};
 use crate::view::EditorView;
 
 /// Max width / height of the hover card.
@@ -40,9 +40,9 @@ pub fn render_hover_card(
     let card_w = HOVER_CARD_MAX_W.min(win_w - 2.0 * SPACE_MD);
     let card_h = HOVER_CARD_MAX_H;
 
-    // Place below the anchor; if it would run past the bottom edge, place
-    // above the anchor instead.
-    let mut y = anchor_y + cell_h + SPACE_SM;
+    // Place below the anchor with a 4px gap; if it would run past the bottom
+    // edge, place above the anchor instead.
+    let mut y = anchor_y + cell_h + SPACE_XS;
     if y + card_h > win_h && anchor_y > card_h + SPACE_SM {
         y = anchor_y - card_h - SPACE_SM;
     }
@@ -69,18 +69,23 @@ pub fn render_hover_card(
         .p(px(SPACE_MD))
         .gap(px(SPACE_SM));
 
-    // Line diagnostics at the top, color-coded.
+    // Line diagnostics at the top, color-coded by severity keyword prefix.
     for message in &hover.diagnostics {
         let message = message.clone();
+        let is_error = message.starts_with("error:");
         card = card.child(
             div()
                 .text_size(px(TEXT_CHROME))
-                .text_color(gpui::rgb(theme.warning))
+                .text_color(gpui::rgb(if is_error {
+                    theme.error
+                } else {
+                    theme.warning
+                }))
                 .child(message),
         );
     }
 
-    // Markdown / documentation body.
+    // Markdown / documentation body — monospace for the signature block.
     if !hover.markdown.is_empty() {
         for line in hover.markdown.lines() {
             if line.is_empty() {
@@ -91,6 +96,7 @@ pub fn render_hover_card(
                     div()
                         .text_size(px(TEXT_UI))
                         .text_color(gpui::rgb(theme.fg_primary))
+                        .font_family(theme.code_font.clone())
                         .child(line),
                 );
             }

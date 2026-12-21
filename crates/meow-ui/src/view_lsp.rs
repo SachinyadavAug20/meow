@@ -42,7 +42,7 @@ impl EditorView {
                 let _ = cx
                     .background_executor()
                     .spawn(async move {
-                        let guard = wake_rx_for_task.lock().unwrap();
+                        let guard = wake_rx_for_task.lock().unwrap_or_else(|e| e.into_inner());
                         let _ = guard.recv();
                     })
                     .await;
