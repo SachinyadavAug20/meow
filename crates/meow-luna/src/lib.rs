@@ -7,6 +7,7 @@
 //! endpoint — because the provider is selected by config, not compiled in.
 
 pub mod config;
+pub mod control;
 pub mod error;
 pub mod event;
 pub mod provider;
