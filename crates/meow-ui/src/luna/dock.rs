@@ -11,7 +11,8 @@ use crate::{
     luna::{
         agents_panel::render_luna_agents, dock_header::render_luna_header,
         dock_plan::render_luna_plan, dock_questions::render_luna_questions,
-        dock_stream::render_luna_stream, dock_tabs::LunaTab, proxy_panel::render_proxy_bar,
+        dock_stream::render_luna_stream, dock_tabs::LunaTab, human_panel::render_human_panel,
+        media_panel::render_media_panel, proxy_panel::render_proxy_bar,
         skills_panel::render_skills_panel,
     },
     theme::Theme,
@@ -89,6 +90,8 @@ pub(crate) fn render_luna_dock(
                     LunaTab::Plan => render_luna_plan(view, cx, theme),
                     LunaTab::Agents => render_luna_agents(view, cx, theme),
                     LunaTab::Skills => render_skills_panel(view, cx, theme),
+                    LunaTab::Human => render_human_panel(view, cx, theme),
+                    LunaTab::Media => render_media_panel(view, cx, theme),
                 })
                 .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
         )

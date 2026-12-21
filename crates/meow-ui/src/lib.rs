@@ -90,6 +90,8 @@ pub mod view_qa;
 #[cfg(feature = "gpui")]
 pub mod view_qa_lsp;
 #[cfg(feature = "gpui")]
+pub mod view_qa_luna;
+#[cfg(feature = "gpui")]
 pub mod view_scroll;
 pub mod view_search_match;
 pub mod view_sidebar;

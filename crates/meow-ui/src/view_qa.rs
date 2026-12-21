@@ -18,6 +18,11 @@ impl EditorView {
         if self.apply_qa_lsp_action(&action, cx) {
             return;
         }
+        // Zero-external-server Luna dock QA fixtures (defined in
+        // `view_qa_luna.rs`).
+        if self.apply_qa_luna_action(&action, cx) {
+            return;
+        }
         match action.as_str() {
             "explorer" => {
                 self.session.workspace.toggle_sidebar();

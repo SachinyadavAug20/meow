@@ -11,6 +11,7 @@ pub mod config;
 pub mod control;
 pub mod error;
 pub mod event;
+pub mod media;
 pub mod provider;
 pub mod provider_anthropic;
 pub mod provider_gemini;
@@ -24,6 +25,9 @@ pub mod types;
 pub use config::{LunaConfig, ProviderKind, ProviderProfile};
 pub use error::LunaError;
 pub use event::{Counters, LunaEvent, WakeCallback};
+pub use media::{
+    CaptureError, CaptureKind, CapturedAsset, RecordingSession, capture_screenshot, start_recording,
+};
 pub use proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use runtime::LunaRuntime;
 pub use skills::schema::{SkillManifest, SkillMatch, SkillSource};

@@ -10,9 +10,9 @@ use crate::{
 use gpui::{Context, FocusHandle, ScrollHandle, UniformListScrollHandle, Window};
 use meow_core::Position;
 use meow_engine::{
-    EditorSession, luna::AgentId, luna::CompiledPrompt, luna::LunaEngine,
-    luna::MultiAgentCoordinator, luna::SkillRegistry, palette::PaletteRegistry,
-    workspace::Workspace,
+    EditorSession, luna::AgentId, luna::CapturedAsset, luna::CompiledPrompt, luna::LunaEngine,
+    luna::MultiAgentCoordinator, luna::RecordingSession, luna::SkillRegistry,
+    palette::PaletteRegistry, workspace::Workspace,
 };
 use meow_lsp::manager::LspManager;
 use std::collections::{HashMap, HashSet};
@@ -154,6 +154,16 @@ pub struct EditorView {
     pub(crate) luna_proxy_input: String,
     /// Current Luna composer input text.
     pub(crate) luna_input: String,
+    /// Recent media captures for the Media tab gallery.
+    pub(crate) luna_media_captures: Vec<CapturedAsset>,
+    /// Label of the in-progress recording, if any.
+    pub(crate) luna_media_recording: Option<String>,
+    /// Instant the current recording started, for the live timer badge.
+    pub(crate) luna_media_recording_start: Option<std::time::Instant>,
+    /// In-flight recorder session, owned until `Stop` is pressed.
+    pub(crate) luna_media_session: Option<RecordingSession>,
+    /// Editable GitHub PR reply draft shown in the Human tab.
+    pub(crate) luna_human_pr_draft: String,
     /// Files attached as context pills (`@file` mentions).
     pub(crate) luna_context: Vec<meow_core::luna::ContextPill>,
     /// The LSP manager owning all language-server processes.
@@ -241,6 +251,11 @@ impl EditorView {
             luna_compiled_prompt: None,
             luna_proxy_input: String::new(),
             luna_input: String::new(),
+            luna_media_captures: Vec::new(),
+            luna_media_recording: None,
+            luna_media_recording_start: None,
+            luna_media_session: None,
+            luna_human_pr_draft: String::new(),
             luna_context: Vec::new(),
             lsp: LspManager::new(None),
             doc_versions: HashMap::new(),

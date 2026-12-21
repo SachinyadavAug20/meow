@@ -22,6 +22,10 @@ pub use meow_luna::control::{
     PlanGraph, PlanNode, Watchdog, WatchdogVerdict,
 };
 pub use meow_luna::event::WakeCallback;
+pub use meow_luna::media::{
+    CaptureError, CaptureKind, CaptureRef, CapturedAsset, ChangedFile, PrMarkdownInput,
+    RecordingSession, capture_screenshot, pr_markdown_block, start_recording,
+};
 pub use meow_luna::proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use meow_luna::skills::schema::{SkillManifest, SkillMatch, SkillSource};
 pub use meow_luna::skills::{

@@ -49,6 +49,10 @@ SCREENSHOT_SYNC_MAP = {
     "12_image_preview": "image_preview.png",
     "13_binary_preview": "binary_preview.png",
     "14_luna_dock": "luna_dock.png",
+    "22_luna_gate": "22_luna_gate.png",
+    "23_luna_plan": "23_luna_plan.png",
+    "24_luna_agents": "24_luna_agents.png",
+    "25_luna_human": "25_luna_human.png",
 }
 
 # SVG source for the icon-only app logo (embedded in icon_assets.rs and
@@ -101,6 +105,10 @@ SCENARIOS = [
     ("19_unsaved_dialog", [".", ], "unsaved_dialog", True),
     ("20_save_as_dialog", [".", ], "save_as_dialog", True),
     ("21_light_command_palette", [".", ], "light_command_palette", True),
+    ("22_luna_gate", [".", ], "luna_gate", True),
+    ("23_luna_plan", [".", ], "luna_plan", True),
+    ("24_luna_agents", [".", ], "luna_agents", True),
+    ("25_luna_human", [".", ], "luna_human", True),
 ]
 
 STARTUP_TIMEOUT_S = 5.0

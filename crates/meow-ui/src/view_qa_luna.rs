@@ -1,0 +1,152 @@
+//! Luna QA actions: deterministic, zero-external-server fixtures.
+//!
+//! Seeds realistic mock state directly into the engine's pure state (no LLM,
+//! no network, no `tokio`) so `MEOW_QA_ACTION` can deterministically reach
+//! each Luna dock screenshot state. The renderers in [`crate::luna`] paint
+//! this state on every frame, so capturing a screenshot is enough to
+//! pixel-inspect it.
+
+use crate::luna::dock_tabs::LunaTab;
+use crate::view::EditorView;
+use gpui::Context;
+use meow_engine::luna::{AgentPhase, ClarifyingQuestion, NodeStatus, PlanGraph, PlanNode};
+use std::path::{Path, PathBuf};
+
+impl EditorView {
+    /// Apply a Luna QA action. Returns `true` when `action` was handled
+    /// (so `view_qa.rs` can skip its own handling).
+    pub(crate) fn apply_qa_luna_action(&mut self, action: &str, cx: &mut Context<Self>) -> bool {
+        match action {
+            "luna_gate" => self.qa_luna_gate(cx),
+            "luna_plan" => self.qa_luna_plan(cx),
+            "luna_agents" => self.qa_luna_agents(cx),
+            "luna_human" => self.qa_luna_human(cx),
+            _ => false,
+        }
+    }
+
+    /// Open the Luna dock on the `Chat` tab with an active clarifying
+    /// Question Gate card plus the Prompt Proxy preview bar.
+    fn qa_luna_gate(&mut self, cx: &mut Context<Self>) -> bool {
+        let path = PathBuf::from("crates/meow-ui/src/view.rs");
+        self.open_file(path.clone(), cx);
+        self.luna_open = true;
+        self.luna_tab = LunaTab::Chat;
+        self.luna.control.phase = AgentPhase::Clarifying;
+        let mut q = ClarifyingQuestion::required(
+            "qa-gate-1",
+            "Which files should the capture controls target?",
+        );
+        q.options = vec!["Chat tab".into(), "Media tab".into()];
+        self.luna.control.questions = vec![q];
+        cx.notify();
+        true
+    }
+
+    /// Open the Luna dock on the `Plan` tab showing a 4-node DAG
+    /// (`PASS`, `RUNNING`, `PENDING`, `BLOCKED`) plus watchdog pills.
+    fn qa_luna_plan(&mut self, cx: &mut Context<Self>) -> bool {
+        let path = PathBuf::from("crates/meow-ui/src/view.rs");
+        self.open_file(path.clone(), cx);
+        self.luna_open = true;
+        self.luna_tab = LunaTab::Plan;
+        let mut graph = PlanGraph::new("Implement visual workflow capture");
+        let mut n1 = PlanNode::new(
+            "n1",
+            "Add media capture backend",
+            vec!["crates/meow-luna/src/media/".into()],
+            vec![],
+        );
+        n1.status = NodeStatus::Pass;
+        let mut n2 = PlanNode::new(
+            "n2",
+            "Add Media dock panel",
+            vec!["crates/meow-ui/src/luna/media_panel.rs".into()],
+            vec![],
+        );
+        n2.status = NodeStatus::Running;
+        let mut n3 = PlanNode::new(
+            "n3",
+            "Add QA scenarios",
+            vec!["scripts/visual_qa.py".into()],
+            vec![],
+        );
+        n3.status = NodeStatus::Pending;
+        let mut n4 = PlanNode::new(
+            "n4",
+            "Theme audit",
+            vec!["crates/meow-ui/src/luna/".into()],
+            vec!["n3".into()],
+        );
+        n4.status = NodeStatus::Blocked;
+        graph.add_node(n1);
+        graph.add_node(n2);
+        graph.add_node(n3);
+        graph.add_node(n4);
+        self.luna.control.plan = Some(graph);
+        cx.notify();
+        true
+    }
+
+    /// Open the Luna dock on the `Agents` tab showing 2 active domain workers
+    /// (`UI`, `ENGINE`) plus a live File Lock Table.
+    fn qa_luna_agents(&mut self, cx: &mut Context<Self>) -> bool {
+        let path = PathBuf::from("crates/meow-ui/src/view.rs");
+        self.open_file(path.clone(), cx);
+        self.luna_open = true;
+        self.luna_tab = LunaTab::Agents;
+        let mut graph = PlanGraph::new("Run capture work");
+        graph.add_node(PlanNode::new(
+            "a",
+            "UI media panel",
+            vec!["crates/meow-ui/src/luna/media_panel.rs".into()],
+            vec![],
+        ));
+        graph.add_node(PlanNode::new(
+            "b",
+            "Engine media backend",
+            vec!["crates/meow-luna/src/media/capture.rs".into()],
+            vec![],
+        ));
+        let _ = self.luna_coordinator.seed_from_plan(&graph);
+        let id1 = self
+            .luna_coordinator
+            .assign_next(&graph)
+            .expect("first worker assignment");
+        let id2 = self
+            .luna_coordinator
+            .assign_next(&graph)
+            .expect("second worker assignment");
+        // Populate the live File Lock Table so the lock panel paints something.
+        let table = self.luna_coordinator.lock_table();
+        let mut locks = table.lock().unwrap();
+        let _ = locks.acquire_write(
+            id1,
+            Path::new("crates/meow-ui/src/luna/media_panel.rs"),
+            None,
+        );
+        let _ = locks.acquire_write(
+            id2,
+            Path::new("crates/meow-luna/src/media/capture.rs"),
+            None,
+        );
+        drop(locks);
+        cx.notify();
+        true
+    }
+
+    /// Open the Luna dock on the `Human` tab showing the indexed Obsidian
+    /// voice skill plus an editable GitHub PR reply draft.
+    fn qa_luna_human(&mut self, cx: &mut Context<Self>) -> bool {
+        let path = PathBuf::from("crates/meow-ui/src/view.rs");
+        self.open_file(path.clone(), cx);
+        self.luna_open = true;
+        self.luna_tab = LunaTab::Human;
+        self.luna_human_pr_draft = "Thanks for the review! I’ve addressed the inline comments and \
+             added a CHANGELOG entry. The capture controls now emit PR-ready \
+             Markdown via Luna’s Visual Workflow Capture tool.\n\ncc @reviewer"
+            .to_string();
+        cx.notify();
+        true
+    }
+}
