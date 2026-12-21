@@ -1,0 +1,187 @@
+//! Transient overlay rendering for the editor view.
+//!
+//! Groups the command bar, search bar, find widget, file picker, live grep,
+//! theme picker, command palette, toasts, confirm dialogs, and LSP hover card
+//! into a single container layer so `view_render.rs` stays under the file-size
+//! cap.
+
+use crate::theme::Theme;
+use crate::view::EditorView;
+use crate::{
+    find_widget, overlays, overlays_confirm, overlays_find, overlays_grep, overlays_hover,
+    view_search_match,
+};
+use gpui::{Context, IntoElement, ParentElement, Window, div};
+
+impl EditorView {
+    /// Render all transient overlays as one container layer.
+    ///
+    /// Each overlay is conditionally rendered (empty `div()` when inactive) so
+    /// the layer is a no-op when no overlay is open.
+    pub fn render_overlays(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        theme: &Theme,
+    ) -> impl IntoElement {
+        // Compute `[current/total]` match info for the floating find widget.
+        let find_match_info: Option<String> = match self.session.vim.mode {
+            meow_core::Mode::Search { .. } => {
+                let pattern = if !self.session.vim.search_buf.is_empty() {
+                    self.session.vim.search_buf.as_str()
+                } else {
+                    self.session
+                        .vim
+                        .last_search
+                        .as_ref()
+                        .map(|(p, _)| p.as_str())
+                        .unwrap_or("")
+                };
+                if !pattern.is_empty() {
+                    if let Some(buf) = self.get_buffer() {
+                        view_search_match::search_match_info(
+                            buf,
+                            buf.line_count(),
+                            pattern,
+                            buf.cursor_position(),
+                        )
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+        let find_case_sensitive = self
+            .session
+            .vim
+            .search_force_ic
+            .unwrap_or(self.session.workspace.ignorecase);
+
+        let win_bounds = window.bounds();
+        let win_h = win_bounds.size.height.to_f64() as f32;
+        let win_w = self.canvas_width;
+
+        let has_breadcrumb = self
+            .session
+            .workspace
+            .active_buffer()
+            .and_then(|b| b.path.as_deref())
+            .is_some();
+        let breadcrumb_h = if has_breadcrumb { 24.0 } else { 0.0 };
+        let canvas_top = crate::tokens::TAB_BAR_H + breadcrumb_h;
+        let status_line_count = self.get_buffer().map(|b| b.line_count()).unwrap_or(1);
+        let gutter_w = {
+            let digits = status_line_count.to_string().len().max(4);
+            (digits as f32 + 1.0) * self.cell_w + 8.0
+        };
+
+        div()
+            .child(
+                if matches!(self.session.vim.mode, meow_core::Mode::Command) {
+                    overlays::render_command_bar(&self.session.vim, theme)
+                } else {
+                    div()
+                },
+            )
+            .child(
+                if matches!(self.session.vim.mode, meow_core::Mode::Search { .. }) {
+                    overlays::render_search_bar(&self.session.vim, theme)
+                } else {
+                    div()
+                },
+            )
+            .child(
+                if matches!(self.session.vim.mode, meow_core::Mode::Search { .. }) {
+                    find_widget::render_find_widget(
+                        &self.session.vim,
+                        find_match_info.as_deref(),
+                        find_case_sensitive,
+                        theme,
+                        cx,
+                    )
+                } else {
+                    div()
+                },
+            )
+            .child(
+                if matches!(self.session.vim.mode, meow_core::Mode::FilePicker) {
+                    overlays_find::render_file_picker(
+                        window,
+                        &self.session.vim,
+                        &self.session.workspace,
+                        &self.palette,
+                        theme,
+                        cx,
+                        &self.file_picker_scroll_handle,
+                    )
+                } else {
+                    div()
+                },
+            )
+            .child(
+                if matches!(self.session.vim.mode, meow_core::Mode::LiveGrep) {
+                    overlays_grep::render_grep(
+                        window,
+                        self.session.grep.as_ref(),
+                        &self.session.workspace,
+                        theme,
+                        cx,
+                        self.is_grep_searching,
+                        &self.grep_scroll_handle,
+                    )
+                } else {
+                    div()
+                },
+            )
+            .child(if self.theme_picker_open {
+                crate::theme::render_theme_picker(
+                    &self.theme_engine,
+                    cx,
+                    self.theme_picker_selected,
+                    &self.theme_picker_filter,
+                    &self.theme_picker_scroll_handle,
+                )
+            } else {
+                div()
+            })
+            .child(if self.palette_open {
+                crate::overlays_palette::render_command_palette(
+                    &self.palette,
+                    &self.session.workspace,
+                    theme,
+                    &self.theme_engine,
+                    cx,
+                    self.palette_selected,
+                    &self.palette_filter,
+                    &self.palette_scroll_handle,
+                )
+            } else {
+                div()
+            })
+            .child(self.toast_manager.render(theme))
+            .child(if let Some(dlg) = &self.session.dialog_state.dialog {
+                overlays_confirm::render_confirm_dialog(Some(dlg), theme, cx)
+            } else {
+                div()
+            })
+            .child({
+                overlays_hover::hover_anchor(self, self.cell_w, self.cell_h, gutter_w, canvas_top)
+                    .and_then(|(anchor_x, anchor_y)| {
+                        overlays_hover::render_hover_card(
+                            self,
+                            theme,
+                            anchor_x,
+                            anchor_y,
+                            win_w,
+                            win_h,
+                            self.cell_w,
+                            self.cell_h,
+                        )
+                    })
+                    .unwrap_or_else(|| div())
+            })
+    }
+}

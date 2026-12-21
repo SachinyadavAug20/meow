@@ -28,6 +28,7 @@
 pub mod client;
 pub mod client_dispatch;
 pub mod client_error;
+pub mod client_handshake;
 pub mod client_parsing;
 pub mod client_requests;
 pub mod local_complete;

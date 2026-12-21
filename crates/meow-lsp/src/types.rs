@@ -4,6 +4,7 @@
 //! All positions are 0-based. `LspPosition.col` is a UTF-16 code-unit column
 //! to match the LSP wire format; helpers convert to/from Rust `char` columns.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 /// A position in a document: 0-based line and UTF-16 code-unit column.
@@ -214,5 +215,10 @@ pub enum LspEvent {
         request_id: u64,
         path: PathBuf,
         edits: Vec<LspTextEdit>,
+    },
+    /// Result of a rename request: a workspace edit to apply across open
+    /// buffers, keyed by file path.
+    WorkspaceEdit {
+        changes: HashMap<PathBuf, Vec<LspTextEdit>>,
     },
 }

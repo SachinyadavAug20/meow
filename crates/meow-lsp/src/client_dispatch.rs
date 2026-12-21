@@ -2,6 +2,7 @@
 //! server-initiated requests into [`LspEvent`]s.
 
 use lsp_types::notification::{Notification, PublishDiagnostics};
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::client::PendingKind;
@@ -107,6 +108,24 @@ fn build_response_event(
                 path,
                 edits,
             })
+        }
+        PendingKind::Rename => {
+            let mut changes = HashMap::new();
+            if let Some(changes_map) = result
+                .and_then(|r| r.get("changes"))
+                .and_then(|v| v.as_object())
+            {
+                for (uri, edits) in changes_map {
+                    let path = file_uri_to_path(uri)?;
+                    let edit_list: Vec<LspTextEdit> = edits
+                        .as_array()?
+                        .iter()
+                        .filter_map(parse_text_edit)
+                        .collect();
+                    changes.insert(path, edit_list);
+                }
+            }
+            Some(LspEvent::WorkspaceEdit { changes })
         }
     }
 }

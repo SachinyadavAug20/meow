@@ -2,7 +2,11 @@
 pub mod activity_rail;
 pub mod activity_rail_button;
 #[cfg(feature = "gpui")]
+pub mod canvas_diagnostics;
+#[cfg(feature = "gpui")]
 pub mod canvas_editor;
+#[cfg(feature = "gpui")]
+pub mod canvas_selection;
 #[cfg(feature = "gpui")]
 pub mod find_widget;
 #[cfg(feature = "gpui")]
@@ -156,6 +160,8 @@ pub mod theme;
 pub mod tokens;
 #[cfg(feature = "gpui")]
 pub mod view_render;
+#[cfg(feature = "gpui")]
+pub mod view_render_overlays;
 
 pub use keymap::to_key_input;
 #[cfg(feature = "gpui")]

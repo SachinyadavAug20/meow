@@ -165,6 +165,23 @@ impl LspManager {
         Some(id)
     }
 
+    pub fn request_rename(
+        &mut self,
+        path: &Path,
+        language_id: &str,
+        line: u32,
+        char_col: u32,
+        line_text: &str,
+        new_name: &str,
+    ) -> Option<u64> {
+        let mut client = self.client_for_mut(path, language_id)?;
+        let spec = spec_for_language(language_id).unwrap();
+        let root = self.root_for(path, spec);
+        let id = client.request_rename(path, line, char_col, line_text, new_name);
+        self.clients.insert((language_id.to_string(), root), client);
+        Some(id)
+    }
+
     /// Block until the next [`LspEvent`] arrives, invoking the wake callback
     /// so the UI can redraw without polling. Returns `None` on channel close.
     pub fn next_event(&mut self) -> Option<LspEvent> {

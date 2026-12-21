@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::client::PendingKind;
 use crate::registry::path_to_file_uri;
 use lsp_types::request::{
-    Completion, Formatting, GotoDefinition as Definition, HoverRequest as Hover, Request,
+    Completion, Formatting, GotoDefinition as Definition, HoverRequest as Hover, Rename, Request,
     SignatureHelpRequest as SignatureHelp,
 };
 
@@ -132,6 +132,34 @@ impl super::LspClient {
                 "params": {
                     "textDocument": { "uri": path_to_file_uri(path) },
                     "options": { "tabSize": 4, "insertSpaces": true },
+                },
+            }))
+            .ok();
+        id
+    }
+
+    pub fn request_rename(
+        &mut self,
+        path: &Path,
+        line: u32,
+        char_col: u32,
+        line_text: &str,
+        new_name: &str,
+    ) -> u64 {
+        let id = self.next_id();
+        self.pending
+            .insert(id, (PendingKind::Rename, path.to_path_buf()));
+        let (lsp_line, lsp_col) = (line, char_col_to_utf16(line_text, char_col));
+        self.transport
+            .sender
+            .send(serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "method": Rename::METHOD,
+                "params": {
+                    "textDocument": { "uri": path_to_file_uri(path) },
+                    "position": { "line": lsp_line, "character": lsp_col },
+                    "newName": new_name,
                 },
             }))
             .ok();

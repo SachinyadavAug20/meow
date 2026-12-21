@@ -190,13 +190,8 @@ impl EditorView {
             view_editing::sync_cursor_view(self, window);
             // --- Viewport scroll sync (Phase 3) ---
             if self.session.workspace.take_viewport_scroll_dirty() {
-                // An explicit ViewportScroll command (zz/zt/zb/Ctrl-e/...) set
-                // viewport_top. Apply it without auto-follow clamp.
                 self.session.workspace.scroll_top = self.session.workspace.viewport_top;
             } else {
-                // Normal cursor movement: sync_scroll already handles scrolloff
-                // with screen_rows (called from sync_cursor_view above). Keep
-                // viewport_top in sync with scroll_top.
                 self.session.workspace.viewport_top = self.session.workspace.scroll_top;
             }
         }
@@ -217,7 +212,8 @@ impl EditorView {
             ) = self.session.dialog_state.dialog.clone()
                 && let Some(pending) = self.session.dialog_save()
             {
-                self.session.execute_pending(pending, &mut SessionOutcome::default());
+                self.session
+                    .execute_pending(pending, &mut SessionOutcome::default());
             }
             cx.notify();
             return true;
@@ -256,7 +252,8 @@ impl EditorView {
             ) = self.session.dialog_state.dialog.clone()
                 && let Some(pending) = self.session.dialog_dont_save()
             {
-                self.session.execute_pending(pending, &mut SessionOutcome::default());
+                self.session
+                    .execute_pending(pending, &mut SessionOutcome::default());
             }
             cx.notify();
             return true;
@@ -266,7 +263,8 @@ impl EditorView {
                 self.session.dialog_state.dialog.clone()
                 && let Some(pending) = self.session.dialog_external_conflict_reload()
             {
-                self.session.execute_pending(pending, &mut SessionOutcome::default());
+                self.session
+                    .execute_pending(pending, &mut SessionOutcome::default());
             }
             cx.notify();
             return true;
@@ -276,7 +274,8 @@ impl EditorView {
                 self.session.dialog_state.dialog.clone()
                 && let Some(pending) = self.session.dialog_external_conflict_keep()
             {
-                self.session.execute_pending(pending, &mut SessionOutcome::default());
+                self.session
+                    .execute_pending(pending, &mut SessionOutcome::default());
             }
             cx.notify();
             return true;

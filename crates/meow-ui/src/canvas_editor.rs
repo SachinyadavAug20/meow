@@ -1,15 +1,17 @@
 use gpui::{Bounds, Pixels, ShapedLine, Window, px};
 
 use meow_core::{Mode, Position, Selection};
-use meow_engine::lsp_state::{DiagnosticSeverity, EngineDiagnostic};
+use meow_engine::lsp_state::EngineDiagnostic;
 
 use crate::canvas_brackets::paint_matching_brackets;
 use crate::canvas_cursor::{find_cursor_row_idx, row_x_for_col};
 use crate::canvas_cursor_paint::paint_cursor;
+use crate::canvas_diagnostics::{paint_diagnostic_underlines, paint_gutter_diagnostics};
 use crate::canvas_gutter::{paint_active_line_highlight, paint_gutter_line_numbers};
 use crate::canvas_painting::{LEFT_PAD, TOP_PAD, paint_quad, paint_row_owned};
 use crate::canvas_row::CanvasRow;
 use crate::canvas_search::paint_search_highlights;
+use crate::canvas_selection::paint_selection;
 use crate::theme::Theme;
 
 /// Paint the text area for one frame.
@@ -114,82 +116,21 @@ impl EditorCanvas {
         );
 
         // Selection highlight across wrapped visual rows.
-        if !selection.is_empty() {
-            let sel_start = selection.start();
-            let sel_end = selection.end();
-            // `VisualLine` selects the whole logical line (including its
-            // newline); in `Visual` a line's newline counts as selected once
-            // the line lies strictly before the end line, or for empty lines
-            // anywhere in the selected range (Neovim/Zed style).
-            let is_visual_line = matches!(vim_mode, Mode::VisualLine);
-            for (i, row) in visible_lines.iter().enumerate() {
-                let l = row.logical_line;
-                if l < sel_start.line || l > sel_end.line {
-                    continue;
-                }
-                let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
-                if row_y < origin_y || row_y >= origin_y + h {
-                    continue;
-                }
-                let is_empty_line = row.end_char == row.start_char;
-                let newline_inside =
-                    l < sel_end.line || (is_empty_line && l >= sel_start.line && l <= sel_end.line);
-                // Char range of the selection on this logical line.
-                let line_sel_start = if l == sel_start.line {
-                    sel_start.col
-                } else {
-                    0
-                };
-                let line_sel_end = if l == sel_end.line {
-                    sel_end.col
-                } else {
-                    row.end_char
-                };
-                let overlap_start = row.start_char.max(line_sel_start);
-                let overlap_end = row.end_char.min(line_sel_end);
-                // In VisualLine mode the highlight spans the full visible row
-                // width (code_x to canvas right edge), including blank lines
-                // inside the selection — Neovim behavior. Charwise Visual
-                // stays tight to glyph bounds.
-                let x_start = if is_visual_line {
-                    code_x
-                } else {
-                    let (x, _) =
-                        row_x_for_col(code_x, row, shaped_lines.get(i), overlap_start, cell_w);
-                    x
-                };
-                let x_end = if is_visual_line {
-                    origin_x + w
-                } else if newline_inside {
-                    // Paint through the newline cell so empty / full lines are
-                    // unmistakably highlighted.
-                    let (_x, w) = row_x_for_col(
-                        code_x,
-                        row,
-                        shaped_lines.get(i),
-                        row.end_char.saturating_add(1),
-                        cell_w,
-                    );
-                    _x + w
-                } else {
-                    let (x, _) =
-                        row_x_for_col(code_x, row, shaped_lines.get(i), overlap_end, cell_w);
-                    x
-                };
-                let width = (x_end - x_start).max(0.0);
-                if width <= 0.0 {
-                    continue;
-                }
-                paint_quad(
-                    window,
-                    Bounds::new(
-                        gpui::point(px(x_start), px(row_y)),
-                        gpui::size(px(width), px(cell_h)),
-                    ),
-                    theme.bg_selection,
-                );
-            }
-        }
+        paint_selection(
+            window,
+            visible_lines,
+            shaped_lines,
+            origin_x,
+            origin_y,
+            cell_w,
+            cell_h,
+            w,
+            h,
+            code_x,
+            vim_mode,
+            selection,
+            theme,
+        );
 
         // Search match highlights.
         if let Some(pattern) = search_pattern {
@@ -267,89 +208,30 @@ impl EditorCanvas {
             );
         }
 
-        // Diagnostic underlines: paint a crisp underline beneath any visible
-        // row that intersects a diagnostic for the active buffer.
-        let underline_thickness = 1.5;
-        for (i, row) in visible_lines.iter().enumerate() {
-            let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
-            if row_y < origin_y || row_y >= origin_y + h {
-                continue;
-            }
-            let line_diags: Vec<&EngineDiagnostic> = diagnostics
-                .iter()
-                .filter(|d| d.line == row.logical_line)
-                .collect();
-            if line_diags.is_empty() {
-                continue;
-            }
-            // Highest severity on this line determines the underline color.
-            let severity = line_diags
-                .iter()
-                .map(|d| d.severity)
-                .max()
-                .unwrap_or(DiagnosticSeverity::Hint);
-            let color = match severity {
-                DiagnosticSeverity::Error => theme.error,
-                DiagnosticSeverity::Warning => theme.warning,
-                DiagnosticSeverity::Info => theme.accent,
-                DiagnosticSeverity::Hint => theme.fg_muted,
-            };
-            // Underline spans the full text segment of the row.
-            let (x_start, _) =
-                row_x_for_col(code_x, row, shaped_lines.get(i), row.start_char, cell_w);
-            let (_, x_end) = row_x_for_col(
-                code_x,
-                row,
-                shaped_lines.get(i),
-                row.end_char.max(1),
-                cell_w,
-            );
-            let width = (x_end - x_start).max(cell_w);
-            let baseline_y = row_y + cell_h - 2.0;
-            paint_quad(
-                window,
-                Bounds::new(
-                    gpui::point(px(x_start), px(baseline_y)),
-                    gpui::size(px(width), px(underline_thickness)),
-                ),
-                color,
-            );
-        }
-
-        // Gutter diagnostic indicator: a 2px vertical bar on the gutter's
-        // left edge for any line carrying an Error or Warning.
-        for (i, row) in visible_lines.iter().enumerate() {
-            if !row.is_first_segment {
-                continue;
-            }
-            let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
-            if row_y < origin_y || row_y >= origin_y + h {
-                continue;
-            }
-            let has_error = diagnostics
-                .iter()
-                .any(|d| d.line == row.logical_line && d.severity == DiagnosticSeverity::Error);
-            let has_warning = !has_error
-                && diagnostics.iter().any(|d| {
-                    d.line == row.logical_line && d.severity == DiagnosticSeverity::Warning
-                });
-            if !has_error && !has_warning {
-                continue;
-            }
-            let bar_color = if has_error {
-                theme.error
-            } else {
-                theme.warning
-            };
-            paint_quad(
-                window,
-                Bounds::new(
-                    gpui::point(px(gutter_x), px(row_y)),
-                    gpui::size(px(2.0), px(cell_h)),
-                ),
-                bar_color,
-            );
-        }
+        // Diagnostic underlines + gutter indicator for any visible row that
+        // intersects a diagnostic for the active buffer.
+        paint_diagnostic_underlines(
+            window,
+            visible_lines,
+            shaped_lines,
+            code_x,
+            cell_w,
+            cell_h,
+            origin_y,
+            h,
+            theme,
+            diagnostics,
+        );
+        paint_gutter_diagnostics(
+            window,
+            visible_lines,
+            gutter_x,
+            origin_y,
+            cell_h,
+            h,
+            theme,
+            diagnostics,
+        );
 
         // Cursor.
         if let Some(idx) = cursor_row_idx {

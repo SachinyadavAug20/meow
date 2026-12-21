@@ -1,8 +1,7 @@
 use crate::view_lsp::language_id_string;
 use crate::{
-    activity_rail, canvas_painting, find_widget, luna, overlays, overlays_confirm, overlays_find,
-    overlays_grep, overlays_hover, status_bar, tab_bar, view::EditorView, view_layout, view_scroll,
-    view_search_match, view_status_meta,
+    activity_rail, canvas_painting, luna, status_bar, tab_bar, view::EditorView, view_layout,
+    view_scroll, view_status_meta,
 };
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -22,42 +21,10 @@ impl Render for EditorView {
         let theme = self.theme.clone();
         // Clamp the active buffer's scroll to its bounds every frame (blank-black-canvas tab-close bug).
         self.session.workspace.clamp_scroll_for_active_buffer();
-        let cursor_visible = matches!(self.session.vim.mode, Mode::Normal | Mode::Insert | Mode::Visual | Mode::VisualLine | Mode::Replace);
-        // Compute `[current/total]` match info for the floating find widget.
-        let find_match_info: Option<String> = match self.session.vim.mode {
-            meow_core::Mode::Search { .. } => {
-                let pattern = if !self.session.vim.search_buf.is_empty() {
-                    self.session.vim.search_buf.as_str()
-                } else {
-                    self.session
-                        .vim
-                        .last_search
-                        .as_ref()
-                        .map(|(p, _)| p.as_str())
-                        .unwrap_or("")
-                };
-                if !pattern.is_empty() {
-                    if let Some(buf) = self.get_buffer() {
-                        view_search_match::search_match_info(
-                            buf,
-                            buf.line_count(),
-                            pattern,
-                            buf.cursor_position(),
-                        )
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                }
-            }
-            _ => None,
-        };
-        let find_case_sensitive = self
-            .session
-            .vim
-            .search_force_ic
-            .unwrap_or(self.session.workspace.ignorecase);
+        let cursor_visible = matches!(
+            self.session.vim.mode,
+            Mode::Normal | Mode::Insert | Mode::Visual | Mode::VisualLine | Mode::Replace
+        );
 
         // Derive screen_rows from window/canvas height so editor canvas fills
         // 100% of vertical editor height at any resolution. Chrome = tab bar +
@@ -229,108 +196,9 @@ impl Render for EditorView {
                         .flex_1(),
                     ),
             )
-            // Bottom console/tasks drawer (Ctrl+j to toggle).
-            .child(if matches!(self.session.vim.mode, Mode::Command) {
-                overlays::render_command_bar(&self.session.vim, &theme)
-            } else {
-                div()
-            })
-            .child(if matches!(self.session.vim.mode, Mode::Search { .. }) {
-                overlays::render_search_bar(&self.session.vim, &theme)
-            } else {
-                div()
-            })
-            .child(if matches!(self.session.vim.mode, Mode::Search { .. }) {
-                find_widget::render_find_widget(
-                    &self.session.vim,
-                    find_match_info.as_deref(),
-                    find_case_sensitive,
-                    &theme,
-                    cx,
-                )
-            } else {
-                div()
-            })
-            .child(if matches!(self.session.vim.mode, Mode::FilePicker) {
-                overlays_find::render_file_picker(
-                    window,
-                    &self.session.vim,
-                    &self.session.workspace,
-                    &self.palette,
-                    &theme,
-                    cx,
-                    &self.file_picker_scroll_handle,
-                )
-            } else {
-                div()
-            })
-            .child(if matches!(self.session.vim.mode, Mode::LiveGrep) {
-                overlays_grep::render_grep(
-                    window,
-                    self.session.grep.as_ref(),
-                    &self.session.workspace,
-                    &theme,
-                    cx,
-                    self.is_grep_searching,
-                    &self.grep_scroll_handle,
-                )
-            } else {
-                div()
-            })
-            .child(if self.theme_picker_open {
-                crate::theme::render_theme_picker(
-                    &self.theme_engine,
-                    cx,
-                    self.theme_picker_selected,
-                    &self.theme_picker_filter,
-                    &self.theme_picker_scroll_handle,
-                )
-            } else {
-                div()
-            })
-            .child(if self.palette_open {
-                crate::overlays_palette::render_command_palette(
-                    &self.palette,
-                    &self.session.workspace,
-                    &theme,
-                    &self.theme_engine,
-                    cx,
-                    self.palette_selected,
-                    &self.palette_filter,
-                    &self.palette_scroll_handle,
-                )
-            } else {
-                div()
-            })
-            // Transient toast notifications and confirmation dialogs.
-            .child(self.toast_manager.render(&theme))
-            .child(if let Some(dlg) = &self.session.dialog_state.dialog {
-                overlays_confirm::render_confirm_dialog(Some(dlg), &theme, cx)
-            } else {
-                div()
-            })
-            // Hover card (`K` / LSP hover), anchored at the cursor and clamped
-            // inside the canvas bounds.
-            .child({
-                let gutter_w = {
-                    let digits = status_line_count.to_string().len().max(4);
-                    (digits as f32 + 1.0) * self.cell_w + 8.0
-                };
-                let canvas_top = crate::tokens::TAB_BAR_H + breadcrumb_h;
-                overlays_hover::hover_anchor(self, self.cell_w, self.cell_h, gutter_w, canvas_top)
-                    .and_then(|(anchor_x, anchor_y)| {
-                        overlays_hover::render_hover_card(
-                            self,
-                            &theme,
-                            anchor_x,
-                            anchor_y,
-                            win_w,
-                            win_h,
-                            self.cell_w,
-                            self.cell_h,
-                        )
-                    })
-                    .unwrap_or_else(|| div())
-            })
+            // Transient overlays: command bar, search, find, file picker, live
+            // grep, theme picker, command palette, toasts, confirm dialogs,
+            // hover card.
+            .child(self.render_overlays(window, cx, &theme))
     }
 }

@@ -9,6 +9,7 @@ pub mod jumplist;
 pub mod leader;
 pub mod motions;
 pub mod motions_pending;
+pub mod motions_pending_g;
 pub mod normal;
 pub mod normal_keys;
 pub mod operators;

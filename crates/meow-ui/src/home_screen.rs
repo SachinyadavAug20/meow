@@ -19,7 +19,9 @@ pub fn recent_files_header(theme: &Theme, count: usize) -> Div {
         format!("{count} files")
     };
     div()
+        .w_full()
         .flex()
+        .flex_row()
         .items_center()
         .justify_between()
         .gap(px(8.0))
