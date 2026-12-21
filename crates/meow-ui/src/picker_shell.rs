@@ -11,23 +11,25 @@ use gpui::{
 
 use crate::theme::Theme;
 use crate::tokens::{
-    KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, MODAL_HEADER_H, PICKER_FOOTER_H, PICKER_LIST_H, RAIL_W,
-    SHEET_W_SINGLE, SHEET_W_SPLIT, SPACE_MD, STATUS_BAR_H, TEXT_CHROME,
+    KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, PICKER_FOOTER_H, RAIL_W, SHEET_MAX_H, SHEET_W_SINGLE,
+    SHEET_W_SPLIT, SPACE_MD, STATUS_BAR_H, TEXT_CHROME,
 };
 
 /// Bottom-anchored Command Sheet card for the four navigation pickers.
 ///
 /// Unlike centered blocking dialogs, the sheet has a fixed width, a 2px
 /// top accent stripe, and bounded height so zero rows or footers are ever
-/// clipped off-screen.
+/// clipped off-screen. `max_w` keeps it responsive on smaller windows.
 pub fn sheet_card(theme: &Theme, is_split: bool) -> Div {
+    let (w, max_w) = if is_split {
+        (px(SHEET_W_SPLIT), gpui::relative(0.92))
+    } else {
+        (px(SHEET_W_SINGLE), gpui::relative(0.88))
+    };
     div()
-        .w(if is_split {
-            px(SHEET_W_SPLIT)
-        } else {
-            px(SHEET_W_SINGLE)
-        })
-        .max_h(px(PICKER_LIST_H + PICKER_FOOTER_H + MODAL_HEADER_H))
+        .w(w)
+        .max_w(max_w)
+        .max_h(px(SHEET_MAX_H))
         .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_1()
         .border_color(gpui::rgb(theme.border))
@@ -52,15 +54,13 @@ pub fn modal_sheet<F>(
 where
     F: Fn(&mut crate::view::EditorView, &mut gpui::Context<crate::view::EditorView>) + 'static,
 {
-    let scrim = if is_dark_theme(theme) {
-        0x0F as f32 / 255.0
-    } else {
-        0xF5 as f32 / 255.0
-    };
+    let scrim = if is_dark_theme(theme) { 0.14 } else { 0.06 };
     div()
         .absolute()
-        .inset_0()
-        .size_full()
+        .left(px(RAIL_W)) // clear the activity rail on the left
+        .right(px(0.0)) // run flush to the right window edge
+        .top(px(0.0)) // full-height scrim behind the sheet
+        .bottom(px(STATUS_BAR_H + 12.0)) // sit strictly above the Status Bar
         .bg(Background::from(Rgba {
             r: 0.0,
             g: 0.0,
@@ -68,10 +68,9 @@ where
             a: scrim,
         }))
         .flex()
+        .flex_row()
         .items_end()
-        .justify_start()
-        .pl(px(RAIL_W)) // clear the activity rail on the left
-        .pb(px(STATUS_BAR_H + 12.0)) // clear the status bar below
+        .justify_center() // perfectly centered horizontally over the editor canvas
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
@@ -106,8 +105,8 @@ pub fn render_picker_footer(theme: &Theme, hints: &[(&str, &str)]) -> Div {
 /// A single pinned footer keycap hint pair: bordered mini keycap + action label.
 ///
 /// All keys (`↑↓`, `↵`, `Esc`) render the exact same
-/// `.border_1().border_color(theme.border).bg(theme.bg_panel).px(KEYCAP_PAD_X).rounded_none()`
-/// box so `Esc` matches `↑↓` and `↵`.
+/// `.border_1().border_color(theme.border_strong).bg(theme.bg_elevated)
+/// .px(KEYCAP_PAD_X).rounded_none()` box so `Esc` matches `↑↓` and `↵`.
 fn picker_keycap_hint(theme: &Theme, key: &str, action: &str) -> Div {
     div()
         .flex()
@@ -121,9 +120,10 @@ fn picker_keycap_hint(theme: &Theme, key: &str, action: &str) -> Div {
                 .items_center()
                 .justify_center()
                 .px(px(KEYCAP_PAD_X))
-                .bg(Background::from(gpui::rgb(theme.bg_panel)))
+                .py(px(1.0))
+                .bg(Background::from(gpui::rgb(theme.bg_elevated)))
                 .border_1()
-                .border_color(gpui::rgb(theme.border))
+                .border_color(gpui::rgb(theme.border_strong))
                 .rounded_none()
                 .text_size(px(KEYCAP_FONT))
                 .text_color(gpui::rgb(theme.fg_secondary))

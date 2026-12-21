@@ -88,6 +88,8 @@ pub mod view_preview_scroll;
 #[cfg(feature = "gpui")]
 pub mod view_qa;
 #[cfg(feature = "gpui")]
+pub mod view_qa_lsp;
+#[cfg(feature = "gpui")]
 pub mod view_scroll;
 pub mod view_search_match;
 pub mod view_sidebar;
@@ -161,6 +163,8 @@ pub mod tab_bar;
 pub mod theme;
 #[cfg(feature = "gpui")]
 pub mod tokens;
+#[cfg(feature = "gpui")]
+pub mod view_lsp_overlays;
 #[cfg(feature = "gpui")]
 pub mod view_render;
 #[cfg(feature = "gpui")]

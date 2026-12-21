@@ -170,25 +170,28 @@ where
         );
 
     // Parent directory (only for files inside a subdirectory), rendered in
-    // muted text. flex_1 + min_w_0 + ellipsis so long paths truncate cleanly
-    // instead of pushing the keycap off the row. Never repeated for a
-    // root-level file.
-    if !parent_dir.is_empty() {
-        left = left.child(
-            div()
-                .ml(px(8.0))
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .text_right()
-                .text_size(px(TEXT_CHROME))
-                .text_color(gpui::rgb(theme.fg_muted))
-                .pr(px(12.0))
-                .child(parent_dir.to_string()),
-        );
-    }
+    // muted text. Root-level files render `"./"` in the muted path column so
+    // they never read as blank. `flex_1 + min_w_0 + ellipsis` keeps long paths
+    // from pushing the keycap off the row.
+    let path_display = if parent_dir.is_empty() || parent_dir == "." {
+        "./"
+    } else {
+        parent_dir
+    };
+    left = left.child(
+        div()
+            .ml(px(8.0))
+            .flex_1()
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .text_right()
+            .text_size(px(TEXT_CHROME))
+            .text_color(gpui::rgb(theme.fg_muted))
+            .pr(px(12.0))
+            .child(path_display.to_string()),
+    );
 
     let mut row = div()
         .w_full()

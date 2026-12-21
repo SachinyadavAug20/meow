@@ -183,5 +183,17 @@ impl EditorView {
                     })
                     .unwrap_or_else(|| div())
             })
+            .child(crate::view_lsp_overlays::render_lsp_overlays(
+                self,
+                theme,
+                crate::view_lsp_overlays::LayoutCtx {
+                    cell_w: self.cell_w,
+                    cell_h: self.cell_h,
+                    gutter_w,
+                    canvas_top,
+                    win_w,
+                    win_h,
+                },
+            ))
     }
 }

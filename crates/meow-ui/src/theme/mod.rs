@@ -32,6 +32,7 @@ pub struct Theme {
     // ---------- Borders ----------
     pub border: u32,
     pub border_subtle: u32, // crisp 1px panel hairline
+    pub border_strong: u32, // clearly visible 1px border (keycaps, focused edges)
     pub border_active: u32, // focused panel / modal border
     pub border_focus: u32,  // subtle border on focused panel/modal
     pub indent_guide: u32,  // subtle indent-guide hairline
@@ -121,6 +122,7 @@ impl Theme {
             bg_search_match: def.bg_search_match,
             border: def.border_subtle,
             border_subtle: def.border_subtle,
+            border_strong: def.border_active,
             border_active: def.border_active,
             border_focus: def.border_active,
             indent_guide: def.indent_guide,

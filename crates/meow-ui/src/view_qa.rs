@@ -1,6 +1,6 @@
 use crate::view::EditorView;
 use gpui::Context;
-use meow_core::Mode;
+use meow_core::{Mode, buffer_kind::PreviewMode};
 use meow_engine::grep::LiveGrep;
 use std::env;
 
@@ -12,6 +12,12 @@ impl EditorView {
         let Ok(action) = env::var("MEOW_QA_ACTION") else {
             return;
         };
+        // Zero-external-server LSP & dialog QA fixtures (defined in
+        // `view_qa_lsp.rs`). Handled here so they never reach the legacy match
+        // arms below.
+        if self.apply_qa_lsp_action(&action, cx) {
+            return;
+        }
         match action.as_str() {
             "explorer" => {
                 self.session.workspace.toggle_sidebar();
@@ -113,13 +119,11 @@ impl EditorView {
                 // Open README.md first so there is actual markdown to render,
                 // then switch the active buffer to Preview mode so the rich
                 // Markdown renderer (headings, tables, Mermaid) is shown
-                // immediately on frame 1 instead of a blank/black screen.
+                // immediately on frame 1 instead of the Code tab.
                 self.session.workspace.home_screen = false;
                 let path = std::path::PathBuf::from("README.md");
                 self.open_file(path, cx);
-                if let Some(buf) = self.session.workspace.active_buffer_mut() {
-                    buf.preview_mode = meow_core::buffer_kind::PreviewMode::Preview;
-                }
+                self.set_preview_mode(PreviewMode::Preview, cx);
             }
             "image_preview" => {
                 // Open logo.svg — the image viewer renders it natively.

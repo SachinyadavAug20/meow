@@ -107,10 +107,15 @@ pub const MODAL_MAX_H: f32 = 502.0; // 38 header + 28 footer + 16 pad + 14*30 ro
 ///
 /// The sheet floats above the Status Bar so the editor/Home Screen stays
 /// visible and in focus behind a light scrim.
-pub const SHEET_W_SINGLE: f32 = 680.0; // Fuzzy Finder, Command Palette, Theme Picker
-pub const SHEET_W_SPLIT: f32 = 960.0; // Live Grep (2-pane)
+pub const SHEET_W_SINGLE: f32 = 860.0; // Fuzzy Finder, Command Palette, Theme Picker
+pub const SHEET_W_SPLIT: f32 = 1180.0; // Live Grep (2-pane)
 pub const PICKER_FOOTER_H: f32 = 30.0; // pinned footer height
-pub const PICKER_LIST_H: f32 = 8.0 * MODAL_ROW_H; // ~240px for 8 clean rows
+/// Scrollable middle list height: 12 rows (~360px) so the Command Palette
+/// shows ~10–12 commands, the Fuzzy Finder shows 12 files, Live Grep shows
+/// 12 matches, and the Theme Picker shows all 11 themes at once.
+pub const PICKER_LIST_H: f32 = 12.0 * MODAL_ROW_H; // ~360px for 12 clean rows
+/// Total sheet max height: header (38) + list (360) + footer (30) + slack.
+pub const SHEET_MAX_H: f32 = 440.0;
 
 /// Helper: wrap a value in `gpui::px` for concise call sites.
 pub fn sp(value: f32) -> gpui::Pixels {

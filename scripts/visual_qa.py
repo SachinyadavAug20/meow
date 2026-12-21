@@ -94,6 +94,13 @@ SCENARIOS = [
     ("12_image_preview", ["docs/screenshots/logo.svg"], "image_preview", True),
     ("13_binary_preview", ["crates/meow-ui/src/theme/colors.rs"], "binary_preview", True),
     ("14_luna_dock", [".", ], "luna_dock", True),
+    ("15_lsp_diagnostics", [".", ], "lsp_diagnostics", True),
+    ("16_lsp_completion", [".", ], "lsp_completion", True),
+    ("17_lsp_hover", [".", ], "lsp_hover", True),
+    ("18_lsp_rename", [".", ], "lsp_rename", True),
+    ("19_unsaved_dialog", [".", ], "unsaved_dialog", True),
+    ("20_save_as_dialog", [".", ], "save_as_dialog", True),
+    ("21_light_command_palette", [".", ], "light_command_palette", True),
 ]
 
 STARTUP_TIMEOUT_S = 5.0
