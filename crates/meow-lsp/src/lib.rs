@@ -25,6 +25,8 @@
 //! - [`local_complete`] — zero-LSP local buffer-word & symbol completion
 //!   fallback.
 
+pub mod binary_discovery;
+pub mod broadcast;
 pub mod client;
 pub mod client_dispatch;
 pub mod client_error;
@@ -37,6 +39,7 @@ pub mod registry;
 pub mod transport;
 pub mod types;
 
+pub use binary_discovery::find_binary_in_path;
 pub use client::LspClient;
 pub use client::{PendingKind, ServerCapabilities};
 pub use types::*;

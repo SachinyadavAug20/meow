@@ -25,6 +25,8 @@ pub enum LspPendingAction {
     CompleteAccept,
     /// Request document formatting (`FormatDocument` command).
     FormatDocument,
+    /// Rename the symbol under the cursor (`grn`).
+    SymbolRename,
 }
 
 /// Path-aware jumplist with bounded history (max 100 entries).

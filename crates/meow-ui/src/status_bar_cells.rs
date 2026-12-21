@@ -235,6 +235,7 @@ pub(crate) fn status_diagnostic_cell(errors: usize, warnings: usize, theme: &The
         .px(px(CELL_PAD_X))
         .flex()
         .items_center()
+        .gap(px(8.0)) // clean horizontal spacing between E:1 and W:1
         .flex_shrink_0()
         .border_l_1()
         .border_color(gpui::rgb(theme.border_subtle))

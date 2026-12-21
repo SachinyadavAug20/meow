@@ -4,6 +4,7 @@
 use lsp_types::notification::{Notification, PublishDiagnostics};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::mpsc;
 
 use crate::client::PendingKind;
 use crate::client_parsing::{
@@ -19,21 +20,31 @@ pub(crate) fn dispatch(
     client: &mut crate::client::LspClient,
     value: serde_json::Value,
 ) -> Option<LspEvent> {
+    dispatch_raw(&client.pending, &client.transport.sender, value)
+}
+
+/// Standalone dispatch that does not require an [`LspClient`]. Used by the
+/// handshake thread to forward post-handshake messages to the UI event
+/// channel.
+pub(crate) fn dispatch_raw(
+    pending: &std::sync::Mutex<HashMap<u64, (PendingKind, PathBuf)>>,
+    transport_sender: &mpsc::Sender<serde_json::Value>,
+    value: serde_json::Value,
+) -> Option<LspEvent> {
     // Server-initiated request: has both `id` and `method`.
     if value.get("id").is_some() && value.get("method").is_some() {
-        let id = value.get("id")?.as_u64()?;
-        let _ = client.transport.sender.send(serde_json::json!({
+        let id = value.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+        let _ = transport_sender.send(serde_json::json!({
             "jsonrpc": "2.0",
             "id": id,
             "result": null,
         }));
-        // Responded to configuration/capability requests; no UI event.
         return None;
     }
 
     // Response to a client request: has `id`, no `method`.
     if let Some(id) = value.get("id").and_then(|v| v.as_u64())
-        && let Some((kind, path)) = client.pending.remove(&id)
+        && let Some((kind, path)) = pending.lock().unwrap().remove(&id)
     {
         return build_response_event(kind, path, &value);
     }
@@ -133,14 +144,12 @@ fn build_response_event(
 fn handle_notification(method: &str, value: &serde_json::Value) -> Option<LspEvent> {
     match method {
         PublishDiagnostics::METHOD => {
-            let uri = value
-                .get("params")?
-                .get("textDocument")?
-                .get("uri")?
-                .as_str()?;
+            let params = value.get("params")?;
+            // Per LSP spec, PublishDiagnosticsParams has `uri` at top level
+            // of params (not nested under `textDocument`).
+            let uri = params.get("uri")?.as_str()?;
             let path = file_uri_to_path(uri)?;
-            let items = value
-                .get("params")?
+            let items = params
                 .get("diagnostics")?
                 .as_array()?
                 .iter()

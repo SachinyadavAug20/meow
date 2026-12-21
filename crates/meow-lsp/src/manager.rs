@@ -193,6 +193,8 @@ impl LspManager {
     }
 
     /// Non-blocking: receive any pending events without invoking wake.
+    /// All events (ServerReady, Diagnostics, Completion, etc.) are forwarded
+    /// to `event_tx` by the handshake thread after the `initialize` handshake.
     pub fn try_next_event(&mut self) -> Option<LspEvent> {
         self.event_rx.try_recv().ok()
     }

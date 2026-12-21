@@ -1,12 +1,14 @@
 //! Core `LspClient` definition: handshake, notifications, requests, events.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
 
+use crate::broadcast::Broadcaster;
 pub use crate::client_error::LspError;
 use crate::client_handshake;
 use crate::registry::{find_binary_in_path, path_to_file_uri, spec_for_language};
@@ -18,7 +20,17 @@ use lsp_types::notification::{
 };
 use lsp_types::request::{Request, Shutdown};
 
-/// Kind of an outstanding request, used to route its response.
+/// Debug tracing gated behind `MEOW_LSP_DEBUG=1`. Prints to stderr so users
+/// can diagnose server issues without modifying code.
+#[allow(unused_macros)]
+macro_rules! lsp_debug {
+    ($($arg:tt)*) => {
+        if std::env::var_os("MEOW_LSP_DEBUG").is_some() {
+            eprintln!("[meow-lsp] {}", format!($($arg)*));
+        }
+    };
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PendingKind {
     Hover,
@@ -41,17 +53,28 @@ pub struct ServerCapabilities {
 /// A single language-server session.
 ///
 /// The `initialize` handshake runs on a background thread so `connect()` never
-/// blocks the UI thread waiting for server startup. Outgoing notifications
-/// (e.g. `didOpen`) are queued by the transport writer thread until the server
-/// is ready; `ServerReady` is pushed on the event channel once the handshake
-/// completes.
+/// blocks the UI thread waiting for server startup. Notifications
+/// (`didOpen`, `didChange`, …) that arrive before `initialized` has been sent
+/// are queued in `pending_notifications` and flushed in order immediately
+/// after `initialized`, so the server never receives `didOpen` before
+/// `initialized` (an LSP protocol violation).
 pub struct LspClient {
     pub(crate) transport: Transport,
-    /// Incoming raw JSON-RPC values from the reader thread. Shared with the
-    /// handshake thread via `Arc<Mutex<>>` so both can read from it.
-    pub(crate) incoming: Arc<Mutex<mpsc::Receiver<serde_json::Value>>>,
+    /// Broadcasts incoming server messages to both the handshake thread and the
+    /// main event loop. Must be kept alive for the duration of the client.
+    #[allow(dead_code)]
+    pub(crate) broadcaster: Broadcaster,
+    /// Receiver for the main event loop (reads diagnostics, responses, etc.).
+    pub(crate) main_rx: mpsc::Receiver<serde_json::Value>,
     pub(crate) request_id: AtomicU64,
-    pub(crate) pending: std::collections::HashMap<u64, (PendingKind, PathBuf)>,
+    /// Pending request IDs, shared with the handshake thread so it can route
+    /// responses after `initialized`.
+    pub(crate) pending: Arc<Mutex<HashMap<u64, (PendingKind, PathBuf)>>>,
+    /// Queued notifications sent before `initialized`; flushed after the
+    /// handshake completes.
+    pub(crate) pending_notifications: Arc<Mutex<Vec<serde_json::Value>>>,
+    /// Set to `true` once the handshake has sent `initialized`.
+    pub(crate) initialized: Arc<AtomicBool>,
     /// Server capabilities, populated by the background handshake thread.
     pub(crate) capabilities: Arc<Mutex<ServerCapabilities>>,
     pub(crate) event_tx: mpsc::Sender<LspEvent>,
@@ -92,22 +115,26 @@ impl LspClient {
         }
         let (transport, stdout) = Transport::spawn(command)?;
 
-        let (incoming_tx, incoming) = mpsc::channel();
-        let reader_tx = incoming_tx.clone();
+        let broadcaster = Broadcaster::default();
+        let reader_broadcaster = broadcaster.clone();
         thread::spawn(move || {
             let mut reader = std::io::BufReader::new(stdout);
             while let Ok(Some(value)) = read_message(&mut reader) {
-                if reader_tx.send(value).is_err() {
-                    break;
-                }
+                reader_broadcaster.send(value);
             }
         });
 
+        let main_rx = broadcaster.add_receiver();
+        let hs_rx = broadcaster.add_receiver();
+
         let client = Self {
             transport,
-            incoming: Arc::new(Mutex::new(incoming)),
+            broadcaster,
+            main_rx,
             request_id: AtomicU64::new(0),
-            pending: std::collections::HashMap::new(),
+            pending: Arc::new(Mutex::new(HashMap::new())),
+            pending_notifications: Arc::new(Mutex::new(Vec::new())),
+            initialized: Arc::new(AtomicBool::new(false)),
             capabilities: Arc::new(Mutex::new(ServerCapabilities::default())),
             event_tx: event_tx.clone(),
             language: language.to_string(),
@@ -118,12 +145,16 @@ impl LspClient {
         // Handshake runs on a background thread so connect() never blocks
         // the UI thread waiting for the server's `initialize` response.
         let hs_sender = client.transport.sender.clone();
-        let hs_incoming = Arc::clone(&client.incoming);
+        let hs_incoming = hs_rx;
         let hs_event_tx = client.event_tx.clone();
         let hs_caps = Arc::clone(&client.capabilities);
         let hs_language = client.language.clone();
         let hs_binary_name = client.binary_name.clone();
         let hs_root = client.root.clone();
+        let hs_pending = Arc::clone(&client.pending_notifications);
+        let hs_initialized = Arc::clone(&client.initialized);
+        let hs_pending_map = Arc::clone(&client.pending);
+        let hs_transport_sender = client.transport.sender.clone();
         thread::spawn(move || {
             let _ = client_handshake::perform_handshake(
                 hs_sender,
@@ -133,6 +164,10 @@ impl LspClient {
                 hs_language,
                 hs_binary_name,
                 hs_root,
+                hs_pending,
+                hs_initialized,
+                hs_pending_map,
+                hs_transport_sender,
             );
         });
 
@@ -143,17 +178,22 @@ impl LspClient {
         self.request_id.fetch_add(1, Ordering::Relaxed) + 1
     }
 
-    /// Read one raw incoming JSON-RPC value from the reader thread.
-    fn next_raw(&mut self) -> Option<serde_json::Value> {
-        self.incoming.lock().unwrap().recv().ok()
-    }
-
     /// Block until the next incoming message is available and dispatch it into
     /// an [`LspEvent`]. Responses to pending requests are converted into the
     /// matching event; server-initiated requests are answered with `null`;
     /// notifications are forwarded. Returns `None` when the channel closes.
     pub fn next_event(&mut self) -> Option<LspEvent> {
-        let value = self.next_raw()?;
+        let value = self.main_rx.recv().ok()?;
+        crate::client_dispatch::dispatch(self, value)
+    }
+
+    /// Non-blocking: dispatch the next incoming message if one is already
+    /// available, otherwise return `None`.
+    pub fn try_next_event(&mut self) -> Option<LspEvent> {
+        let value = self
+            .main_rx
+            .recv_timeout(std::time::Duration::from_millis(100))
+            .ok()?;
         crate::client_dispatch::dispatch(self, value)
     }
 
@@ -168,41 +208,65 @@ impl LspClient {
     }
 
     pub fn did_open(&self, path: &Path, language_id: &str, text: &str, version: i32) {
-        self.notify(
-            DidOpenTextDocument::METHOD,
-            serde_json::json!({
+        let msg = serde_json::json!({
+            "jsonrpc": "2.0",
+            "method": DidOpenTextDocument::METHOD,
+            "params": {
                 "textDocument": {
                     "uri": path_to_file_uri(path),
                     "languageId": language_id,
                     "version": version,
                     "text": text,
                 },
-            }),
-        );
+            },
+        });
+        if self.initialized.load(Ordering::Relaxed) {
+            let _ = self.transport.sender.send(msg);
+        } else {
+            self.pending_notifications.lock().unwrap().push(msg);
+        }
     }
 
     pub fn did_change(&self, path: &Path, text: &str, version: i32) {
-        self.notify(
-            DidChangeTextDocument::METHOD,
-            serde_json::json!({
+        let msg = serde_json::json!({
+            "jsonrpc": "2.0",
+            "method": DidChangeTextDocument::METHOD,
+            "params": {
                 "textDocument": { "uri": path_to_file_uri(path), "version": version },
                 "contentChanges": [{ "text": text }],
-            }),
-        );
+            },
+        });
+        if self.initialized.load(Ordering::Relaxed) {
+            let _ = self.transport.sender.send(msg);
+        } else {
+            self.pending_notifications.lock().unwrap().push(msg);
+        }
     }
 
     pub fn did_save(&self, path: &Path) {
-        self.notify(
-            DidSaveTextDocument::METHOD,
-            serde_json::json!({ "textDocument": { "uri": path_to_file_uri(path) } }),
-        );
+        let msg = serde_json::json!({
+            "jsonrpc": "2.0",
+            "method": DidSaveTextDocument::METHOD,
+            "params": { "textDocument": { "uri": path_to_file_uri(path) } },
+        });
+        if self.initialized.load(Ordering::Relaxed) {
+            let _ = self.transport.sender.send(msg);
+        } else {
+            self.pending_notifications.lock().unwrap().push(msg);
+        }
     }
 
     pub fn did_close(&self, path: &Path) {
-        self.notify(
-            DidCloseTextDocument::METHOD,
-            serde_json::json!({ "textDocument": { "uri": path_to_file_uri(path) } }),
-        );
+        let msg = serde_json::json!({
+            "jsonrpc": "2.0",
+            "method": DidCloseTextDocument::METHOD,
+            "params": { "textDocument": { "uri": path_to_file_uri(path) } },
+        });
+        if self.initialized.load(Ordering::Relaxed) {
+            let _ = self.transport.sender.send(msg);
+        } else {
+            self.pending_notifications.lock().unwrap().push(msg);
+        }
     }
 
     pub fn shutdown(&mut self) {
@@ -214,11 +278,7 @@ impl LspClient {
             "params": null,
         }));
         // Best-effort wait for the shutdown response.
-        let _ = self
-            .incoming
-            .lock()
-            .unwrap()
-            .recv_timeout(std::time::Duration::from_secs(2));
+        let _ = self.main_rx.recv_timeout(std::time::Duration::from_secs(2));
         let _ = self.transport.sender.send(serde_json::json!({
             "jsonrpc": "2.0",
             "method": Exit::METHOD,

@@ -105,6 +105,11 @@ pub(crate) fn g_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Ed
             engine.count = None;
             vec![EditorCommand::GotoDefinition]
         }
+        KeyInput::Char('r') => {
+            // `grn` → rename symbol under cursor.
+            engine.pending = PendingKey::Gr;
+            Vec::new()
+        }
         KeyInput::Char('J') => {
             engine.count = None;
             vec![EditorCommand::JoinLines { add_space: false }]

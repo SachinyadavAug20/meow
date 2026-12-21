@@ -758,12 +758,15 @@ def run_scenario(
                         "(29-line cap still present?)"
                     )
 
-        if name in ("05_fuzzy_finder", "06_live_grep", "08_theme_picker", "10_command_palette") and png_ok:
-            center = _region_stats(png_path, 0.30, 0.30, 0.70, 0.70)
+        if name in ("05_fuzzy_finder", "06_live_grep", "08_theme_picker", "10_command_palette", "21_light_command_palette") and png_ok:
+            # Bottom-anchored sheet: sample the bottom-center sheet region
+            # (y = 65%..90%) instead of dead-center, since pickers float above
+            # the Status Bar.
+            center = _region_stats(png_path, 0.30, 0.65, 0.70, 0.90)
             corner = _region_stats(png_path, 0.0, 0.0, 0.10, 0.10)
             if center is None or corner is None:
                 assertion_ok = False
-                assertion_msg = "Assertion B: could not sample modal region"
+                assertion_msg = "Assertion B: could not sample sheet region"
             else:
                 cmr, cmg, cmb = center[0], center[1], center[2]
                 omr, omg, omb = corner[0], corner[1], corner[2]
@@ -773,8 +776,8 @@ def run_scenario(
                 if dist < 7:
                     assertion_ok = False
                     assertion_msg = (
-                        f"Assertion B: center region matches backdrop corner "
-                        f"(delta {dist:.0f}) — modal off-screen?"
+                        f"Assertion B: sheet region matches backdrop corner "
+                        f"(delta {dist:.0f}) — sheet off-screen?"
                     )
 
         if name in ("01_home", "02_home_explorer") and png_ok:
@@ -856,6 +859,44 @@ def run_scenario(
                     assertion_msg = (
                         "Assertion F: binary preview center region is uniform "
                         "background — hex dump not rendered?"
+                    )
+
+        if name in ("16_lsp_completion", "17_lsp_hover", "18_lsp_rename") and png_ok:
+            # LSP overlays paint near the cursor (top-left of canvas); sample
+            # the upper-left editor region to confirm the overlay is visible.
+            stats = _region_stats(png_path, 0.15, 0.15, 0.50, 0.40)
+            if stats is None:
+                assertion_ok = False
+                assertion_msg = "Assertion H: could not sample LSP overlay region"
+            else:
+                _mr, _mg, _mb, cmin, cmax = stats
+                if max(cmax - cmin, 0) < 25:
+                    assertion_ok = False
+                    assertion_msg = (
+                        "Assertion H: LSP overlay region is uniform background "
+                        "— completion/hover/rename popup not rendered?"
+                    )
+
+        if name in ("19_unsaved_dialog", "20_save_as_dialog") and png_ok:
+            # Blocking dialogs render dead-center; the center region must
+            # differ from the backdrop corner (proving the dialog card is
+            # visible and not clipped off-screen).
+            center = _region_stats(png_path, 0.30, 0.30, 0.70, 0.70)
+            corner = _region_stats(png_path, 0.0, 0.0, 0.10, 0.10)
+            if center is None or corner is None:
+                assertion_ok = False
+                assertion_msg = "Assertion I: could not sample dialog region"
+            else:
+                cmr, cmg, cmb = center[0], center[1], center[2]
+                omr, omg, omb = corner[0], corner[1], corner[2]
+                dist = max(
+                    abs(cmr - omr), abs(cmg - omg), abs(cmb - omb)
+                )
+                if dist < 15:
+                    assertion_ok = False
+                    assertion_msg = (
+                        f"Assertion I: dialog center matches backdrop corner "
+                        f"(delta {dist:.0f}) — dialog missing or off-screen?"
                     )
 
     return {

@@ -24,8 +24,13 @@ pub(crate) struct LayoutCtx {
 }
 
 /// Render LSP intelliSense overlays when their engine state is present.
+///
+/// The layer is `.absolute().inset_0().size_full()` so every child that uses
+/// `.absolute().left().top()` positions itself relative to the full window
+/// (not a collapsed in-flow div), guaranteeing popups paint above the editor
+/// canvas even on frame 1 when cell metrics are still default values.
 pub(crate) fn render_lsp_overlays(view: &EditorView, theme: &Theme, ctx: LayoutCtx) -> Div {
-    let mut layer = div();
+    let mut layer = div().absolute().inset_0().size_full();
     if let Some(card) = render_completion_popup(view, theme, &ctx) {
         layer = layer.child(card);
     }
@@ -39,11 +44,24 @@ pub(crate) fn render_lsp_overlays(view: &EditorView, theme: &Theme, ctx: LayoutC
 }
 
 /// Cursor screen anchor (top-left of the cell under the cursor).
+///
+/// Guards against frame-1 zero cell metrics (cell_w/cell_h/canvas_top may be
+/// default values on the very first paint before `measure_cell_metrics` has
+/// run). Falls back to sensible defaults so popups never collapse or render
+/// off-screen on frame 1.
 fn cursor_anchor(view: &EditorView, ctx: &LayoutCtx) -> (f32, f32) {
     let buf = view.get_buffer();
     let pos = buf.map(|b| b.cursor_position()).unwrap_or_default();
-    let x = 44.0 + ctx.gutter_w + LEFT_PAD + pos.col as f32 * ctx.cell_w;
-    let y = ctx.canvas_top + TOP_PAD + pos.line as f32 * ctx.cell_h;
+    // Frame-1 guard: if cell metrics are still zero/unmeasured, use defaults.
+    let cell_w = if ctx.cell_w > 0.0 { ctx.cell_w } else { 8.4 };
+    let cell_h = if ctx.cell_h > 0.0 { ctx.cell_h } else { 22.0 };
+    let canvas_top = if ctx.canvas_top > 0.0 {
+        ctx.canvas_top
+    } else {
+        44.0
+    };
+    let x = 44.0 + ctx.gutter_w + LEFT_PAD + pos.col as f32 * cell_w;
+    let y = canvas_top + TOP_PAD + pos.line as f32 * cell_h;
     (x, y)
 }
 

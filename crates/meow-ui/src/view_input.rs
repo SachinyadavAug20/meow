@@ -170,6 +170,62 @@ impl EditorView {
             // Keep LSP documents in sync and dispatch pending LSP actions
             // (`gd`, `K`, `]d`, `[d`) set by the engine.
             self.lsp_sync_active_document();
+
+            // Auto-trigger completion in Insert mode on trigger characters
+            // (`.`, `:`, `/`, `::`, `->`) or when the current identifier token
+            // reaches 2+ chars. Zero-LSP local fallback provides instant
+            // IntelliSense when no server is running.
+            if self.session.vim.mode == Mode::Insert {
+                // Gather all needed buffer info under one immutable borrow,
+                // then release it before mutating completion state.
+                let (should_trigger, comp_open, _start_col, _cur_col, token) = self
+                    .get_buffer()
+                    .map_or((false, false, 0, 0, String::new()), |buf| {
+                        let pos = buf.cursor_position();
+                        let line = buf.line_str(pos.line).unwrap_or_default();
+                        let comp_open = self.session.completion_state.completion.is_open();
+                        if line.is_empty() || pos.col == 0 {
+                            return (false, comp_open, 0, 0, String::new());
+                        }
+                        let last = line.chars().nth(pos.col.saturating_sub(1)).unwrap_or(' ');
+                        let trigger_char = matches!(last, '.' | ':' | '/');
+                        let trigger_seq = pos.col >= 2 && {
+                            let end = pos.col.min(line.chars().count());
+                            let suffix: String =
+                                line.chars().skip(end.saturating_sub(2)).take(2).collect();
+                            suffix == "::" || suffix == "->"
+                        };
+                        let mut start = pos.col.min(line.chars().count());
+                        while start > 0 {
+                            let c = line.chars().nth(start - 1).unwrap();
+                            if c.is_alphanumeric() || c == '_' {
+                                start -= 1;
+                            } else {
+                                break;
+                            }
+                        }
+                        let token_len = pos.col - start;
+                        let token: String = line.chars().skip(start).take(token_len).collect();
+                        (
+                            trigger_char || trigger_seq || token_len >= 2,
+                            comp_open,
+                            start,
+                            pos.col,
+                            token,
+                        )
+                    });
+
+                if should_trigger && !comp_open {
+                    self.request_completion_at_cursor(cx);
+                } else if comp_open {
+                    // Live-filter the open popup as the user types.
+                    self.session
+                        .completion_state
+                        .completion
+                        .update_prefix(token);
+                }
+            }
+
             self.lsp_dispatch_pending(cx);
             if outcome.quit {
                 cx.quit();

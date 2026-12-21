@@ -174,7 +174,15 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
         }
         PendingKey::Z => return pending_z(engine, key),
         PendingKey::BigZ => return pending_big_z(engine, key),
-        PendingKey::Gr => return None,
+        PendingKey::Gr => {
+            if let KeyInput::Char('n') = key {
+                engine.pending = PendingKey::None;
+                return Some(vec![EditorCommand::SymbolRename]);
+            }
+            engine.pending = PendingKey::None;
+            engine.operator = None;
+            return Some(Vec::new());
+        }
         PendingKey::None => {}
     }
     None

@@ -139,30 +139,22 @@ impl EditorView {
         )
     }
 
-    /// (Re)install preview state for the active buffer based on its `BufferKind`.
-    pub(crate) fn ensure_preview_state(&mut self, kind: BufferKind, cx: &mut Context<Self>) {
-        self.preview_state = Some(PreviewState::new(kind));
-        cx.notify();
-    }
-
     /// Sync `preview_state` to the active buffer's `BufferKind`/`PreviewMode`.
     pub(crate) fn sync_preview_state(&mut self, cx: &mut Context<Self>) {
         let buf = self.session.workspace.active_buffer();
         let kind = buf.map(|b| b.kind).unwrap_or(BufferKind::Text);
         let mode = buf.map(|b| b.preview_mode).unwrap_or(PreviewMode::Code);
-        match kind {
-            BufferKind::Text => {
-                self.preview_state = Some(PreviewState {
-                    kind,
-                    mode,
-                    zoom: 1.0,
-                    fit: true,
-                    bg: Default::default(),
-                });
-                cx.notify();
-            }
-            _ => self.ensure_preview_state(kind, cx),
-        }
+        // Always derive `mode` from the buffer's `preview_mode` so that a
+        // buffer opened in Preview mode (e.g. via `set_preview_mode`) stays in
+        // Preview mode instead of being reset to Code.
+        self.preview_state = Some(PreviewState {
+            kind,
+            mode,
+            zoom: 1.0,
+            fit: true,
+            bg: Default::default(),
+        });
+        cx.notify();
     }
 
     pub(crate) fn set_preview_mode(&mut self, mode: PreviewMode, cx: &mut Context<Self>) {

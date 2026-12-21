@@ -179,6 +179,14 @@ impl EditorSession {
                 EditorCommand::PrevDiagnostic => {
                     self.lsp_jump_to_diagnostic(false);
                 }
+                EditorCommand::SymbolRename => {
+                    // `grn` → open inline rename prompt via pending LSP action.
+                    self.lsp_state.pending_lsp_action = Some(LspPendingAction::SymbolRename);
+                }
+                EditorCommand::FormatDocument => {
+                    // `:Format` → request document formatting via LSP.
+                    self.lsp_state.pending_lsp_action = Some(LspPendingAction::FormatDocument);
+                }
                 other => {
                     if let Some(pos) =
                         self.workspace

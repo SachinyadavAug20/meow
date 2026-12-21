@@ -29,7 +29,6 @@ pub fn paint_diagnostic_underlines(
     theme: &Theme,
     diagnostics: &[EngineDiagnostic],
 ) {
-    let underline_thickness = 1.5;
     for (i, row) in visible_lines.iter().enumerate() {
         let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
         if row_y < origin_y || row_y >= origin_y + h {
@@ -54,13 +53,15 @@ pub fn paint_diagnostic_underlines(
             DiagnosticSeverity::Info => theme.accent,
             DiagnosticSeverity::Hint => theme.fg_muted,
         };
-        // Underline spans the full text segment of the row.
-        let (x_start, _) = row_x_for_col(code_x, row, shaped_lines.get(i), row.start_char, cell_w);
+        // Underline spans the union of all diagnostic ranges on this line.
+        let min_start = line_diags.iter().map(|d| d.start_col).min().unwrap_or(0);
+        let max_end = line_diags.iter().map(|d| d.end_col).max().unwrap_or(1);
+        let (x_start, _) = row_x_for_col(code_x, row, shaped_lines.get(i), min_start, cell_w);
         let (_, x_end) = row_x_for_col(
             code_x,
             row,
             shaped_lines.get(i),
-            row.end_char.max(1),
+            max_end.max(min_start + 1),
             cell_w,
         );
         let width = (x_end - x_start).max(cell_w);
@@ -69,7 +70,7 @@ pub fn paint_diagnostic_underlines(
             window,
             Bounds::new(
                 gpui::point(px(x_start), px(baseline_y)),
-                gpui::size(px(width), px(underline_thickness)),
+                gpui::size(px(width), px(2.0)),
             ),
             color,
         );

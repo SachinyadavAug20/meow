@@ -57,10 +57,10 @@ where
     let scrim = if is_dark_theme(theme) { 0.14 } else { 0.06 };
     div()
         .absolute()
+        .top(px(0.0)) // full-height scrim behind the sheet
         .left(px(RAIL_W)) // clear the activity rail on the left
         .right(px(0.0)) // run flush to the right window edge
-        .top(px(0.0)) // full-height scrim behind the sheet
-        .bottom(px(STATUS_BAR_H + 12.0)) // sit strictly above the Status Bar
+        .bottom(px(STATUS_BAR_H)) // sit strictly above the Status Bar (never overlaps it)
         .bg(Background::from(Rgba {
             r: 0.0,
             g: 0.0,
@@ -71,6 +71,7 @@ where
         .flex_row()
         .items_end()
         .justify_center() // perfectly centered horizontally over the editor canvas
+        .pb(px(12.0)) // 12px gap between sheet bottom and Status Bar
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {

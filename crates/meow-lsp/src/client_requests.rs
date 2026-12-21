@@ -23,6 +23,8 @@ impl super::LspClient {
     pub fn request_hover(&mut self, path: &Path, line: u32, char_col: u32, line_text: &str) -> u64 {
         let id = self.next_id();
         self.pending
+            .lock()
+            .unwrap()
             .insert(id, (PendingKind::Hover, path.to_path_buf()));
         let (lsp_line, lsp_col) = (line, char_col_to_utf16(line_text, char_col));
         self.transport
@@ -49,6 +51,8 @@ impl super::LspClient {
     ) -> u64 {
         let id = self.next_id();
         self.pending
+            .lock()
+            .unwrap()
             .insert(id, (PendingKind::Definition, path.to_path_buf()));
         let (lsp_line, lsp_col) = (line, char_col_to_utf16(line_text, char_col));
         self.transport
@@ -75,6 +79,8 @@ impl super::LspClient {
     ) -> u64 {
         let id = self.next_id();
         self.pending
+            .lock()
+            .unwrap()
             .insert(id, (PendingKind::Completion, path.to_path_buf()));
         let (lsp_line, lsp_col) = (line, char_col_to_utf16(line_text, char_col));
         self.transport
@@ -102,6 +108,8 @@ impl super::LspClient {
     ) -> u64 {
         let id = self.next_id();
         self.pending
+            .lock()
+            .unwrap()
             .insert(id, (PendingKind::SignatureHelp, path.to_path_buf()));
         let (lsp_line, lsp_col) = (line, char_col_to_utf16(line_text, char_col));
         self.transport
@@ -122,6 +130,8 @@ impl super::LspClient {
     pub fn request_formatting(&mut self, path: &Path) -> u64 {
         let id = self.next_id();
         self.pending
+            .lock()
+            .unwrap()
             .insert(id, (PendingKind::Formatting, path.to_path_buf()));
         self.transport
             .sender
@@ -148,6 +158,8 @@ impl super::LspClient {
     ) -> u64 {
         let id = self.next_id();
         self.pending
+            .lock()
+            .unwrap()
             .insert(id, (PendingKind::Rename, path.to_path_buf()));
         let (lsp_line, lsp_col) = (line, char_col_to_utf16(line_text, char_col));
         self.transport

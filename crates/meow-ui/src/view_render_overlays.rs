@@ -11,7 +11,7 @@ use crate::{
     find_widget, overlays, overlays_confirm, overlays_find, overlays_grep, overlays_hover,
     view_search_match,
 };
-use gpui::{Context, IntoElement, ParentElement, Window, div};
+use gpui::{Context, IntoElement, ParentElement, Styled, Window, div};
 
 impl EditorView {
     /// Render all transient overlays as one container layer.
@@ -79,6 +79,9 @@ impl EditorView {
         };
 
         div()
+            .absolute()
+            .inset_0()
+            .size_full()
             .child(
                 if matches!(self.session.vim.mode, meow_core::Mode::Command) {
                     overlays::render_command_bar(&self.session.vim, theme)

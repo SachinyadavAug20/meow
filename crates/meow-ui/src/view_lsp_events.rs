@@ -193,6 +193,19 @@ impl EditorView {
             meow_engine::lsp_state::LspPendingAction::FormatDocument => {
                 self.request_format(cx);
             }
+            meow_engine::lsp_state::LspPendingAction::SymbolRename => {
+                if let Some(buf) = self.get_buffer() {
+                    let pos = buf.cursor_position();
+                    let line_text = buf.line_str(pos.line).unwrap_or_default();
+                    if let Some(ident) = meow_engine::rename_dialog::word_at(&line_text, pos.col) {
+                        self.session
+                            .completion_state
+                            .rename
+                            .open(ident, pos.line, pos.col);
+                        cx.notify();
+                    }
+                }
+            }
         }
     }
 

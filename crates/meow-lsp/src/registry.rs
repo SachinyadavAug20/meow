@@ -158,31 +158,7 @@ pub fn spec_for_language(language_id: &str) -> Option<&'static ServerSpec> {
     specs.iter().find(|s| s.language_id == language_id)
 }
 
-/// Find the full path of an executable `binary` on `$PATH`, checking the
-/// executable bit on Unix. Never shells out to `which`.
-pub fn find_binary_in_path(binary: &str) -> Option<String> {
-    let path = std::env::var_os("PATH")?;
-    for entry in std::env::split_paths(&path) {
-        let candidate = entry.join(binary);
-        if is_executable(&candidate) {
-            return candidate.to_str().map(|s| s.to_string());
-        }
-    }
-    None
-}
-
-#[cfg(unix)]
-fn is_executable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path)
-        .map(|m| m.permissions().mode() & 0o111 != 0)
-        .unwrap_or(false)
-}
-
-#[cfg(not(unix))]
-fn is_executable(path: &Path) -> bool {
-    path.is_file()
-}
+pub use crate::binary_discovery::find_binary_in_path;
 
 /// Find the workspace root by walking up from `file_path`'s parent directory
 /// looking for any of `markers`. Returns the directory containing the first

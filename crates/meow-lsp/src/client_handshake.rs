@@ -2,7 +2,9 @@
 //!
 //! Kept in its own module so `client.rs` stays under the file-size cap.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 
@@ -10,24 +12,34 @@ use lsp_types::notification::{Initialized, Notification};
 use lsp_types::request::Request;
 
 use crate::{
-    client::ServerCapabilities, client_error::LspError, registry::path_to_file_uri, types::LspEvent,
+    client::PendingKind, client::ServerCapabilities, client_dispatch::dispatch_raw,
+    client_error::LspError, registry::path_to_file_uri, types::LspEvent,
 };
 
 /// Perform the `initialize` handshake on a background thread.
 ///
 /// Sends `initialize`, waits for the response, parses server
-/// capabilities, sends the `initialized` notification, and pushes
-/// `LspEvent::ServerReady`. Server-initiated requests (e.g.
-/// `workspace/configuration`) encountered during the handshake are
-/// answered with `null` so the server never stalls.
+/// capabilities, sends the `initialized` notification, then flushes any
+/// notifications queued before `initialized` (didOpen, didChange, …) so the
+/// server never receives them out of order. Pushes `LspEvent::ServerReady`.
+///
+/// After the handshake, this thread becomes the message dispatcher: it reads
+/// every remaining incoming server message and forwards it as an [`LspEvent`]
+/// on `event_tx`. This guarantees no message is lost between the handshake
+/// thread and the main event loop.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn perform_handshake(
     sender: mpsc::Sender<serde_json::Value>,
-    incoming: Arc<Mutex<mpsc::Receiver<serde_json::Value>>>,
+    incoming: mpsc::Receiver<serde_json::Value>,
     event_tx: mpsc::Sender<LspEvent>,
     capabilities: Arc<Mutex<ServerCapabilities>>,
     language: String,
     binary_name: String,
     root: PathBuf,
+    pending_notifications: Arc<Mutex<Vec<serde_json::Value>>>,
+    initialized: Arc<std::sync::atomic::AtomicBool>,
+    pending_map: Arc<Mutex<HashMap<u64, (PendingKind, PathBuf)>>>,
+    transport_sender: mpsc::Sender<serde_json::Value>,
 ) -> Result<(), LspError> {
     let id: u64 = 1;
     let params = serde_json::json!({
@@ -63,11 +75,7 @@ pub(crate) fn perform_handshake(
     // Read incoming messages until we get the initialize response.
     let mut resp: Option<serde_json::Value> = None;
     while resp.is_none() {
-        let value = incoming
-            .lock()
-            .unwrap()
-            .recv()
-            .map_err(|_| LspError::NoResponse)?;
+        let value = incoming.recv().map_err(|_| LspError::NoResponse)?;
         if value.get("id").and_then(|v| v.as_u64()) == Some(id) && value.get("method").is_none() {
             resp = Some(value);
         } else if value.get("id").is_some() && value.get("method").is_some() {
@@ -109,18 +117,38 @@ pub(crate) fn perform_handshake(
     *capabilities.lock().unwrap() = c;
 
     // `initialized` is a notification (no response expected).
-    let initialized = serde_json::json!({
+    let initialized_msg = serde_json::json!({
         "jsonrpc": "2.0",
         "method": Initialized::METHOD,
         "params": {},
     });
     sender
-        .send(initialized)
+        .send(initialized_msg)
         .map_err(|_| LspError::TransportClosed)?;
+    initialized.store(true, Ordering::Relaxed);
+
+    // Flush any notifications queued before `initialized`, in order.
+    let queued = std::mem::take(&mut *pending_notifications.lock().unwrap());
+    for msg in queued {
+        let _ = sender.send(msg);
+    }
 
     let _ = event_tx.send(LspEvent::ServerReady {
         language,
         server_name: binary_name,
     });
+
+    // After the handshake, forward all remaining incoming messages as
+    // [`LspEvent`]s on `event_tx`. This runs until the server closes the
+    // transport, ensuring no message is ever lost.
+    loop {
+        let value = match incoming.recv() {
+            Ok(v) => v,
+            Err(_) => break, // channel closed
+        };
+        if let Some(event) = dispatch_raw(&pending_map, &transport_sender, value) {
+            let _ = event_tx.send(event);
+        }
+    }
     Ok(())
 }
