@@ -19,5 +19,7 @@ pub mod dock_questions;
 pub mod dock_stream;
 pub mod dock_tabs;
 pub mod message;
+pub mod proxy_panel;
+pub mod skills_panel;
 
 pub(crate) use dock::{render_luna_dock, toggle_luna};

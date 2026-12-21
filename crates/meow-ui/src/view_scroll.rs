@@ -1,6 +1,6 @@
 use crate::view::EditorView;
-use gpui::ScrollStrategy;
-use meow_core::wrap_words::wrap_line_words;
+use gpui::{FocusHandle, Focusable, ScrollStrategy};
+use meow_core::{Buffer, wrap_words::wrap_line_words};
 
 /// Pure scroll-offset computation using GPUI's negative-y convention.
 ///
@@ -175,6 +175,17 @@ impl EditorView {
         }
         // Don't scroll past the end of the line.
         *scroll_left = (*scroll_left).min(line_len);
+    }
+
+    /// Get the active buffer.
+    pub(crate) fn get_buffer(&self) -> Option<&Buffer> {
+        self.session.workspace.active_buffer()
+    }
+}
+
+impl Focusable for EditorView {
+    fn focus_handle(&self, _cx: &gpui::App) -> FocusHandle {
+        self.focus_handle.clone()
     }
 }
 

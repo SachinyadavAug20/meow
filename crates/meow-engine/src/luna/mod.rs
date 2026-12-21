@@ -22,5 +22,10 @@ pub use meow_luna::control::{
     PlanGraph, PlanNode, Watchdog, WatchdogVerdict,
 };
 pub use meow_luna::event::WakeCallback;
+pub use meow_luna::proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
+pub use meow_luna::skills::schema::{SkillManifest, SkillMatch, SkillSource};
+pub use meow_luna::skills::{
+    CatalogEntry, Marketplace, MarketplaceError, MarketplaceSearch, SkillRegistry,
+};
 pub use meow_luna::types::{ChatMessage, ChatSession, Role};
 pub use meow_luna::{LunaConfig, LunaError};

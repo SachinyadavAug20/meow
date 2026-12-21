@@ -15,14 +15,19 @@ pub mod provider;
 pub mod provider_anthropic;
 pub mod provider_gemini;
 pub mod provider_openai;
+pub mod proxy;
 pub mod runtime;
+pub mod skills;
 pub mod sse;
 pub mod types;
 
 pub use config::{LunaConfig, ProviderKind, ProviderProfile};
 pub use error::LunaError;
 pub use event::{Counters, LunaEvent, WakeCallback};
+pub use proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use runtime::LunaRuntime;
+pub use skills::schema::{SkillManifest, SkillMatch, SkillSource};
+pub use skills::{CatalogEntry, Marketplace, MarketplaceError, MarketplaceSearch, SkillRegistry};
 pub use types::{
     CancelToken, ChatMessage, ChatRequest, ChatSession, ContentPart, Role, StreamChunk, TokenUsage,
     ToolCall,

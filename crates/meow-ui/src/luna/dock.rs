@@ -11,7 +11,8 @@ use crate::{
     luna::{
         agents_panel::render_luna_agents, dock_header::render_luna_header,
         dock_plan::render_luna_plan, dock_questions::render_luna_questions,
-        dock_stream::render_luna_stream, dock_tabs::LunaTab,
+        dock_stream::render_luna_stream, dock_tabs::LunaTab, proxy_panel::render_proxy_bar,
+        skills_panel::render_skills_panel,
     },
     theme::Theme,
     tokens::*,
@@ -82,10 +83,12 @@ pub(crate) fn render_luna_dock(
                         .flex_1()
                         .min_h_0()
                         .child(render_luna_questions(view, cx, theme))
-                        .child(render_luna_stream(view, theme, streaming, is_configured)),
+                        .child(render_luna_stream(view, theme, streaming, is_configured))
+                        .child(render_proxy_bar(view, cx, theme))
+                        .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
                     LunaTab::Plan => render_luna_plan(view, cx, theme),
                     LunaTab::Agents => render_luna_agents(view, cx, theme),
-                    LunaTab::Skills => render_skills_stub(theme),
+                    LunaTab::Skills => render_skills_panel(view, cx, theme),
                 })
                 .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
         )
@@ -139,31 +142,4 @@ fn render_luna_tab_bar(
                     }),
                 )
         }))
-}
-
-/// Stub for the `Skills` tab (Prompt #4).
-fn render_skills_stub(theme: &Theme) -> Div {
-    render_stub(theme, "Skills", "Skills registry coming soon.")
-}
-
-fn render_stub(theme: &Theme, title: &str, subtitle: &str) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .flex_1()
-        .min_h_0()
-        .px(px(SPACE_LG))
-        .py(px(SPACE_2XL))
-        .text_size(px(12.0))
-        .text_color(gpui::rgb(theme.fg_muted))
-        .child(
-            div()
-                .text_size(px(13.0))
-                .font_weight(gpui::FontWeight::SEMIBOLD)
-                .text_color(gpui::rgb(theme.foreground))
-                .child(title.to_string()),
-        )
-        .child(div().text_size(px(11.0)).child(subtitle.to_string()))
 }

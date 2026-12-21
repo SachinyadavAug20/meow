@@ -7,11 +7,12 @@ use crate::{
     syntax_cache::SyntaxCache,
     theme::{Theme, ThemeEngine},
 };
-use gpui::{App, Context, FocusHandle, Focusable, ScrollHandle, UniformListScrollHandle, Window};
-use meow_core::{Buffer, Position};
+use gpui::{Context, FocusHandle, ScrollHandle, UniformListScrollHandle, Window};
+use meow_core::Position;
 use meow_engine::{
-    EditorSession, luna::AgentId, luna::LunaEngine, luna::MultiAgentCoordinator,
-    palette::PaletteRegistry, workspace::Workspace,
+    EditorSession, luna::AgentId, luna::CompiledPrompt, luna::LunaEngine,
+    luna::MultiAgentCoordinator, luna::SkillRegistry, palette::PaletteRegistry,
+    workspace::Workspace,
 };
 use meow_lsp::manager::LspManager;
 use std::collections::{HashMap, HashSet};
@@ -143,6 +144,14 @@ pub struct EditorView {
     pub(crate) luna_coordinator: MultiAgentCoordinator,
     /// Maximum parallel agents (1-4), default 2 for 7GB RAM.
     pub(crate) luna_max_parallel: AgentId,
+    /// Skill registry for BYOK skill discovery and matching.
+    pub(crate) luna_skills: SkillRegistry,
+    /// Whether the Prompt Proxy review panel is open.
+    pub(crate) luna_proxy_open: bool,
+    /// Compiled prompt awaiting user review before sending to main agent.
+    pub(crate) luna_compiled_prompt: Option<CompiledPrompt>,
+    /// Raw prompt input for the Prompt Proxy.
+    pub(crate) luna_proxy_input: String,
     /// Current Luna composer input text.
     pub(crate) luna_input: String,
     /// Files attached as context pills (`@file` mentions).
@@ -152,11 +161,6 @@ pub struct EditorView {
     /// Last LSP document version sent per path, used to avoid resending
     /// unchanged text on every edit.
     pub(crate) doc_versions: HashMap<PathBuf, i32>,
-}
-impl Focusable for EditorView {
-    fn focus_handle(&self, _cx: &App) -> FocusHandle {
-        self.focus_handle.clone()
-    }
 }
 impl EditorView {
     pub fn new(
@@ -232,6 +236,10 @@ impl EditorView {
             luna_custom_qid: None,
             luna_coordinator: MultiAgentCoordinator::new(),
             luna_max_parallel: 2,
+            luna_skills: SkillRegistry::new(),
+            luna_proxy_open: false,
+            luna_compiled_prompt: None,
+            luna_proxy_input: String::new(),
             luna_input: String::new(),
             luna_context: Vec::new(),
             lsp: LspManager::new(None),
@@ -288,9 +296,6 @@ impl EditorView {
         // Open the active buffer's document (lazily spawns its language server).
         view.lsp_open_active_document();
         view
-    }
-    pub(crate) fn get_buffer(&self) -> Option<&Buffer> {
-        self.session.workspace.active_buffer()
     }
 }
 
