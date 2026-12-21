@@ -1,4 +1,4 @@
-use crate::{luna, view::EditorView, view_editing};
+use crate::{view::EditorView, view_editing};
 use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::Mode;
 impl EditorView {
@@ -31,7 +31,13 @@ impl EditorView {
         }
         // Luna input takeover while the dock is open.
         if self.luna_open {
-            luna::composer::handle_luna_input(self, event, cx);
+            // Settings panel input takes priority when open.
+            if self.luna_settings_open
+                && crate::luna::composer_input::handle_luna_settings_input(self, event, cx)
+            {
+                return;
+            }
+            crate::luna::composer_input::handle_luna_input(self, event, cx);
             return;
         }
         // --- Step 2: Global chords (Ctrl/Alt modifiers only) ---

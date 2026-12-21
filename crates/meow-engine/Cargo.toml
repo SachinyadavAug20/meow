@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 meow-core = { path = "../meow-core" }
+meow-luna = { path = "../meow-luna" }
 rayon = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -138,6 +138,44 @@ impl EditorView {
         new_top = new_top.min(max_top);
         self.session.workspace.scroll_top = new_top;
     }
+
+    /// Auto-pan horizontally so the cursor stays visible with a 4-col margin.
+    /// Called after every cursor move.
+    pub(crate) fn sync_horizontal_scroll(
+        &mut self,
+        cursor_line: usize,
+        cursor_col: usize,
+        canvas_width: f32,
+    ) {
+        // Soft wrapping is on: lines wrap instead of scrolling horizontally, so
+        // keep `scroll_left` at 0 and leave horizontal panning disabled.
+        if self.session.workspace.wrap {
+            return;
+        }
+        let line_len = self
+            .get_buffer()
+            .map(|buf| buf.line_len(cursor_line).unwrap_or(0))
+            .unwrap_or(0);
+        let visible_cols = (canvas_width / self.cell_w).max(1.0) as usize;
+        let margin = 4usize;
+        let scroll_left = &mut self.session.workspace.scroll_left;
+        // If cursor is past the right edge, scroll right.
+        if cursor_col
+            >= scroll_left
+                .saturating_add(visible_cols)
+                .saturating_sub(margin)
+        {
+            *scroll_left = cursor_col
+                .saturating_sub(visible_cols)
+                .saturating_add(margin);
+        }
+        // If cursor is left of the visible area, scroll left.
+        else if cursor_col < *scroll_left {
+            *scroll_left = cursor_col;
+        }
+        // Don't scroll past the end of the line.
+        *scroll_left = (*scroll_left).min(line_len);
+    }
 }
 
 #[cfg(test)]

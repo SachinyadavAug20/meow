@@ -1,0 +1,50 @@
+//! `meow-luna` — provider-agnostic BYOK LLM streaming + plugin event bridge.
+//!
+//! Pure Rust with zero GUI dependencies: no `gpui`, `tokio`, `rmpv`, or
+//! `nvim`. LLM streaming runs on plain OS threads over a blocking `ureq`
+//! client (TLS) and deltas flow back through `std::sync::mpsc`. Any LLM API
+//! key works — OpenAI, Anthropic, Gemini, Ollama, and any OpenAI-compatible
+//! endpoint — because the provider is selected by config, not compiled in.
+
+pub mod config;
+pub mod error;
+pub mod event;
+pub mod provider;
+pub mod provider_anthropic;
+pub mod provider_gemini;
+pub mod provider_openai;
+pub mod runtime;
+pub mod sse;
+pub mod types;
+
+pub use config::{LunaConfig, ProviderKind, ProviderProfile};
+pub use error::LunaError;
+pub use event::{Counters, LunaEvent, WakeCallback};
+pub use runtime::LunaRuntime;
+pub use types::{
+    CancelToken, ChatMessage, ChatRequest, ChatSession, ContentPart, Role, StreamChunk, TokenUsage,
+    ToolCall,
+};
+
+/// A plugin that receives editor lifecycle events and can mount a panel.
+///
+/// `meow-luna` itself implements this to stream chat; editor code can register
+/// additional plugins to react to buffer open/save/diagnostics without
+/// touching editor internals. All methods are optional defaults.
+pub trait LunaPlugin: Send + Sync {
+    fn name(&self) -> &'static str;
+
+    /// Called when a buffer is opened.
+    fn on_buffer_open(&mut self, _path: &str) {}
+
+    /// Called when a buffer is saved.
+    fn on_buffer_save(&mut self, _path: &str) {}
+
+    /// Called when diagnostics change for a buffer.
+    fn on_diagnostics_changed(&mut self, _path: &str, _count: usize) {}
+
+    /// Optional panel identifier the plugin wants mounted; `None` = none.
+    fn register_panel(&self) -> Option<&'static str> {
+        None
+    }
+}

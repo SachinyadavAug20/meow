@@ -3,14 +3,14 @@
 use gpui::{Div, ParentElement, Styled, div, px};
 
 use crate::{preview::markdown_render::render_spans, theme::Theme};
-use meow_core::luna::{Message, MessageRole};
+use meow_engine::luna::{ChatMessage, Role};
 
 /// Render one chat message as a themed bubble.
 ///
 /// `is_streaming` is true when this is the last assistant message and a
 /// generation is currently in flight (a blinking cursor is appended).
-pub(crate) fn render_luna_message(theme: &Theme, message: &Message, is_streaming: bool) -> Div {
-    let is_user = message.role == MessageRole::User;
+pub(crate) fn render_luna_message(theme: &Theme, message: &ChatMessage, is_streaming: bool) -> Div {
+    let is_user = message.role == Role::User;
 
     let mut bubble = div()
         .flex()
@@ -35,7 +35,7 @@ pub(crate) fn render_luna_message(theme: &Theme, message: &Message, is_streaming
         } else {
             gpui::rgb(theme.border_active)
         })
-        .rounded(gpui::px(10.0))
+        .rounded_none()
         .max_w(gpui::relative(0.82));
 
     // Role label (small, muted).
@@ -43,11 +43,11 @@ pub(crate) fn render_luna_message(theme: &Theme, message: &Message, is_streaming
         div()
             .text_size(px(10.0))
             .text_color(gpui::rgb(theme.fg_muted))
-            .child(message.role.label().to_string()),
+            .child(message.role.as_str().to_string()),
     );
 
     // Content: rich markdown spans.
-    let spans = meow_core::markdown_inline::parse_inline(&message.content);
+    let spans = meow_core::markdown_inline::parse_inline(&message.text_concat());
     bubble = bubble.child(render_spans(theme, &spans, 0));
 
     // Streaming indicator while generation is in flight.

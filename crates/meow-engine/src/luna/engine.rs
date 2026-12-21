@@ -1,18 +1,17 @@
 //! `LunaEngine` — orchestrates config, chat session, and streaming deltas.
 //!
-//! No GUI dependencies. A background worker thread runs the blocking `ureq`
-//! request; delta `StreamEvent`s flow back through an `mpsc` channel that the
-//! UI polls every 30 ms. Cancellation is an `Arc<AtomicBool>` checked between
-//! SSE chunks so `Stop` aborts generation mid-stream.
+//! Backed by [`meow_luna::runtime::LunaRuntime`], which runs blocking `ureq`
+//! SSE streams on plain OS threads (zero `tokio`). Delta `StreamEvent`s flow
+//! back through an `mpsc` channel that `EditorView` drains via `poll_stream`.
+//! A wake callback is also wired so the UI can be notified without polling.
 
-use meow_core::luna::{ChatSession, LunaConfig, Message, MessageRole};
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-    mpsc,
-};
-
-use super::client::{LunaError, stream};
+use meow_luna::ProviderProfile;
+use meow_luna::config::{LunaConfig, ProviderKind};
+use meow_luna::event::{LunaEvent, WakeCallback};
+use meow_luna::provider::{AnthropicProvider, GeminiProvider, LlmProvider, OpenAiCompatProvider};
+use meow_luna::runtime::LunaRuntime;
+use meow_luna::types::{ChatRequest, Role};
+use std::sync::mpsc;
 
 /// Inbound event from the background streaming thread.
 #[derive(Debug, Clone)]
@@ -23,14 +22,16 @@ pub enum StreamEvent {
 }
 
 /// Owner of a Luna chat session. `EditorView` (meow-ui) holds one instance and
-/// polls `poll_stream` each render frame while a generation is in flight.
+/// drains `poll_stream` each render frame while a generation is in flight.
 pub struct LunaEngine {
     pub config: LunaConfig,
-    pub session: ChatSession,
+    pub session: meow_luna::types::ChatSession,
     pub streaming: bool,
-    pub cancel: Arc<AtomicBool>,
     pub rx: Option<mpsc::Receiver<StreamEvent>>,
+    pub wake_rx: Option<mpsc::Receiver<()>>,
     pub error: Option<String>,
+    runtime: LunaRuntime,
+    request_id: Option<u64>,
 }
 
 impl Default for LunaEngine {
@@ -40,66 +41,106 @@ impl Default for LunaEngine {
 }
 
 impl LunaEngine {
-    /// Load `~/.config/meow/luna.toml` (engine-side, since `meow-core` has no
-    /// `toml` dep) and build the initial session.
+    /// Load `~/.config/meow/luna.toml` and build the initial session.
     pub fn new() -> Self {
-        let config = load_config();
-        let provider = config.provider;
-        let model = config.model.clone();
+        let config = LunaConfig::load();
+        let profile = config
+            .profile()
+            .cloned()
+            .unwrap_or(ProviderProfile::default());
+        let model = profile.model.clone();
         Self {
             config,
-            session: ChatSession::new(provider, model),
+            session: meow_luna::types::ChatSession::new(profile.kind.label(), model),
             streaming: false,
-            cancel: Arc::new(AtomicBool::new(false)),
             rx: None,
+            wake_rx: None,
             error: None,
+            runtime: LunaRuntime::new(),
+            request_id: None,
         }
     }
 
-    /// Begin streaming a response to `user_text`. Spawns a blocking `ureq`
-    /// worker thread and stores the `mpsc` receiver for the UI to poll.
-    pub fn start_stream(&mut self, user_text: &str) {
+    /// Begin streaming a response to `user_text`. `wake` is invoked by the
+    /// runtime on every event so the UI can redraw without polling.
+    pub fn start_stream(&mut self, user_text: &str, wake: WakeCallback) {
         self.error = None;
         self.streaming = true;
-        self.cancel.store(false, Ordering::SeqCst);
 
         self.session
             .messages
-            .push(Message::user(user_text.to_string()));
+            .push(meow_luna::types::ChatMessage::text(
+                Role::User,
+                user_text.to_string(),
+            ));
         // Placeholder assistant message that deltas append to.
         self.session
             .messages
-            .push(Message::assistant(String::new()));
+            .push(meow_luna::types::ChatMessage::text(
+                Role::Assistant,
+                String::new(),
+            ));
 
-        let config = self.config.clone();
-        let messages = self.session.messages.clone();
-        let cancel = Arc::clone(&self.cancel);
-        let (tx, rx) = mpsc::channel();
-        self.rx = Some(rx);
-        let key = self.config.api_key().ok_or(LunaError::NotConfigured);
-
-        std::thread::spawn(move || {
-            let key = match key {
-                Ok(k) => k,
-                Err(_) => return,
-            };
-            let result = stream(&config, &key, &messages, &cancel, |delta| {
-                let _ = tx.send(StreamEvent::Delta(delta.to_string()));
-            });
-            match result {
-                Ok(()) => {
-                    let _ = tx.send(StreamEvent::Done);
-                }
-                Err(e) => {
-                    let _ = tx.send(StreamEvent::Error(e.to_string()));
-                }
+        let profile = match self.config.profile().cloned() {
+            Some(p) => p,
+            None => {
+                self.error = Some("no provider profile configured".to_string());
+                self.streaming = false;
+                return;
             }
-        });
+        };
+        let key = match profile.api_key() {
+            Some(k) => k,
+            None => {
+                self.error = Some(format!(
+                    "no API key configured (set {})",
+                    profile.kind.env_var()
+                ));
+                self.streaming = false;
+                return;
+            }
+        };
+
+        let provider: Box<dyn LlmProvider> = match profile.kind {
+            ProviderKind::OpenAiCompat => {
+                Box::new(OpenAiCompatProvider::new(profile.base_url(), key))
+            }
+            ProviderKind::Anthropic => Box::new(AnthropicProvider::new(key)),
+            ProviderKind::Gemini => Box::new(GeminiProvider::new(key, profile.model.clone())),
+            ProviderKind::Ollama => Box::new(OpenAiCompatProvider::new(profile.base_url(), key)),
+        };
+
+        let req = ChatRequest {
+            messages: self.session.messages.clone(),
+            model: profile.model.clone(),
+            temperature: profile.temperature,
+            max_tokens: profile.max_tokens,
+        };
+
+        let (events_tx, events_rx) = mpsc::channel();
+        let (wake_tx, wake_rx) = mpsc::channel();
+        let on_event = move |e: LunaEvent| {
+            let se = match e {
+                LunaEvent::Delta { text, .. } => StreamEvent::Delta(text),
+                LunaEvent::Done { .. } => StreamEvent::Done,
+                LunaEvent::Error { error, .. } => StreamEvent::Error(error),
+                LunaEvent::Usage { .. } | LunaEvent::ToolCall { .. } => return,
+            };
+            let _ = events_tx.send(se);
+            let _ = wake_tx.send(());
+        };
+
+        let request_id = self.runtime.start(provider, req, Box::new(on_event), wake);
+        self.request_id = Some(request_id);
+        self.rx = Some(events_rx);
+        self.wake_rx = Some(wake_rx);
     }
 
-    /// Stop generation mid-stream by flipping the cancel flag.
+    /// Stop generation mid-stream by flipping the runtime's cancel flag.
     pub fn stop_stream(&mut self) {
-        self.cancel.store(true, Ordering::SeqCst);
+        if let Some(id) = self.request_id {
+            self.runtime.cancel(id);
+        }
     }
 
     /// Drain the `mpsc` receiver and fold deltas into the session. Returns
@@ -115,14 +156,13 @@ impl LunaEngine {
                 Ok(StreamEvent::Delta(text)) => {
                     changed = true;
                     match self.session.messages.last_mut() {
-                        Some(Message {
-                            role: MessageRole::Assistant,
-                            content,
-                        }) => {
-                            content.push_str(&text);
+                        Some(msg) if msg.role == Role::Assistant => {
+                            msg.push_text(&text);
                         }
                         _ => {
-                            self.session.messages.push(Message::assistant(text));
+                            self.session
+                                .messages
+                                .push(meow_luna::types::ChatMessage::text(Role::Assistant, text));
                         }
                     }
                 }
@@ -130,6 +170,7 @@ impl LunaEngine {
                     changed = true;
                     self.streaming = false;
                     self.rx = None;
+                    self.wake_rx = None;
                     break;
                 }
                 Ok(StreamEvent::Error(e)) => {
@@ -137,6 +178,7 @@ impl LunaEngine {
                     self.error = Some(e);
                     self.streaming = false;
                     self.rx = None;
+                    self.wake_rx = None;
                     break;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
@@ -144,6 +186,7 @@ impl LunaEngine {
                     changed = true;
                     self.streaming = false;
                     self.rx = None;
+                    self.wake_rx = None;
                     break;
                 }
             }
@@ -153,31 +196,13 @@ impl LunaEngine {
 
     /// Whether the configured provider has an API key (env var).
     pub fn is_configured(&self) -> bool {
-        self.config.api_key().is_some()
+        self.config.profile().and_then(|p| p.api_key()).is_some()
     }
 }
 
-/// Read `~/.config/meow/luna.toml` if present, else defaults.
-fn load_config() -> LunaConfig {
-    if let Some(home) = std::env::var_os("HOME") {
-        let path = std::path::Path::new(&home).join(".config/meow/luna.toml");
-        if let Ok(contents) = std::fs::read_to_string(&path)
-            && let Ok(cfg) = toml::from_str::<LunaConfig>(&contents)
-        {
-            // Env API key takes precedence over anything in the file: the
-            // config stores provider/model/temperature; the key comes from env.
-            return cfg;
-        }
-    }
-    LunaConfig::default()
-}
-
-/// Validate that a streaming `LlmProvider` key name is non-empty (used by
-/// tests and the setup card).
 #[cfg(test)]
 mod tests {
     use super::*;
-    use meow_core::luna::LlmProvider;
 
     #[test]
     fn engine_starts_unconfigured_without_key() {
@@ -185,11 +210,5 @@ mod tests {
         let engine = LunaEngine::new();
         assert!(!engine.streaming);
         assert!(engine.session.messages.is_empty());
-    }
-
-    #[test]
-    fn provider_defaults_resolve() {
-        assert_eq!(LlmProvider::OpenAI.default_model(), "gpt-4o-mini");
-        assert!(!LlmProvider::Anthropic.default_model().is_empty());
     }
 }

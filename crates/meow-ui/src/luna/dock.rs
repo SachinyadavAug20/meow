@@ -1,19 +1,17 @@
 //! Right-side Luna dock panel (`Ctrl+L` / activity-rail icon).
 //!
-//! Mirrors meow's exact design language: Midnight `#171B24` surfaces, Mint
-//! `#A6F0C6` accent, Off-white `#F1F4F8` foreground, Slate `#929BAA` muted,
-//! 1px `border_subtle`, 10px rounded panels, 4px spacing grid.
+//! Sharp `0px` architectural grid everywhere (`rounded_none`). Mirrors meow's
+//! exact design language: Midnight `#171B24` surfaces, Mint `#A6F0C6` accent,
+//! Off-white `#F1F4F8` foreground, Slate `#929BAA` muted, 1px `border_subtle`,
+//! zero-radius panels, 4px spacing grid.
 
-use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
+use gpui::{Div, ParentElement, Styled, div, px};
 
 use crate::{
-    icons::{cat_paw_icon, close_icon, plus_icon},
-    luna::composer::render_luna_composer,
-    luna::message::render_luna_message,
-    theme::Theme,
-    tokens::*,
-    view::EditorView,
+    luna::dock_header::render_luna_header, luna::dock_settings::render_luna_settings,
+    luna::message::render_luna_message, theme::Theme, tokens::*, view::EditorView,
 };
+use meow_engine::luna::Role;
 
 /// Toggle the Luna dock open/closed.
 pub(crate) fn toggle_luna(view: &mut EditorView) {
@@ -33,6 +31,17 @@ pub(crate) fn render_luna_dock(
     let streaming = view.luna.streaming;
     let is_configured = view.luna.is_configured();
 
+    // Rough token estimate: ~4 chars per token across assistant messages.
+    let total_chars: usize = view
+        .luna
+        .session
+        .messages
+        .iter()
+        .filter(|m| m.role == Role::Assistant)
+        .map(|m| m.text_concat().len())
+        .sum::<usize>();
+    let tokens = total_chars / 4;
+
     div()
         .w(px(360.0))
         .h_full()
@@ -40,96 +49,31 @@ pub(crate) fn render_luna_dock(
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded(gpui::px(RADIUS_LG))
+        .rounded_none()
         .overflow_hidden()
         .flex()
         .flex_col()
         .min_h_0()
-        .child(render_luna_header(cx, theme))
+        .child(render_luna_header(
+            cx,
+            theme,
+            streaming,
+            tokens as u32,
+            view,
+        ))
         .child(
-            // Message stream + composer: fills remaining height.
+            // Message stream or settings panel + composer: fills remaining height.
             div()
                 .flex_1()
                 .min_h_0()
                 .flex()
                 .flex_col()
-                .child(render_luna_stream(view, theme, streaming, is_configured))
-                .child(render_luna_composer(view, cx, theme)),
-        )
-}
-
-/// Header: title, New Chat, Close.
-fn render_luna_header(cx: &mut gpui::Context<EditorView>, theme: &Theme) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(SPACE_MD))
-        .px(px(SPACE_LG))
-        .py(px(SPACE_MD))
-        .border_b_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(SPACE_XS))
-                .child(cat_paw_icon(16.0))
-                .child(
-                    div()
-                        .text_size(px(13.0))
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .text_color(gpui::rgb(theme.foreground))
-                        .child("luna"),
-                ),
-        )
-        .child(div().flex_1())
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(SPACE_XS))
-                .child(plus_icon(14.0))
-                .child(
-                    div()
-                        .text_size(px(11.0))
-                        .text_color(gpui::rgb(theme.fg_secondary))
-                        .child("New chat"),
-                )
-                .cursor_pointer()
-                .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
-                .rounded(gpui::px(RADIUS_SM))
-                .px(px(SPACE_XS))
-                .py(px(SPACE_XS))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, _, _, cx| {
-                        this.luna.session = meow_core::luna::ChatSession::new(
-                            this.luna.config.provider,
-                            this.luna.config.model.clone(),
-                        );
-                        cx.notify();
-                    }),
-                ),
-        )
-        .child(
-            div()
-                .w(px(32.0))
-                .h(px(32.0))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .rounded(gpui::px(RADIUS_SM))
-                .child(close_icon(14.0))
-                .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, _, _, cx| {
-                        this.luna_open = false;
-                        cx.notify();
-                    }),
-                ),
+                .child(if view.luna_settings_open {
+                    render_luna_settings(view, cx, theme)
+                } else {
+                    render_luna_stream(view, theme, streaming, is_configured)
+                })
+                .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
         )
 }
 
@@ -155,7 +99,7 @@ fn render_luna_stream(
             render_luna_message(
                 theme,
                 m,
-                streaming && i == last_idx && m.role == meow_core::luna::MessageRole::Assistant,
+                streaming && i == last_idx && m.role == Role::Assistant,
             )
         }))
 }
@@ -179,7 +123,12 @@ fn render_setup_card(view: &EditorView, theme: &Theme) -> Div {
                 .child("API key not configured"),
         )
         .child(div().text_size(px(12.0)).child(format!(
-            "Set the {} environment variable and restart meow.",
-            view.luna.config.provider.env_var()
+            "Set the {} environment variable or open Settings.",
+            view
+                .luna
+                .config
+                .profile()
+                .map(|p| p.kind.env_var())
+                .unwrap_or("OPENAI_API_KEY")
         )))
 }

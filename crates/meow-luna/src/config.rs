@@ -1,0 +1,237 @@
+//! Provider-agnostic LLM configuration.
+//!
+//! Loaded from `~/.config/meow/luna.toml` with environment-variable fallbacks
+//! for API keys. Supports multiple named provider profiles. Never logs or
+//! serializes raw API keys into debug output.
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+/// Default base URL for OpenAI-compatible endpoints (overridable in luna.toml).
+pub const OPENAI_DEFAULT_BASE_URL: &str = "https://api.openai.com/v1";
+
+/// Configuration file path: `~/.config/meow/luna.toml`.
+pub fn config_path() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|home| {
+        let mut p = PathBuf::from(home);
+        p.push(".config/meow/luna.toml");
+        p
+    })
+}
+
+/// Kind of provider: selects the wire protocol and auth scheme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProviderKind {
+    OpenAiCompat,
+    Anthropic,
+    Gemini,
+    Ollama,
+}
+
+impl ProviderKind {
+    /// Human-readable label shown in the provider selector pill.
+    pub fn label(self) -> &'static str {
+        match self {
+            ProviderKind::OpenAiCompat => "OpenAI Compatible",
+            ProviderKind::Anthropic => "Anthropic",
+            ProviderKind::Gemini => "Gemini",
+            ProviderKind::Ollama => "Ollama",
+        }
+    }
+
+    /// Environment variable holding the API key (never hardcoded or logged).
+    pub fn env_var(self) -> &'static str {
+        match self {
+            ProviderKind::OpenAiCompat => "OPENAI_API_KEY",
+            ProviderKind::Anthropic => "ANTHROPIC_API_KEY",
+            ProviderKind::Gemini => "GEMINI_API_KEY",
+            ProviderKind::Ollama => "OLLAMA_API_KEY",
+        }
+    }
+
+    /// Default model when none is configured.
+    pub fn default_model(self) -> &'static str {
+        match self {
+            ProviderKind::OpenAiCompat => "gpt-4o-mini",
+            ProviderKind::Anthropic => "claude-3-5-sonnet-20241022",
+            ProviderKind::Gemini => "gemini-1.5-flash",
+            ProviderKind::Ollama => "llama3",
+        }
+    }
+}
+
+/// Defaults per provider kind.
+pub struct ProviderDefaults;
+
+impl ProviderDefaults {
+    pub fn temperature(kind: ProviderKind) -> f32 {
+        match kind {
+            ProviderKind::OpenAiCompat => 0.2,
+            ProviderKind::Anthropic => 0.2,
+            ProviderKind::Gemini => 0.2,
+            ProviderKind::Ollama => 0.7,
+        }
+    }
+
+    pub fn max_tokens(kind: ProviderKind) -> u32 {
+        match kind {
+            ProviderKind::OpenAiCompat => 4096,
+            ProviderKind::Anthropic => 4096,
+            ProviderKind::Gemini => 4096,
+            ProviderKind::Ollama => 2048,
+        }
+    }
+
+    pub fn base_url(kind: ProviderKind) -> Option<&'static str> {
+        match kind {
+            ProviderKind::OpenAiCompat => Some(OPENAI_DEFAULT_BASE_URL),
+            ProviderKind::Anthropic => None,
+            ProviderKind::Gemini => None,
+            ProviderKind::Ollama => Some("http://localhost:11434/v1"),
+        }
+    }
+}
+
+/// A single named provider profile.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProviderProfile {
+    pub kind: ProviderKind,
+    pub model: String,
+    /// Base URL override for OpenAI-compatible / Ollama endpoints.
+    pub base_url: Option<String>,
+    pub temperature: f32,
+    pub max_tokens: u32,
+    /// Env var name supplying the API key (defaults to `kind.env_var()`).
+    pub api_key_env: Option<String>,
+}
+
+impl ProviderProfile {
+    pub fn new(kind: ProviderKind, model: impl Into<String>) -> Self {
+        Self {
+            kind,
+            model: model.into(),
+            base_url: ProviderDefaults::base_url(kind).map(|s| s.to_string()),
+            temperature: ProviderDefaults::temperature(kind),
+            max_tokens: ProviderDefaults::max_tokens(kind),
+            api_key_env: None,
+        }
+    }
+
+    /// Resolve the API key from `api_key_env` (or the kind default), falling
+    /// back to the provider's canonical env var. Returns `None` when unset.
+    pub fn api_key(&self) -> Option<String> {
+        let var = self.api_key_env.as_deref().unwrap_or(self.kind.env_var());
+        std::env::var(var).ok()
+    }
+
+    /// Effective base URL (defaults per kind).
+    pub fn base_url(&self) -> &str {
+        self.base_url
+            .as_deref()
+            .or_else(|| ProviderDefaults::base_url(self.kind))
+            .unwrap_or("")
+    }
+}
+
+impl Default for ProviderProfile {
+    fn default() -> Self {
+        Self::new(
+            ProviderKind::OpenAiCompat,
+            ProviderKind::OpenAiCompat.default_model(),
+        )
+    }
+}
+
+/// Top-level runtime config loaded from `luna.toml` + env fallbacks.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LunaConfig {
+    /// Active profile name.
+    pub active: String,
+    /// Named profiles. `"default"` is always present.
+    pub profiles: HashMap<String, ProviderProfile>,
+}
+
+impl Default for LunaConfig {
+    fn default() -> Self {
+        let mut profiles = HashMap::new();
+        profiles.insert("default".to_string(), ProviderProfile::default());
+        Self {
+            active: "default".to_string(),
+            profiles,
+        }
+    }
+}
+
+impl LunaConfig {
+    /// Load `~/.config/meow/luna.toml` if present and valid, else defaults.
+    pub fn load() -> Self {
+        if let Some(path) = config_path()
+            && let Ok(contents) = std::fs::read_to_string(&path)
+            && let Ok(cfg) = toml::from_str::<LunaConfig>(&contents)
+        {
+            return cfg;
+        }
+        Self::default()
+    }
+
+    /// Resolve the active profile's API key from the environment. Never
+    /// returned by any `Debug`/`Display` impl.
+    pub fn api_key(&self) -> Option<String> {
+        self.profiles.get(&self.active).and_then(|p| p.api_key())
+    }
+
+    /// Masked key for UI display, e.g. `sk-…1234`.
+    pub fn api_key_masked(&self) -> Option<String> {
+        self.api_key().as_deref().map(Self::mask_key)
+    }
+
+    fn mask_key(key: &str) -> String {
+        if key.len() <= 8 {
+            return "••••".to_string();
+        }
+        let start = &key[..4.min(key.len())];
+        let end = &key[key.len() - 4..];
+        format!("{start}…{end}")
+    }
+
+    /// Active profile.
+    pub fn profile(&self) -> Option<&ProviderProfile> {
+        self.profiles.get(&self.active)
+    }
+
+    /// Add or replace a named profile.
+    pub fn set_profile(&mut self, name: impl Into<String>, profile: ProviderProfile) {
+        self.profiles.insert(name.into(), profile);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_has_default_profile() {
+        let cfg = LunaConfig::default();
+        assert_eq!(cfg.active, "default");
+        assert!(cfg.profiles.contains_key("default"));
+    }
+
+    #[test]
+    fn provider_env_vars() {
+        assert_eq!(ProviderKind::Anthropic.env_var(), "ANTHROPIC_API_KEY");
+        assert_eq!(ProviderKind::Gemini.env_var(), "GEMINI_API_KEY");
+        assert_eq!(ProviderKind::OpenAiCompat.env_var(), "OPENAI_API_KEY");
+        assert_eq!(ProviderKind::Ollama.env_var(), "OLLAMA_API_KEY");
+    }
+
+    #[test]
+    fn api_key_masking() {
+        let key = "sk-1234567890abcdef";
+        let masked = LunaConfig::mask_key(key);
+        assert!(masked.starts_with("sk-"));
+        assert!(masked.ends_with("cdef"));
+        assert_eq!(LunaConfig::mask_key("abc"), "••••");
+    }
+}

@@ -120,6 +120,17 @@ pub struct EditorView {
     pub(crate) luna: LunaEngine,
     /// Whether the right-side Luna dock is open (`Ctrl+L` / rail icon).
     pub(crate) luna_open: bool,
+    /// Whether the compact BYOK settings panel is open inside the dock.
+    pub(crate) luna_settings_open: bool,
+    /// Index of the focused settings field (0=model, 1=base_url, 2=api_key_env).
+    pub(crate) luna_settings_focus: usize,
+    /// Currently selected provider index (0=OpenAI Compatible, 1=Anthropic,
+    /// 2=Gemini, 3=Ollama).
+    pub(crate) luna_settings_provider_idx: usize,
+    /// Editable settings buffers (populated from config when the panel opens).
+    pub(crate) luna_settings_model: String,
+    pub(crate) luna_settings_base_url: String,
+    pub(crate) luna_settings_api_key_env: String,
     /// Current Luna composer input text.
     pub(crate) luna_input: String,
     /// Files attached as context pills (`@file` mentions).
@@ -198,6 +209,12 @@ impl EditorView {
             hovered_rail: None,
             luna: LunaEngine::new(),
             luna_open: false,
+            luna_settings_open: false,
+            luna_settings_focus: 0,
+            luna_settings_provider_idx: 0,
+            luna_settings_model: String::new(),
+            luna_settings_base_url: String::new(),
+            luna_settings_api_key_env: String::new(),
             luna_input: String::new(),
             luna_context: Vec::new(),
             lsp: LspManager::new(None),
@@ -258,43 +275,7 @@ impl EditorView {
     pub(crate) fn get_buffer(&self) -> Option<&Buffer> {
         self.session.workspace.active_buffer()
     }
-    /// Auto-pan horizontally so the cursor stays visible with a 4-col margin.
-    /// Called after every cursor move.
-    pub(crate) fn sync_horizontal_scroll(
-        &mut self,
-        cursor_line: usize,
-        cursor_col: usize,
-        canvas_width: f32,
-    ) {
-        // Soft wrapping is on: lines wrap instead of scrolling horizontally, so
-        // keep `scroll_left` at 0 and leave horizontal panning disabled.
-        if self.session.workspace.wrap {
-            return;
-        }
-        let line_len = self
-            .get_buffer()
-            .map(|buf| buf.line_len(cursor_line).unwrap_or(0))
-            .unwrap_or(0);
-        let visible_cols = (canvas_width / self.cell_w).max(1.0) as usize;
-        let margin = 4usize;
-        let scroll_left = &mut self.session.workspace.scroll_left;
-        // If cursor is past the right edge, scroll right.
-        if cursor_col
-            >= scroll_left
-                .saturating_add(visible_cols)
-                .saturating_sub(margin)
-        {
-            *scroll_left = cursor_col
-                .saturating_sub(visible_cols)
-                .saturating_add(margin);
-        }
-        // If cursor is left of the visible area, scroll left.
-        else if cursor_col < *scroll_left {
-            *scroll_left = cursor_col;
-        }
-        // Don't scroll past the end of the line.
-        *scroll_left = (*scroll_left).min(line_len);
-    }
 }
+
 /// `BufferSnapshot` is defined in [`crate::view_snapshot::BufferSnapshot`].
 pub(crate) use crate::view_snapshot::BufferSnapshot;

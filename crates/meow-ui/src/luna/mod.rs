@@ -5,7 +5,10 @@
 //! accent, Off-white `#F1F4F8` foreground, 1px `border_subtle`, 10px panels.
 
 pub mod composer;
+pub mod composer_input;
 pub mod dock;
+pub mod dock_header;
+pub mod dock_settings;
 pub mod message;
 
 pub(crate) use dock::{render_luna_dock, toggle_luna};

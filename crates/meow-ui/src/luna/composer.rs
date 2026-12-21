@@ -1,10 +1,9 @@
-//! Luna composer: context pills, input display, Send/Stop.
+//! Luna composer rendering: context pills, input display, Send/Stop.
 //!
-//! While the Luna dock is open, ALL keyboard input is routed to `luna_input`
-//! from the global key handler (`view_input.rs`). `Enter` sends, `Shift+Enter`
-//! newline, `Backspace` deletes, `Esc` closes the dock.
+//! All `0px` corners (`rounded_none`). Input handling and wake-driven
+//! streaming live in `composer_input.rs`.
 
-use gpui::{Div, InteractiveElement, KeyDownEvent, MouseButton, ParentElement, Styled, div, px};
+use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
 use crate::{icons::close_icon, theme::Theme, tokens::*, view::EditorView};
 
@@ -25,6 +24,7 @@ pub(crate) fn render_luna_composer(
         .border_t_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+        .rounded_none()
         .child(render_context_pills(view, cx, theme))
         .child(
             // Input display: shows `luna_input`.
@@ -39,7 +39,7 @@ pub(crate) fn render_luna_composer(
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(RADIUS_MD))
+                .rounded_none()
                 .text_size(px(13.0))
                 .text_color(gpui::rgb(theme.foreground))
                 .px(px(SPACE_MD))
@@ -65,7 +65,7 @@ pub(crate) fn render_luna_composer(
                         .items_center()
                         .justify_center()
                         .cursor_pointer()
-                        .rounded(gpui::px(RADIUS_SM))
+                        .rounded_none()
                         .child(close_icon(14.0))
                         .text_color(if sending {
                             gpui::rgb(theme.error)
@@ -79,7 +79,7 @@ pub(crate) fn render_luna_composer(
                                 if this.luna.streaming {
                                     this.luna.stop_stream();
                                 } else if !this.luna_input.trim().is_empty() {
-                                    send_luna_message(this, cx);
+                                    crate::luna::composer_input::send_luna_message(this, cx);
                                 }
                                 cx.notify();
                             }),
@@ -122,7 +122,7 @@ fn render_context_pills(
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
-                .rounded(gpui::px(RADIUS_SM))
+                .rounded_none()
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(theme.fg_secondary))
                 .child(pill.label())
@@ -145,88 +145,4 @@ fn render_context_pills(
                         ),
                 )
         }))
-}
-
-/// Send the current input to the Luna engine and start streaming.
-pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<EditorView>) {
-    let text = std::mem::take(&mut view.luna_input);
-    if text.trim().is_empty() {
-        return;
-    }
-    let prefixed = if view.luna_context.is_empty() {
-        text
-    } else {
-        let ctx: String = view
-            .luna_context
-            .iter()
-            .map(|p| format!("[context: {}]", p.label()))
-            .collect::<Vec<_>>()
-            .join(" ");
-        format!("{ctx}\n{text}")
-    };
-    view.luna.start_stream(&prefixed);
-    // Poll the streaming channel every 30 ms until generation ends.
-    let weak = cx.entity().downgrade();
-    cx.spawn(async move |_this, cx| {
-        loop {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(30))
-                .await;
-            let view = match weak.upgrade() {
-                Some(v) => v,
-                None => return,
-            };
-            let mut changed = false;
-            let mut should_stop = false;
-            view.update(cx, |view, cx| {
-                changed = view.luna.poll_stream();
-                should_stop = !view.luna.streaming;
-                if changed {
-                    cx.notify();
-                }
-            })
-            .ok();
-            if should_stop {
-                return;
-            }
-        }
-    })
-    .detach();
-}
-
-/// Route keyboard input to the Luna composer while the dock is open.
-pub(crate) fn handle_luna_input(
-    view: &mut EditorView,
-    event: &KeyDownEvent,
-    cx: &mut gpui::Context<EditorView>,
-) {
-    let keystroke = &event.keystroke;
-    let key = keystroke.key.as_str();
-    let shift = keystroke.modifiers.shift;
-    match key {
-        "enter" if !shift => {
-            if !view.luna_input.trim().is_empty() {
-                send_luna_message(view, cx);
-            }
-        }
-        "backspace" => {
-            view.luna_input.pop();
-            cx.notify();
-        }
-        "escape" => {
-            view.luna_open = false;
-            cx.notify();
-        }
-        _ => {}
-    }
-    // Printable character (from key_char on Wayland/Linux).
-    if let Some(ch) = keystroke.key_char.as_deref()
-        && !ch.is_empty()
-        && ch != "\n"
-        && ch != "\r"
-        && !key.starts_with('<')
-    {
-        view.luna_input.push_str(ch);
-        cx.notify();
-    }
 }
