@@ -10,9 +10,9 @@ use crate::{
 use gpui::{Context, FocusHandle, ScrollHandle, UniformListScrollHandle, Window};
 use meow_core::Position;
 use meow_engine::{
-    EditorSession, luna::AgentId, luna::CapturedAsset, luna::CompiledPrompt, luna::LunaEngine,
-    luna::MultiAgentCoordinator, luna::RecordingSession, luna::SkillRegistry,
-    palette::PaletteRegistry, workspace::Workspace,
+    EditorSession, luna::AgentId, luna::CapturedAsset, luna::ChunkId, luna::CompiledPrompt,
+    luna::HybridIndex, luna::LunaEngine, luna::MultiAgentCoordinator, luna::RecordingSession,
+    luna::SkillRegistry, palette::PaletteRegistry, workspace::Workspace,
 };
 use meow_lsp::manager::LspManager;
 use std::collections::{HashMap, HashSet};
@@ -162,8 +162,18 @@ pub struct EditorView {
     pub(crate) luna_media_recording_start: Option<std::time::Instant>,
     /// In-flight recorder session, owned until `Stop` is pressed.
     pub(crate) luna_media_session: Option<RecordingSession>,
+    /// Local hybrid RAG index (chunks + BM25 + optional vectors).
+    pub(crate) luna_rag_index: HybridIndex,
+    /// Chunk content keyed by id, for RAG snippet lookup in the drafter.
+    pub(crate) luna_rag_chunks: HashMap<ChunkId, String>,
     /// Editable GitHub PR reply draft shown in the Human tab.
     pub(crate) luna_human_pr_draft: String,
+    /// Incoming comment/thread text pasted into the Reply Drafter.
+    pub(crate) luna_human_incoming: String,
+    /// Short intent for the reply drafter.
+    pub(crate) luna_human_intent: String,
+    /// Current human-voice.md skill text.
+    pub(crate) luna_human_voice_skill: String,
     /// Files attached as context pills (`@file` mentions).
     pub(crate) luna_context: Vec<meow_core::luna::ContextPill>,
     /// The LSP manager owning all language-server processes.
@@ -255,7 +265,12 @@ impl EditorView {
             luna_media_recording: None,
             luna_media_recording_start: None,
             luna_media_session: None,
+            luna_rag_index: HybridIndex::new(),
+            luna_rag_chunks: HashMap::new(),
             luna_human_pr_draft: String::new(),
+            luna_human_incoming: String::new(),
+            luna_human_intent: String::new(),
+            luna_human_voice_skill: String::new(),
             luna_context: Vec::new(),
             lsp: LspManager::new(None),
             doc_versions: HashMap::new(),

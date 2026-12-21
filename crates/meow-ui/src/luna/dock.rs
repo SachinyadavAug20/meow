@@ -19,7 +19,8 @@ use crate::{
     tokens::*,
     view::EditorView,
 };
-use meow_engine::luna::Role;
+use meow_engine::luna::{ChunkKind, HybridIndex, Role, chunk, embed, ingest_folder};
+use std::path::{Path, PathBuf};
 
 /// Toggle the Luna dock open/closed.
 pub(crate) fn toggle_luna(view: &mut EditorView) {
@@ -95,6 +96,7 @@ pub(crate) fn render_luna_dock(
                 })
                 .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
         )
+        .child(render_rag_footer(view, cx, theme))
 }
 
 /// Tab bar: compact `0px` buttons with an active `2px` accent bottom stripe.
@@ -145,4 +147,63 @@ fn render_luna_tab_bar(
                     }),
                 )
         }))
+}
+
+/// Dock footer: RAG chunk count + Re-index button.
+fn render_rag_footer(
+    view: &mut EditorView,
+    cx: &mut gpui::Context<EditorView>,
+    theme: &Theme,
+) -> Div {
+    let count = view.luna_rag_index.len();
+    div()
+        .flex()
+        .items_center()
+        .gap(px(SPACE_XS))
+        .px(px(SPACE_SM))
+        .py(px(SPACE_XS))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
+        .border_t_1()
+        .border_color(gpui::rgb(theme.border_strong))
+        .rounded_none()
+        .text_size(px(10.0))
+        .text_color(gpui::rgb(theme.fg_secondary))
+        .child(format!("RAG: {count} chunks indexed"))
+        .child(div().flex_1())
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(SPACE_XS))
+                .cursor_pointer()
+                .rounded_none()
+                .px(px(SPACE_XS))
+                .py(px(SPACE_XS))
+                .text_size(px(10.0))
+                .text_color(gpui::rgb(theme.accent_fg()))
+                .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .child("Re-index")
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, mut_cx| {
+                        // Clear and rebuild the local RAG index from the workspace.
+                        this.luna_rag_index = HybridIndex::new();
+                        this.luna_rag_chunks.clear();
+                        let folder = PathBuf::from(".");
+                        let entries = ingest_folder(&folder);
+                        for entry in &entries {
+                            for c in
+                                chunk(Path::new(&entry.path), &entry.content, ChunkKind::Markdown)
+                            {
+                                let vector = embed(&c.content, 64);
+                                this.luna_rag_index.add(&c, Some(vector));
+                                this.luna_rag_chunks.insert(c.id.clone(), c.content.clone());
+                            }
+                        }
+                        mut_cx.notify();
+                    }),
+                ),
+        )
 }

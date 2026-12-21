@@ -11,12 +11,14 @@ pub mod config;
 pub mod control;
 pub mod error;
 pub mod event;
+pub mod human;
 pub mod media;
 pub mod provider;
 pub mod provider_anthropic;
 pub mod provider_gemini;
 pub mod provider_openai;
 pub mod proxy;
+pub mod rag;
 pub mod runtime;
 pub mod skills;
 pub mod sse;
@@ -25,10 +27,17 @@ pub mod types;
 pub use config::{LunaConfig, ProviderKind, ProviderProfile};
 pub use error::LunaError;
 pub use event::{Counters, LunaEvent, WakeCallback};
+pub use human::{
+    DraftInput, Stylometrics, compute_stylometrics, draft_reply, generate_voice_skill,
+    ingest_folder, redact_secrets,
+};
 pub use media::{
     CaptureError, CaptureKind, CapturedAsset, RecordingSession, capture_screenshot, start_recording,
 };
 pub use proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
+pub use rag::{
+    BM25Index, BM25Result, Chunk, ChunkId, ChunkKind, Doc, HybridIndex, Snippet, chunk, tokenize,
+};
 pub use runtime::LunaRuntime;
 pub use skills::schema::{SkillManifest, SkillMatch, SkillSource};
 pub use skills::{CatalogEntry, Marketplace, MarketplaceError, MarketplaceSearch, SkillRegistry};
