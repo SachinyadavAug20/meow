@@ -144,8 +144,7 @@ impl EditorView {
     ) -> Self {
         let focus_handle = cx.focus_handle();
         cx.activate(true);
-        // Capture the code font before `theme` is moved into the struct so the
-        // theme engine can mirror it.
+        // Capture the code font before `theme` is moved into the struct so the theme engine can mirror it.
         let code_font = theme.code_font.clone();
         let mut view = Self {
             session: EditorSession::new(workspace),
@@ -240,7 +239,10 @@ impl EditorView {
             if window.is_window_active() {
                 window.focus(&this.focus_handle);
                 this.focused = true;
-                cx.notify();
+                // External disk-change detection on window focus regain.
+                if this.session.check_active_buffer_external_changes() {
+                    cx.notify();
+                }
             }
         })
         .detach();

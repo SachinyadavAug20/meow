@@ -25,6 +25,11 @@ impl Render for EditorView {
             self.session.vim.mode,
             Mode::Normal | Mode::Insert | Mode::Visual | Mode::VisualLine | Mode::Replace
         );
+        // Keep the shared dirty flag accurate for the OS window-close handler.
+        self.session.dirty_flag.store(
+            self.session.workspace.buffers.iter().any(|b| b.dirty),
+            std::sync::atomic::Ordering::Relaxed,
+        );
 
         // Derive screen_rows from window/canvas height so editor canvas fills
         // 100% of vertical editor height at any resolution. Chrome = tab bar +

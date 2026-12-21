@@ -125,6 +125,8 @@ pub mod canvas_search;
 #[cfg(feature = "gpui")]
 pub mod canvas_text;
 #[cfg(feature = "gpui")]
+pub mod dialog_keys;
+#[cfg(feature = "gpui")]
 pub mod modal_row;
 pub mod modal_shell;
 #[cfg(feature = "gpui")]
@@ -139,8 +141,9 @@ pub mod overlays_grep;
 pub mod overlays_grep_rows;
 #[cfg(feature = "gpui")]
 pub mod overlays_hover;
-#[cfg(feature = "gpui")]
 pub mod overlays_palette;
+pub mod picker_shell;
+pub mod save_as_input;
 pub mod sidebar;
 #[cfg(feature = "gpui")]
 pub mod sidebar_row_geom;

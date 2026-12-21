@@ -150,17 +150,8 @@ where
             div()
                 .flex()
                 .items_center()
-                .child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(gpui::rgb(theme.fg_primary))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(if show_dot_slash {
-                            format!("./{label}")
-                        } else {
-                            label.to_string()
-                        }),
-                )
+                // Root-level files show "./" in muted before the name so they
+                // never look like duplicate bare filenames.
                 .when(show_dot_slash, |this| {
                     this.child(
                         div()
@@ -168,7 +159,14 @@ where
                             .text_color(gpui::rgb(theme.fg_muted))
                             .child("./"),
                     )
-                }),
+                })
+                .child(
+                    div()
+                        .text_size(px(12.0))
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(label.to_string()),
+                ),
         );
 
     // Parent directory (only for files inside a subdirectory), rendered in

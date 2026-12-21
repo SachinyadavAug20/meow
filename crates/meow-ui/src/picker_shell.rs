@@ -1,0 +1,148 @@
+//! Bottom-anchored Command Sheet chrome for the four navigation pickers
+//! (Fuzzy Finder, Live Grep, Command Palette, Theme Picker).
+//!
+//! Unlike centered blocking confirmation dialogs, the sheet floats above the
+//! Status Bar so the editor / Home Screen stays crisp and readable behind a
+//! light scrim. Zero rows or footers are ever clipped off-screen.
+
+use gpui::{
+    Background, Div, InteractiveElement, MouseButton, ParentElement, Rgba, Styled, div, px,
+};
+
+use crate::theme::Theme;
+use crate::tokens::{
+    KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, MODAL_HEADER_H, PICKER_FOOTER_H, PICKER_LIST_H, RAIL_W,
+    SHEET_W_SINGLE, SHEET_W_SPLIT, SPACE_MD, STATUS_BAR_H, TEXT_CHROME,
+};
+
+/// Bottom-anchored Command Sheet card for the four navigation pickers.
+///
+/// Unlike centered blocking dialogs, the sheet has a fixed width, a 2px
+/// top accent stripe, and bounded height so zero rows or footers are ever
+/// clipped off-screen.
+pub fn sheet_card(theme: &Theme, is_split: bool) -> Div {
+    div()
+        .w(if is_split {
+            px(SHEET_W_SPLIT)
+        } else {
+            px(SHEET_W_SINGLE)
+        })
+        .max_h(px(PICKER_LIST_H + PICKER_FOOTER_H + MODAL_HEADER_H))
+        .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border))
+        .border_t_2()
+        .border_color(gpui::rgb(theme.accent))
+        .rounded_none()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+}
+
+/// Wrap a sheet card in a light scrim backdrop anchored above the Status Bar.
+///
+/// The editor / Home Screen stays crisp and readable behind the sheet. Clicking
+/// the scrim (not the sheet) closes the picker.
+pub fn modal_sheet<F>(
+    cx: &mut gpui::Context<crate::view::EditorView>,
+    card: Div,
+    theme: &Theme,
+    on_backdrop: F,
+) -> Div
+where
+    F: Fn(&mut crate::view::EditorView, &mut gpui::Context<crate::view::EditorView>) + 'static,
+{
+    let scrim = if is_dark_theme(theme) {
+        0x0F as f32 / 255.0
+    } else {
+        0xF5 as f32 / 255.0
+    };
+    div()
+        .absolute()
+        .inset_0()
+        .size_full()
+        .bg(Background::from(Rgba {
+            r: 0.0,
+            g: 0.0,
+            b: 0.0,
+            a: scrim,
+        }))
+        .flex()
+        .items_end()
+        .justify_start()
+        .pl(px(RAIL_W)) // clear the activity rail on the left
+        .pb(px(STATUS_BAR_H + 12.0)) // clear the status bar below
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, cx| {
+                on_backdrop(this, cx);
+            }),
+        )
+        .child(card.on_mouse_down(MouseButton::Left, |_, _, cx| {
+            cx.stop_propagation();
+        }))
+}
+
+/// Pinned picker footer: fixed height, top hairline, always-visible keyboard
+/// hints with uniform bordered keycaps including `Esc`.
+pub fn render_picker_footer(theme: &Theme, hints: &[(&str, &str)]) -> Div {
+    div()
+        .h(px(PICKER_FOOTER_H))
+        .flex_shrink_0()
+        .border_t_1()
+        .border_color(gpui::rgb(theme.border))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .flex()
+        .items_center()
+        .gap(px(10.0))
+        .px(px(SPACE_MD))
+        .children(
+            hints
+                .iter()
+                .map(|(key, action)| picker_keycap_hint(theme, key, action)),
+        )
+}
+
+/// A single pinned footer keycap hint pair: bordered mini keycap + action label.
+///
+/// All keys (`↑↓`, `↵`, `Esc`) render the exact same
+/// `.border_1().border_color(theme.border).bg(theme.bg_panel).px(KEYCAP_PAD_X).rounded_none()`
+/// box so `Esc` matches `↑↓` and `↵`.
+fn picker_keycap_hint(theme: &Theme, key: &str, action: &str) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(4.0))
+        .child(
+            div()
+                .w(px(KEYCAP_H))
+                .h(px(KEYCAP_H))
+                .flex()
+                .items_center()
+                .justify_center()
+                .px(px(KEYCAP_PAD_X))
+                .bg(Background::from(gpui::rgb(theme.bg_panel)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border))
+                .rounded_none()
+                .text_size(px(KEYCAP_FONT))
+                .text_color(gpui::rgb(theme.fg_secondary))
+                .child(key.to_string()),
+        )
+        .child(
+            div()
+                .text_size(px(TEXT_CHROME))
+                .text_color(gpui::rgb(theme.fg_muted))
+                .child(action.to_string()),
+        )
+}
+
+/// Returns `true` when `theme` is a dark preset.
+fn is_dark_theme(theme: &Theme) -> bool {
+    // Dark themes have a low luminance panel background.
+    let bg = theme.bg_panel;
+    let r = ((bg >> 16) & 0xff) as f32 / 255.0;
+    let g = ((bg >> 8) & 0xff) as f32 / 255.0;
+    let b = (bg & 0xff) as f32 / 255.0;
+    0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5
+}

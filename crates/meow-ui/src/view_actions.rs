@@ -13,7 +13,10 @@ impl EditorView {
             self.reveal_active_file_if_explorer();
             self.sync_preview_state(cx);
             self.lsp_open_active_document();
-            cx.notify();
+            // External disk-change detection on tab switch.
+            if self.session.check_active_buffer_external_changes() {
+                cx.notify();
+            }
         }
     }
 

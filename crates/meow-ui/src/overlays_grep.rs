@@ -8,12 +8,12 @@ use std::path::Path;
 
 use crate::icons::search_icon;
 use crate::modal_shell::{
-    close_modal, leading_icon, modal_card, modal_list, modal_shell, query_text_div,
-    render_modal_footer, result_count_badge, search_header,
+    close_modal, leading_icon, modal_list, query_text_div, result_count_badge, search_header,
 };
 use crate::overlays_grep_rows::{build_rows, rel_path, truncate_preview_line};
+use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::Theme;
-use crate::tokens::{ICON_MD, SPACE_LG, SPACE_MD, SPACE_XS};
+use crate::tokens::{ICON_MD, PICKER_LIST_H, SPACE_LG, SPACE_MD, SPACE_XS};
 use crate::view::EditorView;
 
 /// Centered live-grep modal (`860×520px`) with dimmed backdrop.
@@ -50,7 +50,7 @@ pub fn render_grep(
 
     let rows = build_rows(grep, root_dir, theme, cx);
 
-    let card = modal_card(theme, true)
+    let card = sheet_card(theme, true)
         .child(
             // Uniform search header: real search icon + query + count badge.
             search_header(
@@ -90,20 +90,21 @@ pub fn render_grep(
                             modal_list(rows)
                                 .id("grep-list")
                                 .overflow_y_scroll()
-                                .track_scroll(scroll_handle),
+                                .track_scroll(scroll_handle)
+                                .h(px(PICKER_LIST_H)),
                         ),
                 )
                 .child(preview_pane(preview, root_dir, theme)),
         )
         .child(
-            // Uniform footer bar with consistent hint pairs.
-            render_modal_footer(
-                &[("↑↓", "navigate"), ("↵", "open"), ("Esc", "close")],
+            // Pinned picker footer with uniform bordered keycaps.
+            render_picker_footer(
                 theme,
+                &[("↑↓", "navigate"), ("↵", "open"), ("Esc", "close")],
             ),
         );
 
-    modal_shell(cx, card, |this, cx| {
+    modal_sheet(cx, card, theme, |this, cx| {
         close_modal(this, cx);
     })
 }

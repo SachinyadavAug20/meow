@@ -62,8 +62,11 @@ pub(crate) fn render_unsaved_single(
         .interactivity()
         .on_click(cx.listener(move |view, _event, _window, _cx| {
             if let Some(pending) = view.session.dialog_dont_save() {
-                view.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
+                let mut outcome = SessionOutcome::default();
+                view.session.execute_pending(pending, &mut outcome);
+                if outcome.quit {
+                    _cx.quit();
+                }
             }
         }));
     let mut save_btn = primary_btn(theme, "Save", "Enter");
@@ -71,8 +74,11 @@ pub(crate) fn render_unsaved_single(
         .interactivity()
         .on_click(cx.listener(move |view, _event, _window, _cx| {
             if let Some(pending) = view.session.dialog_save() {
-                view.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
+                let mut outcome = SessionOutcome::default();
+                view.session.execute_pending(pending, &mut outcome);
+                if outcome.quit {
+                    _cx.quit();
+                }
             }
         }));
 
@@ -118,8 +124,11 @@ pub(crate) fn render_unsaved_multi(
         .interactivity()
         .on_click(cx.listener(move |view, _event, _window, _cx| {
             if let Some(pending) = view.session.dialog_dont_save() {
-                view.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
+                let mut outcome = SessionOutcome::default();
+                view.session.execute_pending(pending, &mut outcome);
+                if outcome.quit {
+                    _cx.quit();
+                }
             }
         }));
     let mut save_btn = primary_btn(theme, "Save All & Quit", "Enter");
@@ -127,8 +136,11 @@ pub(crate) fn render_unsaved_multi(
         .interactivity()
         .on_click(cx.listener(move |view, _event, _window, _cx| {
             if let Some(pending) = view.session.dialog_save() {
-                view.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
+                let mut outcome = SessionOutcome::default();
+                view.session.execute_pending(pending, &mut outcome);
+                if outcome.quit {
+                    _cx.quit();
+                }
             }
         }));
 

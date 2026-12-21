@@ -103,6 +103,15 @@ pub const MODAL_MAX_W_SINGLE: f32 = 620.0;
 pub const MODAL_MAX_W_SPLIT: f32 = 860.0;
 pub const MODAL_MAX_H: f32 = 502.0; // 38 header + 28 footer + 16 pad + 14*30 rows = 502
 
+/// Bottom-anchored Command Sheet dimensions.
+///
+/// The sheet floats above the Status Bar so the editor/Home Screen stays
+/// visible and in focus behind a light scrim.
+pub const SHEET_W_SINGLE: f32 = 680.0; // Fuzzy Finder, Command Palette, Theme Picker
+pub const SHEET_W_SPLIT: f32 = 960.0; // Live Grep (2-pane)
+pub const PICKER_FOOTER_H: f32 = 30.0; // pinned footer height
+pub const PICKER_LIST_H: f32 = 8.0 * MODAL_ROW_H; // ~240px for 8 clean rows
+
 /// Helper: wrap a value in `gpui::px` for concise call sites.
 pub fn sp(value: f32) -> gpui::Pixels {
     px(value)

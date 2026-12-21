@@ -1,7 +1,6 @@
 use crate::{luna, view::EditorView, view_editing};
 use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::Mode;
-use meow_engine::session::SessionOutcome;
 impl EditorView {
     pub(crate) fn is_text_input_modal_open(&self) -> bool {
         self.theme_picker_open
@@ -144,10 +143,26 @@ impl EditorView {
                     _ => {}
                 }
             }
+            // SaveAs text input: route keys to edit the input path before vim
+            // sees them (printable chars, Backspace, Delete, Left/Right,
+            // Home/End, Enter, Esc).
+            if matches!(
+                self.session.dialog_state.dialog,
+                Some(meow_engine::session_dialog::ConfirmDialog::SaveAs { .. })
+            ) && self.handle_save_as_input(key_str, cx)
+            {
+                return;
+            }
             // Sync viewport_rows from the actual visible row count BEFORE
             // handling the key, so ViewportScroll math uses current rows.
             self.session.workspace.viewport_rows = self.screen_rows.max(1);
             let outcome = self.session.handle_key(key_input.to_core_key());
+            // Keep the shared dirty flag in sync for the OS window-close
+            // handler (checked by `on_window_should_close`).
+            self.session.dirty_flag.store(
+                self.session.workspace.buffers.iter().any(|b| b.dirty),
+                std::sync::atomic::Ordering::Relaxed,
+            );
             // Signature help on '(' / ',' in Insert mode (char already inserted).
             if self.session.vim.mode == Mode::Insert && matches!(key_str, "(" | ",") {
                 self.request_signature_at_cursor(cx);
@@ -196,91 +211,6 @@ impl EditorView {
             }
         }
         cx.notify();
-    }
-    fn handle_confirm_dialog_key(
-        &mut self,
-        key: &gpui::KeyDownEvent,
-        cx: &mut gpui::Context<Self>,
-    ) -> bool {
-        let keystroke = &key.keystroke;
-        let ch = keystroke.key.as_str();
-        let ctrl = keystroke.modifiers.control;
-        if keystroke.key == "Enter" {
-            if let Some(
-                meow_engine::session_dialog::ConfirmDialog::UnsavedSingle { .. }
-                | meow_engine::session_dialog::ConfirmDialog::UnsavedMulti { .. },
-            ) = self.session.dialog_state.dialog.clone()
-                && let Some(pending) = self.session.dialog_save()
-            {
-                self.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
-            }
-            cx.notify();
-            return true;
-        }
-        if keystroke.key == "Escape" {
-            self.session.dialog_cancel();
-            cx.notify();
-            return true;
-        }
-        if ch == "s" && !ctrl {
-            if let Some(dlg) = self.session.dialog_state.dialog.clone() {
-                match dlg {
-                    meow_engine::session_dialog::ConfirmDialog::UnsavedSingle { .. }
-                    | meow_engine::session_dialog::ConfirmDialog::UnsavedMulti { .. } => {
-                        if let Some(pending) = self.session.dialog_save() {
-                            self.session
-                                .execute_pending(pending, &mut SessionOutcome::default());
-                        }
-                    }
-                    meow_engine::session_dialog::ConfirmDialog::ExternalConflict { .. } => {
-                        if let Some(pending) = self.session.dialog_external_conflict_save_as() {
-                            self.session
-                                .execute_pending(pending, &mut SessionOutcome::default());
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            cx.notify();
-            return true;
-        }
-        if ch == "d" && !ctrl {
-            if let Some(
-                meow_engine::session_dialog::ConfirmDialog::UnsavedSingle { .. }
-                | meow_engine::session_dialog::ConfirmDialog::UnsavedMulti { .. },
-            ) = self.session.dialog_state.dialog.clone()
-                && let Some(pending) = self.session.dialog_dont_save()
-            {
-                self.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
-            }
-            cx.notify();
-            return true;
-        }
-        if ch == "r" && !ctrl {
-            if let Some(meow_engine::session_dialog::ConfirmDialog::ExternalConflict { .. }) =
-                self.session.dialog_state.dialog.clone()
-                && let Some(pending) = self.session.dialog_external_conflict_reload()
-            {
-                self.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
-            }
-            cx.notify();
-            return true;
-        }
-        if ch == "k" && !ctrl {
-            if let Some(meow_engine::session_dialog::ConfirmDialog::ExternalConflict { .. }) =
-                self.session.dialog_state.dialog.clone()
-                && let Some(pending) = self.session.dialog_external_conflict_keep()
-            {
-                self.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
-            }
-            cx.notify();
-            return true;
-        }
-        false
     }
 }
 #[cfg(test)]

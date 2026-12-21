@@ -4,6 +4,7 @@ pub mod config;
 pub mod explorer;
 pub mod explorer_cmd;
 pub mod explorer_tree;
+pub mod external_changes;
 pub mod git_status;
 pub mod grep;
 pub mod ignore;

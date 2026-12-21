@@ -2,12 +2,12 @@
 use crate::icons::{file_search_icon, render_file_icon};
 use crate::modal_row::modal_row;
 use crate::modal_shell::{
-    close_modal, leading_icon, modal_card, modal_list, modal_shell, query_text_div,
-    render_modal_footer, result_count_badge, search_header,
+    close_modal, leading_icon, modal_list, query_text_div, result_count_badge, search_header,
 };
 use crate::overlays_fuzzy::{fuzzy_match, split_display_path};
+use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::Theme;
-use crate::tokens::ICON_MD;
+use crate::tokens::{ICON_MD, PICKER_LIST_H};
 use crate::view::EditorView;
 use gpui::{
     Div, FontWeight, InteractiveElement, MouseButton, ParentElement, ScrollHandle, Stateful,
@@ -198,7 +198,7 @@ pub fn render_file_picker(
             )),
         )
     };
-    let card = modal_card(theme, false)
+    let card = sheet_card(theme, false)
         .child(search_header(
             theme,
             header_icon,
@@ -209,9 +209,11 @@ pub fn render_file_picker(
             modal_list(rows)
                 .id("file-picker-list")
                 .overflow_y_scroll()
-                .track_scroll(scroll_handle),
+                .track_scroll(scroll_handle)
+                .h(px(PICKER_LIST_H)),
         )
-        .child(render_modal_footer(
+        .child(render_picker_footer(
+            theme,
             &[
                 ("↑↓", "navigate"),
                 ("↵", "open"),
@@ -219,10 +221,9 @@ pub fn render_file_picker(
                 (":", "line"),
                 ("Esc", "close"),
             ],
-            theme,
         ));
 
-    modal_shell(cx, card, |this, cx| {
+    modal_sheet(cx, card, theme, |this, cx| {
         close_modal(this, cx);
     })
 }

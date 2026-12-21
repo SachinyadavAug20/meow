@@ -1,11 +1,11 @@
 use crate::icons::search_icon;
 use crate::modal_row::modal_row;
 use crate::modal_shell::{
-    close_modal, modal_card, modal_list, query_text_div, render_modal_footer, result_count_badge,
-    search_header,
+    close_modal, modal_list, query_text_div, result_count_badge, search_header,
 };
+use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::ThemeEngine;
-use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS, TEXT_MICRO};
+use crate::tokens::{PICKER_LIST_H, SPACE_LG, SPACE_MD, SPACE_XS, TEXT_MICRO};
 use crate::view::EditorView;
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -196,7 +196,7 @@ pub fn render_theme_picker(
             }))
     });
 
-    let card = modal_card(theme, false)
+    let card = sheet_card(theme, false)
         .child(
             // Uniform search header: icon + filter + theme count badge.
             search_header(
@@ -214,17 +214,18 @@ pub fn render_theme_picker(
             modal_list(rows)
                 .id("theme-picker-list")
                 .overflow_y_scroll()
-                .track_scroll(scroll_handle),
+                .track_scroll(scroll_handle)
+                .h(px(PICKER_LIST_H)),
         )
         .child(
-            // Uniform footer bar with consistent hint pairs.
-            render_modal_footer(
-                &[("↑↓", "preview"), ("↵", "apply"), ("Esc", "cancel")],
+            // Pinned picker footer with uniform bordered keycaps.
+            render_picker_footer(
                 theme,
+                &[("↑↓", "preview"), ("↵", "apply"), ("Esc", "cancel")],
             ),
         );
 
-    crate::modal_shell::modal_shell(cx, card, |this, cx| {
+    modal_sheet(cx, card, theme, |this, cx| {
         close_modal(this, cx);
     })
 }

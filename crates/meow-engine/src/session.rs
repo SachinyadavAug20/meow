@@ -9,6 +9,8 @@ use crate::session_dialog::DialogState;
 use crate::session_viewport::ensure_cursor_visible_with_scrolloff;
 use crate::vim::VimEngine;
 use crate::workspace::Workspace;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 /// The single entry point for all key handling in the editor.
 ///
@@ -31,6 +33,13 @@ pub struct EditorSession {
     pub lsp_state: LspState,
     /// Pure IntelliSense state: completion popup, signature help, rename.
     pub completion_state: crate::completion_state::CompletionState,
+    /// Shared dirty flag for the OS window-close handler (meow-ui). `true`
+    /// when any buffer has unsaved changes.
+    pub dirty_flag: Arc<AtomicBool>,
+    /// Set by the OS window-close handler when close is blocked while dirty;
+    /// observed by `EditorView::render()` to open the QuitApp dialog on the
+    /// next frame.
+    pub close_blocked_flag: Arc<AtomicBool>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -67,6 +76,8 @@ impl EditorSession {
             dialog_state: DialogState::default(),
             lsp_state: LspState::default(),
             completion_state: CompletionState::default(),
+            dirty_flag: Arc::new(AtomicBool::new(false)),
+            close_blocked_flag: Arc::new(AtomicBool::new(false)),
         }
     }
 

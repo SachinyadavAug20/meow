@@ -1,12 +1,12 @@
 use crate::icons::code_icon;
 use crate::modal_row::modal_row;
 use crate::modal_shell::{
-    close_modal, leading_icon, modal_card, modal_list, query_text_div, render_modal_footer,
-    result_count_badge, search_header,
+    close_modal, leading_icon, modal_list, query_text_div, result_count_badge, search_header,
 };
+use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::Theme;
 use crate::theme::ThemeEngine;
-use crate::tokens::{KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, SPACE_LG, SPACE_XS};
+use crate::tokens::{KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, PICKER_LIST_H, SPACE_LG, SPACE_XS};
 use crate::view::EditorView;
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -36,7 +36,7 @@ pub fn render_command_palette(
 
     let rows = render_command_groups(&matches, workspace, theme, engine, cx, sel);
 
-    let card = modal_card(theme, false)
+    let card = sheet_card(theme, false)
         .child(
             // Uniform search header: icon + filter + command count badge.
             search_header(
@@ -57,14 +57,15 @@ pub fn render_command_palette(
                 .track_scroll(scroll_handle)
                 // Extra bottom padding so the last visible row never kisses
                 // or clips against the footer hairline.
-                .pb(px(4.0)),
+                .pb(px(4.0))
+                .h(px(PICKER_LIST_H)),
         )
         .child(
-            // Uniform footer bar with consistent hint pairs.
-            render_modal_footer(&[("↑↓", "navigate"), ("↵", "run"), ("Esc", "close")], theme),
+            // Pinned picker footer with uniform bordered keycaps.
+            render_picker_footer(theme, &[("↑↓", "navigate"), ("↵", "run"), ("Esc", "close")]),
         );
 
-    crate::modal_shell::modal_shell(cx, card, |this, cx| {
+    modal_sheet(cx, card, theme, |this, cx| {
         close_modal(this, cx);
     })
 }
