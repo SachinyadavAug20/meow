@@ -19,6 +19,12 @@ pub enum LspPendingAction {
     RequestHover,
     NextDiagnostic,
     PrevDiagnostic,
+    /// Request code completion at the cursor (`Complete` command).
+    CompleteRequest,
+    /// Accept the selected completion candidate (`CompleteAccept` command).
+    CompleteAccept,
+    /// Request document formatting (`FormatDocument` command).
+    FormatDocument,
 }
 
 /// Path-aware jumplist with bounded history (max 100 entries).

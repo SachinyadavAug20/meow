@@ -199,7 +199,7 @@ pub(crate) fn to_severity(sev: DiagnosticSeverity) -> meow_engine::lsp_state::Di
 }
 
 /// Full text of a `Buffer`, joined across lines with newlines.
-fn buffer_full_text(buf: &meow_core::Buffer) -> String {
+pub(crate) fn buffer_full_text(buf: &meow_core::Buffer) -> String {
     (0..buf.line_count())
         .filter_map(|i| buf.line_str(i))
         .collect::<Vec<_>>()

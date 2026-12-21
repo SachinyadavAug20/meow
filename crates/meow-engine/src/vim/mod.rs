@@ -1,6 +1,5 @@
 use meow_core::{EditorCommand, KeyInput, Mode, Position};
 use std::collections::HashMap;
-
 pub mod command;
 pub mod count;
 pub mod dot_repeat;
@@ -21,11 +20,9 @@ pub mod search;
 pub mod setopt;
 pub mod text_objects;
 pub mod visual;
-
 // ---------------------------------------------------------------------------
 // Vim operator types
 // ---------------------------------------------------------------------------
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Operator {
     Delete,
@@ -34,16 +31,16 @@ pub enum Operator {
     Indent,
     Outdent,
 }
-
 // ---------------------------------------------------------------------------
 // Pending multi-key sequence state
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PendingKey {
     None,
     /// Waiting for second 'g' (gg) or count+g
     G,
+    /// `gr` waiting for `n` (`grn` → rename symbol under cursor).
+    Gr,
     /// Waiting for `d` after `[` (`[d` → previous diagnostic).
     LBracket,
     /// Waiting for `d` after `]` (`]d` → next diagnostic).
@@ -258,6 +255,7 @@ impl VimEngine {
         let key: String = match self.pending {
             PendingKey::None => return None,
             PendingKey::G => "g".into(),
+            PendingKey::Gr => "gr".into(),
             PendingKey::LBracket => "[".into(),
             PendingKey::RBracket => "]".into(),
             PendingKey::Find {

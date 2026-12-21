@@ -13,6 +13,41 @@ pub use crate::lsp_diagnostics::{DiagnosticSeverity, EngineDiagnostic};
 use crate::lsp_jumplist::LspJumplist;
 pub use crate::lsp_jumplist::LspPendingAction;
 
+/// Kind of a completion item (engine-native, decoupled from `lsp_types`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CompletionKind {
+    #[default]
+    Text,
+    Function,
+    Method,
+    Struct,
+    Enum,
+    Variable,
+    Field,
+    Keyword,
+    Module,
+    Snippet,
+    Other,
+}
+
+impl CompletionKind {
+    pub fn badge_label(&self) -> &'static str {
+        match self {
+            CompletionKind::Function => "fn",
+            CompletionKind::Method => "m",
+            CompletionKind::Struct => "st",
+            CompletionKind::Enum => "en",
+            CompletionKind::Variable => "vr",
+            CompletionKind::Field => "f",
+            CompletionKind::Keyword => "kw",
+            CompletionKind::Module => "mod",
+            CompletionKind::Snippet => "snip",
+            CompletionKind::Text => "tx",
+            CompletionKind::Other => "?",
+        }
+    }
+}
+
 /// Pure LSP state owned by `EditorSession`.
 #[derive(Debug, Clone, Default)]
 pub struct LspState {

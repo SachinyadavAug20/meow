@@ -1,17 +1,14 @@
+use crate::icons::git_branch_icon;
+use crate::icons::render_file_icon;
+use crate::theme::Theme;
+use crate::tokens::{CELL_PAD_X, ICON_SM, TEXT_CHROME};
+use crate::view::EditorView;
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled,
     div, px,
 };
 use meow_core::Language;
 use std::path::Path;
-
-use crate::icons::git_branch_icon;
-use crate::icons::render_file_icon;
-use crate::theme::Theme;
-use crate::tokens::{CELL_PAD_X, ICON_SM, TEXT_CHROME};
-use crate::view::EditorView;
-
-/// Human-readable label for a [`Language`].
 pub(crate) fn language_label(language: Language) -> &'static str {
     match language {
         Language::Rust => "Rust",
@@ -57,9 +54,6 @@ pub(crate) fn language_label(language: Language) -> &'static str {
         Language::Wasm => "Wasm",
     }
 }
-
-/// Left mode cell: full-height, flush at x = 0, subtle hover-tinted background,
-/// 6×6 square indicator, bold uppercase mode text, right hairline separator.
 pub(crate) fn status_mode_cell(mode_label: &str, mode_color: u32, theme: &Theme) -> Div {
     div()
         .h_full()
@@ -86,10 +80,6 @@ pub(crate) fn status_mode_cell(mode_label: &str, mode_color: u32, theme: &Theme)
                 .child(mode_label.to_uppercase()),
         )
 }
-
-/// Left git branch cell: shown whenever a branch is resolved, across all
-/// modes. File icon at ICON_SM inside a centered 12×12 box, right hairline
-/// separator.
 pub(crate) fn status_git_branch_cell(branch: &str, theme: &Theme) -> Div {
     div()
         .h_full()
@@ -117,10 +107,6 @@ pub(crate) fn status_git_branch_cell(branch: &str, theme: &Theme) -> Div {
                 .child(branch.to_string()),
         )
 }
-
-/// Left active file cell: file icon + ellipsized filename + dirty dot.
-/// The dirty dot renders ONLY when `is_dirty == true` — no empty 6×6
-/// spacer when the file is clean.
 pub(crate) fn status_file_cell(filename: &str, dirty: bool, theme: &Theme) -> Div {
     let file_color = theme.file_dot_color(Path::new(filename));
     let mut el = div()
@@ -158,9 +144,6 @@ pub(crate) fn status_file_cell(filename: &str, dirty: bool, theme: &Theme) -> Di
     }
     el
 }
-
-/// Right cursor-position cell (`Ln X, Col Y`). Uses tabular monospace width
-/// so cursor movement doesn't jitter neighboring cells.
 pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, theme: &Theme) -> Div {
     div()
         .h_full()
@@ -183,8 +166,6 @@ pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, the
                 }),
         )
 }
-
-/// Right encoding cell (`UTF-8`).
 pub(crate) fn status_encoding_cell(theme: &Theme) -> Div {
     div()
         .h_full()
@@ -201,8 +182,6 @@ pub(crate) fn status_encoding_cell(theme: &Theme) -> Div {
                 .child("UTF-8"),
         )
 }
-
-/// Right wrap indicator cell (`WRAP`, clickable). Only rendered when wrap is on.
 pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme) -> Div {
     div()
         .h_full()
@@ -230,9 +209,6 @@ pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme) -> D
                 ),
         )
 }
-
-/// Right diagnostic counts cell (`E:2 W:1`), shown only when non-zero. Error
-/// count renders in `theme.error`, warnings in `theme.warning`.
 pub(crate) fn status_diagnostic_cell(errors: usize, warnings: usize, theme: &Theme) -> Div {
     if errors == 0 && warnings == 0 {
         return div();
@@ -264,9 +240,6 @@ pub(crate) fn status_diagnostic_cell(errors: usize, warnings: usize, theme: &The
         .border_color(gpui::rgb(theme.border_subtle))
         .children(parts)
 }
-
-/// Right server name cell (`· rust-analyzer`), shown only when an LSP server
-/// is active for the current language.
 pub(crate) fn status_server_cell(server_name: &str, theme: &Theme) -> Div {
     if server_name.is_empty() {
         return div();
@@ -287,8 +260,6 @@ pub(crate) fn status_server_cell(server_name: &str, theme: &Theme) -> Div {
                 .child(format!("· {server_name}")),
         )
 }
-
-/// Right language / file type cell (rightmost, gets `pr(CELL_PAD_X)`).
 pub(crate) fn status_language_cell(language_str: &str, theme: &Theme) -> Div {
     div()
         .h_full()
@@ -306,10 +277,6 @@ pub(crate) fn status_language_cell(language_str: &str, theme: &Theme) -> Div {
                 .child(language_str.to_string()),
         )
 }
-
-/// Right preview-metadata cell (image / SVG / PDF / binary), shown instead of
-/// the per-cell metrics for non-text preview buffers. Uses uniform ` · `
-/// separators.
 pub(crate) fn status_preview_meta_cell(meta: &str, theme: &Theme) -> Div {
     div()
         .h_full()

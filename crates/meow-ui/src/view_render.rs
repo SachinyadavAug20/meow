@@ -22,10 +22,7 @@ impl Render for EditorView {
         let theme = self.theme.clone();
         // Clamp the active buffer's scroll to its bounds every frame (blank-black-canvas tab-close bug).
         self.session.workspace.clamp_scroll_for_active_buffer();
-        let cursor_visible = matches!(
-            self.session.vim.mode,
-            Mode::Normal | Mode::Insert | Mode::Visual | Mode::VisualLine | Mode::Replace
-        );
+        let cursor_visible = matches!(self.session.vim.mode, Mode::Normal | Mode::Insert | Mode::Visual | Mode::VisualLine | Mode::Replace);
         // Compute `[current/total]` match info for the floating find widget.
         let find_match_info: Option<String> = match self.session.vim.mode {
             meow_core::Mode::Search { .. } => {

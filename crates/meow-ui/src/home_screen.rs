@@ -215,7 +215,7 @@ fn right_column(
                         cx,
                         theme,
                         &dup_names,
-                        &is_root_level,
+                        is_root_level,
                     ),
                 )),
         )

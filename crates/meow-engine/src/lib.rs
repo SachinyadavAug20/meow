@@ -1,3 +1,4 @@
+pub mod completion_state;
 pub mod config;
 pub mod explorer;
 pub mod explorer_cmd;

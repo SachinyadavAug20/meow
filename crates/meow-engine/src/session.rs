@@ -1,5 +1,6 @@
 use meow_core::{EditorCommand, KeyInput, Mode, Position, Selection};
 
+use crate::completion_state::CompletionState;
 use crate::explorer::FileExplorer;
 use crate::explorer_cmd::handle_explorer_key;
 use crate::grep::LiveGrep;
@@ -28,6 +29,8 @@ pub struct EditorSession {
     pub dialog_state: DialogState,
     /// Pure LSP state: diagnostics, hover card, jumplist, active servers.
     pub lsp_state: LspState,
+    /// Pure IntelliSense state: completion popup, signature help, rename.
+    pub completion_state: crate::completion_state::CompletionState,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -63,6 +66,7 @@ impl EditorSession {
             grep: None,
             dialog_state: DialogState::default(),
             lsp_state: LspState::default(),
+            completion_state: CompletionState::default(),
         }
     }
 
@@ -102,6 +106,11 @@ impl EditorSession {
             return outcome;
         }
         match key {
+            KeyInput::Ctrl(' ') => {
+                // Ctrl+Space -> trigger completion at the cursor.
+                self.execute_commands(vec![EditorCommand::CompleteNext], &mut outcome);
+                return outcome;
+            }
             KeyInput::Ctrl('w') => {
                 self.execute_commands(vec![EditorCommand::CloseBuffer], &mut outcome);
                 return outcome;
@@ -134,6 +143,29 @@ impl EditorSession {
             self.execute_commands(cmds, &mut outcome);
             outcome.needs_redraw = true;
             return outcome;
+        }
+
+        // --- Completion popup navigation (Insert mode only) ---
+        if self.vim.mode == Mode::Insert && self.completion_state.completion.visible {
+            match key {
+                KeyInput::Ctrl('n') | KeyInput::Down => {
+                    self.execute_commands(vec![EditorCommand::CompleteNext], &mut outcome);
+                    return outcome;
+                }
+                KeyInput::Ctrl('p') | KeyInput::Up => {
+                    self.execute_commands(vec![EditorCommand::CompletePrev], &mut outcome);
+                    return outcome;
+                }
+                KeyInput::Tab | KeyInput::Enter => {
+                    self.execute_commands(vec![EditorCommand::CompleteAccept], &mut outcome);
+                    return outcome;
+                }
+                KeyInput::Esc => {
+                    self.execute_commands(vec![EditorCommand::CompleteDismiss], &mut outcome);
+                    return outcome;
+                }
+                _ => {}
+            }
         }
 
         let cmds = if self.vim.mode == Mode::FileExplorer {

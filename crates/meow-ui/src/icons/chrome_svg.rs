@@ -114,9 +114,9 @@ pub const POWER_SVG: &str = chrome_wrap!(
     "<path d=\"M3 12a9 9 0 0 1 9-9c.964 0 1.869.177 2.707.505L18 10.707A9 9 0 0 1 12 19a9 9 0 0 1-9-7\"/><path d=\"M12 18h.01\"/>"
 );
 pub const REFRESH_SVG: &str = chrome_wrap!(
-    "<path d=\"M21 12a9 9 0 0 0-9-9 9.5 9.5 0 0 0-5.5 1.8M4 2v2h2M21 12v2h-2M21 7l-5 5 5 5\"/>"
+    "<path d=\"M12 4C6.48 4 2 6.48 2 12C2 15.84 4.9 19.24 9 20.8M4 12C4 7.58 7.58 4 12 4C16.42 4 20 7.58 20 12M12 8L14 6L14 10\"/>"
 );
-pub const COLLAPSE_ALL_SVG: &str = chrome_wrap!("<path d=\"M9 18l6-6-6-6M9 6l6 6-6 6\"/>");
+pub const COLLAPSE_ALL_SVG: &str = chrome_wrap!("<path d=\"M8 7l4-4 4 4M8 17l4 4 4-4\"/>");
 pub const SPLIT_SVG: &str = chrome_wrap!("<path d=\"M18 5v14M6 5v14\"/>");
 pub const PREVIEW_SVG: &str = chrome_wrap!(
     "<path d=\"M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>"

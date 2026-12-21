@@ -9,7 +9,6 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
             let cmds = match key {
                 KeyInput::Char('g') => {
                     let count = engine.count.take().unwrap_or(1);
-                    engine.count = None;
                     if let Some(op) = engine.operator.take() {
                         let cmd = match op {
                             Operator::Delete => {
@@ -305,6 +304,7 @@ pub fn normal_pending(engine: &mut VimEngine, key: &KeyInput) -> Option<Vec<Edit
         }
         PendingKey::Z => return pending_z(engine, key),
         PendingKey::BigZ => return pending_big_z(engine, key),
+        PendingKey::Gr => return None,
         PendingKey::None => {}
     }
     None

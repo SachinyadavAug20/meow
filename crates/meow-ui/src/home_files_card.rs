@@ -8,7 +8,7 @@ use gpui::{
     div, px,
 };
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Recent / project files card: up to 8 files, 34px rows.
 pub fn recent_files_card(
@@ -18,7 +18,18 @@ pub fn recent_files_card(
     theme: &Theme,
 ) -> Div {
     let files = crate::home_files::home_file_entries(workspace, recent);
-    recent_files_card_with_entries(workspace, &files, cx, theme, &HashSet::new(), &|_| false)
+    let root = workspace
+        .root_dir
+        .as_deref()
+        .unwrap_or(std::path::Path::new(""));
+    recent_files_card_with_entries(
+        workspace,
+        &files,
+        cx,
+        theme,
+        &HashSet::new(),
+        move |path: &Path| path.parent() == Some(root),
+    )
 }
 
 /// Recent / project files card with pre-computed entries and duplicate-name
@@ -31,7 +42,7 @@ pub fn recent_files_card_with_entries(
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
     _dup_names: &HashSet<&str>,
-    is_root: &dyn Fn(&std::path::Path) -> bool,
+    is_root: impl Fn(&std::path::Path) -> bool,
 ) -> Div {
     div()
         .flex()

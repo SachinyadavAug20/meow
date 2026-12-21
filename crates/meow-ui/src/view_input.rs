@@ -16,16 +16,7 @@ impl EditorView {
                 .as_ref()
                 .is_some_and(|e| e.prompt.is_some())
     }
-    /// Handle a key down on the editor canvas.
-    ///
-    /// Strict dispatch order (highest priority first):
-    ///  1. Focus establishment
-    ///  2. Global window chords (Ctrl/Alt modifiers only)
-    ///  3. Active text-input modals & prompts
-    ///  4. Active File Explorer (only when no inline prompt)
-    ///  5. Home Screen
-    ///  6. Active Preview (Normal mode only)
-    ///  7. VimEngine
+    /// Handle key down on the editor canvas.
     pub(crate) fn handle_key_down(
         &mut self,
         event: &KeyDownEvent,
@@ -45,9 +36,6 @@ impl EditorView {
             return;
         }
         // --- Step 2: Global chords (Ctrl/Alt modifiers only) ---
-        // Never intercept bare printable keys here. When a text-input modal is
-        // open, skip Ctrl+P/N/J/K/W/U so the modal handles them for
-        // navigation/editing instead of triggering global window actions.
         if !self.is_text_input_modal_open() {
             if self.handle_global_chords(keystroke, window, cx) {
                 return;
@@ -61,13 +49,11 @@ impl EditorView {
                 return;
             }
         }
-        // --- Step 2b: Confirmation dialogs (highest priority) ---
+        // --- Step 2b: Confirmation dialogs ---
         if self.session.is_dialog_open() && self.handle_confirm_dialog_key(event, cx) {
             return;
         }
         // Editing keys (Ctrl+Z/C/X/A/D, Alt+Up/Down, Shift+Alt+Down).
-        // Buffer-editing chords never fire while a text-input modal owns the
-        // keyboard (e.g. Ctrl+D must page the file picker, not add a cursor).
         if !self.is_text_input_modal_open() && self.handle_editing_keys(keystroke, cx) {
             return;
         }
@@ -143,10 +129,29 @@ impl EditorView {
         }
         // --- Step 7: VimEngine (Normal / Insert / Visual / VisualLine / Replace) ---
         if let Some(key_input) = crate::keymap::to_key_input(event) {
+            // Rename dialog: confirm on Enter, dismiss on Esc (before vim sees
+            // the key so no newline is inserted).
+            if self.session.completion_state.rename.visible {
+                match key_str {
+                    "Enter" => {
+                        self.confirm_rename(cx, self.session.completion_state.rename.input.clone());
+                        return;
+                    }
+                    "Escape" => {
+                        self.session.completion_state.rename.dismiss();
+                        return;
+                    }
+                    _ => {}
+                }
+            }
             // Sync viewport_rows from the actual visible row count BEFORE
             // handling the key, so ViewportScroll math uses current rows.
             self.session.workspace.viewport_rows = self.screen_rows.max(1);
             let outcome = self.session.handle_key(key_input.to_core_key());
+            // Signature help on '(' / ',' in Insert mode (char already inserted).
+            if self.session.vim.mode == Mode::Insert && matches!(key_str, "(" | ",") {
+                self.request_signature_at_cursor(cx);
+            }
             // Keep LSP documents in sync and dispatch pending LSP actions
             // (`gd`, `K`, `]d`, `[d`) set by the engine.
             self.lsp_sync_active_document();
@@ -212,8 +217,7 @@ impl EditorView {
             ) = self.session.dialog_state.dialog.clone()
                 && let Some(pending) = self.session.dialog_save()
             {
-                self.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
+                self.session.execute_pending(pending, &mut SessionOutcome::default());
             }
             cx.notify();
             return true;
@@ -252,8 +256,7 @@ impl EditorView {
             ) = self.session.dialog_state.dialog.clone()
                 && let Some(pending) = self.session.dialog_dont_save()
             {
-                self.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
+                self.session.execute_pending(pending, &mut SessionOutcome::default());
             }
             cx.notify();
             return true;
@@ -263,8 +266,7 @@ impl EditorView {
                 self.session.dialog_state.dialog.clone()
                 && let Some(pending) = self.session.dialog_external_conflict_reload()
             {
-                self.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
+                self.session.execute_pending(pending, &mut SessionOutcome::default());
             }
             cx.notify();
             return true;
@@ -274,8 +276,7 @@ impl EditorView {
                 self.session.dialog_state.dialog.clone()
                 && let Some(pending) = self.session.dialog_external_conflict_keep()
             {
-                self.session
-                    .execute_pending(pending, &mut SessionOutcome::default());
+                self.session.execute_pending(pending, &mut SessionOutcome::default());
             }
             cx.notify();
             return true;

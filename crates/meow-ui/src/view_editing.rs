@@ -1,10 +1,8 @@
 //! Editing operations: copy/cut, word selection, line move/duplicate, and
 //! global editing key chord handling.
+use crate::view::EditorView;
 use gpui::{ClipboardItem, Context, Keystroke, Window};
 use meow_core::{KeyInput, Mode};
-
-use crate::view::EditorView;
-
 /// Sync vertical/horizontal scroll to the active buffer's cursor position.
 pub(crate) fn sync_cursor_view(view: &mut EditorView, window: &mut Window) {
     if let Some(buf) = view.session.workspace.active_buffer() {

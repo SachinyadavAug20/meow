@@ -1,5 +1,5 @@
 //! Handling of `LspEvent`s from the wake task and dispatch of pending LSP
-//! actions (`gd`, `K`, `]d`, `[d`) set by the engine.
+//! actions (`gd`, `K`, `]d`, `[d`, completion, format) set by the engine.
 
 use gpui::Context;
 use meow_lsp::types::*;
@@ -57,70 +57,141 @@ impl EditorView {
                     self.lsp_goto_location(loc, cx);
                 }
             }
-            LspEvent::Completion { .. }
-            | LspEvent::SignatureHelp { .. }
-            | LspEvent::Formatting { .. } => {}
+            LspEvent::Completion {
+                request_id: _,
+                path: _,
+                items,
+                is_incomplete: _,
+            } => {
+                self.populate_completion_from_lsp(items);
+            }
+            LspEvent::SignatureHelp {
+                request_id: _,
+                label,
+                active_param,
+                docs,
+            } => {
+                self.session
+                    .completion_state
+                    .signature
+                    .show(label, active_param, docs);
+            }
+            LspEvent::Formatting {
+                request_id: _,
+                path: _,
+                edits,
+            } => {
+                if let Some(buf) = self.session.workspace.active_buffer_mut() {
+                    let text_edits: Vec<meow_engine::completion_state::TextEdit> = edits
+                        .into_iter()
+                        .map(|e| {
+                            let start = crate::view_lsp_complete::utf16_to_char_col(
+                                &buf.line_str(e.range.start.line as usize)
+                                    .unwrap_or_default(),
+                                e.range.start.col,
+                            );
+                            let end = crate::view_lsp_complete::utf16_to_char_col(
+                                &buf.line_str(e.range.end.line as usize).unwrap_or_default(),
+                                e.range.end.col,
+                            );
+                            meow_engine::completion_state::TextEdit {
+                                start_char: start,
+                                end_char: end,
+                                new_text: e.new_text,
+                            }
+                        })
+                        .collect();
+                    meow_engine::completion_state::apply_text_edits(buf, text_edits);
+                    cx.notify();
+                }
+            }
+            LspEvent::WorkspaceEdit { changes } => {
+                self.apply_workspace_edit(changes);
+                cx.notify();
+            }
         }
     }
 
     /// Dispatch a pending LSP action set by the engine (`gd`, `K`, `]d`,
-    /// `[d`). Call after `session.handle_key`.
+    /// `[d`, completion, format). Call after `session.handle_key`.
     pub(crate) fn lsp_dispatch_pending(&mut self, cx: &mut Context<Self>) {
         let Some(action) = self.session.lsp_state.pending_lsp_action else {
             return;
         };
         self.session.lsp_state.pending_lsp_action = None;
-        let Some(buf) = self.get_buffer() else {
-            return;
-        };
-        let Some(path) = buf.path.clone() else {
-            return;
-        };
-        let language_id = crate::view_lsp::language_id_string(buf.language);
-        if language_id.is_empty() {
-            return;
-        }
-        let pos = buf.cursor_position();
-        let line_text = buf.line_str(pos.line).unwrap_or_default();
         match action {
             meow_engine::lsp_state::LspPendingAction::GoToDefinition => {
-                self.lsp.request_definition(
-                    &path,
-                    &language_id,
-                    pos.line as u32,
-                    pos.col as u32,
-                    &line_text,
-                );
+                if let Some(buf) = self.get_buffer() {
+                    let Some(path) = buf.path.clone() else {
+                        return;
+                    };
+                    let language_id = crate::view_lsp::language_id_string(buf.language);
+                    if language_id.is_empty() {
+                        return;
+                    }
+                    let pos = buf.cursor_position();
+                    let line_text = buf.line_str(pos.line).unwrap_or_default();
+                    let _ = self.lsp.request_definition(
+                        &path,
+                        &language_id,
+                        pos.line as u32,
+                        pos.col as u32,
+                        &line_text,
+                    );
+                }
             }
             meow_engine::lsp_state::LspPendingAction::RequestHover => {
-                let line_diags: Vec<String> = self
-                    .session
-                    .lsp_state
-                    .diagnostics_at_line(&path, pos.line)
-                    .iter()
-                    .map(|d| d.message.clone())
-                    .collect();
-                let markdown = if line_diags.is_empty() {
-                    String::new()
-                } else {
-                    line_diags.join("\n")
-                };
-                self.session
-                    .lsp_state
-                    .show_hover(markdown, line_diags, pos.line, pos.col);
-                self.lsp.request_hover(
-                    &path,
-                    &language_id,
-                    pos.line as u32,
-                    pos.col as u32,
-                    &line_text,
-                );
+                if let Some(buf) = self.get_buffer() {
+                    let Some(path) = buf.path.clone() else {
+                        return;
+                    };
+                    let language_id = crate::view_lsp::language_id_string(buf.language);
+                    if language_id.is_empty() {
+                        return;
+                    }
+                    let pos = buf.cursor_position();
+                    let line_text = buf.line_str(pos.line).unwrap_or_default();
+                    let line_diags: Vec<String> = self
+                        .session
+                        .lsp_state
+                        .diagnostics_at_line(&path, pos.line)
+                        .iter()
+                        .map(|d| d.message.clone())
+                        .collect();
+                    let markdown = if line_diags.is_empty() {
+                        String::new()
+                    } else {
+                        line_diags.join("\n")
+                    };
+                    self.session
+                        .lsp_state
+                        .show_hover(markdown, line_diags, pos.line, pos.col);
+                    let _ = self.lsp.request_hover(
+                        &path,
+                        &language_id,
+                        pos.line as u32,
+                        pos.col as u32,
+                        &line_text,
+                    );
+                }
             }
             meow_engine::lsp_state::LspPendingAction::NextDiagnostic => {
                 self.lsp_jump_to_diagnostic(true, cx);
             }
             meow_engine::lsp_state::LspPendingAction::PrevDiagnostic => {
                 self.lsp_jump_to_diagnostic(false, cx);
+            }
+            meow_engine::lsp_state::LspPendingAction::CompleteRequest => {
+                self.request_completion_at_cursor(cx);
+            }
+            meow_engine::lsp_state::LspPendingAction::CompleteAccept => {
+                if let Some(buf) = self.session.workspace.active_buffer() {
+                    let cur_col = buf.cursor_position().col;
+                    self.accept_completion(cx, cur_col);
+                }
+            }
+            meow_engine::lsp_state::LspPendingAction::FormatDocument => {
+                self.request_format(cx);
             }
         }
     }

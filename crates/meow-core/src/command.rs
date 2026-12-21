@@ -41,15 +41,12 @@ pub enum EditorCommand {
     DecNumber {
         count: usize,
     },
-    /// Jump to next/prev match of last search pattern.
     FindNext {
         forward: bool,
     },
-    /// Search for word under cursor, then jump to next match.
     SearchWord {
         forward: bool,
     },
-    /// Clear last search pattern and highlights (`:noh`).
     ClearSearch,
     /// Set a mark (`m<a-z>`).
     SetMark(char),
@@ -74,39 +71,29 @@ pub enum EditorCommand {
     Shell(String),
     /// Set/unset boolean editor option (`:set ic`, `:set noic`, `:set invwrap`).
     SetOption(String, bool),
-    /// Open help buffer (`:help` / `<F1>`).
     Help,
     /// Set the selection directly.
     SetSelection(crate::Selection),
-    /// Swap selection anchor and head (visual-mode `o`).
     SwapSelection,
     /// Change editor mode.
     SetMode(crate::Mode),
-    /// Save active buffer.
     SaveBuffer,
     /// Save active buffer to specific path.
     SaveBufferAs(PathBuf),
     /// Open file in new buffer tab.
     OpenFile(PathBuf),
-    /// Close current buffer tab.
     CloseBuffer,
     /// Switch to buffer tab at `idx` (0-based).
     SwitchBuffer(usize),
-    /// Switch to next buffer tab.
     NextBuffer,
-    /// Switch to previous buffer tab.
     PrevBuffer,
-    /// Toggle file explorer sidebar.
     ToggleSidebar,
-    /// Open fuzzy file picker.
     OpenFilePicker,
     /// Switch editor theme by id (empty string opens Theme Picker).
     SetTheme(String),
-    /// Reload global + workspace config from disk.
     ConfigReload,
     /// Open global user config (`~/.config/meow/config.toml`) in a tab.
     ConfigOpenGlobal,
-    /// Initialize + open workspace config (`<root>/.meow/config.toml`).
     ConfigOpenLocal,
     /// Quit application. If `force`, ignore dirty buffers.
     Quit {
@@ -128,11 +115,8 @@ pub enum EditorCommand {
     },
     /// Write active buffer to `<path>`, attach path, re-detect language/syntax, update tab title & breadcrumb, refresh Explorer.
     WriteToPath(PathBuf),
-    /// Undo last edit.
     Undo,
-    /// Redo last undone edit.
     Redo,
-    /// Undo all changes on current line (`U`).
     LineUndo,
     /// Begin nestable undo transaction. Emitted before insert-mode entry preceded by buffer mutation.
     BeginUndoTransaction,
@@ -140,7 +124,6 @@ pub enum EditorCommand {
     EndUndoTransaction,
     /// Set a status message.
     StatusMessage(String),
-    /// Show file info (`:file` / `g<C-g>`).
     FileInfo,
     /// Go to definition of the symbol under the cursor. The engine pushes the
     /// current position onto the LSP jumplist; the UI layer resolves the
@@ -152,6 +135,20 @@ pub enum EditorCommand {
     NextDiagnostic,
     /// Jump to the previous diagnostic on the active buffer (`[d`).
     PrevDiagnostic,
+    /// Request code completion at the cursor (`Ctrl+Space`).
+    Complete,
+    /// Select the next completion candidate (`Ctrl+N` / `Down`).
+    CompleteNext,
+    /// Select the previous completion candidate (`Ctrl+P` / `Up`).
+    CompletePrev,
+    /// Accept the selected completion candidate (`Tab` / `Enter`).
+    CompleteAccept,
+    /// Dismiss the completion popup (Esc).
+    CompleteDismiss,
+    /// Rename the symbol under the cursor (`grn`).
+    SymbolRename,
+    /// Format the current document (`:Format` / Code: Format Document).
+    FormatDocument,
     /// Enable/disable relative line numbers.
     SetRelativeNumbers(bool),
     /// Enable/disable soft line wrapping.
@@ -184,9 +181,7 @@ pub enum EditorCommand {
     DeleteWordBackward,
     /// Delete from cursor to start of line (Insert-mode Ctrl-u).
     DeleteToLineStart,
-    /// Indent current line (Insert-mode Ctrl-t).
     IndentLine,
-    /// Dedent current line (Insert-mode Ctrl-d).
     DedentLine,
     /// Open new line above current line, copying leading whitespace, then enter Insert mode (`O`).
     OpenLineAbove,
@@ -198,17 +193,13 @@ pub enum EditorCommand {
     ReplaceChar(char),
     /// Clear current line content preserving leading whitespace, yank line linewise, enter Insert mode at first non-blank (`S` / `cc`).
     ChangeLine,
-    /// Put register text. `after = true` pastes after cursor (charwise) or below line (linewise); `after = false` pastes before cursor or above line (`p` / `P`).
     Put {
         after: bool,
     },
-    /// Delete char after (`after = true`, `x`) or before (`after = false`, `X`) cursor, yanking charwise into unnamed register, clamping cursor to end of line.
     DeleteChar {
         after: bool,
     },
-    /// Toggle case of char under cursor and advance right (`~`). No-op at end of line.
     ToggleCase,
-    /// Jump to matching bracket (`%`). Scans forward on current line for first bracket when cursor not on one.
     MatchBracket,
     /// Write selected lines to file (`:'<,'>w <file>`).
     WriteRange {
@@ -231,9 +222,7 @@ pub enum EditorCommand {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoveDirection {
     Left,
-    /// Move right, but stop at `line_len - 1` (last char on line).
     Right,
-    /// Move right, allowing `col` to reach `line_len` (inclusive end of line).
     RightInclusive,
     Up,
     Down,
@@ -242,17 +231,12 @@ pub enum MoveDirection {
     DocumentStart,
     DocumentEnd,
     WordForward,
-    /// Forward whitespace-delimited WORD (`W`).
     WordForwardBig,
     WordBackward,
-    /// Backward whitespace-delimited WORD (`B`).
     WordBackwardBig,
     WordEnd,
-    /// End of current/next whitespace-delimited WORD (`E`).
     WordEndBig,
-    /// First non-blank character of the current line (`^`, `I`).
     FirstNonBlank,
-    /// Last non-blank character of the current line (`g_`).
     LastNonBlank,
     PageUp,
     PageDown,
@@ -266,15 +250,12 @@ pub enum MoveDirection {
 /// engine and UI can agree on scroll semantics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewportScroll {
-    /// `zz` — center cursor line vertically in viewport.
     CenterCursor,
     /// `z.` — center cursor line and move cursor to first non-blank char.
     CenterCursorFirstNonBlank,
-    /// `zt` — scroll cursor line to top of viewport (respecting scrolloff).
     TopCursor,
     /// `z<CR>` — scroll cursor line to top and move cursor to first non-blank char.
     TopCursorFirstNonBlank,
-    /// `zb` — scroll cursor line to bottom of viewport (respecting scrolloff).
     BottomCursor,
     /// `z-` — scroll cursor line to bottom and move cursor to first non-blank char.
     BottomCursorFirstNonBlank,
