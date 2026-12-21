@@ -8,7 +8,12 @@ pub mod composer;
 pub mod composer_input;
 pub mod dock;
 pub mod dock_header;
-pub mod dock_settings;
+pub mod dock_plan;
+pub mod dock_plan_nodes;
+pub mod dock_plan_status;
+pub mod dock_questions;
+pub mod dock_stream;
+pub mod dock_tabs;
 pub mod message;
 
 pub(crate) use dock::{render_luna_dock, toggle_luna};

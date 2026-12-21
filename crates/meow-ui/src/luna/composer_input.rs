@@ -163,3 +163,50 @@ pub(crate) fn handle_luna_settings_input(
     }
     false
 }
+
+/// Route keyboard input to a custom clarifying-answer text field while it is
+/// focused. Returns `true` if the key was consumed.
+pub(crate) fn handle_luna_question_input(
+    view: &mut EditorView,
+    event: &KeyDownEvent,
+    cx: &mut gpui::Context<EditorView>,
+) -> bool {
+    let Some(qid) = view.luna_custom_qid.clone() else {
+        return false;
+    };
+    let keystroke = &event.keystroke;
+    let key = keystroke.key.as_str();
+    match key {
+        "escape" => {
+            view.luna_custom_qid = None;
+            cx.notify();
+            return true;
+        }
+        "enter" => {
+            view.luna_custom_qid = None;
+            cx.notify();
+            return true;
+        }
+        "backspace" => {
+            if let Some(answer) = view.luna_answers.get_mut(&qid)
+                && !answer.is_empty()
+            {
+                answer.pop();
+            }
+            cx.notify();
+            return true;
+        }
+        _ => {}
+    }
+    if let Some(ch) = keystroke.key_char.as_deref()
+        && !ch.is_empty()
+        && ch != "\n"
+        && ch != "\r"
+        && !key.starts_with('<')
+    {
+        view.luna_answers.entry(qid).or_default().push_str(ch);
+        cx.notify();
+        return true;
+    }
+    false
+}

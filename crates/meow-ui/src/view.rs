@@ -1,6 +1,7 @@
 use crate::{
     activity_rail,
     canvas_cache::ShapedLineCache,
+    luna::dock_tabs::LunaTab,
     minimap::MinimapCache,
     preview::PreviewState,
     syntax_cache::SyntaxCache,
@@ -131,6 +132,12 @@ pub struct EditorView {
     pub(crate) luna_settings_model: String,
     pub(crate) luna_settings_base_url: String,
     pub(crate) luna_settings_api_key_env: String,
+    /// Current active tab inside the Luna dock.
+    pub(crate) luna_tab: LunaTab,
+    /// User-supplied answers keyed by clarifying-question id.
+    pub(crate) luna_answers: HashMap<String, String>,
+    /// Id of the clarifying question whose custom answer is being typed, if any.
+    pub(crate) luna_custom_qid: Option<String>,
     /// Current Luna composer input text.
     pub(crate) luna_input: String,
     /// Files attached as context pills (`@file` mentions).
@@ -215,6 +222,9 @@ impl EditorView {
             luna_settings_model: String::new(),
             luna_settings_base_url: String::new(),
             luna_settings_api_key_env: String::new(),
+            luna_tab: LunaTab::Chat,
+            luna_answers: HashMap::new(),
+            luna_custom_qid: None,
             luna_input: String::new(),
             luna_context: Vec::new(),
             lsp: LspManager::new(None),

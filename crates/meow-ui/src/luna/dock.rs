@@ -5,11 +5,16 @@
 //! Off-white `#F1F4F8` foreground, Slate `#929BAA` muted, 1px `border_subtle`,
 //! zero-radius panels, 4px spacing grid.
 
-use gpui::{Div, ParentElement, Styled, div, px};
+use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
 use crate::{
-    luna::dock_header::render_luna_header, luna::dock_settings::render_luna_settings,
-    luna::message::render_luna_message, theme::Theme, tokens::*, view::EditorView,
+    luna::{
+        dock_header::render_luna_header, dock_plan::render_luna_plan,
+        dock_questions::render_luna_questions, dock_stream::render_luna_stream, dock_tabs::LunaTab,
+    },
+    theme::Theme,
+    tokens::*,
+    view::EditorView,
 };
 use meow_engine::luna::Role;
 
@@ -61,74 +66,108 @@ pub(crate) fn render_luna_dock(
             tokens as u32,
             view,
         ))
+        .child(render_luna_tab_bar(cx, theme, view))
         .child(
-            // Message stream or settings panel + composer: fills remaining height.
+            // Tab content + composer: fills remaining height.
             div()
                 .flex_1()
                 .min_h_0()
                 .flex()
                 .flex_col()
-                .child(if view.luna_settings_open {
-                    render_luna_settings(view, cx, theme)
-                } else {
-                    render_luna_stream(view, theme, streaming, is_configured)
+                .child(match view.luna_tab {
+                    LunaTab::Chat => div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h_0()
+                        .child(render_luna_questions(view, cx, theme))
+                        .child(render_luna_stream(view, theme, streaming, is_configured)),
+                    LunaTab::Plan => render_luna_plan(view, cx, theme),
+                    LunaTab::Agents => render_agents_stub(theme),
+                    LunaTab::Skills => render_skills_stub(theme),
                 })
                 .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
         )
 }
 
-/// Message stream: setup card when unconfigured, otherwise the message list.
-fn render_luna_stream(
-    view: &mut EditorView,
+/// Tab bar: compact `0px` buttons with an active `2px` accent bottom stripe.
+fn render_luna_tab_bar(
+    cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
-    streaming: bool,
-    is_configured: bool,
+    view: &EditorView,
 ) -> Div {
-    if !is_configured {
-        return render_setup_card(view, theme);
-    }
-    let messages = &view.luna.session.messages;
-    let last_idx = messages.len().saturating_sub(1);
     div()
-        .flex_1()
-        .min_h_0()
-        .px(px(SPACE_LG))
-        .py(px(SPACE_MD))
-        .gap(px(SPACE_MD))
-        .children(messages.iter().enumerate().map(|(i, m)| {
-            render_luna_message(
-                theme,
-                m,
-                streaming && i == last_idx && m.role == Role::Assistant,
-            )
+        .flex()
+        .border_b_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+        .children(LunaTab::ALL.into_iter().map(|tab| {
+            let active = view.luna_tab == tab;
+            div()
+                .flex()
+                .items_center()
+                .px(px(SPACE_MD))
+                .py(px(SPACE_SM))
+                .text_size(px(12.0))
+                .font_weight(if active {
+                    gpui::FontWeight::SEMIBOLD
+                } else {
+                    gpui::FontWeight::NORMAL
+                })
+                .text_color(if active {
+                    gpui::rgb(theme.accent)
+                } else {
+                    gpui::rgb(theme.fg_secondary)
+                })
+                .child(tab.label())
+                .child(if active {
+                    // Active indicator: 2px accent bottom stripe.
+                    div()
+                        .h(px(ACCENT_STRIPE))
+                        .w_full()
+                        .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                } else {
+                    div()
+                })
+                .cursor_pointer()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, mut_cx| {
+                        this.luna_tab = tab;
+                        mut_cx.notify();
+                    }),
+                )
         }))
 }
 
-/// Setup card shown when no API key is configured for the selected provider.
-fn render_setup_card(view: &EditorView, theme: &Theme) -> Div {
+/// Stub for the `Agents` tab (Prompt #3).
+fn render_agents_stub(theme: &Theme) -> Div {
+    render_stub(theme, "Agents", "Multi-agent orchestration coming soon.")
+}
+
+/// Stub for the `Skills` tab (Prompt #4).
+fn render_skills_stub(theme: &Theme) -> Div {
+    render_stub(theme, "Skills", "Skills registry coming soon.")
+}
+
+fn render_stub(theme: &Theme, title: &str, subtitle: &str) -> Div {
     div()
         .flex()
         .flex_col()
         .items_center()
-        .gap(px(SPACE_MD))
+        .justify_center()
+        .flex_1()
+        .min_h_0()
         .px(px(SPACE_LG))
         .py(px(SPACE_2XL))
-        .text_size(px(13.0))
-        .text_color(gpui::rgb(theme.fg_secondary))
+        .text_size(px(12.0))
+        .text_color(gpui::rgb(theme.fg_muted))
         .child(
             div()
                 .text_size(px(13.0))
                 .font_weight(gpui::FontWeight::SEMIBOLD)
                 .text_color(gpui::rgb(theme.foreground))
-                .child("API key not configured"),
+                .child(title.to_string()),
         )
-        .child(div().text_size(px(12.0)).child(format!(
-            "Set the {} environment variable or open Settings.",
-            view
-                .luna
-                .config
-                .profile()
-                .map(|p| p.kind.env_var())
-                .unwrap_or("OPENAI_API_KEY")
-        )))
+        .child(div().text_size(px(11.0)).child(subtitle.to_string()))
 }

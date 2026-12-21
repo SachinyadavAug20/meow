@@ -4,11 +4,19 @@
 //! runtime (blocking `ureq` on OS threads via `meow-luna`). Delta distribution
 //! to the UI via an `mpsc` channel polled by `EditorView`, plus a wake
 //! callback for zero-polling notification.
+//!
+//! The engine also owns the deterministic Luna control core
+//! (`ControlMachine` + `Watchdog`) so the UI can render plan/question/watchdog
+//! panels without touching the control logic.
 
 pub mod engine;
 
 pub use engine::{LunaEngine, StreamEvent};
 pub use meow_luna::config::{ProviderKind, ProviderProfile};
+pub use meow_luna::control::{
+    AgentPhase, ClarifyingQuestion, ControlError, ControlMachine, ControlResult, NodeStatus,
+    PlanGraph, PlanNode, Watchdog, WatchdogVerdict,
+};
 pub use meow_luna::event::WakeCallback;
 pub use meow_luna::types::{ChatMessage, ChatSession, Role};
 pub use meow_luna::{LunaConfig, LunaError};

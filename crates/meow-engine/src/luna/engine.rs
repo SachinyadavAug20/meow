@@ -7,6 +7,7 @@
 
 use meow_luna::ProviderProfile;
 use meow_luna::config::{LunaConfig, ProviderKind};
+use meow_luna::control::{ControlMachine, Watchdog};
 use meow_luna::event::{LunaEvent, WakeCallback};
 use meow_luna::provider::{AnthropicProvider, GeminiProvider, LlmProvider, OpenAiCompatProvider};
 use meow_luna::runtime::LunaRuntime;
@@ -30,6 +31,10 @@ pub struct LunaEngine {
     pub rx: Option<mpsc::Receiver<StreamEvent>>,
     pub wake_rx: Option<mpsc::Receiver<()>>,
     pub error: Option<String>,
+    /// Deterministic control machine driving the question gate + plan DAG.
+    pub control: ControlMachine,
+    /// Anti-slop watchdog vetting every proposed file edit.
+    pub watchdog: Watchdog,
     runtime: LunaRuntime,
     request_id: Option<u64>,
 }
@@ -56,6 +61,8 @@ impl LunaEngine {
             rx: None,
             wake_rx: None,
             error: None,
+            control: ControlMachine::new(),
+            watchdog: Watchdog::new(),
             runtime: LunaRuntime::new(),
             request_id: None,
         }
