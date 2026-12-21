@@ -9,8 +9,9 @@ use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px}
 
 use crate::{
     luna::{
-        dock_header::render_luna_header, dock_plan::render_luna_plan,
-        dock_questions::render_luna_questions, dock_stream::render_luna_stream, dock_tabs::LunaTab,
+        agents_panel::render_luna_agents, dock_header::render_luna_header,
+        dock_plan::render_luna_plan, dock_questions::render_luna_questions,
+        dock_stream::render_luna_stream, dock_tabs::LunaTab,
     },
     theme::Theme,
     tokens::*,
@@ -83,7 +84,7 @@ pub(crate) fn render_luna_dock(
                         .child(render_luna_questions(view, cx, theme))
                         .child(render_luna_stream(view, theme, streaming, is_configured)),
                     LunaTab::Plan => render_luna_plan(view, cx, theme),
-                    LunaTab::Agents => render_agents_stub(theme),
+                    LunaTab::Agents => render_luna_agents(view, cx, theme),
                     LunaTab::Skills => render_skills_stub(theme),
                 })
                 .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
@@ -138,11 +139,6 @@ fn render_luna_tab_bar(
                     }),
                 )
         }))
-}
-
-/// Stub for the `Agents` tab (Prompt #3).
-fn render_agents_stub(theme: &Theme) -> Div {
-    render_stub(theme, "Agents", "Multi-agent orchestration coming soon.")
 }
 
 /// Stub for the `Skills` tab (Prompt #4).

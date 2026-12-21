@@ -10,7 +10,8 @@ use crate::{
 use gpui::{App, Context, FocusHandle, Focusable, ScrollHandle, UniformListScrollHandle, Window};
 use meow_core::{Buffer, Position};
 use meow_engine::{
-    EditorSession, luna::LunaEngine, palette::PaletteRegistry, workspace::Workspace,
+    EditorSession, luna::AgentId, luna::LunaEngine, luna::MultiAgentCoordinator,
+    palette::PaletteRegistry, workspace::Workspace,
 };
 use meow_lsp::manager::LspManager;
 use std::collections::{HashMap, HashSet};
@@ -138,6 +139,10 @@ pub struct EditorView {
     pub(crate) luna_answers: HashMap<String, String>,
     /// Id of the clarifying question whose custom answer is being typed, if any.
     pub(crate) luna_custom_qid: Option<String>,
+    /// Multi-agent coordinator for deterministic orchestration.
+    pub(crate) luna_coordinator: MultiAgentCoordinator,
+    /// Maximum parallel agents (1-4), default 2 for 7GB RAM.
+    pub(crate) luna_max_parallel: AgentId,
     /// Current Luna composer input text.
     pub(crate) luna_input: String,
     /// Files attached as context pills (`@file` mentions).
@@ -225,6 +230,8 @@ impl EditorView {
             luna_tab: LunaTab::Chat,
             luna_answers: HashMap::new(),
             luna_custom_qid: None,
+            luna_coordinator: MultiAgentCoordinator::new(),
+            luna_max_parallel: 2,
             luna_input: String::new(),
             luna_context: Vec::new(),
             lsp: LspManager::new(None),

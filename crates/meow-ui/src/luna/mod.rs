@@ -4,6 +4,10 @@
 //! Mirrors meow's exact design language: Midnight surfaces, Mint `#A6F0C6`
 //! accent, Off-white `#F1F4F8` foreground, 1px `border_subtle`, 10px panels.
 
+pub mod agents_panel;
+pub mod agents_panel_lock_table;
+pub mod agents_panel_max_parallel;
+pub mod agents_panel_workers;
 pub mod composer;
 pub mod composer_input;
 pub mod dock;

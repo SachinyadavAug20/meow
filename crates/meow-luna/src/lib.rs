@@ -6,6 +6,7 @@
 //! key works — OpenAI, Anthropic, Gemini, Ollama, and any OpenAI-compatible
 //! endpoint — because the provider is selected by config, not compiled in.
 
+pub mod agents;
 pub mod config;
 pub mod control;
 pub mod error;

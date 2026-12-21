@@ -12,6 +12,10 @@
 pub mod engine;
 
 pub use engine::{LunaEngine, StreamEvent};
+pub use meow_luna::agents::{
+    AgentId, AgentRole, ArbitrateVerdict, DomainPolicy, FileLockTable, LockDeniedReason, LockEntry,
+    MultiAgentCoordinator, WorkerEvent, WorkerState, WorkerStatus,
+};
 pub use meow_luna::config::{ProviderKind, ProviderProfile};
 pub use meow_luna::control::{
     AgentPhase, ClarifyingQuestion, ControlError, ControlMachine, ControlResult, NodeStatus,
