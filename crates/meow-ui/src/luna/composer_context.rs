@@ -68,6 +68,27 @@ pub(crate) fn drain_and_reload_modified_files(view: &mut EditorView, cx: &mut Co
     }
 }
 
+/// Return the pill's label with the workspace root prefix stripped, so the
+/// UI shows `AGENTS.md#2-32` instead of `/home/sachin/.../AGENTS.md#2-32`.
+/// If the path is not under the workspace root, the label is returned as-is.
+pub(crate) fn pill_label_relative(view: &EditorView, pill: &ContextPill) -> String {
+    let label = pill.label();
+    let Some(root) = view.session.workspace.root_dir.as_deref() else {
+        return label;
+    };
+    let Ok(root) = root.canonicalize() else {
+        return label;
+    };
+    let Ok(path) = PathBuf::from(&pill.path).canonicalize() else {
+        return label;
+    };
+    if let Ok(rel) = path.strip_prefix(&root) {
+        rel.to_string_lossy().to_string()
+    } else {
+        label
+    }
+}
+
 /// Cut `s` to at most `max_bytes` bytes on a UTF-8 character boundary,
 /// appending a truncation marker when the cap is hit.
 fn truncate_utf8(s: &str, max_bytes: usize) -> String {
@@ -119,7 +140,7 @@ pub(crate) fn resolve_context_pill(
     } else {
         Some(&pill_path)
     };
-    let label = pill.label();
+    let label = pill_label_relative(view, pill);
 
     match pill.kind {
         ContextPillKind::File => {

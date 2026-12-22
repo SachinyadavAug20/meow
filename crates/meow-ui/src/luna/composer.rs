@@ -7,6 +7,7 @@ use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px}
 
 use crate::{
     icons::{chevron_right_icon, close_icon},
+    luna::composer_context::pill_label_relative,
     theme::Theme,
     tokens::*,
     view::EditorView,
@@ -259,7 +260,7 @@ fn render_context_pills(
                 .rounded_none()
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(theme.fg_secondary))
-                .child(pill.label())
+                .child(pill_label_relative(view, pill))
                 .child(
                     div()
                         .w(px(16.0))

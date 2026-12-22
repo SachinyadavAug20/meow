@@ -3,11 +3,18 @@
 //! Assistant replies are split into blocks (paragraphs + fenced code blocks)
 //! via [`crate::luna::message_blocks`] so fenced code renders as a crisp `0px`
 //! card instead of a flat inline blob.
+//!
+//! User messages may contain `[context: <label>]` blocks produced by context
+//! pills. These are rendered as compact 1-line chips (fg_muted on bg_elevated,
+//! 1px border_subtle, 0px radius) above the user's actual prompt text, so the
+//! user bubble stays 2-4 lines tall instead of showing 40 lines of raw file
+//! content. The full context content is preserved in the message sent to the
+//! LLM.
 
 use crate::luna::message_blocks::{
     ChatBlock, parse_chat_blocks, render_code_block, render_paragraph,
 };
-use crate::{theme::Theme, view::EditorView};
+use crate::{theme::Theme, tokens::*, view::EditorView};
 use gpui::{Div, ParentElement, Styled, div, px};
 use meow_engine::luna::{ChatMessage, Role};
 
@@ -57,8 +64,16 @@ pub(crate) fn render_luna_message(
             .child(message.role.as_str().to_string()),
     );
 
-    // Content: block-aware (paragraphs + fenced code blocks).
-    let blocks = parse_chat_blocks(&message.text_concat());
+    // Content: split into context chips and regular blocks. Context chips show
+    // only the pill label (not the full file content) so the user bubble stays
+    // compact.
+    let text = message.text_concat();
+    let (context_labels, body) = extract_context_blocks(&text);
+    for label in &context_labels {
+        bubble = bubble.child(render_context_chip(label, theme));
+    }
+
+    let blocks = parse_chat_blocks(&body);
     for block in &blocks {
         match block {
             ChatBlock::Paragraph(text) => {
@@ -88,4 +103,89 @@ pub(crate) fn render_luna_message(
         row = row.child(bubble).child(div().flex_1());
     }
     row
+}
+
+/// Extract `[context: <label>]` blocks from message text.
+///
+/// Returns the list of context labels (for rendering as chips) and the
+/// remaining body text with the context blocks stripped out.
+fn extract_context_blocks(text: &str) -> (Vec<String>, String) {
+    let mut labels: Vec<String> = Vec::new();
+    let mut body_lines: Vec<&str> = Vec::new();
+    let mut skipping = false;
+
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("[context: ") {
+            // Extract the label up to the closing `]`.
+            let label = rest.split(']').next().unwrap_or(rest).to_string();
+            labels.push(label);
+            skipping = true;
+            continue;
+        }
+        if skipping {
+            // Skip content lines until we hit the `---` delimiter or a blank
+            // line followed by non-context content.
+            if line.trim() == "---" {
+                skipping = false;
+            }
+            continue;
+        }
+        body_lines.push(line);
+    }
+
+    let body = body_lines.join("\n");
+    (labels, body)
+}
+
+/// Render a compact context chip: 1-line, fg_muted on bg_elevated, 1px
+/// border_subtle, 0px radius.
+fn render_context_chip(label: &str, theme: &Theme) -> Div {
+    div()
+        .px(px(SPACE_XS))
+        .py(px(0.0))
+        .h(px(20.0))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded_none()
+        .text_size(px(TEXT_MICRO))
+        .text_color(gpui::rgb(theme.fg_muted))
+        .child(format!("context: {label}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_context_blocks_pulls_labels_and_leaves_body() {
+        let text = "[context: AGENTS.md#2-32]\n3: let x = 1;\n4: let y = 2;\n---\n\nWhat is x + y?";
+        let (labels, body) = extract_context_blocks(text);
+        assert_eq!(labels, vec!["AGENTS.md#2-32".to_string()]);
+        // Body should not contain the context content, just the user prompt.
+        assert!(!body.contains("let x = 1"));
+        assert!(!body.contains("let y = 2"));
+        assert!(body.contains("What is x + y?"));
+    }
+
+    #[test]
+    fn extract_context_blocks_multiple_contexts() {
+        let text = "[context: src/main.rs]\nfn main() {}\n---\n[context: src/lib.rs]\npub fn foo() {}\n---\n\nHello";
+        let (labels, body) = extract_context_blocks(text);
+        assert_eq!(
+            labels,
+            vec!["src/main.rs".to_string(), "src/lib.rs".to_string()]
+        );
+        assert!(!body.contains("fn main"));
+        assert!(!body.contains("pub fn foo"));
+        assert!(body.contains("Hello"));
+    }
+
+    #[test]
+    fn extract_context_blocks_no_context_passes_through() {
+        let text = "Just a regular question";
+        let (labels, body) = extract_context_blocks(text);
+        assert!(labels.is_empty());
+        assert_eq!(body, "Just a regular question");
+    }
 }

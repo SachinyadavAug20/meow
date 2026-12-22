@@ -41,6 +41,10 @@ pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<Ed
         format!("{context_blocks}\n\n---\n\n{text}")
     };
 
+    // Clear the context pills so they don't stay stuck above the composer on
+    // subsequent turns.
+    view.luna_ui.context = std::mem::take(&mut view.luna_ui.context);
+
     // Build multimodal parts: text first, then each attached image as
     // `ContentPart::ImageBase64`. Non-fatal image errors surface as a status
     // message instead of aborting the send.
@@ -74,12 +78,19 @@ pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<Ed
     let wake_rx_for_task = wake_rx.clone();
     cx.spawn(async move |_this, cx| {
         loop {
+            // Non-blocking wake bridge: use a GPUI timer (never blocks a
+            // background executor thread on a synchronous std::mpsc::recv())
+            // combined with try_recv() to drain all queued wake signals.
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(25))
+                .await;
             let wake_rx_for_task = wake_rx_for_task.clone();
             let _ = cx
                 .background_executor()
                 .spawn(async move {
                     let guard = wake_rx_for_task.lock().unwrap_or_else(|e| e.into_inner());
-                    let _ = guard.recv();
+                    // Drain all queued wake signals without blocking.
+                    while guard.try_recv().is_ok() {}
                 })
                 .await;
             let view = match weak.upgrade() {

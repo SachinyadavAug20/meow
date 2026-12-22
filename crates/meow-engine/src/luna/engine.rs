@@ -1,12 +1,14 @@
 //! `LunaEngine` — orchestrates config, chat session, and streaming deltas.
 //! Backed by [`meow_luna::runtime::LunaRuntime`] (blocking `ureq` on OS threads,
 //! zero `tokio`). Deltas flow via `mpsc`; `EditorView` drains them via
-//! `poll_stream`. Live loop persistence is in [`crate::luna::engine_sessions`].
+//! `poll_stream` (in [`crate::luna::engine_stream`]). Live loop persistence
+//! is in [`crate::luna::engine_sessions`].
 
 use crate::luna::engine_provider::start_turn;
-use crate::luna::engine_undo::{
-    AppliedDiffBackup, is_tool_result_ok, record_accept_backup, truncate,
-};
+pub use crate::luna::engine_stream::{StreamEvent, ToolTraceEntry};
+use crate::luna::engine_undo::{AppliedDiffBackup, record_accept_backup};
+#[cfg(test)]
+use crate::luna::engine_undo::{is_tool_result_ok, truncate};
 use meow_luna::ProviderProfile;
 use meow_luna::config::LunaConfig;
 use meow_luna::control::{ControlMachine, Watchdog};
@@ -19,35 +21,6 @@ use meow_luna::tools::{PendingDiff, ToolExecutor};
 use meow_luna::types::{CancelToken, ChatMessage, ChatSession, Role};
 use std::path::PathBuf;
 use std::sync::mpsc;
-
-/// Inbound event from the background streaming thread or the live agent loop.
-#[derive(Debug, Clone)]
-pub enum StreamEvent {
-    /// Incremental text delta from the LLM.
-    Delta(String),
-    /// A tool call emitted by the LLM (live loop only).
-    ToolCall { name: String, arguments: String },
-    /// Result of a tool execution fed back to the conversation.
-    ToolResult { tool: String, result: String },
-    /// A `propose_file_edit` diff awaiting user approval (live loop only).
-    DiffProposed(PendingDiff),
-    /// An approved diff was applied to disk; the matching open buffer should
-    /// be reloaded.
-    FileModified(PathBuf),
-    /// Stream completed normally (no more tool calls).
-    Done,
-    /// Stream terminated with an error.
-    Error(String),
-}
-
-/// A compact, tool-execution trace row rendered in the chat stream.
-#[derive(Debug, Clone)]
-pub struct ToolTraceEntry {
-    pub tool: String,
-    pub summary: String,
-    pub ok: bool,
-    pub output_preview: String,
-}
 
 /// Execution mode for Luna.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -179,91 +152,6 @@ impl LunaEngine {
             self.pending_diff = None;
         }
     }
-    /// Drain the `mpsc` receiver and fold live loop events into the session.
-    /// Returns `true` if any state changed (caller should `cx.notify()`).
-    pub fn poll_stream(&mut self) -> bool {
-        let mut changed = false;
-        let rx = match &mut self.rx {
-            Some(rx) => rx,
-            None => return false,
-        };
-        loop {
-            match rx.try_recv() {
-                Ok(StreamEvent::Delta(text)) => {
-                    changed = true;
-                    match self.session.messages.last_mut() {
-                        Some(msg) if msg.role == Role::Assistant => {
-                            msg.push_text(&text);
-                        }
-                        _ => {
-                            self.session
-                                .messages
-                                .push(ChatMessage::text(Role::Assistant, text));
-                        }
-                    }
-                }
-                Ok(StreamEvent::ToolCall { name, arguments }) => {
-                    changed = true;
-                    self.tool_traces.push(ToolTraceEntry {
-                        tool: name.clone(),
-                        summary: format!("{name} · {args}", args = truncate(&arguments, 80)),
-                        ok: true,
-                        output_preview: String::new(),
-                    });
-                }
-                Ok(StreamEvent::ToolResult { tool, result }) => {
-                    changed = true;
-                    let ok = is_tool_result_ok(&result);
-                    self.tool_traces.push(ToolTraceEntry {
-                        tool,
-                        summary: "result".to_string(),
-                        ok,
-                        output_preview: truncate(&result, 240),
-                    });
-                }
-                Ok(StreamEvent::DiffProposed(diff)) => {
-                    changed = true;
-                    self.pending_diff = Some(diff);
-                }
-                Ok(StreamEvent::FileModified(path)) => {
-                    changed = true;
-                    self.modified_files.push(path);
-                }
-                Ok(StreamEvent::Done) => {
-                    changed = true;
-                    self.streaming = false;
-                    self.rx = None;
-                    self.wake_rx = None;
-                    self.loop_handle = None;
-                    self.loop_cancel = None;
-                    let _ = self.save_current_session();
-                    break;
-                }
-                Ok(StreamEvent::Error(e)) => {
-                    changed = true;
-                    self.error = Some(e);
-                    self.streaming = false;
-                    self.rx = None;
-                    self.wake_rx = None;
-                    self.loop_handle = None;
-                    self.loop_cancel = None;
-                    break;
-                }
-                Err(std::sync::mpsc::TryRecvError::Empty) => break,
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    changed = true;
-                    self.streaming = false;
-                    self.rx = None;
-                    self.wake_rx = None;
-                    self.loop_handle = None;
-                    self.loop_cancel = None;
-                    break;
-                }
-            }
-        }
-        changed
-    }
-
     /// Drain and reset the list of files modified by the live loop.
     pub fn take_modified_files(&mut self) -> Vec<PathBuf> {
         std::mem::take(&mut self.modified_files)

@@ -81,6 +81,7 @@ impl LoopHandle {
 pub struct AgentLoopRunner {
     executor: ToolExecutor,
     max_turns: usize,
+    max_tokens: u32,
     cancel: CancelToken,
 }
 
@@ -90,6 +91,7 @@ impl AgentLoopRunner {
         Ok(Self {
             executor: ToolExecutor::new()?,
             max_turns: 8,
+            max_tokens: 4096,
             cancel: CancelToken::new(),
         })
     }
@@ -99,6 +101,7 @@ impl AgentLoopRunner {
         Ok(Self {
             executor: ToolExecutor::with_root(root)?,
             max_turns: 8,
+            max_tokens: 4096,
             cancel: CancelToken::new(),
         })
     }
@@ -106,6 +109,12 @@ impl AgentLoopRunner {
     /// Set the maximum number of turns (default 8).
     pub fn with_max_turns(mut self, max_turns: usize) -> Self {
         self.max_turns = max_turns;
+        self
+    }
+
+    /// Set the maximum tokens per LLM response (default 4096).
+    pub fn with_max_tokens(mut self, max_tokens: u32) -> Self {
+        self.max_tokens = max_tokens;
         self
     }
 
@@ -137,6 +146,7 @@ impl AgentLoopRunner {
             let mut inner = crate::loop_runner::runner_inner::RunnerInner {
                 executor: self.executor,
                 max_turns: self.max_turns,
+                max_tokens: self.max_tokens,
                 cancel: self.cancel,
                 diff_tx,
                 response_rx,

@@ -72,7 +72,7 @@ pub fn start_turn(engine: &mut LunaEngine, user_msg: ChatMessage, wake: WakeCall
     };
 
     match engine.luna_mode {
-        LunaMode::Controlled => engine.start_controlled_turn(provider, wake),
+        LunaMode::Controlled => engine.start_controlled_turn(provider, wake, profile.max_tokens),
         LunaMode::DirectChat => engine.start_direct_turn(
             provider,
             wake,

@@ -22,6 +22,7 @@ impl LunaEngine {
         &mut self,
         provider: Box<dyn LlmProvider>,
         wake: WakeCallback,
+        max_tokens: u32,
     ) {
         let root = self.tool_executor.root_path();
         let session = self.session.clone();
@@ -44,6 +45,7 @@ impl LunaEngine {
         let runner = AgentLoopRunner::with_root(root)
             .expect("workspace root accessible")
             .with_max_turns(8)
+            .with_max_tokens(max_tokens)
             .with_cancel(loop_cancel.clone());
         let handle = runner.spawn(provider, session, Box::new(on_event), wake);
         self.loop_handle = Some(handle);

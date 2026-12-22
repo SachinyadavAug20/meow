@@ -16,5 +16,8 @@ mod runner_inner;
 mod runner_tools;
 mod tool_schema;
 
+#[cfg(test)]
+mod runner_inner_tests;
+
 pub use runner::{AgentLoopRunner, DiffResponse, LoopEvent, LoopHandle, LoopResult};
 pub use tool_schema::{ToolSchemaFormat, tool_schemas};

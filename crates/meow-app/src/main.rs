@@ -68,6 +68,7 @@ fn main() -> Result<()> {
 
             let open_result = cx.open_window(
                 WindowOptions {
+                    app_id: Some("meow".to_string()),
                     window_bounds: Some(WindowBounds::Windowed(gpui::Bounds::new(
                         point(px(100.0), px(100.0)),
                         size(px(1200.0), px(800.0)),

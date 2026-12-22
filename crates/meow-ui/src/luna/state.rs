@@ -7,6 +7,8 @@
 //! Engine-owned pieces (`LunaEngine`, `MultiAgentCoordinator`, `ControlMachine`,
 //! `Watchdog`) deliberately stay on `EditorView`; they are not UI state.
 
+use gpui::ScrollHandle;
+
 use crate::luna::dock_tabs::LunaTab;
 use meow_core::luna::ContextPill;
 use meow_engine::luna::{
@@ -94,6 +96,9 @@ pub struct LunaUiState {
     pub human_voice_skill: String,
     /// Files attached as context pills (`@file` mentions).
     pub context: Vec<ContextPill>,
+    /// Scroll handle for the chat message stream, so tall threads never
+    /// overflow or clip the composer / Prompt Proxy bar.
+    pub chat_scroll: ScrollHandle,
     /// Which Luna input field currently owns the keyboard, if any.
     pub focused_luna_field: Option<LunaInputField>,
     /// Path to the human-voice.md vault (persisted across sessions).
@@ -147,6 +152,7 @@ impl LunaUiState {
             human_intent: String::new(),
             human_voice_skill: String::new(),
             context: Vec::new(),
+            chat_scroll: ScrollHandle::new(),
             focused_luna_field: None,
             human_vault_path: None,
             rag_indexing: false,

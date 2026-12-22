@@ -1,6 +1,9 @@
 //! Luna dock message stream + setup card (the `Chat` tab content).
 
-use gpui::{Div, ParentElement, SharedString, Styled, div, px};
+use gpui::{
+    Div, InteractiveElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div,
+    px,
+};
 
 use crate::{theme::Theme, tokens::*, view::EditorView};
 use meow_engine::luna::{AgentPhase, Role};
@@ -23,35 +26,59 @@ pub(crate) fn render_luna_stream(
     }
     let messages = &view.luna.session.messages;
     let last_idx = messages.len().saturating_sub(1);
-    div()
-        .flex_1()
-        .min_h_0()
-        .px(px(SPACE_LG))
-        .py(px(SPACE_MD))
-        .gap(px(SPACE_MD))
-        .child(render_tool_traces(view, theme))
-        .children(messages.iter().enumerate().map(|(i, m)| {
-            crate::luna::message::render_luna_message(
-                cx,
-                theme,
-                m,
-                streaming && i == last_idx && m.role == Role::Assistant,
-            )
-        }))
+
+    // Auto-scroll to the bottom whenever a new user message or assistant delta
+    // arrives, so the active turn is always visible.
+    if streaming {
+        view.luna_ui.chat_scroll.scroll_to_bottom();
+    }
+
+    div().flex().flex_col().flex_1().min_h_0().child(
+        div()
+            .id("luna-chat-scroll")
+            .overflow_y_scroll()
+            .track_scroll(&view.luna_ui.chat_scroll)
+            .flex_1()
+            .min_h_0()
+            .px(px(SPACE_LG))
+            .py(px(SPACE_MD))
+            .gap(px(SPACE_MD))
+            .child(render_tool_traces(view, theme))
+            .children(messages.iter().enumerate().map(|(i, m)| {
+                crate::luna::message::render_luna_message(
+                    cx,
+                    theme,
+                    m,
+                    streaming && i == last_idx && m.role == Role::Assistant,
+                )
+            })),
+    )
 }
 
 /// Compact tool-execution trace rows shown above the active turn while a live
 /// loop is running. Each row is a single crisp `0px` line.
+///
+/// Capped to the latest 8 traces so tool calls never push the assistant's
+/// answer off-screen. When there are more, a muted summary row shows how many
+/// earlier calls were collapsed.
 fn render_tool_traces(view: &EditorView, theme: &Theme) -> Div {
     if view.luna.tool_traces.is_empty() {
         return div();
     }
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(SPACE_XS))
-        .px(px(SPACE_LG))
-        .children(view.luna.tool_traces.iter().map(|entry| {
+    const MAX_TRACES: usize = 8;
+    let traces = &view.luna.tool_traces;
+    let (display_traces, earlier_count) = if traces.len() > MAX_TRACES {
+        (
+            &traces[traces.len() - MAX_TRACES..],
+            traces.len() - MAX_TRACES,
+        )
+    } else {
+        (traces.as_slice(), 0)
+    };
+
+    let mut children: Vec<Div> = display_traces
+        .iter()
+        .map(|entry| {
             let ok = entry.ok;
             let tool_div = div()
                 .px(px(SPACE_XS))
@@ -99,7 +126,29 @@ fn render_tool_traces(view: &EditorView, theme: &Theme) -> Div {
                 .rounded_none()
                 .child(left)
                 .child(status_pill)
-        }))
+        })
+        .collect();
+    if earlier_count > 0 {
+        children.push(
+            div()
+                .px(px(SPACE_LG))
+                .py(px(4.0))
+                .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .rounded_none()
+                .text_size(px(TEXT_MICRO))
+                .text_color(gpui::rgb(theme.fg_muted))
+                .child(format!("+{earlier_count} earlier tool calls")),
+        );
+    }
+
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(SPACE_XS))
+        .px(px(SPACE_LG))
+        .children(children)
 }
 
 /// Setup card shown when no API key is configured for the selected provider.

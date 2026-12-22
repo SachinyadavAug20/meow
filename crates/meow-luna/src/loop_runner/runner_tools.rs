@@ -74,6 +74,12 @@ pub(super) fn execute_tool(inner: &RunnerInner, tc: &ToolCall) -> ExecutorResult
                     reason: format!("bad run_verification arguments: {e}"),
                 })?;
             let cmd = args.get("cmd").and_then(|v| v.as_str()).unwrap_or("");
+            if cmd.trim().is_empty() {
+                return Err(ExecutorError::Io {
+                    path: "<tool>".to_string(),
+                    reason: "empty verification command".to_string(),
+                });
+            }
             let outcome: VerificationOutcome =
                 run_verification(&inner.executor, cmd.to_string(), None)?;
             Ok(ToolExecResult::Done(format!(
@@ -122,32 +128,102 @@ pub(super) fn feed_tool_result(
     });
 }
 
-/// Parse tool calls from accumulated assistant text. Looks for lines that
-/// contain a JSON object with a `"tool"` key.
+/// The exact set of tool names the model is allowed to call.
+const VALID_TOOLS: &[&str] = &[
+    "read_file",
+    "list_dir",
+    "search_workspace",
+    "propose_file_edit",
+    "run_verification",
+];
+
+/// Parse tool calls from accumulated assistant text.
+///
+/// Only accepts lines that parse as a JSON object containing `"tool"` matching
+/// one of the 5 exact tool names AND `"arguments"` as a JSON object. Lines
+/// inside fenced code blocks (```) are ignored, as are schema descriptions
+/// echoed from the system prompt.
 pub(super) fn parse_tool_calls(text: &str) -> Vec<ToolCall> {
     let mut calls = Vec::new();
+    let mut in_code_block = false;
     for line in text.lines() {
-        let line = line.trim();
-        if !line.starts_with('{') {
+        let trimmed = line.trim();
+        // Track fenced code blocks so we ignore JSON inside them.
+        if trimmed.starts_with("```") {
+            in_code_block = !in_code_block;
             continue;
         }
-        let value: serde_json::Value = match serde_json::from_str(line) {
+        if in_code_block || !trimmed.starts_with('{') {
+            continue;
+        }
+        let value: serde_json::Value = match serde_json::from_str(trimmed) {
             Ok(v) => v,
             Err(_) => continue,
         };
-        let name = match value.get("tool").and_then(|v| v.as_str()) {
-            Some(n) => n.to_string(),
-            None => continue,
+        let Some(name) = value.get("tool").and_then(|v| v.as_str()) else {
+            continue;
         };
-        let arguments = value
-            .get("arguments")
-            .map(|v| v.to_string())
-            .unwrap_or_else(|| json!({}).to_string());
+        if !VALID_TOOLS.contains(&name) {
+            continue;
+        }
+        // `arguments` must be a JSON object.
+        let arguments = match value.get("arguments") {
+            Some(v) if v.is_object() => v.to_string(),
+            _ => continue,
+        };
         calls.push(ToolCall {
             id: format!("call_{}", calls.len()),
-            name,
+            name: name.to_string(),
             arguments,
         });
     }
     calls
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_tool_calls_accepts_valid_tool_json_lines() {
+        let text = "{\"tool\": \"read_file\", \"arguments\": {\"path\": \"src/main.rs\"}}\n";
+        let calls = parse_tool_calls(text);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].name, "read_file");
+        assert_eq!(calls[0].arguments, r#"{"path":"src/main.rs"}"#);
+    }
+
+    #[test]
+    fn parse_tool_calls_rejects_unknown_tool_names() {
+        let text = "{\"tool\": \"unknown_tool\", \"arguments\": {}}\n";
+        let calls = parse_tool_calls(text);
+        assert!(calls.is_empty());
+    }
+
+    #[test]
+    fn parse_tool_calls_ignores_json_inside_fenced_code_blocks() {
+        let text = "```\n{\"tool\": \"read_file\", \"arguments\": {\"path\": \"secret.txt\"}}\n```\n{\"tool\": \"list_dir\", \"arguments\": {\"path\": \".\"}}\n";
+        let calls = parse_tool_calls(text);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].name, "list_dir");
+    }
+
+    #[test]
+    fn parse_tool_calls_requires_arguments_object() {
+        // Missing arguments entirely
+        let text = "{\"tool\": \"read_file\"}\n";
+        assert!(parse_tool_calls(text).is_empty());
+
+        // Arguments is a string, not an object
+        let text = "{\"tool\": \"read_file\", \"arguments\": \"not an object\"}\n";
+        assert!(parse_tool_calls(text).is_empty());
+    }
+
+    #[test]
+    fn parse_tool_calls_ignores_non_json_lines() {
+        let text = "Some explanatory text\n{\"tool\": \"read_file\", \"arguments\": {\"path\": \"a.txt\"}}\nMore text\n";
+        let calls = parse_tool_calls(text);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].name, "read_file");
+    }
 }

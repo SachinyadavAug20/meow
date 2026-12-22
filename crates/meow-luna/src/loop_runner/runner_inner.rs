@@ -5,6 +5,8 @@
 //! into the conversation. When `propose_file_edit` is invoked it blocks on a
 //! channel until the user accepts or rejects.
 
+use std::collections::HashSet;
+
 use crate::event::WakeCallback;
 use crate::loop_runner::runner::{AGENT_ID, LoopEvent, LoopResult};
 use crate::loop_runner::runner_tools::{
@@ -21,6 +23,7 @@ use std::thread;
 pub(super) struct RunnerInner {
     pub(super) executor: ToolExecutor,
     pub(super) max_turns: usize,
+    pub(super) max_tokens: u32,
     pub(super) cancel: crate::types::CancelToken,
     pub(super) diff_tx: mpsc::Sender<PendingDiff>,
     pub(super) response_rx: mpsc::Receiver<crate::loop_runner::runner::DiffResponse>,
@@ -38,6 +41,16 @@ impl RunnerInner {
         let mut turns_used = 0usize;
         let mut final_text = String::new();
         let mut cancelled = false;
+        let mut done_emitted = false;
+
+        // Strip a trailing empty assistant placeholder so the LLM never sees
+        // [System, User, Assistant("")] which invites thinking-model loops.
+        if let Some(last) = session.messages.last()
+            && last.role == Role::Assistant
+            && last.text_concat().trim().is_empty()
+        {
+            session.messages.pop();
+        }
 
         // Tool schemas embedded in the system prompt so the model knows the
         // available tools and the JSON calling convention.
@@ -47,6 +60,12 @@ impl RunnerInner {
         // Share the provider across turns via Arc so it can be moved into
         // the producer thread each turn without being consumed.
         let provider = Arc::new(provider);
+
+        // Duplicate tool-call loop breaker: keys are (tool_name, canonical_arguments).
+        // If every tool call in a turn was already executed identically earlier
+        // in this run, we inject a system note instead of re-executing, and if
+        // the model still repeats on the next turn we break out cleanly.
+        let mut seen_calls: HashSet<(String, String)> = HashSet::new();
 
         while turns_used < self.max_turns && !self.cancel.is_cancelled() {
             turns_used += 1;
@@ -64,7 +83,7 @@ impl RunnerInner {
                 messages,
                 model: session.model.clone(),
                 temperature: 0.2,
-                max_tokens: 1024,
+                max_tokens: self.max_tokens,
             };
 
             // --- Stream: producer thread -> channel -> consumer loop ---
@@ -140,6 +159,7 @@ impl RunnerInner {
                         .push(ChatMessage::text(Role::Assistant, assistant_text));
                 }
                 on_event(LoopEvent::Done);
+                done_emitted = true;
                 break;
             }
 
@@ -148,12 +168,43 @@ impl RunnerInner {
                 .messages
                 .push(ChatMessage::text(Role::Assistant, assistant_text));
 
-            // Execute each tool call in order.
+            // Duplicate tool-call loop breaker: if every tool call in this
+            // turn was already executed identically earlier in this run, do
+            // not re-execute — inject a system note so the model synthesizes
+            // its final answer instead of looping.
+            let all_duplicates = !tool_calls.is_empty()
+                && tool_calls
+                    .iter()
+                    .all(|tc| seen_calls.contains(&(tc.name.clone(), tc.arguments.clone())));
+            if all_duplicates {
+                feed_tool_result(
+                    self,
+                    "loop_breaker",
+                    "Tool already executed with identical arguments; synthesize your final answer now.",
+                    &mut session,
+                    &mut on_event,
+                );
+                break;
+            }
+
+            // Execute each tool call in order. Skip any single call that
+            // repeats an identical (name, args) pair already seen this run.
             for tc in &tool_calls {
                 if self.cancel.is_cancelled() {
                     cancelled = true;
                     break;
                 }
+                if seen_calls.contains(&(tc.name.clone(), tc.arguments.clone())) {
+                    feed_tool_result(
+                        self,
+                        &tc.name,
+                        "Tool already executed with identical arguments; skipping duplicate.",
+                        &mut session,
+                        &mut on_event,
+                    );
+                    continue;
+                }
+                seen_calls.insert((tc.name.clone(), tc.arguments.clone()));
                 match execute_tool(self, tc) {
                     Ok(ToolExecResult::Done(result)) => {
                         feed_tool_result(self, &tc.name, &result, &mut session, &mut on_event);
@@ -223,6 +274,13 @@ impl RunnerInner {
             if cancelled {
                 break;
             }
+        }
+
+        // Always emit Done when the loop exits without having done so
+        // (e.g. max_turns reached or duplicate-loop break), so the UI never
+        // stays stuck in streaming = true.
+        if !done_emitted && !cancelled {
+            on_event(LoopEvent::Done);
         }
 
         LoopResult {
