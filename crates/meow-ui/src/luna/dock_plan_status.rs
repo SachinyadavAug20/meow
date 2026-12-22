@@ -95,7 +95,14 @@ pub(crate) fn approval_bar(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
                         if can_approve {
-                            let _ = this.luna.control.approve_plan();
+                            if this.luna.control.approve_plan().is_ok() {
+                                // Dispatch to the multi-agent coordinator: seed
+                                // from the plan graph and assign the first worker.
+                                if let Some(plan) = &this.luna.control.plan {
+                                    let _ = this.luna_coordinator.seed_from_plan(plan);
+                                    let _ = this.luna_coordinator.assign_next(plan);
+                                }
+                            }
                             mut_cx.notify();
                         }
                     }),

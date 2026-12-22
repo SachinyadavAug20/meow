@@ -11,8 +11,8 @@
 //! Pure `std`: zero `gpui`, `tokio`, `rmpv`, `nvim`. All editor data is passed
 //! in as parameters by the UI layer so `meow-luna` stays dependency-free.
 
+use crate::rag::ChunkId;
 use crate::skills::schema::SkillManifest;
-
 /// A single attached image (base64-encoded).
 #[derive(Debug, Clone)]
 pub struct ImagePart {
@@ -45,6 +45,8 @@ pub struct ProxyBundle {
     pub git_status: Option<String>,
     pub images: Vec<ImagePart>,
     pub skills: Vec<SkillManifest>,
+    /// Top-K RAG chunks: (chunk_id, content) pairs.
+    pub rag_chunks: Vec<(ChunkId, String)>,
 }
 
 impl ProxyBundle {
@@ -57,6 +59,7 @@ impl ProxyBundle {
             git_status: None,
             images: Vec::new(),
             skills: Vec::new(),
+            rag_chunks: Vec::new(),
         }
     }
 
@@ -78,6 +81,9 @@ impl ProxyBundle {
         for s in &self.skills {
             n += s.name.len() + s.description.len();
         }
+        for (_id, content) in &self.rag_chunks {
+            n += content.len();
+        }
         n / 4
     }
 
@@ -97,6 +103,7 @@ pub fn collect(
     diagnostics: Vec<Diagnostic>,
     images: Vec<ImagePart>,
     skills: Vec<SkillManifest>,
+    rag_chunks: Vec<(ChunkId, String)>,
 ) -> ProxyBundle {
     ProxyBundle {
         prompt,
@@ -105,6 +112,7 @@ pub fn collect(
         git_status: collect_git_status(),
         images,
         skills,
+        rag_chunks,
     }
 }
 
@@ -161,6 +169,7 @@ mod tests {
                 severity: "error".into(),
                 message: "type mismatch".into(),
             }],
+            vec![],
             vec![],
             vec![],
         );

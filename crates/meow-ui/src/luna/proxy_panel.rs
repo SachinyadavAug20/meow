@@ -78,7 +78,7 @@ pub(crate) fn render_proxy_bar(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
                                 // Compile the proxy bundle into an explicit prompt.
-                                let bundle = ProxyBundle::new(this.luna_proxy_input.clone());
+                                let bundle = ProxyBundle::new(this.luna_ui.proxy_input.clone());
                                 let profile =
                                     this.luna.config.profile().cloned().unwrap_or_default();
                                 if let Ok(compiled) = compile(
@@ -87,8 +87,8 @@ pub(crate) fn render_proxy_bar(
                                     profile.model.as_str(),
                                     profile.api_key().as_deref().unwrap_or(""),
                                 ) {
-                                    this.luna_compiled_prompt = Some(compiled);
-                                    this.luna_proxy_open = true;
+                                    this.luna_ui.compiled_prompt = Some(compiled);
+                                    this.luna_ui.proxy_open = true;
                                 }
                                 mut_cx.notify();
                             }),
@@ -104,10 +104,10 @@ fn render_proxy_review(
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
 ) -> Div {
-    if !view.luna_proxy_open {
+    if !view.luna_ui.proxy_open {
         return div();
     }
-    let compiled = view.luna_compiled_prompt.clone().unwrap_or_default();
+    let compiled = view.luna_ui.compiled_prompt.clone().unwrap_or_default();
     div()
         .flex()
         .flex_col()
@@ -197,11 +197,11 @@ fn render_proxy_review(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
                                 // Send compiled prompt to main agent (composer input).
-                                if let Some(c) = &this.luna_compiled_prompt {
-                                    this.luna_input = c.text.clone();
+                                if let Some(c) = &this.luna_ui.compiled_prompt {
+                                    this.luna_ui.chat_input = c.text.clone();
                                 }
-                                this.luna_proxy_open = false;
-                                this.luna_compiled_prompt = None;
+                                this.luna_ui.proxy_open = false;
+                                this.luna_ui.compiled_prompt = None;
                                 mut_cx.notify();
                             }),
                         ),
@@ -222,8 +222,8 @@ fn render_proxy_review(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
-                                this.luna_proxy_open = false;
-                                this.luna_compiled_prompt = None;
+                                this.luna_ui.proxy_open = false;
+                                this.luna_ui.compiled_prompt = None;
                                 mut_cx.notify();
                             }),
                         ),
@@ -245,8 +245,8 @@ fn render_proxy_review(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
-                        this.luna_proxy_open = false;
-                        this.luna_compiled_prompt = None;
+                        this.luna_ui.proxy_open = false;
+                        this.luna_ui.compiled_prompt = None;
                         mut_cx.notify();
                     }),
                 ),

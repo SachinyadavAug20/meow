@@ -42,7 +42,7 @@ fn render_capture_controls(
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
 ) -> Div {
-    let recording = view.luna_media_recording.is_some();
+    let recording = view.luna_ui.media_recording.is_some();
 
     div()
         .flex()
@@ -107,7 +107,7 @@ fn render_snap_button(cx: &mut gpui::Context<EditorView>, theme: &Theme, recordi
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
                 if let Ok(asset) = capture_screenshot(std::path::Path::new("."), "snap") {
-                    this.luna_media_captures.push(asset);
+                    this.luna_ui.media_captures.push(asset);
                 }
                 mut_cx.notify();
             }),
@@ -141,21 +141,21 @@ fn render_record_button(cx: &mut gpui::Context<EditorView>, theme: &Theme, recor
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
-                if this.luna_media_recording.is_some() {
-                    if let Some(session) = this.luna_media_session.take()
+                if this.luna_ui.media_recording.is_some() {
+                    if let Some(session) = this.luna_ui.media_session.take()
                         && let Ok(asset) = session.stop_recording()
                     {
-                        this.luna_media_captures.push(asset);
+                        this.luna_ui.media_captures.push(asset);
                     }
-                    this.luna_media_recording = None;
-                    this.luna_media_recording_start = None;
+                    this.luna_ui.media_recording = None;
+                    this.luna_ui.media_recording_start = None;
                 } else if let Ok(session) = start_recording(
                     std::path::Path::new("."),
-                    &format!("rec-{}", this.luna_media_captures.len()),
+                    &format!("rec-{}", this.luna_ui.media_captures.len()),
                 ) {
-                    this.luna_media_session = Some(session);
-                    this.luna_media_recording = Some("recording".to_string());
-                    this.luna_media_recording_start = Some(Instant::now());
+                    this.luna_ui.media_session = Some(session);
+                    this.luna_ui.media_recording = Some("recording".to_string());
+                    this.luna_ui.media_recording_start = Some(Instant::now());
                 }
                 mut_cx.notify();
             }),
@@ -168,7 +168,8 @@ fn render_recording_badge(view: &EditorView, theme: &Theme, recording: bool) -> 
         return div();
     }
     let elapsed = view
-        .luna_media_recording_start
+        .luna_ui
+        .media_recording_start
         .map(|s| s.elapsed().as_secs())
         .unwrap_or(0);
     div()

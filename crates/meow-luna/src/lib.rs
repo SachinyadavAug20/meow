@@ -22,6 +22,7 @@ pub mod rag;
 pub mod runtime;
 pub mod skills;
 pub mod sse;
+pub mod tools;
 pub mod types;
 
 pub use config::{LunaConfig, ProviderKind, ProviderProfile};
@@ -41,6 +42,7 @@ pub use rag::{
 pub use runtime::LunaRuntime;
 pub use skills::schema::{SkillManifest, SkillMatch, SkillSource};
 pub use skills::{CatalogEntry, Marketplace, MarketplaceError, MarketplaceSearch, SkillRegistry};
+pub use tools::{ExecutorError, ExecutorResult, PendingDiff, ToolExecutor, VerificationOutcome};
 pub use types::{
     CancelToken, ChatMessage, ChatRequest, ChatSession, ContentPart, Role, StreamChunk, TokenUsage,
     ToolCall,

@@ -151,7 +151,7 @@ impl EditorView {
                 self.session.workspace.home_screen = false;
                 let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
                 self.open_file(path, cx);
-                self.luna_open = true;
+                self.luna_ui.luna_open = true;
             }
             _ => {}
         }

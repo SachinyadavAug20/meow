@@ -19,7 +19,7 @@ pub(crate) fn render_voice_profile(
     cx: &mut Context<EditorView>,
     theme: &Theme,
 ) -> Div {
-    let skill_empty = view.luna_human_voice_skill.is_empty();
+    let skill_empty = view.luna_ui.human_voice_skill.is_empty();
     let home = env::var_os("HOME")
         .map(|h| PathBuf::from(h).join(".config/meow/skills/human-voice.md"))
         .map(|p| p.to_string_lossy().to_string())
@@ -75,7 +75,7 @@ pub(crate) fn render_voice_profile(
                     "No voice skill yet. Add your Obsidian vault or notes folder, then build the skill."
                         .to_string()
                 } else {
-                    view.luna_human_voice_skill.clone()
+                    view.luna_ui.human_voice_skill.clone()
                 }),
         )
         .child(
@@ -111,7 +111,7 @@ pub(crate) fn render_voice_profile(
                                     .take(3)
                                     .map(|e| e.content.as_str())
                                     .collect();
-                                this.luna_human_voice_skill =
+                                this.luna_ui.human_voice_skill =
                                     generate_voice_skill(&style, &excerpts);
                                 // Index the ingested notes into the local RAG index.
                                 for entry in &entries {
@@ -121,8 +121,8 @@ pub(crate) fn render_voice_profile(
                                         ChunkKind::Markdown,
                                     ) {
                                         let vector = embed(&c.content, 64);
-                                        this.luna_rag_index.add(&c, Some(vector));
-                                        this.luna_rag_chunks
+                                        this.luna_ui.rag_index.add(&c, Some(vector));
+                                        this.luna_ui.rag_chunks
                                             .insert(c.id.clone(), c.content.clone());
                                     }
                                 }

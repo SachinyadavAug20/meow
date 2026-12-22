@@ -9,7 +9,7 @@ use crate::{
     tokens::*,
     view::EditorView,
 };
-use meow_engine::luna::{ChatSession, ProviderKind};
+use meow_engine::luna::{ChatSession, LunaMode, ProviderKind};
 
 /// Header: title, provider/model pill, token counter, New / Settings / Close.
 pub(crate) fn render_luna_header(
@@ -69,13 +69,13 @@ pub(crate) fn render_luna_header(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
-                        this.luna_settings_open = true;
-                        this.luna_settings_focus = 0;
+                        this.luna_ui.settings_open = true;
+                        this.luna_ui.settings_focus = 0;
                         let p = this.luna.config.profile().cloned().unwrap_or_default();
-                        this.luna_settings_provider_idx = provider_idx(p.kind);
-                        this.luna_settings_model = p.model.clone();
-                        this.luna_settings_base_url = p.base_url().to_string();
-                        this.luna_settings_api_key_env = p
+                        this.luna_ui.settings_provider_idx = provider_idx(p.kind);
+                        this.luna_ui.settings_model = p.model.clone();
+                        this.luna_ui.settings_base_url = p.base_url().to_string();
+                        this.luna_ui.settings_api_key_env = p
                             .api_key_env
                             .unwrap_or_else(|| p.kind.env_var().to_string());
                         mut_cx.notify();
@@ -151,6 +151,47 @@ pub(crate) fn render_luna_header(
                 ),
         )
         .child(
+            // Controlled vs Direct Chat mode toggle.
+            div()
+                .flex()
+                .items_center()
+                .gap(px(SPACE_XS))
+                .cursor_pointer()
+                .rounded_none()
+                .px(px(SPACE_XS))
+                .py(px(SPACE_XS))
+                .text_size(px(10.0))
+                .text_color(if view.luna.luna_mode == LunaMode::Controlled {
+                    gpui::rgb(theme.accent_fg())
+                } else {
+                    gpui::rgb(theme.fg_secondary)
+                })
+                .bg(if view.luna.luna_mode == LunaMode::Controlled {
+                    gpui::Background::from(gpui::rgb(theme.accent))
+                } else {
+                    gpui::Background::from(gpui::rgb(theme.bg_panel))
+                })
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .child(if view.luna.luna_mode == LunaMode::Controlled {
+                    "Controlled"
+                } else {
+                    "Direct Chat"
+                })
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, mut_cx| {
+                        let new_mode = if this.luna.luna_mode == LunaMode::Controlled {
+                            LunaMode::DirectChat
+                        } else {
+                            LunaMode::Controlled
+                        };
+                        this.luna.set_mode(new_mode);
+                        mut_cx.notify();
+                    }),
+                ),
+        )
+        .child(
             div()
                 .flex()
                 .items_center()
@@ -170,13 +211,13 @@ pub(crate) fn render_luna_header(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
-                        this.luna_settings_open = true;
-                        this.luna_settings_focus = 0;
+                        this.luna_ui.settings_open = true;
+                        this.luna_ui.settings_focus = 0;
                         let p = this.luna.config.profile().cloned().unwrap_or_default();
-                        this.luna_settings_provider_idx = provider_idx(p.kind);
-                        this.luna_settings_model = p.model.clone();
-                        this.luna_settings_base_url = p.base_url().to_string();
-                        this.luna_settings_api_key_env = p
+                        this.luna_ui.settings_provider_idx = provider_idx(p.kind);
+                        this.luna_ui.settings_model = p.model.clone();
+                        this.luna_ui.settings_base_url = p.base_url().to_string();
+                        this.luna_ui.settings_api_key_env = p
                             .api_key_env
                             .unwrap_or_else(|| p.kind.env_var().to_string());
                         mut_cx.notify();
@@ -197,7 +238,7 @@ pub(crate) fn render_luna_header(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, _, cx| {
-                        this.luna_open = false;
+                        this.luna_ui.luna_open = false;
                         cx.notify();
                     }),
                 ),

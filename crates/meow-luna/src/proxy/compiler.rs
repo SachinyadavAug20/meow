@@ -131,6 +131,13 @@ pub fn compile(
         user.push('\n');
     }
 
+    if !bundle.rag_chunks.is_empty() {
+        user.push_str("## RAG context\n");
+        for (id, content) in &bundle.rag_chunks {
+            user.push_str(&format!("[{}] {content}\n\n", id.path));
+        }
+    }
+
     user.push_str("## Task\nCompile the above into an explicit execution prompt per your system instructions.");
 
     let body = serde_json::json!({

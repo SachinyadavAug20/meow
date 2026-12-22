@@ -1,7 +1,7 @@
 use crate::{
     activity_rail,
     canvas_cache::ShapedLineCache,
-    luna::dock_tabs::LunaTab,
+    luna::state::LunaUiState,
     minimap::MinimapCache,
     preview::PreviewState,
     syntax_cache::SyntaxCache,
@@ -10,9 +10,8 @@ use crate::{
 use gpui::{Context, FocusHandle, ScrollHandle, UniformListScrollHandle, Window};
 use meow_core::Position;
 use meow_engine::{
-    EditorSession, luna::AgentId, luna::CapturedAsset, luna::ChunkId, luna::CompiledPrompt,
-    luna::HybridIndex, luna::LunaEngine, luna::MultiAgentCoordinator, luna::RecordingSession,
-    luna::SkillRegistry, palette::PaletteRegistry, workspace::Workspace,
+    EditorSession, luna::LunaEngine, luna::MultiAgentCoordinator, palette::PaletteRegistry,
+    workspace::Workspace,
 };
 use meow_lsp::manager::LspManager;
 use std::collections::{HashMap, HashSet};
@@ -108,78 +107,22 @@ pub struct EditorView {
     /// mode for text buffers (Markdown / SVG Code | Preview | Split).
     pub(crate) preview_state: Option<PreviewState>,
     /// Cached parsed Markdown documents, keyed by `(buffer_id, revision)`.
-    /// Avoids full-document re-parsing on every render frame.
     pub(crate) markdown_cache: crate::markdown_cache::MarkdownCache,
-    /// Cached natural image dimensions `(w, h)` keyed by resolved image path,
-    /// so images are never re-decoded per render frame.
+    /// Cached natural image dimensions `(w, h)` keyed by resolved image path.
     pub(crate) image_dimensions_cache: HashMap<std::path::PathBuf, (f32, f32)>,
-    /// Paths currently being prefetched on the background executor, so we
-    /// don't spawn duplicate decode tasks on every render frame.
+    /// Paths being prefetched on the background executor (avoid duplicate decode tasks).
     pub(crate) image_dimensions_pending: HashSet<std::path::PathBuf>,
     /// Which activity-rail button is currently hovered, used to show its
     /// tooltip pill outside the 44px rail (never permanently visible).
     pub(crate) hovered_rail: Option<activity_rail::RailDest>,
-    /// `meow-luna` AI assistant engine (streaming chat, diff proposals).
     pub(crate) luna: LunaEngine,
-    /// Whether the right-side Luna dock is open (`Ctrl+L` / rail icon).
-    pub(crate) luna_open: bool,
-    /// Whether the compact BYOK settings panel is open inside the dock.
-    pub(crate) luna_settings_open: bool,
-    /// Index of the focused settings field (0=model, 1=base_url, 2=api_key_env).
-    pub(crate) luna_settings_focus: usize,
-    /// Currently selected provider index (0=OpenAI Compatible, 1=Anthropic,
-    /// 2=Gemini, 3=Ollama).
-    pub(crate) luna_settings_provider_idx: usize,
-    /// Editable settings buffers (populated from config when the panel opens).
-    pub(crate) luna_settings_model: String,
-    pub(crate) luna_settings_base_url: String,
-    pub(crate) luna_settings_api_key_env: String,
-    /// Current active tab inside the Luna dock.
-    pub(crate) luna_tab: LunaTab,
-    /// User-supplied answers keyed by clarifying-question id.
-    pub(crate) luna_answers: HashMap<String, String>,
-    /// Id of the clarifying question whose custom answer is being typed, if any.
-    pub(crate) luna_custom_qid: Option<String>,
+    /// Consolidated Luna dock UI state.
+    pub(crate) luna_ui: LunaUiState,
     /// Multi-agent coordinator for deterministic orchestration.
     pub(crate) luna_coordinator: MultiAgentCoordinator,
-    /// Maximum parallel agents (1-4), default 2 for 7GB RAM.
-    pub(crate) luna_max_parallel: AgentId,
-    /// Skill registry for BYOK skill discovery and matching.
-    pub(crate) luna_skills: SkillRegistry,
-    /// Whether the Prompt Proxy review panel is open.
-    pub(crate) luna_proxy_open: bool,
-    /// Compiled prompt awaiting user review before sending to main agent.
-    pub(crate) luna_compiled_prompt: Option<CompiledPrompt>,
-    /// Raw prompt input for the Prompt Proxy.
-    pub(crate) luna_proxy_input: String,
-    /// Current Luna composer input text.
-    pub(crate) luna_input: String,
-    /// Recent media captures for the Media tab gallery.
-    pub(crate) luna_media_captures: Vec<CapturedAsset>,
-    /// Label of the in-progress recording, if any.
-    pub(crate) luna_media_recording: Option<String>,
-    /// Instant the current recording started, for the live timer badge.
-    pub(crate) luna_media_recording_start: Option<std::time::Instant>,
-    /// In-flight recorder session, owned until `Stop` is pressed.
-    pub(crate) luna_media_session: Option<RecordingSession>,
-    /// Local hybrid RAG index (chunks + BM25 + optional vectors).
-    pub(crate) luna_rag_index: HybridIndex,
-    /// Chunk content keyed by id, for RAG snippet lookup in the drafter.
-    pub(crate) luna_rag_chunks: HashMap<ChunkId, String>,
-    /// Editable GitHub PR reply draft shown in the Human tab.
-    pub(crate) luna_human_pr_draft: String,
-    /// Incoming comment/thread text pasted into the Reply Drafter.
-    pub(crate) luna_human_incoming: String,
-    /// Short intent for the reply drafter.
-    pub(crate) luna_human_intent: String,
-    /// Current human-voice.md skill text.
-    pub(crate) luna_human_voice_skill: String,
-    /// Files attached as context pills (`@file` mentions).
-    pub(crate) luna_context: Vec<meow_core::luna::ContextPill>,
     /// The LSP manager owning all language-server processes.
     pub(crate) lsp: LspManager,
-    /// Last LSP document version sent per path, used to avoid resending
-    /// unchanged text on every edit.
+    /// Last LSP document version sent per path (avoid resending unchanged text).
     pub(crate) doc_versions: HashMap<PathBuf, i32>,
 }
 impl EditorView {
@@ -244,34 +187,8 @@ impl EditorView {
             image_dimensions_pending: HashSet::new(),
             hovered_rail: None,
             luna: LunaEngine::new(),
-            luna_open: false,
-            luna_settings_open: false,
-            luna_settings_focus: 0,
-            luna_settings_provider_idx: 0,
-            luna_settings_model: String::new(),
-            luna_settings_base_url: String::new(),
-            luna_settings_api_key_env: String::new(),
-            luna_tab: LunaTab::Chat,
-            luna_answers: HashMap::new(),
-            luna_custom_qid: None,
+            luna_ui: LunaUiState::new(),
             luna_coordinator: MultiAgentCoordinator::new(),
-            luna_max_parallel: 2,
-            luna_skills: SkillRegistry::new(),
-            luna_proxy_open: false,
-            luna_compiled_prompt: None,
-            luna_proxy_input: String::new(),
-            luna_input: String::new(),
-            luna_media_captures: Vec::new(),
-            luna_media_recording: None,
-            luna_media_recording_start: None,
-            luna_media_session: None,
-            luna_rag_index: HybridIndex::new(),
-            luna_rag_chunks: HashMap::new(),
-            luna_human_pr_draft: String::new(),
-            luna_human_incoming: String::new(),
-            luna_human_intent: String::new(),
-            luna_human_voice_skill: String::new(),
-            luna_context: Vec::new(),
             lsp: LspManager::new(None),
             doc_versions: HashMap::new(),
         };

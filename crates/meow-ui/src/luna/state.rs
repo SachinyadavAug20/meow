@@ -1,0 +1,145 @@
+//! Consolidated Luna UI state.
+//!
+//! All Luna UI-only state formerly scattered across `EditorView` lives here so
+//! `view.rs` stays a thin coordinator (<= 250 LOC) and the Luna dock has a
+//! single, obvious place to read/write its interactive state.
+//!
+//! Engine-owned pieces (`LunaEngine`, `MultiAgentCoordinator`, `ControlMachine`,
+//! `Watchdog`) deliberately stay on `EditorView`; they are not UI state.
+
+use crate::luna::dock_tabs::LunaTab;
+use meow_core::luna::ContextPill;
+use meow_engine::luna::{
+    AgentId, CapturedAsset, ChunkId, CompiledPrompt, HybridIndex, RecordingSession, SkillRegistry,
+};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::Instant;
+
+/// Which Luna input field currently owns the keyboard. While `Some`, ALL
+/// printable characters, navigation keys, paste, select-all, and Enter route
+/// only to that field — Vim Normal/Insert mode never intercepts them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LunaInputField {
+    ChatComposer,
+    /// Index of the clarifying question whose custom answer is being typed.
+    QuestionCustom(usize),
+    ProxyDraft,
+    SettingsModel,
+    SettingsBaseUrl,
+    SettingsApiKeyEnv,
+    SkillsSearch,
+    HumanVaultPath,
+    HumanIncoming,
+    HumanIntent,
+    HumanDraft,
+}
+
+/// All Luna UI state, owned by `EditorView.luna_ui`.
+pub struct LunaUiState {
+    /// Whether the right-side Luna dock is open (`Ctrl+L` / rail icon).
+    pub luna_open: bool,
+    /// Whether the compact BYOK settings panel is open inside the dock.
+    pub settings_open: bool,
+    /// Index of the focused settings field (0=model, 1=base_url, 2=api_key_env).
+    pub settings_focus: usize,
+    /// Currently selected provider index (0=OpenAI Compatible, 1=Anthropic,
+    /// 2=Gemini, 3=Ollama).
+    pub settings_provider_idx: usize,
+    /// Editable settings buffers (populated from config when the panel opens).
+    pub settings_model: String,
+    pub settings_base_url: String,
+    pub settings_api_key_env: String,
+    /// Current active tab inside the Luna dock.
+    pub tab: LunaTab,
+    /// User-supplied answers keyed by clarifying-question id.
+    pub answers: HashMap<String, String>,
+    /// Id of the clarifying question whose custom answer is being typed, if any.
+    pub custom_qid: Option<String>,
+    /// Maximum parallel agents (1-4), default 2 for 7GB RAM.
+    pub max_parallel: AgentId,
+    /// Skill registry for BYOK skill discovery and matching.
+    pub skills: SkillRegistry,
+    /// Whether the Prompt Proxy review panel is open.
+    pub proxy_open: bool,
+    /// Compiled prompt awaiting user review before sending to main agent.
+    pub compiled_prompt: Option<CompiledPrompt>,
+    /// Raw prompt input for the Prompt Proxy.
+    pub proxy_input: String,
+    /// Current Luna composer input text.
+    pub chat_input: String,
+    /// Recent media captures for the Media tab gallery.
+    pub media_captures: Vec<CapturedAsset>,
+    /// Label of the in-progress recording, if any.
+    pub media_recording: Option<String>,
+    /// Instant the current recording started, for the live timer badge.
+    pub media_recording_start: Option<Instant>,
+    /// In-flight recorder session, owned until `Stop` is pressed.
+    pub media_session: Option<RecordingSession>,
+    /// Local hybrid RAG index (chunks + BM25 + optional vectors).
+    pub rag_index: HybridIndex,
+    /// Chunk content keyed by id, for RAG snippet lookup in the drafter.
+    pub rag_chunks: HashMap<ChunkId, String>,
+    /// Editable GitHub PR reply draft shown in the Human tab.
+    pub human_pr_draft: String,
+    /// Incoming comment/thread text pasted into the Reply Drafter.
+    pub human_incoming: String,
+    /// Short intent for the reply drafter.
+    pub human_intent: String,
+    /// Current human-voice.md skill text.
+    pub human_voice_skill: String,
+    /// Files attached as context pills (`@file` mentions).
+    pub context: Vec<ContextPill>,
+    /// Which Luna input field currently owns the keyboard, if any.
+    pub focused_luna_field: Option<LunaInputField>,
+    /// Path to the human-voice.md vault (persisted across sessions).
+    pub human_vault_path: Option<PathBuf>,
+    /// Whether RAG is currently (re)indexing in the background.
+    pub rag_indexing: bool,
+    /// Number of RAG chunks indexed (derived, shown in the dock footer).
+    pub rag_chunk_count: usize,
+}
+
+impl LunaUiState {
+    pub fn new() -> Self {
+        Self {
+            luna_open: false,
+            settings_open: false,
+            settings_focus: 0,
+            settings_provider_idx: 0,
+            settings_model: String::new(),
+            settings_base_url: String::new(),
+            settings_api_key_env: String::new(),
+            tab: LunaTab::Chat,
+            answers: HashMap::new(),
+            custom_qid: None,
+            max_parallel: 2,
+            skills: SkillRegistry::default(),
+            proxy_open: false,
+            compiled_prompt: None,
+            proxy_input: String::new(),
+            chat_input: String::new(),
+            media_captures: Vec::new(),
+            media_recording: None,
+            media_recording_start: None,
+            media_session: None,
+            rag_index: HybridIndex::default(),
+            rag_chunks: HashMap::new(),
+            human_pr_draft: String::new(),
+            human_incoming: String::new(),
+            human_intent: String::new(),
+            human_voice_skill: String::new(),
+            context: Vec::new(),
+            focused_luna_field: None,
+            human_vault_path: None,
+            rag_indexing: false,
+            rag_chunk_count: 0,
+        }
+    }
+}
+
+impl Default for LunaUiState {
+    fn default() -> Self {
+        Self::new()
+    }
+}

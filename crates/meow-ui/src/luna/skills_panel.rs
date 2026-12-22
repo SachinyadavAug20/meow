@@ -38,9 +38,10 @@ fn render_skills_list(
     theme: &Theme,
 ) -> Div {
     // Clone owned data to avoid borrow conflicts with the UI context.
-    let enabled: Vec<SkillManifest> = view.luna_skills.enabled().into_iter().cloned().collect();
+    let enabled: Vec<SkillManifest> = view.luna_ui.skills.enabled().into_iter().cloned().collect();
     let disabled: Vec<SkillManifest> = view
-        .luna_skills
+        .luna_ui
+        .skills
         .all()
         .iter()
         .filter(|m| !m.enabled)
@@ -139,7 +140,7 @@ fn render_skill_row(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
-                        this.luna_skills.set_enabled(&name, !enabled_initial);
+                        this.luna_ui.skills.set_enabled(&name, !enabled_initial);
                         mut_cx.notify();
                     }),
                 ),
@@ -245,7 +246,7 @@ fn render_marketplace_row(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
                         if let Ok(name) = Marketplace::new(None).install_skill(&entry.skill_url) {
-                            this.luna_skills.set_enabled(&name, true);
+                            this.luna_ui.skills.set_enabled(&name, true);
                         }
                         mut_cx.notify();
                     }),

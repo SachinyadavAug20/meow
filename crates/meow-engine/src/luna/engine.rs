@@ -11,6 +11,7 @@ use meow_luna::control::{ControlMachine, Watchdog};
 use meow_luna::event::{LunaEvent, WakeCallback};
 use meow_luna::provider::{AnthropicProvider, GeminiProvider, LlmProvider, OpenAiCompatProvider};
 use meow_luna::runtime::LunaRuntime;
+use meow_luna::tools::ToolExecutor;
 use meow_luna::types::{ChatRequest, Role};
 use std::sync::mpsc;
 
@@ -22,6 +23,16 @@ pub enum StreamEvent {
     Error(String),
 }
 
+/// Execution mode for Luna: `Controlled` (question gate + plan approval
+/// required before any file edit) or `Direct Chat` (plain streaming, no
+/// deterministic gating).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LunaMode {
+    #[default]
+    Controlled,
+    DirectChat,
+}
+
 /// Owner of a Luna chat session. `EditorView` (meow-ui) holds one instance and
 /// drains `poll_stream` each render frame while a generation is in flight.
 pub struct LunaEngine {
@@ -31,10 +42,14 @@ pub struct LunaEngine {
     pub rx: Option<mpsc::Receiver<StreamEvent>>,
     pub wake_rx: Option<mpsc::Receiver<()>>,
     pub error: Option<String>,
+    /// Execution mode: `Controlled` (default) or `Direct Chat`.
+    pub luna_mode: LunaMode,
     /// Deterministic control machine driving the question gate + plan DAG.
     pub control: ControlMachine,
     /// Anti-slop watchdog vetting every proposed file edit.
     pub watchdog: Watchdog,
+    /// Scoped tool executor for real file operations during execution.
+    pub tool_executor: ToolExecutor,
     runtime: LunaRuntime,
     request_id: Option<u64>,
 }
@@ -61,8 +76,10 @@ impl LunaEngine {
             rx: None,
             wake_rx: None,
             error: None,
+            luna_mode: LunaMode::Controlled,
             control: ControlMachine::new(),
             watchdog: Watchdog::new(),
+            tool_executor: ToolExecutor::new().expect("workspace root accessible"),
             runtime: LunaRuntime::new(),
             request_id: None,
         }

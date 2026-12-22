@@ -229,6 +229,11 @@ impl MultiAgentCoordinator {
         self.running.len()
     }
 
+    /// Set the maximum number of concurrent agents (1-4).
+    pub fn set_max_concurrent(&mut self, max: usize) {
+        self.max_concurrent = max.clamp(1, 4);
+    }
+
     /// Return a reference to a worker's state, if known.
     pub fn worker_state(&self, worker_id: AgentId) -> Option<&WorkerState> {
         self.workers.get(&worker_id)

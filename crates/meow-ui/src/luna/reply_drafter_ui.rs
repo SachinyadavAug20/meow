@@ -16,8 +16,8 @@ pub(crate) fn render_reply_drafter(
     cx: &mut Context<EditorView>,
     theme: &Theme,
 ) -> Div {
-    let has_draft = !view.luna_human_pr_draft.is_empty();
-    let draft = view.luna_human_pr_draft.clone();
+    let has_draft = !view.luna_ui.human_pr_draft.is_empty();
+    let draft = view.luna_ui.human_pr_draft.clone();
 
     div()
         .flex()
@@ -52,7 +52,7 @@ pub(crate) fn render_reply_drafter(
             cx,
             theme,
             "Incoming comment / thread",
-            &view.luna_human_incoming,
+            &view.luna_ui.human_incoming,
             "Paste the PR review, issue, or message here…",
         ))
         // Intent field.
@@ -60,7 +60,7 @@ pub(crate) fn render_reply_drafter(
             cx,
             theme,
             "Intent",
-            &view.luna_human_intent,
+            &view.luna_ui.human_intent,
             "Short intent (e.g. agree + explain OS threads over tokio)…",
         ))
         // Draft in My Voice button.
@@ -83,21 +83,22 @@ pub(crate) fn render_reply_drafter(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
                         let snippets: Vec<String> = this
-                            .luna_rag_index
-                            .search(&this.luna_human_intent, 3, 500, &|id| {
-                                this.luna_rag_chunks.get(id).cloned()
+                            .luna_ui
+                            .rag_index
+                            .search(&this.luna_ui.human_intent, 3, 500, &|id| {
+                                this.luna_ui.rag_chunks.get(id).cloned()
                             })
                             .iter()
                             .map(|s| s.content.clone())
                             .collect();
                         let input = DraftInput {
-                            incoming: this.luna_human_incoming.clone(),
-                            intent: this.luna_human_intent.clone(),
+                            incoming: this.luna_ui.human_incoming.clone(),
+                            intent: this.luna_ui.human_intent.clone(),
                             rag_snippets: snippets,
-                            voice_skill: this.luna_human_voice_skill.clone(),
+                            voice_skill: this.luna_ui.human_voice_skill.clone(),
                         };
                         let drafted = draft_reply(&input);
-                        this.luna_human_pr_draft = drafted.text;
+                        this.luna_ui.human_pr_draft = drafted.text;
                         mut_cx.notify();
                     }),
                 ),
@@ -241,8 +242,10 @@ pub(crate) fn render_draft_box(cx: &mut Context<EditorView>, theme: &Theme, draf
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
-                                this.luna_human_pr_draft =
-                                    format!("{}\n\n(Refined shorter.)", this.luna_human_pr_draft);
+                                this.luna_ui.human_pr_draft = format!(
+                                    "{}\n\n(Refined shorter.)",
+                                    this.luna_ui.human_pr_draft
+                                );
                                 mut_cx.notify();
                             }),
                         ),

@@ -44,12 +44,12 @@ pub(crate) fn render_luna_composer(
                 .text_color(gpui::rgb(theme.foreground))
                 .px(px(SPACE_MD))
                 .py(px(SPACE_SM))
-                .child(if view.luna_input.is_empty() {
+                .child(if view.luna_ui.chat_input.is_empty() {
                     div()
                         .text_color(gpui::rgb(theme.fg_muted))
                         .child("Ask luna about your code…")
                 } else {
-                    div().child(view.luna_input.clone())
+                    div().child(view.luna_ui.chat_input.clone())
                 }),
         )
         .child(
@@ -78,7 +78,7 @@ pub(crate) fn render_luna_composer(
                             cx.listener(move |this, _, _, cx| {
                                 if this.luna.streaming {
                                     this.luna.stop_stream();
-                                } else if !this.luna_input.trim().is_empty() {
+                                } else if !this.luna_ui.chat_input.trim().is_empty() {
                                     crate::luna::composer_input::send_luna_message(this, cx);
                                 }
                                 cx.notify();
@@ -105,14 +105,11 @@ fn render_context_pills(
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
 ) -> Div {
-    if view.luna_context.is_empty() {
+    if view.luna_ui.context.is_empty() {
         return div();
     }
-    div()
-        .flex()
-        .flex_wrap()
-        .gap(px(SPACE_XS))
-        .children(view.luna_context.iter().enumerate().map(|(i, pill)| {
+    div().flex().flex_wrap().gap(px(SPACE_XS)).children(
+        view.luna_ui.context.iter().enumerate().map(|(i, pill)| {
             div()
                 .flex()
                 .items_center()
@@ -139,10 +136,11 @@ fn render_context_pills(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
-                                this.luna_context.remove(i);
+                                this.luna_ui.context.remove(i);
                                 cx.notify();
                             }),
                         ),
                 )
-        }))
+        }),
+    )
 }

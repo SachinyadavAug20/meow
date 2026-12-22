@@ -13,7 +13,7 @@ use crate::{
         dock_plan::render_luna_plan, dock_questions::render_luna_questions,
         dock_stream::render_luna_stream, dock_tabs::LunaTab, human_panel::render_human_panel,
         media_panel::render_media_panel, proxy_panel::render_proxy_bar,
-        skills_panel::render_skills_panel,
+        settings_panel::render_settings_panel, skills_panel::render_skills_panel,
     },
     theme::Theme,
     tokens::*,
@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 /// Toggle the Luna dock open/closed.
 pub(crate) fn toggle_luna(view: &mut EditorView) {
-    view.luna_open = !view.luna_open;
+    view.luna_ui.luna_open = !view.luna_ui.luna_open;
 }
 
 /// Render the Luna dock panel. Returns an empty div when closed.
@@ -33,7 +33,7 @@ pub(crate) fn render_luna_dock(
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
 ) -> Div {
-    if !view.luna_open {
+    if !view.luna_ui.luna_open {
         return div();
     }
 
@@ -78,7 +78,7 @@ pub(crate) fn render_luna_dock(
                 .min_h_0()
                 .flex()
                 .flex_col()
-                .child(match view.luna_tab {
+                .child(match view.luna_ui.tab {
                     LunaTab::Chat => div()
                         .flex()
                         .flex_col()
@@ -97,6 +97,7 @@ pub(crate) fn render_luna_dock(
                 .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
         )
         .child(render_rag_footer(view, cx, theme))
+        .child(render_settings_panel(view, cx, theme))
 }
 
 /// Tab bar: compact `0px` buttons with an active `2px` accent bottom stripe.
@@ -111,7 +112,7 @@ fn render_luna_tab_bar(
         .border_color(gpui::rgb(theme.border_subtle))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
         .children(LunaTab::ALL.into_iter().map(|tab| {
-            let active = view.luna_tab == tab;
+            let active = view.luna_ui.tab == tab;
             div()
                 .flex()
                 .items_center()
@@ -142,7 +143,7 @@ fn render_luna_tab_bar(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
-                        this.luna_tab = tab;
+                        this.luna_ui.tab = tab;
                         mut_cx.notify();
                     }),
                 )
@@ -155,7 +156,7 @@ fn render_rag_footer(
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
 ) -> Div {
-    let count = view.luna_rag_index.len();
+    let count = view.luna_ui.rag_index.len();
     div()
         .flex()
         .items_center()
@@ -189,8 +190,8 @@ fn render_rag_footer(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
                         // Clear and rebuild the local RAG index from the workspace.
-                        this.luna_rag_index = HybridIndex::new();
-                        this.luna_rag_chunks.clear();
+                        this.luna_ui.rag_index = HybridIndex::new();
+                        this.luna_ui.rag_chunks.clear();
                         let folder = PathBuf::from(".");
                         let entries = ingest_folder(&folder);
                         for entry in &entries {
@@ -198,8 +199,10 @@ fn render_rag_footer(
                                 chunk(Path::new(&entry.path), &entry.content, ChunkKind::Markdown)
                             {
                                 let vector = embed(&c.content, 64);
-                                this.luna_rag_index.add(&c, Some(vector));
-                                this.luna_rag_chunks.insert(c.id.clone(), c.content.clone());
+                                this.luna_ui.rag_index.add(&c, Some(vector));
+                                this.luna_ui
+                                    .rag_chunks
+                                    .insert(c.id.clone(), c.content.clone());
                             }
                         }
                         mut_cx.notify();

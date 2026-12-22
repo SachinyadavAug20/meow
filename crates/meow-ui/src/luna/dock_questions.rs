@@ -64,10 +64,13 @@ pub(crate) fn render_luna_questions(
                         .child("Confirm answers")
                         .on_mouse_down(
                             MouseButton::Left,
-                            cx.listener(move |_this, _, _, mut_cx| {
-                                // Answers are stored in `luna_answers` as the
-                                // user interacts; confirming advances the phase
-                                // in the control layer.
+                            cx.listener(move |this, _, _, mut_cx| {
+                                // Answers are stored in `luna_ui.answers` as
+                                // the user interacts; confirming advances the
+                                // phase to Planning via the control machine.
+                                if let Err(e) = this.luna.control.submit_for_approval() {
+                                    this.luna.error = Some(e.to_string());
+                                }
                                 mut_cx.notify();
                             }),
                         ),
@@ -84,11 +87,12 @@ fn render_question_card(
     q: &ClarifyingQuestion,
 ) -> Div {
     let answered = view
-        .luna_answers
+        .luna_ui
+        .answers
         .get(&q.id)
         .map(|a| !a.is_empty())
         .unwrap_or(false);
-    let custom_focused = view.luna_custom_qid.as_deref() == Some(&q.id);
+    let custom_focused = view.luna_ui.custom_qid.as_deref() == Some(&q.id);
 
     let _ = _index;
     div()
@@ -154,7 +158,7 @@ fn render_option_chip(
     option: &str,
     q: &ClarifyingQuestion,
 ) -> Div {
-    let selected = view.luna_answers.get(&q.id) == Some(&option.to_string());
+    let selected = view.luna_ui.answers.get(&q.id) == Some(&option.to_string());
     // Clone into owned values so the click listener can outlive this call.
     let option_owned = option.to_string();
     let qid = q.id.clone();
@@ -183,8 +187,10 @@ fn render_option_chip(
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
-                this.luna_answers.insert(qid.clone(), option_owned.clone());
-                this.luna_custom_qid = None;
+                this.luna_ui
+                    .answers
+                    .insert(qid.clone(), option_owned.clone());
+                this.luna_ui.custom_qid = None;
                 mut_cx.notify();
             }),
         )
@@ -199,7 +205,7 @@ fn render_custom_input(
     q: &ClarifyingQuestion,
     focused: bool,
 ) -> Div {
-    let current = view.luna_answers.get(&q.id).cloned().unwrap_or_default();
+    let current = view.luna_ui.answers.get(&q.id).cloned().unwrap_or_default();
     let placeholder = if current.is_empty() {
         "Type your answer…".to_string()
     } else {
@@ -243,7 +249,7 @@ fn render_custom_input(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
-                        this.luna_custom_qid = Some(qid.clone());
+                        this.luna_ui.custom_qid = Some(qid.clone());
                         mut_cx.notify();
                     }),
                 ),

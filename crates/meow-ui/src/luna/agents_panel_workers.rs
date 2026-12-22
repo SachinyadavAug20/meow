@@ -14,7 +14,7 @@ pub(crate) fn render_worker_cards(
     view: &mut EditorView,
 ) -> Div {
     div().flex().flex_col().gap(px(SPACE_SM)).children(
-        (1..=view.luna_max_parallel.clamp(1, 4))
+        (1..=view.luna_ui.max_parallel.clamp(1, 4))
             .map(|lane| render_worker_card(cx, theme, view, lane as AgentId)),
     )
 }

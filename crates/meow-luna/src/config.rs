@@ -95,7 +95,7 @@ impl ProviderDefaults {
 }
 
 /// A single named provider profile.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ProviderProfile {
     pub kind: ProviderKind,
     pub model: String,
@@ -105,6 +105,19 @@ pub struct ProviderProfile {
     pub max_tokens: u32,
     /// Env var name supplying the API key (defaults to `kind.env_var()`).
     pub api_key_env: Option<String>,
+}
+
+impl std::fmt::Debug for ProviderProfile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProviderProfile")
+            .field("kind", &self.kind)
+            .field("model", &self.model)
+            .field("base_url", &self.base_url)
+            .field("temperature", &self.temperature)
+            .field("max_tokens", &self.max_tokens)
+            .field("api_key_env", &self.api_key_env.as_deref().map(|_| "***"))
+            .finish()
+    }
 }
 
 impl ProviderProfile {
@@ -145,7 +158,7 @@ impl Default for ProviderProfile {
 }
 
 /// Top-level runtime config loaded from `luna.toml` + env fallbacks.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct LunaConfig {
     /// Active profile name.
     pub active: String,
@@ -161,6 +174,22 @@ impl Default for LunaConfig {
             active: "default".to_string(),
             profiles,
         }
+    }
+}
+
+impl std::fmt::Debug for LunaConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LunaConfig")
+            .field("active", &self.active)
+            .field(
+                "profiles",
+                &self
+                    .profiles
+                    .iter()
+                    .map(|(name, p)| (name, &p.api_key_env))
+                    .collect::<Vec<_>>(),
+            )
+            .finish()
     }
 }
 
@@ -199,6 +228,19 @@ impl LunaConfig {
     /// Active profile.
     pub fn profile(&self) -> Option<&ProviderProfile> {
         self.profiles.get(&self.active)
+    }
+
+    /// Save config to `~/.config/meow/luna.toml`. Creates directories as needed.
+    pub fn save(&self) -> std::io::Result<()> {
+        if let Some(path) = config_path() {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            let contents =
+                toml::to_string_pretty(self).map_err(|e| std::io::Error::other(e.to_string()))?;
+            std::fs::write(&path, contents)?;
+        }
+        Ok(())
     }
 
     /// Add or replace a named profile.

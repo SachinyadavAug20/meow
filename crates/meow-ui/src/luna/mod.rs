@@ -24,7 +24,9 @@ pub mod media_panel;
 pub mod message;
 pub mod proxy_panel;
 pub mod reply_drafter_ui;
+pub mod settings_panel;
 pub mod skills_panel;
+pub mod state;
 pub mod voice_profile;
 
 pub(crate) use dock::{render_luna_dock, toggle_luna};

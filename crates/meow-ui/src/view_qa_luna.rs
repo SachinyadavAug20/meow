@@ -30,8 +30,8 @@ impl EditorView {
     fn qa_luna_gate(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("crates/meow-ui/src/view.rs");
         self.open_file(path.clone(), cx);
-        self.luna_open = true;
-        self.luna_tab = LunaTab::Chat;
+        self.luna_ui.luna_open = true;
+        self.luna_ui.tab = LunaTab::Chat;
         self.luna.control.phase = AgentPhase::Clarifying;
         let mut q = ClarifyingQuestion::required(
             "qa-gate-1",
@@ -48,8 +48,8 @@ impl EditorView {
     fn qa_luna_plan(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("crates/meow-ui/src/view.rs");
         self.open_file(path.clone(), cx);
-        self.luna_open = true;
-        self.luna_tab = LunaTab::Plan;
+        self.luna_ui.luna_open = true;
+        self.luna_ui.tab = LunaTab::Plan;
         let mut graph = PlanGraph::new("Implement visual workflow capture");
         let mut n1 = PlanNode::new(
             "n1",
@@ -93,8 +93,8 @@ impl EditorView {
     fn qa_luna_agents(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("crates/meow-ui/src/view.rs");
         self.open_file(path.clone(), cx);
-        self.luna_open = true;
-        self.luna_tab = LunaTab::Agents;
+        self.luna_ui.luna_open = true;
+        self.luna_ui.tab = LunaTab::Agents;
         let mut graph = PlanGraph::new("Run capture work");
         graph.add_node(PlanNode::new(
             "a",
@@ -140,12 +140,13 @@ impl EditorView {
     fn qa_luna_human(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("crates/meow-ui/src/view.rs");
         self.open_file(path.clone(), cx);
-        self.luna_open = true;
-        self.luna_tab = LunaTab::Human;
-        self.luna_human_pr_draft = "Thanks for the review! I’ve addressed the inline comments and \
+        self.luna_ui.luna_open = true;
+        self.luna_ui.tab = LunaTab::Human;
+        self.luna_ui.human_pr_draft =
+            "Thanks for the review! I’ve addressed the inline comments and \
              added a CHANGELOG entry. The capture controls now emit PR-ready \
              Markdown via Luna’s Visual Workflow Capture tool.\n\ncc @reviewer"
-            .to_string();
+                .to_string();
         cx.notify();
         true
     }

@@ -30,15 +30,15 @@ impl EditorView {
             self.focused = true;
         }
         // Luna input takeover while the dock is open.
-        if self.luna_open {
+        if self.luna_ui.luna_open {
             // A focused custom clarifying-answer field takes priority.
-            if self.luna_custom_qid.is_some()
+            if self.luna_ui.custom_qid.is_some()
                 && crate::luna::composer_input::handle_luna_question_input(self, event, cx)
             {
                 return;
             }
             // Settings panel input takes priority when open.
-            if self.luna_settings_open
+            if self.luna_ui.settings_open
                 && crate::luna::composer_input::handle_luna_settings_input(self, event, cx)
             {
                 return;

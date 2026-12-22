@@ -10,15 +10,16 @@ use meow_engine::luna::WakeCallback;
 
 /// Send the current input to the Luna engine and start streaming.
 pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<EditorView>) {
-    let text = std::mem::take(&mut view.luna_input);
+    let text = std::mem::take(&mut view.luna_ui.chat_input);
     if text.trim().is_empty() {
         return;
     }
-    let prefixed = if view.luna_context.is_empty() {
+    let prefixed = if view.luna_ui.context.is_empty() {
         text
     } else {
         let ctx: String = view
-            .luna_context
+            .luna_ui
+            .context
             .iter()
             .map(|p| format!("[context: {}]", p.label()))
             .collect::<Vec<_>>()
@@ -80,16 +81,16 @@ pub(crate) fn handle_luna_input(
     let shift = keystroke.modifiers.shift;
     match key {
         "enter" if !shift => {
-            if !view.luna_input.trim().is_empty() {
+            if !view.luna_ui.chat_input.trim().is_empty() {
                 send_luna_message(view, cx);
             }
         }
         "backspace" => {
-            view.luna_input.pop();
+            view.luna_ui.chat_input.pop();
             cx.notify();
         }
         "escape" => {
-            view.luna_open = false;
+            view.luna_ui.luna_open = false;
             cx.notify();
         }
         _ => {}
@@ -101,7 +102,7 @@ pub(crate) fn handle_luna_input(
         && ch != "\r"
         && !key.starts_with('<')
     {
-        view.luna_input.push_str(ch);
+        view.luna_ui.chat_input.push_str(ch);
         cx.notify();
     }
 }
@@ -112,32 +113,32 @@ pub(crate) fn handle_luna_settings_input(
     event: &KeyDownEvent,
     cx: &mut gpui::Context<EditorView>,
 ) -> bool {
-    if !view.luna_settings_open {
+    if !view.luna_ui.settings_open {
         return false;
     }
     let keystroke = &event.keystroke;
     let key = keystroke.key.as_str();
     match key {
         "escape" => {
-            view.luna_settings_open = false;
+            view.luna_ui.settings_open = false;
             cx.notify();
             return true;
         }
         "tab" => {
-            view.luna_settings_focus = (view.luna_settings_focus + 1) % 4;
+            view.luna_ui.settings_focus = (view.luna_ui.settings_focus + 1) % 4;
             cx.notify();
             return true;
         }
         "backspace" => {
-            match view.luna_settings_focus {
+            match view.luna_ui.settings_focus {
                 0 => {
-                    view.luna_settings_model.pop();
+                    view.luna_ui.settings_model.pop();
                 }
                 1 => {
-                    view.luna_settings_base_url.pop();
+                    view.luna_ui.settings_base_url.pop();
                 }
                 2 => {
-                    view.luna_settings_api_key_env.pop();
+                    view.luna_ui.settings_api_key_env.pop();
                 }
                 _ => {}
             };
@@ -152,10 +153,10 @@ pub(crate) fn handle_luna_settings_input(
         && ch != "\r"
         && !key.starts_with('<')
     {
-        match view.luna_settings_focus {
-            0 => view.luna_settings_model.push_str(ch),
-            1 => view.luna_settings_base_url.push_str(ch),
-            2 => view.luna_settings_api_key_env.push_str(ch),
+        match view.luna_ui.settings_focus {
+            0 => view.luna_ui.settings_model.push_str(ch),
+            1 => view.luna_ui.settings_base_url.push_str(ch),
+            2 => view.luna_ui.settings_api_key_env.push_str(ch),
             _ => {}
         }
         cx.notify();
@@ -171,24 +172,24 @@ pub(crate) fn handle_luna_question_input(
     event: &KeyDownEvent,
     cx: &mut gpui::Context<EditorView>,
 ) -> bool {
-    let Some(qid) = view.luna_custom_qid.clone() else {
+    let Some(qid) = view.luna_ui.custom_qid.clone() else {
         return false;
     };
     let keystroke = &event.keystroke;
     let key = keystroke.key.as_str();
     match key {
         "escape" => {
-            view.luna_custom_qid = None;
+            view.luna_ui.custom_qid = None;
             cx.notify();
             return true;
         }
         "enter" => {
-            view.luna_custom_qid = None;
+            view.luna_ui.custom_qid = None;
             cx.notify();
             return true;
         }
         "backspace" => {
-            if let Some(answer) = view.luna_answers.get_mut(&qid)
+            if let Some(answer) = view.luna_ui.answers.get_mut(&qid)
                 && !answer.is_empty()
             {
                 answer.pop();
@@ -204,7 +205,7 @@ pub(crate) fn handle_luna_question_input(
         && ch != "\r"
         && !key.starts_with('<')
     {
-        view.luna_answers.entry(qid).or_default().push_str(ch);
+        view.luna_ui.answers.entry(qid).or_default().push_str(ch);
         cx.notify();
         return true;
     }

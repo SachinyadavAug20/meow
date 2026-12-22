@@ -12,7 +12,7 @@ pub(crate) fn render_max_parallel(
     theme: &Theme,
     view: &mut EditorView,
 ) -> Div {
-    let max = view.luna_max_parallel.clamp(1, 4);
+    let max = view.luna_ui.max_parallel.clamp(1, 4);
     div()
         .flex()
         .items_center()
@@ -67,7 +67,8 @@ pub(crate) fn render_max_parallel(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
-                                this.luna_max_parallel = n;
+                                this.luna_ui.max_parallel = n as meow_engine::luna::AgentId;
+                                this.luna_coordinator.set_max_concurrent(n as usize);
                                 mut_cx.notify();
                             }),
                         )

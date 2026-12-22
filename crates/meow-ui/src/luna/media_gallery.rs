@@ -17,7 +17,7 @@ pub(crate) fn render_captures_gallery(
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
 ) -> Div {
-    let captures = view.luna_media_captures.clone();
+    let captures = view.luna_ui.media_captures.clone();
     let empty = captures.is_empty();
     div()
         .flex()
@@ -92,7 +92,8 @@ fn render_capture_row(
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
-                this.luna_proxy_input
+                this.luna_ui
+                    .proxy_input
                     .push_str(&format!("![{}]({})\n", attach_label, attach_path));
                 mut_cx.notify();
             }),
@@ -128,7 +129,7 @@ fn render_capture_row(
                     }],
                     ..Default::default()
                 };
-                this.luna_proxy_input = pr_markdown_block(&input);
+                this.luna_ui.proxy_input = pr_markdown_block(&input);
                 mut_cx.notify();
             }),
         );
