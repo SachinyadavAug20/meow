@@ -294,6 +294,6 @@ mod tests {
             EngineCompletionKind::Module,
         ];
         let labels: Vec<&str> = kinds.iter().map(|k| k.badge_label()).collect();
-        assert_eq!(labels, ["fn", "st", "en", "vr", "kw", "mod"]);
+        assert_eq!(labels, ["fn", "st", "en", "vr", "kw", "md"]);
     }
 }

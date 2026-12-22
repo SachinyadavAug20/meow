@@ -59,7 +59,7 @@ pub(crate) fn render_luna_questions(
                         .px(px(SPACE_MD))
                         .py(px(SPACE_XS))
                         .text_size(px(12.0))
-                        .text_color(gpui::rgb(theme.foreground))
+                        .text_color(gpui::rgb(theme.accent_fg()))
                         .bg(gpui::Background::from(gpui::rgb(theme.accent)))
                         .child("Confirm answers")
                         .on_mouse_down(

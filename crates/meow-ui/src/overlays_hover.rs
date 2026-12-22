@@ -70,6 +70,7 @@ pub fn render_hover_card(
         .gap(px(SPACE_SM));
 
     // Line diagnostics at the top, color-coded by severity keyword prefix.
+    let has_diagnostics = !hover.diagnostics.is_empty();
     for message in &hover.diagnostics {
         let message = message.clone();
         let is_error = message.starts_with("error:");
@@ -85,13 +86,28 @@ pub fn render_hover_card(
         );
     }
 
+    // 1px divider between diagnostics and the symbol signature/docs block.
+    let has_docs = !hover.markdown.is_empty();
+    if has_diagnostics && has_docs {
+        card = card.child(
+            div()
+                .h(px(1.0))
+                .w_full()
+                .bg(gpui::Background::from(gpui::rgb(theme.border_subtle))),
+        );
+    }
+
     // Markdown / documentation body — monospace for the signature block.
-    if !hover.markdown.is_empty() {
+    if has_docs {
         for line in hover.markdown.lines() {
             if line.is_empty() {
                 card = card.child(div().h(px(SPACE_SM)));
             } else {
-                let line = line.to_string();
+                // Trim trailing whitespace/newlines so no orphan `` ` `` wraps alone.
+                let line = line.trim_end().to_string();
+                if line.is_empty() {
+                    continue;
+                }
                 card = card.child(
                     div()
                         .text_size(px(TEXT_UI))

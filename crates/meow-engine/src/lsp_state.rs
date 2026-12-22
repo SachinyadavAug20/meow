@@ -38,10 +38,10 @@ impl CompletionKind {
             CompletionKind::Struct => "st",
             CompletionKind::Enum => "en",
             CompletionKind::Variable => "vr",
-            CompletionKind::Field => "f",
+            CompletionKind::Field => "fd",
             CompletionKind::Keyword => "kw",
-            CompletionKind::Module => "mod",
-            CompletionKind::Snippet => "snip",
+            CompletionKind::Module => "md",
+            CompletionKind::Snippet => "sp",
             CompletionKind::Text => "tx",
             CompletionKind::Other => "?",
         }

@@ -3,16 +3,21 @@
 use gpui::{Div, ParentElement, Styled, div, px};
 
 use crate::{theme::Theme, tokens::*, view::EditorView};
-use meow_engine::luna::Role;
+use meow_engine::luna::{AgentPhase, Role};
 
 /// Message stream: setup card when unconfigured, otherwise the message list.
+///
+/// When clarifying questions are active, the setup card ("API key not
+/// configured") is suppressed so the Question Gate + Prompt Proxy bar can
+/// breathe cleanly without the redundant empty-state clutter.
 pub(crate) fn render_luna_stream(
     view: &mut EditorView,
     theme: &Theme,
     streaming: bool,
     is_configured: bool,
+    phase: AgentPhase,
 ) -> Div {
-    if !is_configured {
+    if !is_configured && phase != AgentPhase::Clarifying {
         return render_setup_card(view, theme);
     }
     let messages = &view.luna.session.messages;

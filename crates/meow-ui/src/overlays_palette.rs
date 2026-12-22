@@ -6,7 +6,9 @@ use crate::modal_shell::{
 use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::Theme;
 use crate::theme::ThemeEngine;
-use crate::tokens::{KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, PICKER_LIST_H, SPACE_LG, SPACE_XS};
+use crate::tokens::{
+    KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, MODAL_ROW_H, PICKER_LIST_H, SPACE_LG, SPACE_XS,
+};
 use crate::view::EditorView;
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -70,6 +72,11 @@ pub fn render_command_palette(
     })
 }
 /// Render commands grouped by category, each with a category heading pill.
+///
+/// Computes the visible row slice first (capped at `PICKER_LIST_H`), then
+/// drops any trailing `CategoryHeader` that would have zero command rows
+/// rendered below it inside the visible slice — so neither Dark nor Light
+/// themes end with a dangling `THEME` header.
 fn render_command_groups(
     matches: &[&meow_engine::palette::PaletteCommand],
     workspace: &Workspace,
@@ -87,13 +94,22 @@ fn render_command_groups(
         }
     }
 
+    // How many command rows fit in the scrollable list.
+    let visible_rows = (PICKER_LIST_H / MODAL_ROW_H).floor() as usize;
     let mut out: Vec<Div> = Vec::new();
+    let mut rows_used = 0usize;
+    let header_cost = 1usize; // a category header consumes roughly one row slot
+
     for (gi, (category, items)) in groups.iter().enumerate() {
-        // Suppress trailing empty category headers: never render a header
-        // with 0 command rows beneath it (orphan header at the bottom of the
-        // visible viewport).
         if items.is_empty() {
             continue;
+        }
+        // Only render this group's header if at least one of its rows will be
+        // visible inside the slice.
+        let remaining = visible_rows.saturating_sub(rows_used);
+        if remaining < header_cost + 1 {
+            // Not enough room for a header plus at least one row — stop.
+            break;
         }
         out.push(
             div()
@@ -112,7 +128,12 @@ fn render_command_groups(
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(category.to_uppercase()),
         );
-        for cmd in items.iter() {
+        rows_used += header_cost;
+
+        // Render rows for this group up to the remaining visible budget.
+        let group_budget = remaining.saturating_sub(header_cost);
+        let render_count = items.len().min(group_budget);
+        for cmd in items.iter().take(render_count) {
             let global_pos = matches.iter().position(|c| c.id == cmd.id).unwrap_or(0);
             out.push(render_command_row(
                 cmd,
@@ -122,6 +143,10 @@ fn render_command_groups(
                 cx,
                 global_pos == sel,
             ));
+            rows_used += 1;
+        }
+        if rows_used >= visible_rows {
+            break;
         }
     }
     out

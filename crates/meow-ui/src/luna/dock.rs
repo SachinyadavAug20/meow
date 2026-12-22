@@ -53,7 +53,7 @@ pub(crate) fn render_luna_dock(
     let tokens = total_chars / 4;
 
     div()
-        .w(px(360.0))
+        .w(px(420.0))
         .h_full()
         .flex_shrink_0()
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
@@ -92,7 +92,13 @@ pub(crate) fn render_luna_dock(
                         .flex_1()
                         .min_h_0()
                         .child(render_luna_questions(view, cx, theme))
-                        .child(render_luna_stream(view, theme, streaming, is_configured))
+                        .child(render_luna_stream(
+                            view,
+                            theme,
+                            streaming,
+                            is_configured,
+                            view.luna.control.phase,
+                        ))
                         .child(render_proxy_bar(view, cx, theme))
                         .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
                     LunaTab::Plan => render_luna_plan(view, cx, theme),
@@ -100,8 +106,7 @@ pub(crate) fn render_luna_dock(
                     LunaTab::Skills => render_skills_panel(view, cx, theme),
                     LunaTab::Human => render_human_panel(view, cx, theme),
                     LunaTab::Media => render_media_panel(view, cx, theme),
-                })
-                .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
+                }),
         )
         .child(render_rag_footer(view, cx, theme))
         .child(render_settings_panel(view, cx, theme))
@@ -188,10 +193,10 @@ fn render_rag_footer(
                 .px(px(SPACE_XS))
                 .py(px(SPACE_XS))
                 .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.accent_fg()))
-                .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                .text_color(gpui::rgb(theme.fg_primary))
+                .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                 .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
+                .border_color(gpui::rgb(theme.border_strong))
                 .child("Re-index")
                 .on_mouse_down(
                     MouseButton::Left,

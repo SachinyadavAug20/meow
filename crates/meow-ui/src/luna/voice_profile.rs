@@ -95,10 +95,10 @@ pub(crate) fn render_voice_profile(
                         .px(px(SPACE_XS))
                         .py(px(SPACE_XS))
                         .text_size(px(10.0))
-                        .text_color(gpui::rgb(theme.accent_fg()))
-                        .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                         .border_1()
-                        .border_color(gpui::rgb(theme.border_subtle))
+                        .border_color(gpui::rgb(theme.border_strong))
                         .child("Build / Refresh Voice Skill")
                         .on_mouse_down(
                             MouseButton::Left,
@@ -140,10 +140,10 @@ pub(crate) fn render_voice_profile(
                         .px(px(SPACE_XS))
                         .py(px(SPACE_XS))
                         .text_size(px(10.0))
-                        .text_color(gpui::rgb(theme.accent_fg()))
-                        .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                         .border_1()
-                        .border_color(gpui::rgb(theme.border_subtle))
+                        .border_color(gpui::rgb(theme.border_strong))
                         .child("Edit human-voice.md")
                         .on_mouse_down(
                             MouseButton::Left,

@@ -10,6 +10,7 @@ pub mod json;
 pub mod kotlin_swift_zig_specs;
 pub mod lang_specs;
 pub mod markdown;
+pub mod markdown_inline;
 pub mod markup;
 pub mod python;
 pub mod ruby_php_lua_specs;
@@ -20,6 +21,9 @@ pub mod styles_config;
 pub mod toml;
 pub mod ts_js;
 pub mod yaml_env;
+
+#[cfg(test)]
+mod markdown_spec;
 
 use crate::Language;
 

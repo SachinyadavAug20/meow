@@ -52,7 +52,10 @@ fn render_worker_card(
         .child(
             div()
                 .flex()
+                .flex_row()
+                .justify_between()
                 .items_center()
+                .gap(px(SPACE_XS))
                 .child(
                     div()
                         .flex()

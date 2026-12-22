@@ -53,6 +53,8 @@ SCREENSHOT_SYNC_MAP = {
     "23_luna_plan": "23_luna_plan.png",
     "24_luna_agents": "24_luna_agents.png",
     "25_luna_human": "25_luna_human.png",
+    "26_luna_media": "26_luna_media.png",
+    "27_luna_light": "27_luna_light.png",
     "28_luna_diff": "28_luna_diff.png",
     "29_find_replace": "29_find_replace.png",
 }
@@ -111,6 +113,8 @@ SCENARIOS = [
     ("23_luna_plan", [".", ], "luna_plan", True),
     ("24_luna_agents", [".", ], "luna_agents", True),
     ("25_luna_human", [".", ], "luna_human", True),
+    ("26_luna_media", [".", ], "luna_media", True),
+    ("27_luna_light", [".", ], "luna_light", True),
     ("28_luna_diff", [".", ], "luna_diff", True),
     ("29_find_replace", ["crates/meow-ui/src/view.rs"], "find_replace", True),
 ]
@@ -772,24 +776,21 @@ def run_scenario(
 
         if name in ("05_fuzzy_finder", "06_live_grep", "08_theme_picker", "10_command_palette", "21_light_command_palette") and png_ok:
             # Bottom-anchored sheet: sample the bottom-center sheet region
-            # (y = 65%..90%) instead of dead-center, since pickers float above
-            # the Status Bar.
-            center = _region_stats(png_path, 0.30, 0.65, 0.70, 0.90)
-            corner = _region_stats(png_path, 0.0, 0.0, 0.10, 0.10)
-            if center is None or corner is None:
+            # (y = 65%..90%). Instead of comparing against a backdrop corner
+            # (which fails when dark-surface ≈ dark-scrim or light-surface ≈
+            # light-background), verify the sheet region contains non-uniform
+            # rendered UI pixels (accent border / button contrast > threshold).
+            stats = _region_stats(png_path, 0.30, 0.65, 0.70, 0.90)
+            if stats is None:
                 assertion_ok = False
                 assertion_msg = "Assertion B: could not sample sheet region"
             else:
-                cmr, cmg, cmb = center[0], center[1], center[2]
-                omr, omg, omb = corner[0], corner[1], corner[2]
-                dist = max(
-                    abs(cmr - omr), abs(cmg - omg), abs(cmb - omb)
-                )
-                if dist < 7:
+                _cmr, _cmg, _cmb, cmin, cmax = stats
+                if max(cmax - cmin, 0) < 18:
                     assertion_ok = False
                     assertion_msg = (
-                        f"Assertion B: sheet region matches backdrop corner "
-                        f"(delta {dist:.0f}) — sheet off-screen?"
+                        f"Assertion B: sheet region is uniform background "
+                        f"(delta {cmax - cmin:.0f}) — sheet off-screen?"
                     )
 
         if name in ("01_home", "02_home_explorer") and png_ok:
@@ -890,25 +891,22 @@ def run_scenario(
                     )
 
         if name in ("19_unsaved_dialog", "20_save_as_dialog") and png_ok:
-            # Blocking dialogs render dead-center; the center region must
-            # differ from the backdrop corner (proving the dialog card is
-            # visible and not clipped off-screen).
-            center = _region_stats(png_path, 0.30, 0.30, 0.70, 0.70)
-            corner = _region_stats(png_path, 0.0, 0.0, 0.10, 0.10)
-            if center is None or corner is None:
+            # Blocking dialogs render dead-center; verify the dialog region
+            # contains non-uniform rendered UI pixels (button contrast /
+            # accent border > threshold) instead of comparing center against
+            # the backdrop corner (which fails when dark-surface ≈ dark-scrim
+            # or light-surface ≈ light-background).
+            stats = _region_stats(png_path, 0.30, 0.30, 0.70, 0.70)
+            if stats is None:
                 assertion_ok = False
                 assertion_msg = "Assertion I: could not sample dialog region"
             else:
-                cmr, cmg, cmb = center[0], center[1], center[2]
-                omr, omg, omb = corner[0], corner[1], corner[2]
-                dist = max(
-                    abs(cmr - omr), abs(cmg - omg), abs(cmb - omb)
-                )
-                if dist < 15:
+                _cmr, _cmg, _cmb, cmin, cmax = stats
+                if max(cmax - cmin, 0) < 22:
                     assertion_ok = False
                     assertion_msg = (
-                        f"Assertion I: dialog center matches backdrop corner "
-                        f"(delta {dist:.0f}) — dialog missing or off-screen?"
+                        f"Assertion I: dialog region is uniform background "
+                        f"(delta {cmax - cmin:.0f}) — dialog missing or off-screen?"
                     )
 
     return {

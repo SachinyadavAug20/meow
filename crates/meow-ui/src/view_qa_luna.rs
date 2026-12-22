@@ -24,6 +24,8 @@ impl EditorView {
             "luna_agents" => self.qa_luna_agents(cx),
             "luna_human" => self.qa_luna_human(cx),
             "luna_diff" => self.qa_luna_diff(cx),
+            "luna_media" => self.qa_luna_media(cx),
+            "luna_light" => self.qa_luna_light(cx),
             _ => false,
         }
     }
@@ -168,6 +170,28 @@ impl EditorView {
             diff: "--- a/crates/meow-ui/src/view.rs\n+++ b/crates/meow-ui/src/view.rs\n@@ -1,4 +1,5 @@\n fn render_overlays(\n     &mut self,\n     window: &mut Window,\n+    cx: &mut Context<Self>,\n )\n {\n     div()\n+    .child(render_find_replace_bar(self, theme))\n }\n".to_string(),
             node_id: Some("qa-diff-1".to_string()),
         });
+        cx.notify();
+        true
+    }
+
+    /// Open the Luna dock on the `Media` tab (QA scenario 26_luna_media).
+    fn qa_luna_media(&mut self, cx: &mut Context<Self>) -> bool {
+        let path = PathBuf::from("crates/meow-ui/src/view.rs");
+        self.open_file(path.clone(), cx);
+        self.luna_ui.luna_open = true;
+        self.luna_ui.tab = LunaTab::Media;
+        cx.notify();
+        true
+    }
+
+    /// Open the Luna dock under the GitHub Light theme (QA scenario 27_luna_light).
+    fn qa_luna_light(&mut self, cx: &mut Context<Self>) -> bool {
+        let path = PathBuf::from("crates/meow-ui/src/view.rs");
+        self.open_file(path.clone(), cx);
+        self.luna_ui.luna_open = true;
+        self.luna_ui.tab = LunaTab::Chat;
+        self.theme_engine.switch("github-light");
+        self.theme = self.theme_engine.current_theme().clone();
         cx.notify();
         true
     }

@@ -129,6 +129,12 @@ impl EditorView {
                 let path = std::path::PathBuf::from("README.md");
                 self.open_file(path, cx);
                 self.set_preview_mode(PreviewMode::Preview, cx);
+                // `set_preview_mode` mutates `buf.preview_mode`; re-sync
+                // `self.preview_state` so the render path (which keys on the
+                // synced `PreviewState`) paints the styled Markdown Preview on
+                // frame 1, not raw source code. No network fetch is involved —
+                // all image refs in README.md are local SVG assets.
+                self.sync_preview_state(cx);
             }
             "image_preview" => {
                 // Open logo.svg — the image viewer renders it natively.
@@ -161,6 +167,10 @@ impl EditorView {
                 self.open_file(path, cx);
                 self.find_replace_open = true;
                 if let Some(buf) = self.session.workspace.active_buffer() {
+                    // Seed a realistic query + replacement so the screenshot
+                    // shows live highlighted matches and a non-zero counter.
+                    self.find_replace.query = "pub".to_string();
+                    self.find_replace.replacement = "pub(crate)".to_string();
                     self.find_replace.find_all(buf);
                 }
             }

@@ -166,10 +166,10 @@ fn render_text_field(
                     .px(px(SPACE_XS))
                     .py(px(SPACE_XS))
                     .text_size(px(10.0))
-                    .text_color(gpui::rgb(theme.accent_fg()))
-                    .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                    .text_color(gpui::rgb(theme.fg_primary))
+                    .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                     .border_1()
-                    .border_color(gpui::rgb(theme.border_subtle))
+                    .border_color(gpui::rgb(theme.border_strong))
                     .child("Load example")
                     .on_mouse_down(
                         MouseButton::Left,
@@ -212,10 +212,10 @@ pub(crate) fn render_draft_box(cx: &mut Context<EditorView>, theme: &Theme, draf
                         .px(px(SPACE_XS))
                         .py(px(SPACE_XS))
                         .text_size(px(10.0))
-                        .text_color(gpui::rgb(theme.accent_fg()))
-                        .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                         .border_1()
-                        .border_color(gpui::rgb(theme.border_subtle))
+                        .border_color(gpui::rgb(theme.border_strong))
                         .child("Copy to Clipboard")
                         .on_mouse_down(
                             MouseButton::Left,
@@ -234,10 +234,10 @@ pub(crate) fn render_draft_box(cx: &mut Context<EditorView>, theme: &Theme, draf
                         .px(px(SPACE_XS))
                         .py(px(SPACE_XS))
                         .text_size(px(10.0))
-                        .text_color(gpui::rgb(theme.accent_fg()))
-                        .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                         .border_1()
-                        .border_color(gpui::rgb(theme.border_subtle))
+                        .border_color(gpui::rgb(theme.border_strong))
                         .child("Refine Shorter")
                         .on_mouse_down(
                             MouseButton::Left,
@@ -260,10 +260,10 @@ pub(crate) fn render_draft_box(cx: &mut Context<EditorView>, theme: &Theme, draf
                         .px(px(SPACE_XS))
                         .py(px(SPACE_XS))
                         .text_size(px(10.0))
-                        .text_color(gpui::rgb(theme.accent_fg()))
-                        .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                         .border_1()
-                        .border_color(gpui::rgb(theme.border_subtle))
+                        .border_color(gpui::rgb(theme.border_strong))
                         .child("Open in Tab")
                         .on_mouse_down(
                             MouseButton::Left,

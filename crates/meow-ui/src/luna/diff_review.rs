@@ -97,8 +97,9 @@ pub fn render_pending_diff_card(
                         .flex()
                         .items_center()
                         .justify_center()
-                        .w(px(72.0))
-                        .h(px(26.0))
+                        .px(px(10.0))
+                        .py(px(4.0))
+                        .whitespace_nowrap()
                         .bg(gpui::Background::from(gpui::rgb(theme.accent)))
                         .rounded_none()
                         .text_size(px(11.0))
@@ -187,21 +188,35 @@ fn render_diff_lines(diff: &PendingDiff, theme: &Theme) -> Vec<Div> {
             .flex_row()
             .text_size(px(11.0))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(gpui::rgb(theme.fg_primary))
             .px(px(SPACE_XS))
             .py(px(0.0));
 
-        if let Some(rest) = line.strip_prefix('+') {
+        // File headers (`--- a/...`, `+++ b/...`): subtle muted metadata
+        // styling instead of harsh solid red/green bars.
+        if line.starts_with("--- ") || line.starts_with("+++ ") {
+            row = row
+                .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
+                .text_color(gpui::rgb(theme.fg_muted))
+                .font_weight(FontWeight::NORMAL)
+                .child(SharedString::from(if line.is_empty() {
+                    " ".to_string()
+                } else {
+                    line.to_string()
+                }));
+        } else if let Some(rest) = line.strip_prefix('+') {
             row = row
                 .bg(gpui::Background::from(gpui::rgb(theme.diff_add_bg)))
+                .text_color(gpui::rgb(theme.fg_primary))
                 .child(SharedString::from(format!("+{rest}")));
         } else if let Some(rest) = line.strip_prefix('-') {
             row = row
                 .bg(gpui::Background::from(gpui::rgb(theme.diff_del_bg)))
+                .text_color(gpui::rgb(theme.fg_primary))
                 .child(SharedString::from(format!("-{rest}")));
         } else {
             row = row
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+                .text_color(gpui::rgb(theme.fg_primary))
                 .child(SharedString::from(if line.is_empty() {
                     " ".to_string()
                 } else {

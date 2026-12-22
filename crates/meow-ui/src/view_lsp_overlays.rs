@@ -125,7 +125,7 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
         };
         row = row.child(
             div()
-                .w(px(26.0))
+                .w(px(24.0))
                 .flex_shrink_0()
                 .whitespace_nowrap()
                 .text_size(px(10.0))
@@ -192,7 +192,7 @@ fn render_signature_help(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> O
     }
     let (x, y) = cursor_anchor(view, ctx);
     let mut x = x;
-    let w = 400.0;
+    let w = 560.0;
     if x + w > ctx.win_w {
         x = (ctx.win_w - w).max(44.0 + ctx.gutter_w);
     }
