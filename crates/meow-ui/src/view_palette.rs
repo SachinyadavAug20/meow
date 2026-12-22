@@ -117,6 +117,11 @@ impl EditorView {
             "luna.toggle-dock" => {
                 crate::luna::toggle_luna(self);
             }
+            "luna.inline-edit" => {
+                self.luna_ui.inline_edit_open = true;
+                self.luna_ui.inline_edit_input.clear();
+                cx.notify();
+            }
             id if id.starts_with("theme.accent.") => {
                 let accent_name = id.strip_prefix("theme.accent.").unwrap();
                 let accent = match accent_name {

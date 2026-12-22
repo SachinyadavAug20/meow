@@ -2,8 +2,11 @@
 
 use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
-use crate::{theme::Theme, tokens::*, view::EditorView};
-use meow_engine::luna::{AgentPhase, ControlMachine};
+use crate::{
+    luna::composer_input::send_luna_message, luna::dock_tabs::LunaTab, theme::Theme, tokens::*,
+    view::EditorView,
+};
+use meow_engine::luna::{AgentPhase, ControlMachine, LunaMode};
 
 /// No plan defined yet.
 pub(crate) fn render_no_plan(theme: &Theme) -> Div {
@@ -96,11 +99,37 @@ pub(crate) fn approval_bar(
                     cx.listener(move |this, _, _, mut_cx| {
                         if can_approve {
                             if this.luna.control.approve_plan().is_ok() {
-                                // Dispatch to the multi-agent coordinator: seed
-                                // from the plan graph and assign the first worker.
+                                // Seed the coordinator and assign the first
+                                // ready worker, then launch a live
+                                // AgentLoopRunner turn for the assigned node.
                                 if let Some(plan) = &this.luna.control.plan {
                                     let _ = this.luna_coordinator.seed_from_plan(plan);
                                     let _ = this.luna_coordinator.assign_next(plan);
+                                    if let Some(node) = plan
+                                        .nodes
+                                        .iter()
+                                        .find(|n| n.depends_on.is_empty())
+                                        .cloned()
+                                    {
+                                        let allowed = if node.allowed_paths.is_empty() {
+                                            "<none>".to_string()
+                                        } else {
+                                            node.allowed_paths.join(", ")
+                                        };
+                                        let mut prompt = format!(
+                                            "Goal: {}\n\nActive Node: {} — {}\n\nAllowed paths: {}\nOnly modify files within allowed_paths.",
+                                            plan.goal, node.id, node.title, allowed
+                                        );
+                                        if let Some(cmd) = &node.verification_cmd {
+                                            prompt.push_str(&format!(
+                                                "\n\nVerification command: {cmd}"
+                                            ));
+                                        }
+                                        this.luna_ui.tab = LunaTab::Chat;
+                                        this.luna.luna_mode = LunaMode::Controlled;
+                                        this.luna_ui.chat_input = prompt;
+                                        send_luna_message(this, mut_cx);
+                                    }
                                 }
                             }
                             mut_cx.notify();

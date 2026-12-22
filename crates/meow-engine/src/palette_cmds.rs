@@ -32,6 +32,12 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         Some("Ctrl+L"),
     ),
     (
+        "luna.inline-edit",
+        "Luna: Inline Edit Selection (Ctrl+K)",
+        "Luna",
+        Some("Ctrl+K"),
+    ),
+    (
         "theme.select",
         "Theme: Select Color Theme...",
         "Theme",

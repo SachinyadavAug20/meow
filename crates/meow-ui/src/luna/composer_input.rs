@@ -4,7 +4,7 @@
 //! Context-pill resolution and live-loop buffer reloading live in
 //! `composer_context`.
 
-use gpui::KeyDownEvent;
+use gpui::{ClipboardItem, KeyDownEvent};
 use std::sync::Arc;
 use std::sync::mpsc;
 
@@ -12,6 +12,7 @@ use crate::{
     luna::composer_context::{
         CONTEXT_PILL_MAX_BYTES, drain_and_reload_modified_files, resolve_context_pill,
     },
+    luna::input_editing::{FieldKeyResult, apply_field_key, read_clipboard_string},
     view::EditorView,
 };
 use meow_engine::luna::engine_provider::start_turn;
@@ -112,36 +113,32 @@ pub(crate) fn handle_luna_input(
     cx: &mut gpui::Context<EditorView>,
 ) {
     let keystroke = &event.keystroke;
-    let key = keystroke.key.as_str();
-    let shift = keystroke.modifiers.shift;
-    match key {
-        "enter" if shift => {
-            view.luna_ui.chat_input.push('\n');
-            cx.notify();
-        }
-        "enter" if !shift => {
+
+    // Read the system clipboard once for paste (Ctrl+V / Cmd+V).
+    let clipboard_text = read_clipboard_string(cx);
+
+    let result = apply_field_key(
+        &mut view.luna_ui.chat_input,
+        event,
+        clipboard_text,
+        true, // multiline
+    );
+    match result {
+        FieldKeyResult::Submit => {
             if !view.luna_ui.chat_input.trim().is_empty() {
                 send_luna_message(view, cx);
             }
         }
-        "backspace" => {
-            view.luna_ui.chat_input.pop();
-            cx.notify();
-        }
-        "escape" => {
+        FieldKeyResult::Escape => {
             view.luna_ui.luna_open = false;
             cx.notify();
         }
-        _ => {}
+        FieldKeyResult::Changed | FieldKeyResult::Ignored => cx.notify(),
     }
-    // Printable character (from key_char on Wayland/Linux).
-    if let Some(ch) = keystroke.key_char.as_deref()
-        && !ch.is_empty()
-        && ch != "\n"
-        && ch != "\r"
-        && !key.starts_with('<')
-    {
-        view.luna_ui.chat_input.push_str(ch);
+
+    // Ctrl+C: copy the focused composer text to the system clipboard.
+    if is_copy_key(keystroke) && !view.luna_ui.chat_input.is_empty() {
+        cx.write_to_clipboard(ClipboardItem::new_string(view.luna_ui.chat_input.clone()));
         cx.notify();
     }
 }
@@ -156,52 +153,42 @@ pub(crate) fn handle_luna_settings_input(
         return false;
     }
     let keystroke = &event.keystroke;
-    let key = keystroke.key.as_str();
-    match key {
-        "escape" => {
+
+    let clipboard_text = read_clipboard_string(cx);
+
+    // Ctrl+C: copy the focused settings field.
+    if is_copy_key(keystroke) {
+        let text = match view.luna_ui.settings_focus {
+            0 => &view.luna_ui.settings_model,
+            1 => &view.luna_ui.settings_base_url,
+            2 => &view.luna_ui.settings_api_key_env,
+            _ => &String::new(),
+        };
+        if !text.is_empty() {
+            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+            cx.notify();
+            return true;
+        }
+    }
+
+    let field = match view.luna_ui.settings_focus {
+        0 => &mut view.luna_ui.settings_model,
+        1 => &mut view.luna_ui.settings_base_url,
+        2 => &mut view.luna_ui.settings_api_key_env,
+        _ => return false,
+    };
+    let result = apply_field_key(field, event, clipboard_text, false);
+    match result {
+        FieldKeyResult::Escape => {
             view.luna_ui.settings_open = false;
             cx.notify();
-            return true;
+            true
         }
-        "tab" => {
-            view.luna_ui.settings_focus = (view.luna_ui.settings_focus + 1) % 4;
+        FieldKeyResult::Changed | FieldKeyResult::Submit | FieldKeyResult::Ignored => {
             cx.notify();
-            return true;
+            true
         }
-        "backspace" => {
-            match view.luna_ui.settings_focus {
-                0 => {
-                    view.luna_ui.settings_model.pop();
-                }
-                1 => {
-                    view.luna_ui.settings_base_url.pop();
-                }
-                2 => {
-                    view.luna_ui.settings_api_key_env.pop();
-                }
-                _ => {}
-            };
-            cx.notify();
-            return true;
-        }
-        _ => {}
     }
-    if let Some(ch) = keystroke.key_char.as_deref()
-        && !ch.is_empty()
-        && ch != "\n"
-        && ch != "\r"
-        && !key.starts_with('<')
-    {
-        match view.luna_ui.settings_focus {
-            0 => view.luna_ui.settings_model.push_str(ch),
-            1 => view.luna_ui.settings_base_url.push_str(ch),
-            2 => view.luna_ui.settings_api_key_env.push_str(ch),
-            _ => {}
-        }
-        cx.notify();
-        return true;
-    }
-    false
 }
 
 /// Route keyboard input to a custom clarifying-answer text field while it is
@@ -215,38 +202,42 @@ pub(crate) fn handle_luna_question_input(
         return false;
     };
     let keystroke = &event.keystroke;
-    let key = keystroke.key.as_str();
-    match key {
-        "escape" => {
-            view.luna_ui.custom_qid = None;
-            cx.notify();
-            return true;
-        }
-        "enter" => {
-            view.luna_ui.custom_qid = None;
-            cx.notify();
-            return true;
-        }
-        "backspace" => {
-            if let Some(answer) = view.luna_ui.answers.get_mut(&qid)
-                && !answer.is_empty()
-            {
-                answer.pop();
-            }
-            cx.notify();
-            return true;
-        }
-        _ => {}
-    }
-    if let Some(ch) = keystroke.key_char.as_deref()
-        && !ch.is_empty()
-        && ch != "\n"
-        && ch != "\r"
-        && !key.starts_with('<')
+
+    let clipboard_text = read_clipboard_string(cx);
+
+    // Ctrl+C: copy the custom answer.
+    if is_copy_key(keystroke)
+        && let Some(answer) = view.luna_ui.answers.get(&qid)
+        && !answer.is_empty()
     {
-        view.luna_ui.answers.entry(qid).or_default().push_str(ch);
+        cx.write_to_clipboard(ClipboardItem::new_string(answer.clone()));
         cx.notify();
         return true;
     }
-    false
+
+    let answer = match view.luna_ui.answers.get_mut(&qid) {
+        Some(a) => a,
+        None => return false,
+    };
+    let result = apply_field_key(answer, event, clipboard_text, false);
+    match result {
+        FieldKeyResult::Escape => {
+            view.luna_ui.custom_qid = None;
+            cx.notify();
+            true
+        }
+        FieldKeyResult::Changed | FieldKeyResult::Submit | FieldKeyResult::Ignored => {
+            cx.notify();
+            true
+        }
+    }
+}
+
+/// `true` when the event is Ctrl+C (or Cmd+C on macOS) with no other
+/// modifiers, used to copy a focused Luna field to the system clipboard.
+pub(crate) fn is_copy_key(keystroke: &gpui::Keystroke) -> bool {
+    keystroke.key == "c"
+        && (keystroke.modifiers.control || keystroke.modifiers.platform)
+        && !keystroke.modifiers.alt
+        && !keystroke.modifiers.shift
 }

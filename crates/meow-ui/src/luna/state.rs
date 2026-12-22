@@ -102,6 +102,10 @@ pub struct LunaUiState {
     pub rag_indexing: bool,
     /// Number of RAG chunks indexed (derived, shown in the dock footer).
     pub rag_chunk_count: usize,
+    /// Whether the Ctrl+K inline quick-edit bar is open.
+    pub inline_edit_open: bool,
+    /// Instruction text typed into the inline quick-edit bar.
+    pub inline_edit_input: String,
     /// A `PendingDiff` awaiting user approval in the Luna dock. When `Some`,
     /// the diff review card is rendered and the loop runner is blocked until
     /// the user accepts or rejects.
@@ -147,6 +151,8 @@ impl LunaUiState {
             human_vault_path: None,
             rag_indexing: false,
             rag_chunk_count: 0,
+            inline_edit_open: false,
+            inline_edit_input: String::new(),
             pending_diff: None,
             history_open: false,
             saved_sessions: Vec::new(),

@@ -4,6 +4,7 @@
 //! (`ControlMachine` → `PlanGraph` → `MultiAgentCoordinator`) and the scoped
 //! tool executor. Zero no-op closures: every button maps to a live method.
 
+use crate::luna::engine_undo::{AppliedDiffBackup, record_backup, snapshot_file};
 use meow_luna::control::plan_graph::PlanNode;
 use meow_luna::control::{AgentPhase, ClarifyingQuestion, ControlError, ControlResult, PlanGraph};
 use meow_luna::tools::{ExecutorResult, PendingDiff, VerificationOutcome};
@@ -90,7 +91,19 @@ impl crate::luna::engine::LunaEngine {
     }
 
     /// Apply an approved `PendingDiff` to disk atomically (temp + rename).
+    /// Records an undo backup first so `Undo Last Edit` can restore the
+    /// pre-edit bytes.
     pub fn apply_pending_diff(&mut self, agent_id: u64, diff: &PendingDiff) -> ExecutorResult<()> {
+        let path = diff.path.clone();
+        let (before_content, existed) = snapshot_file(&path);
+        record_backup(
+            &mut self.applied_diff_history,
+            AppliedDiffBackup {
+                path,
+                before_content,
+                existed,
+            },
+        );
         meow_luna::tools::apply_pending_diff(&self.tool_executor, agent_id, diff)
     }
 

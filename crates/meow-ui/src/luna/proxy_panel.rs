@@ -7,8 +7,8 @@
 use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
 use crate::{
-    icons::close_icon, luna::proxy_panel_chips::render_attached_chips, theme::Theme, tokens::*,
-    view::EditorView,
+    icons::close_icon, luna::composer_input::send_luna_message,
+    luna::proxy_panel_chips::render_attached_chips, theme::Theme, tokens::*, view::EditorView,
 };
 use meow_engine::luna::{ProxyBundle, compile};
 
@@ -57,7 +57,6 @@ pub(crate) fn render_proxy_bar(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |_this, _, _, mut_cx| {
-                                // Attach image placeholder: user picks a file.
                                 mut_cx.notify();
                             }),
                         ),
@@ -80,16 +79,33 @@ pub(crate) fn render_proxy_bar(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
-                                // Compile the proxy bundle into an explicit prompt.
                                 let bundle = ProxyBundle::new(this.luna_ui.proxy_input.clone());
                                 let profile =
                                     this.luna.config.profile().cloned().unwrap_or_default();
-                                if let Ok(compiled) = compile(
+                                if let Ok(mut compiled) = compile(
                                     &bundle,
                                     profile.base_url(),
                                     profile.model.as_str(),
                                     profile.api_key().as_deref().unwrap_or(""),
                                 ) {
+                                    if !this.luna_ui.rag_chunks.is_empty() {
+                                        let snippets = this.luna_ui.rag_index.search(
+                                            &this.luna_ui.proxy_input,
+                                            3,
+                                            600,
+                                            &|id| this.luna_ui.rag_chunks.get(id).cloned(),
+                                        );
+                                        if !snippets.is_empty() {
+                                            let mut ctx =
+                                                "\n\n## Relevant Workspace Context\n".to_string();
+                                            for s in snippets {
+                                                ctx.push_str(&format!("- {}\n", s.content));
+                                            }
+                                            compiled.text.push_str(
+                                                &ctx.chars().take(2000).collect::<String>(),
+                                            );
+                                        }
+                                    }
                                     this.luna_ui.compiled_prompt = Some(compiled);
                                     this.luna_ui.proxy_open = true;
                                 }
@@ -200,7 +216,33 @@ fn render_proxy_review(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
-                                // Send compiled prompt to main agent (composer input).
+                                if let Some(c) = &this.luna_ui.compiled_prompt {
+                                    this.luna_ui.chat_input = c.text.clone();
+                                }
+                                this.luna_ui.proxy_open = false;
+                                this.luna_ui.compiled_prompt = None;
+                                send_luna_message(this, mut_cx);
+                            }),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(SPACE_XS))
+                        .cursor_pointer()
+                        .rounded_none()
+                        .px(px(SPACE_MD))
+                        .py(px(SPACE_XS))
+                        .text_size(px(11.0))
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
+                        .border_1()
+                        .border_color(gpui::rgb(theme.border_strong))
+                        .child("Edit in Composer")
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, mut_cx| {
                                 if let Some(c) = &this.luna_ui.compiled_prompt {
                                     this.luna_ui.chat_input = c.text.clone();
                                 }

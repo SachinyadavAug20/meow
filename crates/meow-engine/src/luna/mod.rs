@@ -14,6 +14,7 @@ pub mod engine;
 pub mod engine_loop;
 pub mod engine_provider;
 pub mod engine_sessions;
+pub mod engine_undo;
 
 pub use engine::{LunaEngine, LunaMode, StreamEvent, ToolTraceEntry};
 pub use meow_luna::agents::{

@@ -61,6 +61,7 @@ pub mod view_explorer_prompt;
 pub mod view_grep;
 #[cfg(feature = "gpui")]
 pub mod view_home;
+pub mod view_inline_edit;
 #[cfg(feature = "gpui")]
 pub mod view_input;
 #[cfg(feature = "gpui")]
@@ -149,6 +150,8 @@ pub mod overlays_grep_rows;
 pub mod overlays_grep_snippet;
 #[cfg(feature = "gpui")]
 pub mod overlays_hover;
+#[cfg(feature = "gpui")]
+pub mod overlays_inline_edit;
 pub mod overlays_palette;
 #[cfg(feature = "gpui")]
 pub mod overlays_replace;

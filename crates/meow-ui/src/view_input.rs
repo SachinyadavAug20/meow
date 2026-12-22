@@ -2,20 +2,6 @@ use crate::{view::EditorView, view_editing};
 use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
 use meow_core::Mode;
 impl EditorView {
-    pub(crate) fn is_text_input_modal_open(&self) -> bool {
-        self.theme_picker_open
-            || self.palette_open
-            || self.session.vim.mode == Mode::FilePicker
-            || self.session.vim.mode == Mode::LiveGrep
-            || matches!(self.session.vim.mode, Mode::Command)
-            || matches!(self.session.vim.mode, Mode::Search { .. })
-            || self
-                .session
-                .explorer
-                .as_ref()
-                .is_some_and(|e| e.prompt.is_some())
-            || self.find_replace_open
-    }
     /// Handle key down on the editor canvas.
     pub(crate) fn handle_key_down(
         &mut self,
@@ -29,6 +15,18 @@ impl EditorView {
         if !self.focused {
             window.focus(&self.focus_handle);
             self.focused = true;
+        }
+        // --- Step 1b: Ctrl+K inline quick-edit bar (toggle) ---
+        // Open/close the inline edit bar. Takes priority so the bar works with
+        // the Luna dock closed or open.
+        if crate::view_inline_edit::maybe_toggle_inline_edit(self, cx, keystroke) {
+            return;
+        }
+        // While the inline edit bar is open, intercept all keys: Escape closes,
+        // Enter submits, everything else edits `inline_edit_input`.
+        if self.luna_ui.inline_edit_open {
+            let _ = crate::view_inline_edit::handle_inline_edit_key(self, event, cx);
+            return;
         }
         // Luna input takeover while the dock is open.
         if self.luna_ui.luna_open {
@@ -48,7 +46,7 @@ impl EditorView {
             return;
         }
         // --- Step 2: Global chords (Ctrl/Alt modifiers only) ---
-        if !self.is_text_input_modal_open() {
+        if !crate::view_inline_edit::is_text_input_modal_open(self) {
             if self.handle_global_chords(keystroke, window, cx) {
                 return;
             }
@@ -66,10 +64,12 @@ impl EditorView {
             return;
         }
         // Editing keys (Ctrl+Z/C/X/A/D, Alt+Up/Down, Shift+Alt+Down).
-        if !self.is_text_input_modal_open() && self.handle_editing_keys(keystroke, cx) {
+        if !crate::view_inline_edit::is_text_input_modal_open(self)
+            && self.handle_editing_keys(keystroke, cx)
+        {
             return;
         }
-        if self.is_text_input_modal_open() {
+        if crate::view_inline_edit::is_text_input_modal_open(self) {
             if self.theme_picker_open {
                 if self.handle_theme_picker_key(event, window, cx) {
                     return;
@@ -127,7 +127,7 @@ impl EditorView {
         }
         // --- Step 6: Active Preview — ONLY when no modal/prompt/search/command bar ---
         if self.session.vim.mode == Mode::Normal
-            && !self.is_text_input_modal_open()
+            && !crate::view_inline_edit::is_text_input_modal_open(self)
             && self.is_preview_active()
             && self.handle_preview_keys(keystroke, cx)
         {

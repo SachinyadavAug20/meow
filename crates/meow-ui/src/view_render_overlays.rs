@@ -170,6 +170,9 @@ impl EditorView {
                 div()
             })
             .child(self.toast_manager.render(theme))
+            .child(crate::overlays_inline_edit::render_inline_edit_bar(
+                self, cx, theme,
+            ))
             .child(if let Some(dlg) = &self.session.dialog_state.dialog {
                 overlays_confirm::render_confirm_dialog(Some(dlg), theme, cx)
             } else {

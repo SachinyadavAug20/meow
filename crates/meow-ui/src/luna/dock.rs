@@ -9,19 +9,19 @@ use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px}
 
 use crate::{
     luna::{
-        agents_panel::render_luna_agents, diff_review::render_pending_diff_card,
-        dock_header::render_luna_header, dock_plan::render_luna_plan,
-        dock_questions::render_luna_questions, dock_stream::render_luna_stream, dock_tabs::LunaTab,
-        history_drawer::render_history_drawer, human_panel::render_human_panel,
-        media_panel::render_media_panel, proxy_panel::render_proxy_bar,
-        settings_panel::render_settings_panel, skills_panel::render_skills_panel,
+        agents_panel::render_luna_agents, composer_context::drain_and_reload_modified_files,
+        diff_review::render_pending_diff_card, dock_header::render_luna_header,
+        dock_plan::render_luna_plan, dock_questions::render_luna_questions,
+        dock_stream::render_luna_stream, dock_tabs::LunaTab, history_drawer::render_history_drawer,
+        human_panel::render_human_panel, media_panel::render_media_panel,
+        proxy_panel::render_proxy_bar, settings_panel::render_settings_panel,
+        skills_panel::render_skills_panel,
     },
     theme::Theme,
     tokens::*,
     view::EditorView,
 };
-use meow_engine::luna::{ChunkKind, HybridIndex, Role, chunk, embed, ingest_folder};
-use std::path::{Path, PathBuf};
+use meow_engine::luna::{HybridIndex, Role};
 
 /// Toggle the Luna dock open/closed.
 pub(crate) fn toggle_luna(view: &mut EditorView) {
@@ -175,13 +175,15 @@ fn render_luna_tab_bar(
         }))
 }
 
-/// Dock footer: RAG chunk count + Re-index button.
+/// Dock footer: RAG chunk count + Re-index button + Undo Last Edit.
 fn render_rag_footer(
     view: &mut EditorView,
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
 ) -> Div {
     let count = view.luna_ui.rag_index.len();
+    let indexing = view.luna_ui.rag_indexing;
+    let can_undo = view.luna.can_undo_edit();
     div()
         .flex()
         .items_center()
@@ -194,7 +196,11 @@ fn render_rag_footer(
         .rounded_none()
         .text_size(px(10.0))
         .text_color(gpui::rgb(theme.fg_secondary))
-        .child(format!("RAG: {count} chunks indexed"))
+        .child(if indexing {
+            "Indexing…".to_string()
+        } else {
+            format!("RAG: {count} chunks indexed")
+        })
         .child(div().flex_1())
         .child(
             div()
@@ -206,32 +212,85 @@ fn render_rag_footer(
                 .px(px(SPACE_XS))
                 .py(px(SPACE_XS))
                 .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.fg_primary))
+                .text_color(if indexing {
+                    gpui::rgb(theme.fg_muted)
+                } else {
+                    gpui::rgb(theme.fg_primary)
+                })
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_strong))
-                .child("Re-index")
+                .child(if indexing { "Indexing…" } else { "Re-index" })
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
-                        // Clear and rebuild the local RAG index from the workspace.
+                        if this.luna_ui.rag_indexing {
+                            return;
+                        }
+                        // Clear and rebuild the local RAG index from the workspace root, off the main thread.
                         this.luna_ui.rag_index = HybridIndex::new();
                         this.luna_ui.rag_chunks.clear();
-                        let folder = PathBuf::from(".");
-                        let entries = ingest_folder(&folder);
-                        for entry in &entries {
-                            for c in
-                                chunk(Path::new(&entry.path), &entry.content, ChunkKind::Markdown)
-                            {
-                                let vector = embed(&c.content, 64);
-                                this.luna_ui.rag_index.add(&c, Some(vector));
-                                this.luna_ui
-                                    .rag_chunks
-                                    .insert(c.id.clone(), c.content.clone());
-                            }
-                        }
-                        mut_cx.notify();
+                        crate::luna::rag_worker::spawn_rag_reindex(this, mut_cx);
                     }),
                 ),
+        )
+        .child(render_undo_button(cx, view, theme, can_undo))
+}
+
+/// `Undo Edit` footer button: restores the exact pre-edit contents of the
+/// most recently applied Luna diff and reloads any open buffer.
+fn render_undo_button(
+    cx: &mut gpui::Context<EditorView>,
+    view: &mut EditorView,
+    theme: &Theme,
+    can_undo: bool,
+) -> Div {
+    if !can_undo {
+        return div();
+    }
+    let filename = view
+        .luna
+        .last_edited_filename()
+        .unwrap_or_else(|| "file".to_string());
+    div()
+        .flex()
+        .items_center()
+        .gap(px(SPACE_XS))
+        .cursor_pointer()
+        .rounded_none()
+        .px(px(SPACE_XS))
+        .py(px(SPACE_XS))
+        .text_size(px(10.0))
+        .text_color(gpui::rgb(theme.fg_primary))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_strong))
+        .child(format!("Undo Edit ({filename})"))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, mut_cx| {
+                match this.luna.undo_last_edit() {
+                    Ok(path) => {
+                        let name = path
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("file")
+                            .to_string();
+                        // Reload any open buffer for the restored file.
+                        this.luna.modified_files.push(path);
+                        drain_and_reload_modified_files(this, mut_cx);
+                        this.session
+                            .workspace
+                            .set_status(format!("Reverted {name}"));
+                        mut_cx.notify();
+                    }
+                    Err(e) => {
+                        this.session
+                            .workspace
+                            .set_status(format!("Undo failed: {e}"));
+                        mut_cx.notify();
+                    }
+                }
+            }),
         )
 }

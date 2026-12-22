@@ -4,6 +4,9 @@
 //! `poll_stream`. Live loop persistence is in [`crate::luna::engine_sessions`].
 
 use crate::luna::engine_provider::start_turn;
+use crate::luna::engine_undo::{
+    AppliedDiffBackup, is_tool_result_ok, record_accept_backup, truncate,
+};
 use meow_luna::ProviderProfile;
 use meow_luna::config::LunaConfig;
 use meow_luna::control::{ControlMachine, Watchdog};
@@ -81,6 +84,8 @@ pub struct LunaEngine {
     pub pending_diff: Option<PendingDiff>,
     /// Files modified by the live loop since the last drain.
     pub modified_files: Vec<PathBuf>,
+    /// Bounded history of pre-edit file contents for `Undo Last Edit`.
+    pub applied_diff_history: Vec<AppliedDiffBackup>,
     pub(crate) runtime: LunaRuntime,
     pub(crate) request_id: Option<u64>,
     /// Test-only provider override (Controlled mode). When set, `start_turn`
@@ -123,6 +128,7 @@ impl LunaEngine {
             loop_cancel: None,
             pending_diff: None,
             modified_files: Vec::new(),
+            applied_diff_history: Vec::new(),
             runtime: LunaRuntime::new(),
             request_id: None,
             test_provider: None,
@@ -142,9 +148,15 @@ impl LunaEngine {
         let user_msg = ChatMessage::text(Role::User, user_text.to_string());
         start_turn(self, user_msg, wake);
     }
-    /// Send an accept/reject response to a blocked live loop. Also clears the
-    /// pending diff so the UI stops showing the review card.
+    /// Respond to a pending diff; accepting snapshots pre-edit bytes for undo.
     pub fn respond_to_diff(&mut self, resp: DiffResponse) {
+        // Snapshot the pending diff before accepting, so Undo Last Edit can
+        // restore the exact pre-edit file contents.
+        if matches!(resp, DiffResponse::Accept)
+            && let Some(diff) = self.pending_diff.as_ref()
+        {
+            record_accept_backup(&mut self.applied_diff_history, diff);
+        }
         if let Some(handle) = &self.loop_handle {
             handle.respond(resp);
         }
@@ -261,19 +273,6 @@ impl LunaEngine {
     pub fn is_configured(&self) -> bool {
         self.config.profile().and_then(|p| p.api_key()).is_some()
     }
-}
-/// Truncate `s` to at most `n` chars on a UTF-8 boundary.
-fn truncate(s: &str, n: usize) -> String {
-    s.chars().take(n).collect()
-}
-
-/// A tool result counts as successful unless it signals an error/rejection.
-fn is_tool_result_ok(result: &str) -> bool {
-    !result.starts_with("Error")
-        && !result.starts_with("Rejected")
-        && !result.starts_with("Apply failed")
-        && !result.starts_with("Tool error")
-        && !result.contains("panicked")
 }
 
 #[cfg(test)]
