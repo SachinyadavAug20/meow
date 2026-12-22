@@ -2,7 +2,7 @@
 //! cancellation — no live network access required.
 
 use meow_luna::LunaEvent;
-use meow_luna::config::{LunaConfig, ProviderKind};
+use meow_luna::config::{LunaConfig, NVIDIA_DEFAULT_BASE_URL, ProviderDefaults, ProviderKind};
 use meow_luna::provider::LlmProvider;
 use meow_luna::runtime::LunaRuntime;
 use meow_luna::sse::{SseParser, is_done};
@@ -88,7 +88,7 @@ fn gemini_sse_frames_parse_to_candidate_text() {
 #[test]
 fn config_defaults_and_kind_env_vars() {
     let cfg = LunaConfig::default();
-    assert_eq!(cfg.active, "default");
+    assert_eq!(cfg.active.as_deref(), None);
     assert!(cfg.profiles.contains_key("default"));
 
     assert_eq!(ProviderKind::OpenAiCompat.env_var(), "OPENAI_API_KEY");
@@ -201,4 +201,48 @@ fn cancel_token_defaults_to_false() {
     assert!(!c.is_cancelled());
     c.cancel();
     assert!(c.is_cancelled());
+}
+
+#[test]
+fn nvidia_provider_defaults() {
+    assert_eq!(ProviderKind::Nvidia.label(), "NVIDIA NIM");
+    assert_eq!(ProviderKind::Nvidia.env_var(), "NVIDIA_API_KEY");
+    assert_eq!(
+        ProviderKind::Nvidia.default_model(),
+        "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    );
+    assert_eq!(ProviderDefaults::temperature(ProviderKind::Nvidia), 0.2);
+    assert_eq!(ProviderDefaults::max_tokens(ProviderKind::Nvidia), 8192);
+    assert_eq!(
+        ProviderDefaults::base_url(ProviderKind::Nvidia),
+        Some(NVIDIA_DEFAULT_BASE_URL)
+    );
+}
+
+#[test]
+fn nvidia_api_key_masking_does_not_leak_raw_key() {
+    unsafe {
+        std::env::set_var("NVIDIA_API_KEY", "nvapi-1234567890abcdef");
+    }
+    let cfg = LunaConfig {
+        active: Some("nvidia".to_string()),
+        ..Default::default()
+    };
+    let masked = cfg.api_key_masked().expect("nvidia key present");
+    assert!(masked.starts_with("nvap"));
+    assert!(masked.ends_with("cdef"));
+    assert!(!masked.contains("1234567890"));
+    unsafe {
+        std::env::remove_var("NVIDIA_API_KEY");
+    }
+}
+
+#[test]
+fn luna_config_default_has_nvidia_profile() {
+    let cfg = LunaConfig::default();
+    assert!(cfg.profiles.contains_key("nvidia"));
+    let p = cfg.profiles.get("nvidia").unwrap();
+    assert_eq!(p.kind, ProviderKind::Nvidia);
+    assert_eq!(p.model, "nvidia/nemotron-3.5-super-vl-120b-a12b");
+    assert_eq!(p.base_url(), NVIDIA_DEFAULT_BASE_URL);
 }

@@ -9,6 +9,7 @@
 use crate::canvas_painting::{LEFT_PAD, TOP_PAD};
 use crate::theme::Theme;
 use crate::view::EditorView;
+use crate::view_lsp_signature::render_signature_help;
 use gpui::{Background, Div, FontWeight, ParentElement, Styled, div, px, transparent_black};
 
 /// Layout context shared by the LSP intelliSense overlay renderers so each
@@ -34,7 +35,17 @@ pub(crate) fn render_lsp_overlays(view: &EditorView, theme: &Theme, ctx: LayoutC
     if let Some(card) = render_completion_popup(view, theme, &ctx) {
         layer = layer.child(card);
     }
-    if let Some(bar) = render_signature_help(view, theme, &ctx) {
+    let (sig_x, sig_y) = cursor_anchor(view, &ctx);
+    if let Some(bar) = render_signature_help(
+        view,
+        theme,
+        sig_x,
+        sig_y,
+        ctx.win_w,
+        ctx.win_h,
+        ctx.canvas_top,
+        ctx.gutter_w,
+    ) {
         layer = layer.child(bar);
     }
     if let Some(prompt) = render_rename_prompt(view, theme, &ctx) {
@@ -176,57 +187,6 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
                 .text_size(px(10.0))
                 .text_color(gpui::rgb(theme.fg_muted))
                 .child(doc),
-        );
-    }
-    Some(card)
-}
-
-/// Slim floating Signature Help bar anchored near the cursor.
-///
-/// Anchored **above** the cursor line (`cursor_y - bar_h - 6.0`), clamped
-/// inside canvas bounds so it never overlaps the Rename prompt below.
-fn render_signature_help(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> Option<Div> {
-    let sig = &view.session.completion_state.signature;
-    if !sig.visible {
-        return None;
-    }
-    let (x, y) = cursor_anchor(view, ctx);
-    // Anchor above the cursor line, clamped inside canvas bounds.
-    const SIGNATURE_BAR_H: f32 = 34.0;
-    let mut y = (y - SIGNATURE_BAR_H - 6.0).max(ctx.canvas_top);
-    if y + SIGNATURE_BAR_H > ctx.win_h {
-        y = (ctx.win_h - SIGNATURE_BAR_H).max(ctx.canvas_top);
-    }
-    // `min_w`/`max_w` (no fixed width, no `overflow_hidden`) so the signature
-    // label wraps instead of clipping `-> bool` to `-> boo` on narrow windows.
-    let mut card = div()
-        .absolute()
-        .left(px(x))
-        .top(px(y))
-        .min_w(px(360.0))
-        .max_w(px(640.0))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .rounded_none()
-        .flex()
-        .flex_col()
-        .px(px(8.0))
-        .py(px(4.0))
-        .child(
-            div()
-                .text_size(px(12.0))
-                .text_color(gpui::rgb(theme.fg_primary))
-                .child(sig.label.clone()),
-        );
-    if let Some(docs) = &sig.docs
-        && !docs.is_empty()
-    {
-        card = card.child(
-            div()
-                .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.fg_muted))
-                .child(docs.clone()),
         );
     }
     Some(card)

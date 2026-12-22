@@ -142,7 +142,11 @@ pub mod overlays_confirm_dialogs;
 #[cfg(feature = "gpui")]
 pub mod overlays_grep;
 #[cfg(feature = "gpui")]
+pub mod overlays_grep_preview;
+#[cfg(feature = "gpui")]
 pub mod overlays_grep_rows;
+#[cfg(feature = "gpui")]
+pub mod overlays_grep_snippet;
 #[cfg(feature = "gpui")]
 pub mod overlays_hover;
 pub mod overlays_palette;
@@ -169,6 +173,8 @@ pub mod theme;
 pub mod tokens;
 #[cfg(feature = "gpui")]
 pub mod view_lsp_overlays;
+#[cfg(feature = "gpui")]
+pub mod view_lsp_signature;
 #[cfg(feature = "gpui")]
 pub mod view_render;
 #[cfg(feature = "gpui")]

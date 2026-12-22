@@ -132,6 +132,7 @@ impl LunaEngine {
             ProviderKind::Anthropic => Box::new(AnthropicProvider::new(key)),
             ProviderKind::Gemini => Box::new(GeminiProvider::new(key, profile.model.clone())),
             ProviderKind::Ollama => Box::new(OpenAiCompatProvider::new(profile.base_url(), key)),
+            ProviderKind::Nvidia => Box::new(OpenAiCompatProvider::new(profile.base_url(), key)),
         };
 
         let req = ChatRequest {

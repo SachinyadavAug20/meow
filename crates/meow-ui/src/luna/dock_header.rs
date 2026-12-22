@@ -276,6 +276,7 @@ pub(crate) fn provider_idx(kind: ProviderKind) -> usize {
         ProviderKind::Anthropic => 1,
         ProviderKind::Gemini => 2,
         ProviderKind::Ollama => 3,
+        ProviderKind::Nvidia => 4,
     }
 }
 
@@ -289,5 +290,6 @@ mod tests {
         assert_eq!(provider_idx(ProviderKind::Anthropic), 1);
         assert_eq!(provider_idx(ProviderKind::Gemini), 2);
         assert_eq!(provider_idx(ProviderKind::Ollama), 3);
+        assert_eq!(provider_idx(ProviderKind::Nvidia), 4);
     }
 }

@@ -17,7 +17,7 @@ pub(crate) fn render_luna_stream(
     is_configured: bool,
     phase: AgentPhase,
 ) -> Div {
-    if !is_configured && phase != AgentPhase::Clarifying {
+    if !is_configured && phase != AgentPhase::Clarifying && view.luna_ui.pending_diff.is_none() {
         return render_setup_card(view, theme);
     }
     let messages = &view.luna.session.messages;
@@ -38,7 +38,7 @@ pub(crate) fn render_luna_stream(
 }
 
 /// Setup card shown when no API key is configured for the selected provider.
-fn render_setup_card(view: &EditorView, theme: &Theme) -> Div {
+fn render_setup_card(_view: &EditorView, theme: &Theme) -> Div {
     div()
         .flex()
         .flex_col()
@@ -55,13 +55,9 @@ fn render_setup_card(view: &EditorView, theme: &Theme) -> Div {
                 .text_color(gpui::rgb(theme.foreground))
                 .child("API key not configured"),
         )
-        .child(div().text_size(px(12.0)).child(format!(
-            "Set the {} environment variable or open Settings.",
-            view
-                .luna
-                .config
-                .profile()
-                .map(|p| p.kind.env_var())
-                .unwrap_or("OPENAI_API_KEY")
-        )))
+        .child(
+            div()
+                .text_size(px(12.0))
+                .child("Set NVIDIA_API_KEY / OPENAI_API_KEY or configure a provider in Settings."),
+        )
 }

@@ -110,6 +110,7 @@ pub fn render_hover_card(
                 }
                 card = card.child(
                     div()
+                        .whitespace_nowrap()
                         .text_size(px(TEXT_UI))
                         .text_color(gpui::rgb(theme.fg_primary))
                         .font_family(theme.code_font.clone())

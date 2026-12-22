@@ -8,6 +8,7 @@
 
 pub mod agents;
 pub mod config;
+pub mod config_defaults;
 pub mod control;
 pub mod error;
 pub mod event;

@@ -6,7 +6,10 @@
 
 use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
-use crate::{icons::close_icon, theme::Theme, tokens::*, view::EditorView};
+use crate::{
+    icons::close_icon, luna::settings_panel_provider::render_provider_field, theme::Theme,
+    tokens::*, view::EditorView,
+};
 use meow_engine::luna::{ProviderKind, ProviderProfile};
 
 /// Render the inline BYOK settings panel inside the Luna dock.
@@ -20,8 +23,7 @@ pub(crate) fn render_settings_panel(
         return div();
     }
 
-    let profile = view.luna.config.profile().cloned().unwrap_or_default();
-    let kind_label = profile.kind.label();
+    let _profile = view.luna.config.profile().cloned().unwrap_or_default();
 
     div()
         .flex()
@@ -69,15 +71,7 @@ pub(crate) fn render_settings_panel(
                         ),
                 ),
         )
-        .child(render_settings_field(
-            cx,
-            theme,
-            view,
-            "Provider",
-            kind_label,
-            None,
-            SettingsField::Provider,
-        ))
+        .child(render_provider_field(cx, theme, view))
         .child(render_settings_field(
             cx,
             theme,
@@ -136,7 +130,9 @@ pub(crate) fn render_settings_panel(
                                         0 => ProviderKind::OpenAiCompat,
                                         1 => ProviderKind::Anthropic,
                                         2 => ProviderKind::Gemini,
-                                        _ => ProviderKind::Ollama,
+                                        3 => ProviderKind::Ollama,
+                                        4 => ProviderKind::Nvidia,
+                                        _ => ProviderKind::OpenAiCompat,
                                     },
                                     this.luna_ui.settings_model.clone(),
                                 );

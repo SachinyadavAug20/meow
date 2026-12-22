@@ -137,6 +137,7 @@ impl EditorCanvas {
             paint_search_highlights(
                 window,
                 visible_lines,
+                shaped_lines,
                 cursor_pos,
                 pattern,
                 code_x,

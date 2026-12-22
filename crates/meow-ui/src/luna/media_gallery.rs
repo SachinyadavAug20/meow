@@ -3,6 +3,7 @@
 //! Sharp `0px` architectural grid everywhere (`rounded_none`).
 
 use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use crate::{theme::Theme, tokens::*, view::EditorView};
@@ -71,9 +72,10 @@ fn render_capture_row(
         .unwrap_or("capture")
         .to_string();
     let path = asset.path.to_string_lossy().to_string();
+    let attach_path = path.clone();
 
-    // `Attach to Prompt Proxy` button.
-    let attach_path = Rc::new(path.clone());
+    // `Attach to Prompt Proxy` button: record the capture as a real,
+    // deduplicated attachment chip shown in the Prompt Proxy bar.
     let attach_label = Rc::new(label.clone());
     let attach_btn = div()
         .flex()
@@ -81,25 +83,33 @@ fn render_capture_row(
         .gap(px(SPACE_XS))
         .cursor_pointer()
         .rounded_none()
-        .px(px(SPACE_XS))
-        .py(px(SPACE_XS))
+        .px(px(6.0))
+        .py(px(2.0))
+        .whitespace_nowrap()
         .text_size(px(10.0))
-        .text_color(gpui::rgb(theme.accent_fg()))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+        .text_color(gpui::rgb(theme.fg_primary))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
         .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
+        .border_color(gpui::rgb(theme.border_strong))
         .child("Attach")
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
-                this.luna_ui
-                    .proxy_input
-                    .push_str(&format!("![{}]({})\n", attach_label, attach_path));
+                if !this
+                    .luna_ui
+                    .attached_images
+                    .iter()
+                    .any(|p| p == &attach_path)
+                {
+                    this.luna_ui.attached_images.push(attach_path.clone());
+                }
+                this.session.workspace.status_message = Some(format!("Attached {}", attach_label));
                 mut_cx.notify();
             }),
         );
 
-    // `Copy PR Markdown` button.
+    // `Copy PR Markdown` button: copy the PR markdown to the clipboard and
+    // show brief status feedback instead of overwriting the Prompt Proxy input.
     let copy_path = Rc::new(path.clone());
     let copy_label = Rc::new(label.clone());
     let copy_btn = div()
@@ -108,13 +118,14 @@ fn render_capture_row(
         .gap(px(SPACE_XS))
         .cursor_pointer()
         .rounded_none()
-        .px(px(SPACE_XS))
-        .py(px(SPACE_XS))
+        .px(px(6.0))
+        .py(px(2.0))
+        .whitespace_nowrap()
         .text_size(px(10.0))
-        .text_color(gpui::rgb(theme.accent_fg()))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+        .text_color(gpui::rgb(theme.fg_primary))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
         .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
+        .border_color(gpui::rgb(theme.border_strong))
         .child("Copy PR MD")
         .on_mouse_down(
             MouseButton::Left,
@@ -129,12 +140,15 @@ fn render_capture_row(
                     }],
                     ..Default::default()
                 };
-                this.luna_ui.proxy_input = pr_markdown_block(&input);
+                let md = pr_markdown_block(&input);
+                mut_cx.write_to_clipboard(gpui::ClipboardItem::new_string(md.clone()));
+                this.session.workspace.status_message =
+                    Some("Copied PR markdown to clipboard".to_string());
                 mut_cx.notify();
             }),
         );
 
-    // `Open` button.
+    // `Open` button: open the screenshot in meow's native Image Preview tab.
     let open_path = Rc::new(path);
     let open_btn = div()
         .flex()
@@ -142,19 +156,19 @@ fn render_capture_row(
         .gap(px(SPACE_XS))
         .cursor_pointer()
         .rounded_none()
-        .px(px(SPACE_XS))
-        .py(px(SPACE_XS))
+        .px(px(6.0))
+        .py(px(2.0))
+        .whitespace_nowrap()
         .text_size(px(10.0))
-        .text_color(gpui::rgb(theme.fg_muted))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+        .text_color(gpui::rgb(theme.fg_primary))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
         .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
+        .border_color(gpui::rgb(theme.border_strong))
         .child("Open")
         .on_mouse_down(
             MouseButton::Left,
-            cx.listener(move |_this, _, _, mut_cx| {
-                let _ = open_path.as_str();
-                mut_cx.notify();
+            cx.listener(move |this, _, _, mut_cx| {
+                this.open_file(PathBuf::from(open_path.as_str()), mut_cx);
             }),
         );
 

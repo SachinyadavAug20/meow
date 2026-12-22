@@ -6,7 +6,10 @@
 
 use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
-use crate::{icons::close_icon, theme::Theme, tokens::*, view::EditorView};
+use crate::{
+    icons::close_icon, luna::proxy_panel_chips::render_attached_chips, theme::Theme, tokens::*,
+    view::EditorView,
+};
 use meow_engine::luna::{ProxyBundle, compile};
 
 /// Render the Prompt Proxy bar above the composer.
@@ -95,6 +98,7 @@ pub(crate) fn render_proxy_bar(
                         ),
                 ),
         )
+        .child(render_attached_chips(view, cx, theme))
         .child(render_proxy_review(view, cx, theme))
 }
 

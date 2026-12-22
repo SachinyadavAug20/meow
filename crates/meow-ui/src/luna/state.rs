@@ -71,6 +71,9 @@ pub struct LunaUiState {
     pub chat_input: String,
     /// Recent media captures for the Media tab gallery.
     pub media_captures: Vec<CapturedAsset>,
+    /// Image paths attached from the Media gallery to the Prompt Proxy bar
+    /// (deduplicated, rendered as removable chips).
+    pub attached_images: Vec<String>,
     /// Label of the in-progress recording, if any.
     pub media_recording: Option<String>,
     /// Instant the current recording started, for the live timer badge.
@@ -125,6 +128,7 @@ impl LunaUiState {
             proxy_input: String::new(),
             chat_input: String::new(),
             media_captures: Vec::new(),
+            attached_images: Vec::new(),
             media_recording: None,
             media_recording_start: None,
             media_session: None,

@@ -10,7 +10,7 @@ use std::sync::mpsc::Sender;
 
 use crate::error::LunaError;
 use crate::sse::{SseParser, is_done};
-use crate::types::{CancelToken, ChatRequest, StreamChunk, TokenUsage};
+use crate::types::{CancelToken, ChatRequest, ContentPart, StreamChunk, TokenUsage};
 
 /// Trait implemented by every LLM provider. Object-safe so providers can be
 /// stored behind `Box<dyn LlmProvider>` and selected at runtime from config.
@@ -92,12 +92,29 @@ pub(crate) fn sse_loop<R: BufRead + Send + 'static>(
 }
 
 /// Build an OpenAI-compatible request body.
+///
+/// When a message carries `ContentPart::ImageBase64` parts (screenshots /
+/// media captures attached via Prompt Proxy or Media Capture), `content` is
+/// serialized as a multimodal array of OpenAI-compatible parts so
+/// `nvidia/nemotron-3.5-super-vl-120b-a12b` (and other NIM models) receive the
+/// images natively:
+/// `{ "type": "image_url", "image_url": { "url": "data:<mime>;base64,<data>" } }`.
 pub(crate) fn openai_body(req: &ChatRequest) -> serde_json::Value {
     serde_json::json!({
         "model": req.model,
         "messages": req.messages.iter().map(|m| {
             let role = m.role.as_str();
-            let content = m.text_concat();
+            let content = if m.parts.iter().any(|p| matches!(p, ContentPart::ImageBase64 { .. })) {
+                serde_json::json!(m.parts.iter().map(|p| match p {
+                    ContentPart::Text(t) => serde_json::json!({ "type": "text", "text": t }),
+                    ContentPart::ImageBase64 { mime, data } => serde_json::json!({
+                        "type": "image_url",
+                        "image_url": { "url": format!("data:{};base64,{}", mime, data) },
+                    }),
+                }).collect::<Vec<_>>())
+            } else {
+                serde_json::json!(m.text_concat())
+            };
             serde_json::json!({ "role": role, "content": content })
         }).collect::<Vec<_>>(),
         "stream": true,
@@ -170,3 +187,52 @@ pub(crate) fn gemini_body(req: &ChatRequest) -> serde_json::Value {
 pub use crate::provider_anthropic::AnthropicProvider;
 pub use crate::provider_gemini::GeminiProvider;
 pub use crate::provider_openai::OpenAiCompatProvider;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{ChatMessage, Role};
+
+    #[test]
+    fn openai_body_serializes_image_base64_as_multimodal_image_url() {
+        let req = ChatRequest {
+            model: "nvidia/nemotron-3.5-super-vl-120b-a12b".into(),
+            messages: vec![ChatMessage {
+                role: Role::User,
+                parts: vec![
+                    ContentPart::Text("what is in this image?".into()),
+                    ContentPart::ImageBase64 {
+                        mime: "image/png".into(),
+                        data: "iVBORw0KGgo".into(),
+                    },
+                ],
+            }],
+            temperature: 0.2,
+            max_tokens: 1024,
+        };
+        let body = openai_body(&req);
+        let content = &body["messages"][0]["content"];
+        assert!(content.is_array());
+        let parts = content.as_array().unwrap();
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0]["type"], "text");
+        assert_eq!(parts[0]["text"], "what is in this image?");
+        assert_eq!(parts[1]["type"], "image_url");
+        assert_eq!(
+            parts[1]["image_url"]["url"],
+            "data:image/png;base64,iVBORw0KGgo"
+        );
+    }
+
+    #[test]
+    fn openai_body_text_only_stays_a_plain_string() {
+        let req = ChatRequest {
+            model: "m".into(),
+            messages: vec![ChatMessage::text(Role::User, "hello")],
+            temperature: 0.2,
+            max_tokens: 1024,
+        };
+        let body = openai_body(&req);
+        assert_eq!(body["messages"][0]["content"], "hello");
+    }
+}
