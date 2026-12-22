@@ -11,8 +11,11 @@
 
 pub mod control_flow;
 pub mod engine;
+pub mod engine_loop;
+pub mod engine_provider;
+pub mod engine_sessions;
 
-pub use engine::{LunaEngine, LunaMode, StreamEvent};
+pub use engine::{LunaEngine, LunaMode, StreamEvent, ToolTraceEntry};
 pub use meow_luna::agents::{
     AgentId, AgentRole, ArbitrateVerdict, DomainPolicy, FileLockTable, LockDeniedReason, LockEntry,
     MultiAgentCoordinator, WorkerEvent, WorkerState, WorkerStatus,
@@ -27,14 +30,17 @@ pub use meow_luna::human::{
     DraftInput, Stylometrics, compute_stylometrics, draft_reply, generate_voice_skill,
     ingest_folder, redact_secrets,
 };
+pub use meow_luna::loop_runner::DiffResponse;
 pub use meow_luna::media::{
     CaptureError, CaptureKind, CaptureRef, CapturedAsset, ChangedFile, PrMarkdownInput,
-    RecordingSession, capture_screenshot, pr_markdown_block, start_recording,
+    RecordingSession, capture_screenshot, encode_base64, load_image_part, pr_markdown_block,
+    start_recording,
 };
 pub use meow_luna::proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use meow_luna::rag::{
     BM25Index, Chunk, ChunkId, ChunkKind, HybridIndex, Snippet, chunk, embed, tokenize,
 };
+pub use meow_luna::session_store::LunaSession;
 pub use meow_luna::skills::schema::{SkillManifest, SkillMatch, SkillSource};
 pub use meow_luna::skills::{
     CatalogEntry, Marketplace, MarketplaceError, MarketplaceSearch, SkillRegistry,
@@ -43,5 +49,5 @@ pub use meow_luna::tools::{
     ExecutorError, ExecutorResult, ListDirArgs, PendingDiff, ProposeFileEditArgs, ReadFileArgs,
     RunVerificationArgs, SearchWorkspaceArgs, ToolExecutor, VerificationOutcome,
 };
-pub use meow_luna::types::{ChatMessage, ChatSession, Role};
+pub use meow_luna::types::{ChatMessage, ChatSession, ContentPart, Role};
 pub use meow_luna::{LunaConfig, LunaError};

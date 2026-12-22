@@ -1,12 +1,21 @@
 //! Luna composer input handling: Send/Stop, wake-driven streaming, and
 //! settings-panel keyboard input.
+//!
+//! Context-pill resolution and live-loop buffer reloading live in
+//! `composer_context`.
 
 use gpui::KeyDownEvent;
 use std::sync::Arc;
 use std::sync::mpsc;
 
-use crate::view::EditorView;
-use meow_engine::luna::WakeCallback;
+use crate::{
+    luna::composer_context::{
+        CONTEXT_PILL_MAX_BYTES, drain_and_reload_modified_files, resolve_context_pill,
+    },
+    view::EditorView,
+};
+use meow_engine::luna::engine_provider::start_turn;
+use meow_engine::luna::{ChatMessage, ContentPart, Role, WakeCallback, load_image_part};
 
 /// Send the current input to the Luna engine and start streaming.
 pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<EditorView>) {
@@ -14,17 +23,41 @@ pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<Ed
     if text.trim().is_empty() {
         return;
     }
-    let prefixed = if view.luna_ui.context.is_empty() {
+
+    // Assemble the user prompt text, prepending resolved context pill content
+    // (File / Sel / Diag) ahead of the user's text. Each pill resolves at send
+    // time to real, bounded content rather than just its label.
+    let context_blocks: String = view
+        .luna_ui
+        .context
+        .iter()
+        .filter_map(|p| resolve_context_pill(view, p, CONTEXT_PILL_MAX_BYTES))
+        .collect::<Vec<_>>()
+        .join("\n---\n");
+    let prompt = if context_blocks.is_empty() {
         text
     } else {
-        let ctx: String = view
-            .luna_ui
-            .context
-            .iter()
-            .map(|p| format!("[context: {}]", p.label()))
-            .collect::<Vec<_>>()
-            .join(" ");
-        format!("{ctx}\n{text}")
+        format!("{context_blocks}\n\n---\n\n{text}")
+    };
+
+    // Build multimodal parts: text first, then each attached image as
+    // `ContentPart::ImageBase64`. Non-fatal image errors surface as a status
+    // message instead of aborting the send.
+    let mut parts: Vec<ContentPart> = vec![ContentPart::Text(prompt)];
+    let mut image_errors: Vec<String> = Vec::new();
+    for img_path in std::mem::take(&mut view.luna_ui.attached_images) {
+        match load_image_part(std::path::Path::new(&img_path)) {
+            Ok(part) => parts.push(part),
+            Err(e) => image_errors.push(e),
+        }
+    }
+    if !image_errors.is_empty() {
+        view.session.workspace.set_status(image_errors.join("; "));
+    }
+
+    let user_msg = ChatMessage {
+        role: Role::User,
+        parts,
     };
 
     // Zero-polling wake bridge: the runtime invokes `wake` on every event;
@@ -34,7 +67,7 @@ pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<Ed
     let wake: WakeCallback = Arc::new(move || {
         let _ = wake_tx.send(());
     });
-    view.luna.start_stream(&prefixed, wake);
+    start_turn(&mut view.luna, user_msg, wake);
 
     let weak = cx.entity().downgrade();
     let wake_rx_for_task = wake_rx.clone();
@@ -57,6 +90,8 @@ pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<Ed
             view.update(cx, |view, cx| {
                 changed = view.luna.poll_stream();
                 should_stop = !view.luna.streaming;
+                // Reload any open buffers the live loop wrote to disk.
+                drain_and_reload_modified_files(view, cx);
                 if changed {
                     cx.notify();
                 }
@@ -80,6 +115,10 @@ pub(crate) fn handle_luna_input(
     let key = keystroke.key.as_str();
     let shift = keystroke.modifiers.shift;
     match key {
+        "enter" if shift => {
+            view.luna_ui.chat_input.push('\n');
+            cx.notify();
+        }
         "enter" if !shift => {
             if !view.luna_ui.chat_input.trim().is_empty() {
                 send_luna_message(view, cx);

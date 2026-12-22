@@ -109,6 +109,13 @@ impl AgentLoopRunner {
         self
     }
 
+    /// Override the cancellation token (useful when the caller wants to share
+    /// one `CancelToken` across the loop runner and other cancellation points).
+    pub fn with_cancel(mut self, cancel: CancelToken) -> Self {
+        self.cancel = cancel;
+        self
+    }
+
     /// Cancel the running loop.
     pub fn cancel(&self) {
         self.cancel.cancel();

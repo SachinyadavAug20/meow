@@ -12,9 +12,9 @@ use crate::{
         agents_panel::render_luna_agents, diff_review::render_pending_diff_card,
         dock_header::render_luna_header, dock_plan::render_luna_plan,
         dock_questions::render_luna_questions, dock_stream::render_luna_stream, dock_tabs::LunaTab,
-        human_panel::render_human_panel, media_panel::render_media_panel,
-        proxy_panel::render_proxy_bar, settings_panel::render_settings_panel,
-        skills_panel::render_skills_panel,
+        history_drawer::render_history_drawer, human_panel::render_human_panel,
+        media_panel::render_media_panel, proxy_panel::render_proxy_bar,
+        settings_panel::render_settings_panel, skills_panel::render_skills_panel,
     },
     theme::Theme,
     tokens::*,
@@ -72,14 +72,26 @@ pub(crate) fn render_luna_dock(
             view,
         ))
         .child(render_luna_tab_bar(cx, theme, view))
-        .child(if let Some(diff) = &view.luna_ui.pending_diff {
-            let diff_clone = diff.clone();
-            render_pending_diff_card(cx, view, theme, &diff_clone)
-        } else {
-            div()
-        })
+        // Pending diff card: show whichever is active — the live loop's
+        // `view.luna.pending_diff` or the standalone/QA `view.luna_ui.pending_diff`.
         .child(
-            // Tab content + composer: fills remaining height.
+            if let Some(diff) = view
+                .luna
+                .pending_diff
+                .as_ref()
+                .or(view.luna_ui.pending_diff.as_ref())
+            {
+                let diff_clone = diff.clone();
+                render_pending_diff_card(cx, view, theme, &diff_clone)
+            } else {
+                div()
+            },
+        )
+        // Tab content + composer: fills remaining height. When the history
+        // drawer is open it replaces the tab content.
+        .child(if view.luna_ui.history_open {
+            render_history_drawer(view, cx, theme)
+        } else {
             div()
                 .flex_1()
                 .min_h_0()
@@ -94,6 +106,7 @@ pub(crate) fn render_luna_dock(
                         .child(render_luna_questions(view, cx, theme))
                         .child(render_luna_stream(
                             view,
+                            cx,
                             theme,
                             streaming,
                             is_configured,
@@ -106,8 +119,8 @@ pub(crate) fn render_luna_dock(
                     LunaTab::Skills => render_skills_panel(view, cx, theme),
                     LunaTab::Human => render_human_panel(view, cx, theme),
                     LunaTab::Media => render_media_panel(view, cx, theme),
-                }),
-        )
+                })
+        })
         .child(render_rag_footer(view, cx, theme))
         .child(render_settings_panel(view, cx, theme))
 }

@@ -1,0 +1,84 @@
+//! Provider resolution and turn routing for [`LunaEngine`](crate::luna::engine::LunaEngine).
+//!
+//! Resolves the configured LLM provider (honoring the test-only override) and
+//! routes `Controlled` turns to the live [`AgentLoopRunner`] and `DirectChat`
+//! turns to the single-turn runtime.
+
+use crate::luna::engine::{LunaEngine, LunaMode};
+use meow_luna::event::WakeCallback;
+use meow_luna::provider::{AnthropicProvider, GeminiProvider, LlmProvider, OpenAiCompatProvider};
+use meow_luna::types::{ChatMessage, Role};
+
+/// Begin a turn: push the user message + an assistant placeholder, resolve the
+/// provider (honoring the test-only override), then route to Controlled (live
+/// loop) or DirectChat (single-turn). `start_stream` delegates here.
+pub fn start_turn(engine: &mut LunaEngine, user_msg: ChatMessage, wake: WakeCallback) {
+    engine.error = None;
+    engine.streaming = true;
+    engine.tool_traces.clear();
+    engine.pending_diff = None;
+    engine.modified_files.clear();
+    engine.loop_handle = None;
+    engine.loop_cancel = None;
+    engine.request_id = None;
+
+    engine.session.messages.push(user_msg);
+    // Placeholder assistant message that deltas append to.
+    engine
+        .session
+        .messages
+        .push(ChatMessage::text(Role::Assistant, String::new()));
+    engine.session_id = engine.session.id.clone();
+
+    let profile = match engine.config.profile().cloned() {
+        Some(p) => p,
+        None => {
+            engine.error = Some("no provider profile configured".to_string());
+            engine.streaming = false;
+            return;
+        }
+    };
+
+    let provider: Box<dyn LlmProvider> = match engine.test_provider.take() {
+        Some(p) => p,
+        None => {
+            let key = match profile.api_key() {
+                Some(k) => k,
+                None => {
+                    engine.error = Some(format!(
+                        "no API key configured (set {})",
+                        profile.kind.env_var()
+                    ));
+                    engine.streaming = false;
+                    return;
+                }
+            };
+            match profile.kind {
+                meow_luna::config::ProviderKind::OpenAiCompat => {
+                    Box::new(OpenAiCompatProvider::new(profile.base_url(), key))
+                }
+                meow_luna::config::ProviderKind::Anthropic => Box::new(AnthropicProvider::new(key)),
+                meow_luna::config::ProviderKind::Gemini => {
+                    Box::new(GeminiProvider::new(key, profile.model.clone()))
+                }
+                meow_luna::config::ProviderKind::Ollama => {
+                    Box::new(OpenAiCompatProvider::new(profile.base_url(), key))
+                }
+                meow_luna::config::ProviderKind::Nvidia => {
+                    Box::new(OpenAiCompatProvider::new(profile.base_url(), key))
+                }
+            }
+        }
+    };
+
+    match engine.luna_mode {
+        LunaMode::Controlled => engine.start_controlled_turn(provider, wake),
+        LunaMode::DirectChat => engine.start_direct_turn(
+            provider,
+            wake,
+            profile.model.clone(),
+            profile.temperature,
+            profile.max_tokens,
+        ),
+    }
+}

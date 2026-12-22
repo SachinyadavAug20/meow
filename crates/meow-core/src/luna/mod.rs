@@ -10,4 +10,4 @@ pub mod message;
 
 pub use config::{LlmProvider, LunaConfig, OPENAI_DEFAULT_BASE_URL};
 pub use edit::{ApplyResult, ProposedEdit};
-pub use message::{ChatSession, ContextPill, Message, MessageRole};
+pub use message::{ChatSession, ContextPill, ContextPillKind, Message, MessageRole};

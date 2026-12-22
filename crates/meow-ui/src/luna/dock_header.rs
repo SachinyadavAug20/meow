@@ -1,9 +1,5 @@
 //! Luna dock header: title, mode pill, model badge, token counter, New /
 //! Settings / Close icon buttons — all on the sharp `0px` grid.
-//!
-//! Split into two crisp, never-clipping rows:
-//!   - Row 1 (34px): icon + `luna` + `[Controlled | Chat]` pill | icon buttons
-//!   - Row 2 (26px): model badge | `≈N tok` + `History`
 
 use gpui::{Background, Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
@@ -13,7 +9,7 @@ use crate::{
     tokens::*,
     view::EditorView,
 };
-use meow_engine::luna::{ChatSession, LunaMode, ProviderKind};
+use meow_engine::luna::{LunaMode, ProviderKind};
 
 /// Header: two rows, `justify_between`, never clipped.
 ///
@@ -83,20 +79,11 @@ pub(crate) fn render_luna_header(
                                 .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
                                 .on_mouse_down(
                                     MouseButton::Left,
-                                    cx.listener(move |this, _, _, cx| {
-                                        this.luna.session = ChatSession::new(
-                                            this.luna
-                                                .config
-                                                .profile()
-                                                .map(|p| p.kind.label())
-                                                .unwrap_or("OpenAI Compatible"),
-                                            this.luna
-                                                .config
-                                                .profile()
-                                                .map(|p| p.model.clone())
-                                                .unwrap_or_default(),
-                                        );
-                                        cx.notify();
+                                    cx.listener(move |this, _, _, mut_cx| {
+                                        this.luna.start_new_session();
+                                        this.luna_ui.history_open = false;
+                                        this.luna_ui.chat_input.clear();
+                                        mut_cx.notify();
                                     }),
                                 ),
                         )
@@ -210,13 +197,28 @@ pub(crate) fn render_luna_header(
                                 .flex_shrink_0()
                                 .bg(Background::from(gpui::rgb(theme.bg_panel)))
                                 .border_1()
-                                .border_color(gpui::rgb(theme.border_subtle))
+                                .border_color(if view.luna_ui.history_open {
+                                    gpui::rgb(theme.border_active)
+                                } else {
+                                    gpui::rgb(theme.border_subtle)
+                                })
                                 .rounded_none()
                                 .text_size(px(TEXT_MICRO))
                                 .text_color(gpui::rgb(theme.fg_secondary))
                                 .cursor_pointer()
                                 .child("History")
-                                .whitespace_nowrap(),
+                                .whitespace_nowrap()
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, mut_cx| {
+                                        this.luna_ui.history_open = !this.luna_ui.history_open;
+                                        if this.luna_ui.history_open {
+                                            this.luna_ui.saved_sessions =
+                                                this.luna.list_saved_sessions();
+                                        }
+                                        mut_cx.notify();
+                                    }),
+                                ),
                         ),
                 ),
         )

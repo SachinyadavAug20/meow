@@ -11,7 +11,7 @@ use crate::view::EditorView;
 use gpui::{
     Div, FontWeight, InteractiveElement, MouseButton, ParentElement, SharedString, Styled, div, px,
 };
-use meow_engine::luna::PendingDiff;
+use meow_engine::luna::{DiffResponse, PendingDiff};
 
 /// Render a `PendingDiff` approval card inside the Luna dock.
 /// Returns an empty `div()` when there is no pending diff.
@@ -109,11 +109,15 @@ pub fn render_pending_diff_card(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
-                                // Accept: apply the diff via LunaEngine.
-                                if let Some(diff) = this.luna_ui.pending_diff.take() {
+                                // Accept: approve the pending diff via the live
+                                // loop (Controlled mode) when one is active;
+                                // otherwise apply the standalone/QA diff directly.
+                                if this.luna.pending_diff.is_some() {
+                                    this.luna.respond_to_diff(DiffResponse::Accept);
+                                } else if let Some(diff) = this.luna_ui.pending_diff.take() {
                                     let _ = this.luna.apply_pending_diff(1, &diff);
-                                    mut_cx.notify();
                                 }
+                                mut_cx.notify();
                             }),
                         )
                         .child("Accept & Write"),
@@ -135,8 +139,15 @@ pub fn render_pending_diff_card(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
-                                // Reject: clear the pending diff.
-                                this.luna_ui.pending_diff.take();
+                                // Reject: reject the live-loop pending diff when
+                                // one is active; otherwise clear the standalone diff.
+                                if this.luna.pending_diff.is_some() {
+                                    this.luna.respond_to_diff(DiffResponse::Reject(
+                                        "Rejected by user".into(),
+                                    ));
+                                } else {
+                                    this.luna_ui.pending_diff.take();
+                                }
                                 mut_cx.notify();
                             }),
                         )

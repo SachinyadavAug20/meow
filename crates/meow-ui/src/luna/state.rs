@@ -10,8 +10,8 @@
 use crate::luna::dock_tabs::LunaTab;
 use meow_core::luna::ContextPill;
 use meow_engine::luna::{
-    AgentId, CapturedAsset, ChunkId, CompiledPrompt, HybridIndex, PendingDiff, RecordingSession,
-    SkillRegistry,
+    AgentId, CapturedAsset, ChunkId, CompiledPrompt, HybridIndex, LunaSession, PendingDiff,
+    RecordingSession, SkillRegistry,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -106,6 +106,10 @@ pub struct LunaUiState {
     /// the diff review card is rendered and the loop runner is blocked until
     /// the user accepts or rejects.
     pub pending_diff: Option<PendingDiff>,
+    /// Whether the session-history drawer is open.
+    pub history_open: bool,
+    /// Saved sessions loaded from `.meow/sessions/`, newest first.
+    pub saved_sessions: Vec<LunaSession>,
 }
 
 impl LunaUiState {
@@ -144,6 +148,8 @@ impl LunaUiState {
             rag_indexing: false,
             rag_chunk_count: 0,
             pending_diff: None,
+            history_open: false,
+            saved_sessions: Vec::new(),
         }
     }
 }

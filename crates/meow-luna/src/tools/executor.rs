@@ -30,6 +30,11 @@ impl ToolExecutor {
         })
     }
 
+    /// Return a copy of the canonical workspace root path.
+    pub fn root_path(&self) -> PathBuf {
+        self.root.root.clone()
+    }
+
     // -----------------------------------------------------------------------
     // a. read_file — shared read lease, capped output
     // -----------------------------------------------------------------------

@@ -8,11 +8,13 @@
 //! `std::process::Command` so `meow-luna` stays dependency-free and
 //! GUI-agnostic.
 
+pub mod base64;
 pub mod capture;
 pub mod detect;
 pub mod pr_markdown;
 pub mod recording;
 
+pub use base64::{encode_base64, load_image_part};
 pub use capture::{CaptureError, CaptureKind, CapturedAsset, capture_screenshot};
 pub use detect::{CaptureCapabilities, detect_capabilities};
 pub use pr_markdown::{CaptureRef, ChangedFile, PrMarkdownInput, pr_markdown_block};

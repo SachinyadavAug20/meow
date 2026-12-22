@@ -72,12 +72,23 @@ impl ChatSession {
     }
 }
 
+/// What a context pill references: a whole file, a selection, or diagnostics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ContextPillKind {
+    #[default]
+    File,
+    Sel,
+    Diag,
+}
+
 /// A file referenced in the chat, shown as a removable pill above the composer.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContextPill {
     pub path: String,
     /// Optional line range `start..=end` attached to the pill.
     pub line_range: Option<(usize, usize)>,
+    /// What the pill references: the whole file, a selection, or diagnostics.
+    pub kind: ContextPillKind,
 }
 
 impl ContextPill {
@@ -85,6 +96,7 @@ impl ContextPill {
         Self {
             path: path.into(),
             line_range: None,
+            kind: ContextPillKind::File,
         }
     }
 
@@ -132,6 +144,7 @@ mod tests {
         let pill = ContextPill {
             path: "src/main.rs".into(),
             line_range: Some((10, 20)),
+            kind: ContextPillKind::File,
         };
         assert_eq!(pill.label(), "src/main.rs#10–20");
     }
