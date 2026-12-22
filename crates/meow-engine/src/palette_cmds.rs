@@ -38,6 +38,25 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         Some("Ctrl+K"),
     ),
     (
+        "luna.toggle-mode",
+        "Luna: Toggle Controlled / Direct Chat",
+        "Luna",
+        None,
+    ),
+    (
+        "luna.open-history",
+        "Luna: Open Session History",
+        "Luna",
+        None,
+    ),
+    (
+        "luna.reindex-rag",
+        "Luna: Re-index Workspace RAG",
+        "Luna",
+        None,
+    ),
+    ("luna.undo-last-edit", "Luna: Undo Last Edit", "Luna", None),
+    (
         "theme.select",
         "Theme: Select Color Theme...",
         "Theme",

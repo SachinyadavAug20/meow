@@ -28,44 +28,57 @@ pub(crate) fn canonical_or_path(path: &Path) -> PathBuf {
 /// surface a short status message for each one. Buffer revision is bumped so
 /// the syntax and shaped-line caches invalidate on the next render.
 pub(crate) fn drain_and_reload_modified_files(view: &mut EditorView, cx: &mut Context<EditorView>) {
-    let ws = &mut view.session.workspace;
     let mut reloaded_any = false;
     for path in view.luna.take_modified_files() {
-        let target = canonical_or_path(&path);
-        let mut reloaded = false;
-        for buf in ws.buffers.iter_mut() {
-            if buf
-                .path
-                .as_deref()
-                .map(|p| canonical_or_path(p) == target)
-                .unwrap_or(false)
-            {
-                if let Ok(new_buf) = Buffer::from_file(&target) {
-                    let id = buf.id;
-                    let cursor = buf.cursor;
-                    *buf = new_buf;
-                    buf.id = id;
-                    buf.cursor = cursor;
-                    buf.revision = buf.revision.wrapping_add(1);
-                    buf.dirty = false;
-                    reloaded = true;
-                }
-                break;
-            }
-        }
-        if reloaded {
+        if reload_buffer_at(view, cx, &path) {
             reloaded_any = true;
-            let name = target
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("file")
-                .to_string();
-            ws.set_status(format!("Luna updated {name}"));
         }
     }
     if reloaded_any {
         cx.notify();
     }
+}
+
+/// Reload the open buffer (if any) backing `path` from disk, bumping its
+/// revision so caches invalidate. Returns `true` when a buffer was reloaded.
+pub(crate) fn reload_buffer_at(
+    view: &mut EditorView,
+    cx: &mut Context<EditorView>,
+    path: &Path,
+) -> bool {
+    let ws = &mut view.session.workspace;
+    let target = canonical_or_path(path);
+    let mut reloaded = false;
+    for buf in ws.buffers.iter_mut() {
+        if buf
+            .path
+            .as_deref()
+            .map(|p| canonical_or_path(p) == target)
+            .unwrap_or(false)
+        {
+            if let Ok(new_buf) = Buffer::from_file(&target) {
+                let id = buf.id;
+                let cursor = buf.cursor;
+                *buf = new_buf;
+                buf.id = id;
+                buf.cursor = cursor;
+                buf.revision = buf.revision.wrapping_add(1);
+                buf.dirty = false;
+                reloaded = true;
+            }
+            break;
+        }
+    }
+    if reloaded {
+        let name = target
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("file")
+            .to_string();
+        ws.set_status(format!("Luna updated {name}"));
+        cx.notify();
+    }
+    reloaded
 }
 
 /// Return the pill's label with the workspace root prefix stripped, so the

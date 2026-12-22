@@ -132,6 +132,10 @@ pub struct ChatRequest {
     pub model: String,
     pub temperature: f32,
     pub max_tokens: u32,
+    /// Native OpenAI-compatible tool schemas. When non-empty, providers should
+    /// emit `choices[0].delta.tool_calls` SSE fragments instead of relying on
+    /// prompt-injected JSON lines. Defaults to an empty vector.
+    pub tools: Vec<serde_json::Value>,
 }
 
 /// A chat session: provider/model plus the message history.

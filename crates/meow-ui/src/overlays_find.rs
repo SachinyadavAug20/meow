@@ -9,6 +9,7 @@ use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::Theme;
 use crate::tokens::{ICON_MD, PICKER_LIST_H};
 use crate::view::EditorView;
+use crate::view_palette_actions::palette_execute;
 use gpui::{
     Div, FontWeight, InteractiveElement, MouseButton, ParentElement, ScrollHandle, Stateful,
     StatefulInteractiveElement, Styled, div, px,
@@ -64,7 +65,7 @@ pub fn render_file_picker(
                 row.on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this: &mut EditorView, _event, _window, mut_cx| {
-                        this.palette_execute(&cmd_id, mut_cx);
+                        palette_execute(this, &cmd_id, mut_cx);
                         mut_cx.stop_propagation();
                     }),
                 )

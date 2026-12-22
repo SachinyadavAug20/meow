@@ -81,6 +81,8 @@ pub mod view_mouse;
 #[cfg(feature = "gpui")]
 pub mod view_palette;
 #[cfg(feature = "gpui")]
+pub mod view_palette_actions;
+#[cfg(feature = "gpui")]
 pub mod view_preview;
 pub mod view_preview_keys;
 #[cfg(feature = "gpui")]

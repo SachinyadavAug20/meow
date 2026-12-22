@@ -52,10 +52,11 @@ impl RunnerInner {
             session.messages.pop();
         }
 
-        // Tool schemas embedded in the system prompt so the model knows the
-        // available tools and the JSON calling convention.
-        let schemas_json =
-            serde_json::to_string(&tool_schemas(ToolSchemaFormat::OpenAI)).unwrap_or_default();
+        // Native tool schemas attached to every provider request (OpenAI-compatible
+        // `"tools"` + `"tool_choice": "auto"`). Models that support native function
+        // calling use these; the crisp system prompt below covers local models that
+        // don't.
+        let req_tools = tool_schemas(ToolSchemaFormat::OpenAI);
 
         // Share the provider across turns via Arc so it can be moved into
         // the producer thread each turn without being consumed.
@@ -70,12 +71,15 @@ impl RunnerInner {
         while turns_used < self.max_turns && !self.cancel.is_cancelled() {
             turns_used += 1;
 
-            // Build the request: system prompt + tool schemas + conversation history.
+            // Build the request: crisp system prompt + conversation history.
+            // Native tools are attached via `req.tools` (see below); we do not
+            // dump the raw JSON schemas into the system prompt, which keeps the
+            // context small and avoids prompt-format drift.
             let mut messages: Vec<ChatMessage> = vec![ChatMessage::text(
                 Role::System,
-                format!(
-                    "You are a coding agent with access to these tools:\n{schemas_json}\n\nCall tools by emitting exactly one JSON object per line:\n{{\"tool\": \"tool_name\", \"arguments\": {{ ... }} }}\n\nAfter each tool result, continue or finish.",
-                ),
+                "You are a coding agent with access to workspace tools (read_file, list_dir, search_workspace, propose_file_edit, run_verification). \
+                Call them natively when the provider supports function calling; otherwise emit exactly one JSON object per line: \
+                {\"tool\": \"tool_name\", \"arguments\": { ... }}. After each tool result, continue or finish.",
             )];
             messages.extend(session.messages.clone());
 
@@ -84,6 +88,7 @@ impl RunnerInner {
                 model: session.model.clone(),
                 temperature: 0.2,
                 max_tokens: self.max_tokens,
+                tools: req_tools.clone(),
             };
 
             // --- Stream: producer thread -> channel -> consumer loop ---

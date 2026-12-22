@@ -17,11 +17,15 @@ pub mod loop_runner;
 pub mod media;
 pub mod provider;
 pub mod provider_anthropic;
+pub mod provider_bodies;
 pub mod provider_gemini;
 pub mod provider_openai;
+mod provider_openai_tools;
 pub mod proxy;
 pub mod rag;
 pub mod runtime;
+#[cfg(test)]
+mod runtime_tests;
 pub mod session_store;
 pub mod skills;
 pub mod sse;

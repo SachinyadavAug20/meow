@@ -7,13 +7,15 @@
   <p align="center">
     <a><img src="https://img.shields.io/badge/Rust-1.87+-8A2BE2?style=for-the-badge&logo=rust" alt="Rust"/></a>
     <a><img src="https://img.shields.io/badge/GPUI-0.2-blue?style=for-the-badge" alt="GPUI"/></a>
-    <a><img src="https://img.shields.io/badge/Neovim%20Oracle-63%2F63-brightgreen?style=for-the-badge" alt="Neovim Oracle"/></a>
+    <a><img src="https://img.shields.io/badge/Neovim%20Oracle-109%2F109-brightgreen?style=for-the-badge" alt="Neovim Oracle"/></a>
+    <a><img src="https://img.shields.io/badge/6--crate%20V2.9%2FV3.0-purple?style=for-the-badge" alt="Architecture"/></a>
     <a><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/></a>
   </p>
   <p align="center">
     <a href="#overview">Overview</a> ·
     <a href="#screenshots">Screenshots</a> ·
     <a href="#features">Features</a> ·
+    <a href="#luna-ai-agent-byok">Luna AI Agent (BYOK)</a> ·
     <a href="#quick-start">Quick Start</a> ·
     <a href="#keybindings">Keybindings</a> ·
     <a href="#configuration">Configuration</a> ·
@@ -26,9 +28,11 @@
 
 ## Overview
 
-**meow** is a minimal, zero-bloat, native GUI text editor written in pure Rust using [GPUI](https://gpui.rs) for GPU-accelerated rendering. It delivers full Neovim-modal fidelity (verified against a `nvim --headless` oracle covering all 63 parity cases) with a 127 ms cold start, zero Electron, and a strict four-crate modular architecture.
+**meow** is a minimal, zero-bloat, native GUI text editor written in pure Rust using [GPUI](https://gpui.rs) for GPU-accelerated rendering. It delivers full Neovim-modal fidelity (verified against a `nvim --headless` oracle covering all 109 parity cases) with a 127 ms cold start, zero Electron, and a strict six-crate modular architecture.
 
-Designed as a daily-driver editor for developers who want a distraction-free, keyboard-first experience: a floating 3-panel shell (activity rail, file explorer, main canvas), soft line wrap, minimap, async multicore live grep, fuzzy finder, and 10 curated themes including VS Code `.json` theme import. Configuration lives in a lazy `.meow/` workspace directory (like `.vscode/`) plus a global XDG config — zero repository pollution. An upcoming `meow-luna` AI plugin architecture will reuse the same design tokens and 4px/8px spacing grid.
+Designed as a daily-driver editor for developers who want a distraction-free, keyboard-first experience: a floating 3-panel shell (activity rail, file explorer, main canvas), soft line wrap, minimap, async multicore live grep, fuzzy finder, and 11 curated themes including VS Code `.json` theme import. Configuration lives in a lazy `.meow/` workspace directory (like `.vscode/`) plus a global XDG config — zero repository pollution.
+
+The editor ships with `meow-lsp`, a pure-Rust 12-language LSP client, and `meow-luna`, a BYOK AI agent powered by NVIDIA NIM (Nemotron 3.5 Super VL), OpenAI-compatible endpoints, Anthropic, Gemini, and Ollama — with inline quick-edit (Ctrl+K), the Luna dock (Ctrl+L), session history (Ctrl+H), context pills, async local Hybrid RAG, and atomic PendingDiff approval with one-command undo.
 
 ---
 
@@ -69,6 +73,16 @@ Designed as a daily-driver editor for developers who want a distraction-free, ke
     <td><img src="docs/screenshots/image_preview.png" width="220" alt="Image Preview"/></td>
     <td><img src="docs/screenshots/binary_preview.png" width="220" alt="Binary Preview"/></td>
   </tr>
+  <tr>
+    <td><b>Luna Dock</b></td>
+    <td><b>Luna Diff Review</b></td>
+    <td><b>Luna Plan & Agents</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/luna_dock.png" width="220" alt="Luna Dock"/></td>
+    <td><img src="docs/screenshots/28_luna_diff.png" width="220" alt="Luna Diff Review"/></td>
+    <td><img src="docs/screenshots/23_luna_plan.png" width="220" alt="Luna Plan"/></td>
+  </tr>
 </table>
 
 Screenshots are auto-regenerated on every visual QA run via `python3 scripts/visual_qa.py --sync-docs`, so they always match the current build.
@@ -79,7 +93,7 @@ Screenshots are auto-regenerated on every visual QA run via `python3 scripts/vis
 
 | Feature | Description |
 |---------|-------------|
-| **Native Vim modal engine** | Normal / Insert / Visual / Command / Explorer / FilePicker / LiveGrep modes, verified against `nvim --headless` oracle (63/63 parity cases). Transactional undo/redo grouped per change, `.` dot-repeat with count override, Neovim register semantics (`"0` yank-only, `"_` black-hole, `"a`-`"Z` append). |
+| **Native Vim modal engine** | Normal / Insert / Visual / Command / Explorer / FilePicker / LiveGrep modes, verified against `nvim --headless` oracle (109/109 parity cases). Transactional undo/redo grouped per change, `.` dot-repeat with count override, Neovim register semantics (`"0` yank-only, `"_` black-hole, `"a`-`"Z` append). |
 | **Viewport scroll** | `zz`/`zt`/`zb`/`Ctrl-e`/`Ctrl-y`/`H`/`M`/`L` viewport commands with sticky `desired_col` (`curswant`) preserved across blank/short lines. |
 | **Floating 3-panel UI** | Activity rail, collapsible file explorer, and main canvas with soft wrap, line numbers, relative line numbers, and minimap. |
 | **Async multicore Live Grep** | Filesystem walk + scan runs off the UI thread on GPUI's background executor with Rayon parallelism; debounced, never blocks rendering. |
@@ -90,6 +104,42 @@ Screenshots are auto-regenerated on every visual QA run via `python3 scripts/vis
 | **Lazy `.meow/` ecosystem** | Workspace-scoped `config.toml`, `tasks.toml`, `keymaps.toml`, `ignore` created only on explicit user action; global config at `~/.config/meow/config.toml`. |
 | **XDG session state** | MRU files and last workspace in `~/.local/state/meow/state.toml` — never inside the repo. |
 | **Built-in Neovim Tutor** | Full interactive tutor (Lessons 0–7) accessible via `<Space>T` or `:tutor`. |
+| **Pure-Rust 12-language LSP** | `meow-lsp` speaks JSON-RPC 2.0 over stdio to `rust-analyzer`, `clangd`, `gopls`, `pyright`/basedpyright, `typescript-language-server`, `zls`, `lua-language-server`, `bash-language-server`, and VS Code JSON/HTML/CSS servers. Zero `gpui`, `tokio`, `rmpv`, `nvim`. |
+
+---
+
+## Luna AI Agent (BYOK)
+
+`meow-luna` is the optional BYOK AI agent layered on the editor. Bring your own API key — it works with NVIDIA NIM, OpenAI-compatible endpoints, Anthropic, Gemini, and Ollama.
+
+### Controlled Mode vs. Direct Chat
+
+**Controlled Mode** (default) runs every turn through a strict agent loop:
+1. **Question Gate** — clarifying questions block ambiguous requests before any tool runs.
+2. **Plan DAG** — the multi-agent coordinator lays out a dependency-ordered plan.
+3. **Multi-Agent Locks** — scoped agent execution with concurrency limits (default 2 for 7 GB RAM).
+4. **Anti-Slop Watchdog** — scopes edits, enforces the 300 LOC cap, and rejects low-quality output.
+5. **PendingDiff approval** — every file edit produces a unified diff you must explicitly accept or reject; nothing is written without your approval.
+6. **Atomic Undo Edit** — every accepted edit snapshots pre-edit bytes for one-command restore.
+
+**Direct Chat** is a single-turn stream with zero tool overhead, for quick questions.
+
+### Capabilities
+
+| Capability | Keybinding / Entry |
+|------------|--------------------|
+| **Inline Quick-Edit** | `Ctrl+K` — open the quick-edit bar, type an instruction, send to Luna in Controlled mode. |
+| **Luna Dock** | `Ctrl+L` — open/close the Luna chat dock with the message stream, diff review, plan, and history. |
+| **Session History** | `Ctrl+H` — open the Luna dock and show the session-history drawer. |
+| **Command Palette** | `Ctrl+P` — "Luna: Toggle Controlled / Direct Chat", "Luna: Open Session History", "Luna: Re-index Workspace RAG", "Luna: Undo Last Edit". |
+| **Accept Pending Diff** | `Ctrl+Enter` — accept & write an active `PendingDiff` without touching the mouse. |
+| **Context Pills** | `+File`, `+Sel`, `+Diag` — attach bounded file, selection, or diagnostic context (12 KiB cap). |
+| **Async Hybrid RAG** | Local BM25 + vector index re-indexed in the background (`Luna: Re-index Workspace RAG`). |
+| **Providers** | NVIDIA NIM (`nvidia/nemotron-3.5-super-vl-120b-a12b` via `NVIDIA_API_KEY`, with multimodal vision), OpenAI-compatible, Anthropic, Gemini, Ollama. |
+
+### Safety
+
+Unapproved diffs are **never** written to disk. Every accepted edit snapshots the pre-edit file contents so `Luna: Undo Last Edit` restores them exactly. Native OpenAI-compatible function calling (`"tools"` + streamed `delta.tool_calls`) is used where the provider supports it, with prompt-injected JSON lines kept as a fallback.
 
 ---
 
@@ -98,7 +148,7 @@ Screenshots are auto-regenerated on every visual QA run via `python3 scripts/vis
 ### Install
 
 ```bash
-cargo install --path crates/meow-app --locked
+cargo install --path crates/meow-app --locked --force
 ```
 
 This builds the release binary and installs it to `~/.cargo/bin/meow`. Make sure
@@ -158,17 +208,25 @@ python3 scripts/visual_qa.py --sync-docs
 | Home Screen | `g` | Live grep |
 | Home Screen | `t` | Toggle file explorer sidebar |
 | Home Screen | `T` | Neovim Tutor |
-| Home Screen | `:` | Command bar |
 | Home Screen | `0`–`9` | Open MRU file by index |
 | Home Screen | `<Space>` | Leader (then `ff`, `fg`, `th`, `p`, `e`) |
-| Global | `Ctrl+p` | Fuzzy file picker |
-| Global | `Ctrl+f` | Toggle explorer sidebar (3-state) |
+| Global | `Ctrl+p` | Command Palette |
+| Global | `Ctrl+L` | Luna Dock (open / close) |
+| Global | `Ctrl+H` | Session History (open Luna dock + history drawer) |
+| Global | `Ctrl+K` | Inline Quick-Edit (Ctrl+K bar) |
+| Global | `Ctrl+K T` | Theme picker |
 | Global | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Font zoom in / out / reset |
 | Global | `Alt+1`–`9` | Switch buffer tab 1–9 |
 | Global | `Ctrl+q` | Quit (guarded if unsaved changes) |
+| Editor | `gd` | Go to definition (LSP) |
+| Editor | `K` | Hover (LSP) |
+| Editor | `]d` / `[d` | Next / previous diagnostic |
+| Editor | `grn` | Rename symbol (LSP) |
 | Editor | `<Space> ff` | Fuzzy file picker |
 | Editor | `<Space> fg` | Live grep |
 | Editor | `<Space> th` | Theme picker |
+| Luna Dock | `Ctrl+Enter` | Accept & write active `PendingDiff` |
+| Luna Dock | `Esc` | Dismiss innermost layer (Inline Edit → History → Settings → Prompt Proxy → Dock) |
 
 ---
 
@@ -233,6 +291,7 @@ The `.meow/` directory is created only on explicit user action (`:meow init` / `
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Architecture & UML diagrams, contributor standards, and the verification workflow.
 - [DESIGN.md](DESIGN.md) — Design system, color tokens, spacing grid, and component specs.
+- [AGENTS.md](AGENTS.md) — Agent conventions: crate boundaries, file-size rules, verification commands.
 - [LICENSE](LICENSE) — MIT License.
 
 Released under the [MIT License](LICENSE).

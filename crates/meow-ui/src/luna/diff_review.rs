@@ -5,6 +5,7 @@
 //! `theme.fg_primary` on inputs, `theme.accent_fg()` on primary buttons.
 //! Diff lines use `theme.diff_add_bg` / `theme.diff_del_bg` tints.
 
+use crate::luna::composer_context::{drain_and_reload_modified_files, reload_buffer_at};
 use crate::theme::Theme;
 use crate::tokens::*;
 use crate::view::EditorView;
@@ -109,15 +110,7 @@ pub fn render_pending_diff_card(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
-                                // Accept: approve the pending diff via the live
-                                // loop (Controlled mode) when one is active;
-                                // otherwise apply the standalone/QA diff directly.
-                                if this.luna.pending_diff.is_some() {
-                                    this.luna.respond_to_diff(DiffResponse::Accept);
-                                } else if let Some(diff) = this.luna_ui.pending_diff.take() {
-                                    let _ = this.luna.apply_pending_diff(1, &diff);
-                                }
-                                mut_cx.notify();
+                                accept_pending_diff(&mut *this, mut_cx);
                             }),
                         )
                         .child("Accept & Write"),
@@ -170,6 +163,21 @@ pub fn render_pending_diff_card(
                         .child("Open Diff in Tab"),
                 ),
         )
+}
+
+/// Accept and apply an active `PendingDiff`, mirroring the "Accept & Write"
+/// button. Handles both the live-loop (Controlled mode) diff and the
+/// standalone/UI-owned diff, then reloads any open buffer that was modified.
+pub(crate) fn accept_pending_diff(view: &mut EditorView, cx: &mut gpui::Context<EditorView>) {
+    if view.luna.pending_diff.is_some() {
+        view.luna.respond_to_diff(DiffResponse::Accept);
+        view.luna.poll_stream();
+        drain_and_reload_modified_files(view, cx);
+    } else if let Some(diff) = view.luna_ui.pending_diff.take() {
+        let _ = view.luna.apply_pending_diff(1, &diff);
+        reload_buffer_at(view, cx, &diff.path);
+    }
+    cx.notify();
 }
 
 /// Watchdog pill badge.

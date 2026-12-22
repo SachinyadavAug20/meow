@@ -7,7 +7,8 @@ use std::io::{BufRead, BufReader};
 use std::sync::mpsc::Sender;
 
 use crate::error::LunaError;
-use crate::provider::{gemini_body, sse_loop};
+use crate::provider::sse_loop;
+use crate::provider_bodies::gemini_body;
 use crate::types::{CancelToken, ChatRequest, StreamChunk, TokenUsage};
 
 /// Gemini provider: API key (sent as query param) + model.

@@ -6,30 +6,45 @@ codebase.
 
 ## Crate boundaries (strict)
 
-The workspace has four crates with a strict layered dependency rule: **every
+The workspace has six crates with a strict layered dependency rule: **every
 dependency must point inward only**.
 
 ```
-meow-app  (wiring only)
-    └─ depends on meow-core, meow-engine, meow-ui, gpui
-meow-ui   (gpui rendering)
+meow-app   (wiring only; main.rs)
+    └─ depends on meow-core, meow-engine, meow-ui, meow-luna, gpui
+meow-ui    (gpui rendering: EditorView, canvas, overlays, theme)
     └─ depends on meow-core + meow-engine + gpui
-meow-engine (vim engine + workspace)
+meow-engine (vim engine + workspace + Luna engine)
     └─ depends on meow-core only
-meow-core (pure data model, ZERO gpui)
+meow-core  (pure data model, ZERO gpui)
     └─ depends on ropey, thiserror only
+
+meow-lsp   (pure-Rust 12-language LSP client, standalone)
+    └─ depends on lsp-types, url, serde, serde_json, ureq (ZERO gpui/tokio/rmpv/nvim)
+meow-luna  (Luna BYOK AI agent: providers, loop runner, tools, RAG, standalone)
+    └─ depends on serde, serde_json, ureq (ZERO gpui/tokio/rmpv/nvim)
 ```
+
+**Hard rule:** ZERO `gpui`, `tokio`, `rmpv`, or `nvim` imports in
+`meow-core`, `meow-engine`, `meow-lsp`, or `meow-luna`.
 
 - **meow-core**: `Buffer`, `Position`, `Mode`, `EditorCommand`, `Language`,
   `HighlightSpan`, `TokenKind`, `SyntaxHighlighter`, undo/redo, cursor motion.
   No `gpui` imports whatsoever.
-- **meow-engine**: `VimEngine`, `Workspace`, `Highlighter` adapter. Imports
-  `meow-core` only. No `gpui`.
+- **meow-engine**: `VimEngine`, `Workspace`, `Highlighter` adapter, `LunaEngine`.
+  Imports `meow-core` only. No `gpui`.
 - **meow-ui**: `EditorView`, `EditorCanvas`, theme, tab bar, sidebar, status
   bar, overlays, keymap. Imports `meow-core` + `meow-engine` + `gpui` (behind
   `gpui` feature).
 - **meow-app**: `main.rs` only. Wiring: builds `Workspace`, opens window,
   constructs `EditorView`. No editor logic.
+- **meow-lsp**: `LspManager`, `LspClient`, transport, registry, types. A
+  pure-Rust 12-language LSP client over stdio. No `gpui`, `tokio`, `rmpv`,
+  `nvim`.
+- **meow-luna**: `LlmProvider` implementations (OpenAI-compatible / NVIDIA NIM,
+  Anthropic, Gemini, Ollama), `AgentLoopRunner`, `ToolExecutor`, RAG index,
+  session store. Provider-agnostic BYOK AI agent. No `gpui`, `tokio`, `rmpv`,
+  `nvim`.
 
 ## File-size rule
 
@@ -47,6 +62,9 @@ Enforce by splitting oversized modules into single-responsibility files:
   `undo.rs` + `syntax/mod.rs` + `syntax/{rust,toml,ts_js,python,go,json,markdown}.rs`,
   `command.rs`, `mode.rs`, `position.rs`, `engine.rs`, `action.rs`, `error.rs`,
   `event.rs`, `key_input.rs`, `plugin.rs`.
+- `meow-luna/src/` — keep each provider, tool, loop-runner, and media module
+  under the cap; extract cohesive helper submodules (e.g.
+  `provider_openai_tools.rs`) rather than growing a single file.
 
 Verify no file exceeds 300 LOC:
 
@@ -54,13 +72,18 @@ Verify no file exceeds 300 LOC:
 find crates -name '*.rs' -exec wc -l {} + | sort -n | awk '$1 > 300'
 ```
 
+## Design tokens
+
+- **Sharp 0px grid:** ALL surfaces/buttons/pills use `.rounded_none()`.
+- **Zero decorative animations.**
+
 ## Required verification commands
 
 All must pass with **zero warnings** before committing:
 
 ```sh
 cargo fmt --check
-cargo clippy --workspace -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build -p meow-app
 ```
@@ -85,7 +108,7 @@ their work complete:
 
 The script runs, in order:
 1. `cargo fmt --check`
-2. `cargo clippy --workspace -- -D warnings`
+2. `cargo clippy --workspace --all-targets -- -D warnings`
 3. `cargo test --workspace` (unit tests, Vim Tutor E2E, feature E2E, and the
    2,000-step invariant fuzzer)
 4. `cargo build -p meow-app`

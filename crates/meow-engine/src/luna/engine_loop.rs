@@ -69,6 +69,7 @@ impl LunaEngine {
             model,
             temperature,
             max_tokens,
+            tools: Vec::new(),
         };
         let (events_tx, events_rx) = mpsc::channel();
         let on_event = move |e: meow_luna::event::LunaEvent| {

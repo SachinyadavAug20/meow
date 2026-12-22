@@ -10,6 +10,7 @@ use crate::tokens::{
     KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, MODAL_ROW_H, PICKER_LIST_H, SPACE_LG, SPACE_XS,
 };
 use crate::view::EditorView;
+use crate::view_palette_actions::palette_execute;
 use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement,
@@ -194,7 +195,7 @@ fn render_command_row(
     row.on_mouse_down(
         MouseButton::Left,
         cx.listener(move |this, _, _, cx| {
-            this.palette_execute(&cmd_id, cx);
+            palette_execute(this, &cmd_id, cx);
             cx.notify();
             cx.stop_propagation();
         }),

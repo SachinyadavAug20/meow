@@ -7,7 +7,8 @@ use std::io::{BufRead, BufReader};
 use std::sync::mpsc::Sender;
 
 use crate::error::LunaError;
-use crate::provider::{anthropic_body, sse_loop};
+use crate::provider::sse_loop;
+use crate::provider_bodies::anthropic_body;
 use crate::types::{CancelToken, ChatRequest, StreamChunk, TokenUsage};
 
 /// Anthropic Messages API provider.

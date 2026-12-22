@@ -12,6 +12,7 @@ use crate::{
     luna::composer_context::{
         CONTEXT_PILL_MAX_BYTES, drain_and_reload_modified_files, resolve_context_pill,
     },
+    luna::diff_review::accept_pending_diff,
     luna::input_editing::{FieldKeyResult, apply_field_key, read_clipboard_string},
     view::EditorView,
 };
@@ -125,6 +126,15 @@ pub(crate) fn handle_luna_input(
 ) {
     let keystroke = &event.keystroke;
 
+    // Ctrl+Enter: accept an active PendingDiff without touching the mouse.
+    if keystroke.key == "Enter"
+        && keystroke.modifiers.control
+        && (view.luna.pending_diff.is_some() || view.luna_ui.pending_diff.is_some())
+    {
+        accept_pending_diff(view, cx);
+        return;
+    }
+
     // Read the system clipboard once for paste (Ctrl+V / Cmd+V).
     let clipboard_text = read_clipboard_string(cx);
 
@@ -141,7 +151,16 @@ pub(crate) fn handle_luna_input(
             }
         }
         FieldKeyResult::Escape => {
-            view.luna_ui.luna_open = false;
+            // Dismiss only the innermost active layer rather than closing the
+            // whole dock: History Drawer -> Prompt Proxy review -> Luna Dock.
+            // (Inline Edit and the custom question field are handled upstream.)
+            if view.luna_ui.history_open {
+                view.luna_ui.history_open = false;
+            } else if view.luna_ui.proxy_open {
+                view.luna_ui.proxy_open = false;
+            } else {
+                view.luna_ui.luna_open = false;
+            }
             cx.notify();
         }
         FieldKeyResult::Changed | FieldKeyResult::Ignored => cx.notify(),

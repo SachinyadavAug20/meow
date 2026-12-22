@@ -1,8 +1,8 @@
 # Maintainer: Meow Maintainers <maintainers@meow.editor>
 pkgname=meow
-pkgver=2.5.0
+pkgver=1.0.0
 pkgrel=1
-pkgdesc="Modal code editor with live tool-calling agent loop, inline diff approval, and session persistence"
+pkgdesc="Modal code editor with a six-crate pure-Rust + GPUI architecture, live tool-calling agent loop (Luna BYOK), inline diff approval, session persistence, and a pure-Rust 12-language LSP"
 arch=('x86_64' 'aarch64')
 url="https://github.com/meow-editor/meow"
 license=('MIT')
