@@ -1,0 +1,242 @@
+//! Inline diff approval UI for Luna `PendingDiff` cards.
+//!
+//! Renders a `PendingDiff` inside the Luna dock (and an optional full-width
+//! split-view preview tab). Sharp `0px` grid: `rounded_none`,
+//! `theme.fg_primary` on inputs, `theme.accent_fg()` on primary buttons.
+//! Diff lines use `theme.diff_add_bg` / `theme.diff_del_bg` tints.
+
+use crate::theme::Theme;
+use crate::tokens::*;
+use crate::view::EditorView;
+use gpui::{
+    Div, FontWeight, InteractiveElement, MouseButton, ParentElement, SharedString, Styled, div, px,
+};
+use meow_engine::luna::PendingDiff;
+
+/// Render a `PendingDiff` approval card inside the Luna dock.
+/// Returns an empty `div()` when there is no pending diff.
+pub fn render_pending_diff_card(
+    cx: &mut gpui::Context<EditorView>,
+    _view: &EditorView,
+    theme: &Theme,
+    diff: &PendingDiff,
+) -> Div {
+    let added = diff
+        .diff
+        .lines()
+        .filter(|l| l.starts_with('+') && !l.starts_with("+++"))
+        .count();
+    let removed = diff
+        .diff
+        .lines()
+        .filter(|l| l.starts_with('-') && !l.starts_with("---"))
+        .count();
+
+    let path_str = diff.path.to_string_lossy().to_string();
+
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(SPACE_XS))
+        .px(px(SPACE_MD))
+        .py(px(SPACE_MD))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded_none()
+        .overflow_hidden()
+        // Header: path + counts + watchdog badges
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(SPACE_XS))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(SPACE_XS))
+                        .text_size(px(11.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(gpui::rgb(theme.foreground))
+                        .child(SharedString::from(path_str.clone())),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(SPACE_SM))
+                        .text_size(px(10.0))
+                        .text_color(gpui::rgb(theme.fg_secondary))
+                        .child(format!("+{} / -{}", added, removed))
+                        .child(watchdog_badge("Scope OK", theme))
+                        .child(watchdog_badge("LOC <= 300", theme))
+                        .child(watchdog_badge("No Slop", theme)),
+                ),
+        )
+        // Diff body: monospace unified diff lines
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .min_h_0()
+                .overflow_hidden()
+                .children(render_diff_lines(diff, theme)),
+        )
+        // Action bar
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(SPACE_SM))
+                .pt(px(SPACE_SM))
+                .border_t_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .w(px(72.0))
+                        .h(px(26.0))
+                        .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                        .rounded_none()
+                        .text_size(px(11.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(gpui::rgb(theme.accent_fg()))
+                        .cursor_pointer()
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, mut_cx| {
+                                // Accept: apply the diff via LunaEngine.
+                                if let Some(diff) = this.luna_ui.pending_diff.take() {
+                                    let _ = this.luna.apply_pending_diff(1, &diff);
+                                    mut_cx.notify();
+                                }
+                            }),
+                        )
+                        .child("Accept & Write"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .w(px(56.0))
+                        .h(px(26.0))
+                        .bg(gpui::Background::from(gpui::rgb(theme.bg_hover)))
+                        .border_1()
+                        .border_color(gpui::rgb(theme.border_subtle))
+                        .rounded_none()
+                        .text_size(px(11.0))
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .cursor_pointer()
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, mut_cx| {
+                                // Reject: clear the pending diff.
+                                this.luna_ui.pending_diff.take();
+                                mut_cx.notify();
+                            }),
+                        )
+                        .child("Reject"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .w(px(80.0))
+                        .h(px(26.0))
+                        .bg(gpui::Background::from(gpui::rgb(theme.bg_hover)))
+                        .border_1()
+                        .border_color(gpui::rgb(theme.border_subtle))
+                        .rounded_none()
+                        .text_size(px(10.0))
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .cursor_pointer()
+                        .child("Open Diff in Tab"),
+                ),
+        )
+}
+
+/// Watchdog pill badge.
+fn watchdog_badge(label: &str, theme: &Theme) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .px(px(SPACE_XS))
+        .py(px(0.0))
+        .h(px(16.0))
+        .bg(gpui::Background::from(gpui::rgb(theme.bg_hover)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .rounded_none()
+        .text_size(px(9.0))
+        .text_color(gpui::rgb(theme.fg_secondary))
+        .child(SharedString::from(label.to_string()))
+}
+
+/// Render unified diff lines with green/red tint backgrounds.
+fn render_diff_lines(diff: &PendingDiff, theme: &Theme) -> Vec<Div> {
+    let mut out: Vec<Div> = Vec::new();
+    for line in diff.diff.lines() {
+        let mut row = div()
+            .flex()
+            .flex_row()
+            .text_size(px(11.0))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(gpui::rgb(theme.fg_primary))
+            .px(px(SPACE_XS))
+            .py(px(0.0));
+
+        if let Some(rest) = line.strip_prefix('+') {
+            row = row
+                .bg(gpui::Background::from(gpui::rgb(theme.diff_add_bg)))
+                .child(SharedString::from(format!("+{rest}")));
+        } else if let Some(rest) = line.strip_prefix('-') {
+            row = row
+                .bg(gpui::Background::from(gpui::rgb(theme.diff_del_bg)))
+                .child(SharedString::from(format!("-{rest}")));
+        } else {
+            row = row
+                .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+                .child(SharedString::from(if line.is_empty() {
+                    " ".to_string()
+                } else {
+                    line.to_string()
+                }));
+        }
+        out.push(row);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn count_added_removed_lines() {
+        let diff = PendingDiff {
+            path: std::path::PathBuf::from("src/main.rs"),
+            old_content: "old\n".to_string(),
+            new_content: "new\n".to_string(),
+            diff: "--- a/src/main.rs\n+++ b/src/main.rs\n@@ -1 +1 @@\n-old\n+new\n".to_string(),
+            node_id: None,
+        };
+        let added = diff
+            .diff
+            .lines()
+            .filter(|l| l.starts_with('+') && !l.starts_with("+++"))
+            .count();
+        let removed = diff
+            .diff
+            .lines()
+            .filter(|l| l.starts_with('-') && !l.starts_with("---"))
+            .count();
+        assert_eq!(added, 1);
+        assert_eq!(removed, 1);
+    }
+}

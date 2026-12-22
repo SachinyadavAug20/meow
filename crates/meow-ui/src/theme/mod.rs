@@ -29,6 +29,8 @@ pub struct Theme {
     pub bg_selection: u32,    // selected sidebar row / active pill
     pub bg_cursor_line: u32,  // cursor-line highlight
     pub bg_search_match: u32, // search match highlight background
+    pub diff_add_bg: u32,     // diff added-line background tint
+    pub diff_del_bg: u32,     // diff removed-line background tint
     // ---------- Borders ----------
     pub border: u32,
     pub border_subtle: u32, // crisp 1px panel hairline
@@ -120,6 +122,8 @@ impl Theme {
             bg_selection: def.bg_selection,
             bg_cursor_line: def.bg_cursor_line,
             bg_search_match: def.bg_search_match,
+            diff_add_bg: def.diff_add_bg,
+            diff_del_bg: def.diff_del_bg,
             border: def.border_subtle,
             border_subtle: def.border_subtle,
             border_strong: def.border_active,

@@ -14,6 +14,7 @@ impl EditorView {
                 .explorer
                 .as_ref()
                 .is_some_and(|e| e.prompt.is_some())
+            || self.find_replace_open
     }
     /// Handle key down on the editor canvas.
     pub(crate) fn handle_key_down(
@@ -94,6 +95,8 @@ impl EditorView {
                 .is_some_and(|e| e.prompt.is_some())
             {
                 self.handle_explorer_prompt_key(event, cx);
+                return;
+            } else if self.find_replace_open && self.handle_find_replace_key(event, cx) {
                 return;
             }
         }

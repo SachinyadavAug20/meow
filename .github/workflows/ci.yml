@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  check:
+    name: Cargo Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: cargo fmt --check
+        run: cargo fmt --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -D warnings
+
+      - name: LOC audit (<= 300 per file)
+        run: |
+          OUT=$(find crates -name '*.rs' -exec wc -l {} + | sort -n | awk '$1 > 300 {print}')
+          if [ -n "$OUT" ]; then
+            echo "Files over 300 LOC:"
+            echo "$OUT"
+            exit 1
+          fi
+
+      - name: Crate boundary audit (no gpui/tokio/rmpv/nvim in core/engine/lsp/luna)
+        run: |
+          for crate in meow-core meow-engine meow-lsp meow-luna; do
+            HITS=$(grep -rn 'use \(gpui\|tokio\|rmpv\|nvim\)' "crates/${crate}/src/" 2>/dev/null || true)
+            if [ -n "$HITS" ]; then
+              echo "Forbidden import in ${crate}:"
+              echo "$HITS"
+              exit 1
+            fi
+          done
+
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: cargo test --workspace
+        run: cargo test --workspace
+
+  build:
+    name: Build meow-app
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-build-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: cargo build -p meow-app
+        run: cargo build -p meow-app

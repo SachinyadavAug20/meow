@@ -170,7 +170,6 @@ pub fn parse_vscode_theme(text: &str) -> Option<ThemeDef> {
             }
         }
     };
-
     let colors = doc.colors.unwrap_or_default();
 
     // Helper to get a color with a default.
@@ -226,7 +225,6 @@ pub fn parse_vscode_theme(text: &str) -> Option<ThemeDef> {
             }
         }
     }
-
     Some(ThemeDef {
         id,
         name,
@@ -242,6 +240,8 @@ pub fn parse_vscode_theme(text: &str) -> Option<ThemeDef> {
         bg_selection,
         bg_cursor_line: get("editor.lineHighlightBackground", 0x2a2a2a),
         bg_search_match: get("editor.findMatchBackground", 0x515c6a),
+        diff_add_bg: get("editor.findMatchBackground", 0x1e4620),
+        diff_del_bg: get("editor.findMatchBackground", 0x4f1e21),
         border_subtle: get("editorGroup.border", 0x3c3c3c),
         border_active,
         indent_guide: get("editorIndentGuide.background", 0x3c3c3c),

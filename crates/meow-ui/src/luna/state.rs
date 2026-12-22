@@ -10,7 +10,8 @@
 use crate::luna::dock_tabs::LunaTab;
 use meow_core::luna::ContextPill;
 use meow_engine::luna::{
-    AgentId, CapturedAsset, ChunkId, CompiledPrompt, HybridIndex, RecordingSession, SkillRegistry,
+    AgentId, CapturedAsset, ChunkId, CompiledPrompt, HybridIndex, PendingDiff, RecordingSession,
+    SkillRegistry,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -98,6 +99,10 @@ pub struct LunaUiState {
     pub rag_indexing: bool,
     /// Number of RAG chunks indexed (derived, shown in the dock footer).
     pub rag_chunk_count: usize,
+    /// A `PendingDiff` awaiting user approval in the Luna dock. When `Some`,
+    /// the diff review card is rendered and the loop runner is blocked until
+    /// the user accepts or rejects.
+    pub pending_diff: Option<PendingDiff>,
 }
 
 impl LunaUiState {
@@ -134,6 +139,7 @@ impl LunaUiState {
             human_vault_path: None,
             rag_indexing: false,
             rag_chunk_count: 0,
+            pending_diff: None,
         }
     }
 }

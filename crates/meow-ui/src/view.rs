@@ -124,6 +124,10 @@ pub struct EditorView {
     pub(crate) lsp: LspManager,
     /// Last LSP document version sent per path (avoid resending unchanged text).
     pub(crate) doc_versions: HashMap<PathBuf, i32>,
+    /// Find & Replace (Ctrl+H) overlay state.
+    pub(crate) find_replace_open: bool,
+    /// Find & Replace state machine (query, replacement, matches, active index).
+    pub(crate) find_replace: meow_engine::find_replace::FindReplaceState,
 }
 impl EditorView {
     pub fn new(
@@ -191,6 +195,8 @@ impl EditorView {
             luna_coordinator: MultiAgentCoordinator::new(),
             lsp: LspManager::new(None),
             doc_versions: HashMap::new(),
+            find_replace_open: false,
+            find_replace: meow_engine::find_replace::FindReplaceState::new(),
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.as_deref() {

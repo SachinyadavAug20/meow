@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Meow
+GenericName=Modal Code Editor
+Comment=Modal code editor with live tool-calling agent loop
+Exec=meow %F
+Icon=meow
+Type=Application
+Categories=Development;TextEditor;
+MimeType=text/plain;text/x-rs;text/x-python;text/x-go;text/x-javascript;text/x-typescript;
+StartupNotify=true
+Keywords=editor;code;vim;modal;luna;

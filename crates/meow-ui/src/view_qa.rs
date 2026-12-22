@@ -153,6 +153,17 @@ impl EditorView {
                 self.open_file(path, cx);
                 self.luna_ui.luna_open = true;
             }
+            "find_replace" => {
+                // Open a source file and open the Find & Replace overlay
+                // (Ctrl+H) with matches highlighted (QA scenario 29_find_replace).
+                self.session.workspace.home_screen = false;
+                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
+                self.open_file(path, cx);
+                self.find_replace_open = true;
+                if let Some(buf) = self.session.workspace.active_buffer() {
+                    self.find_replace.find_all(buf);
+                }
+            }
             _ => {}
         }
         cx.notify();

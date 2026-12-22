@@ -12,6 +12,7 @@ pub mod control;
 pub mod error;
 pub mod event;
 pub mod human;
+pub mod loop_runner;
 pub mod media;
 pub mod provider;
 pub mod provider_anthropic;
@@ -20,6 +21,7 @@ pub mod provider_openai;
 pub mod proxy;
 pub mod rag;
 pub mod runtime;
+pub mod session_store;
 pub mod skills;
 pub mod sse;
 pub mod tools;
@@ -40,6 +42,9 @@ pub use rag::{
     BM25Index, BM25Result, Chunk, ChunkId, ChunkKind, Doc, HybridIndex, Snippet, chunk, tokenize,
 };
 pub use runtime::LunaRuntime;
+pub use session_store::{
+    DecisionLogEntry, LunaSession, SerializableMessage, SerializableTokenUsage,
+};
 pub use skills::schema::{SkillManifest, SkillMatch, SkillSource};
 pub use skills::{CatalogEntry, Marketplace, MarketplaceError, MarketplaceSearch, SkillRegistry};
 pub use tools::{ExecutorError, ExecutorResult, PendingDiff, ToolExecutor, VerificationOutcome};

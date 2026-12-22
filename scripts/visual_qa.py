@@ -53,6 +53,8 @@ SCREENSHOT_SYNC_MAP = {
     "23_luna_plan": "23_luna_plan.png",
     "24_luna_agents": "24_luna_agents.png",
     "25_luna_human": "25_luna_human.png",
+    "28_luna_diff": "28_luna_diff.png",
+    "29_find_replace": "29_find_replace.png",
 }
 
 # SVG source for the icon-only app logo (embedded in icon_assets.rs and
@@ -109,6 +111,8 @@ SCENARIOS = [
     ("23_luna_plan", [".", ], "luna_plan", True),
     ("24_luna_agents", [".", ], "luna_agents", True),
     ("25_luna_human", [".", ], "luna_human", True),
+    ("28_luna_diff", [".", ], "luna_diff", True),
+    ("29_find_replace", ["crates/meow-ui/src/view.rs"], "find_replace", True),
 ]
 
 STARTUP_TIMEOUT_S = 5.0

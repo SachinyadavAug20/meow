@@ -9,7 +9,9 @@
 use crate::luna::dock_tabs::LunaTab;
 use crate::view::EditorView;
 use gpui::Context;
-use meow_engine::luna::{AgentPhase, ClarifyingQuestion, NodeStatus, PlanGraph, PlanNode};
+use meow_engine::luna::{
+    AgentPhase, ClarifyingQuestion, NodeStatus, PendingDiff, PlanGraph, PlanNode,
+};
 use std::path::{Path, PathBuf};
 
 impl EditorView {
@@ -21,6 +23,7 @@ impl EditorView {
             "luna_plan" => self.qa_luna_plan(cx),
             "luna_agents" => self.qa_luna_agents(cx),
             "luna_human" => self.qa_luna_human(cx),
+            "luna_diff" => self.qa_luna_diff(cx),
             _ => false,
         }
     }
@@ -147,6 +150,24 @@ impl EditorView {
              added a CHANGELOG entry. The capture controls now emit PR-ready \
              Markdown via Luna’s Visual Workflow Capture tool.\n\ncc @reviewer"
                 .to_string();
+        cx.notify();
+        true
+    }
+
+    /// Open the Luna dock showing a live `PendingDiff` approval card with
+    /// `+`/`-` diff lines and Watchdog badges (QA scenario 28_luna_diff).
+    fn qa_luna_diff(&mut self, cx: &mut Context<Self>) -> bool {
+        let path = PathBuf::from("crates/meow-ui/src/view.rs");
+        self.open_file(path.clone(), cx);
+        self.luna_ui.luna_open = true;
+        self.luna_ui.tab = crate::luna::dock_tabs::LunaTab::Chat;
+        self.luna_ui.pending_diff = Some(PendingDiff {
+            path: PathBuf::from("crates/meow-ui/src/view.rs"),
+            old_content: "fn render_overlays(\n    &mut self,\n    window: &mut Window,\n)\n{\n    div()\n}\n".to_string(),
+            new_content: "fn render_overlays(\n    &mut self,\n    window: &mut Window,\n    cx: &mut Context<Self>,\n)\n{\n    div()\n    .child(render_find_replace_bar(self, theme))\n}\n".to_string(),
+            diff: "--- a/crates/meow-ui/src/view.rs\n+++ b/crates/meow-ui/src/view.rs\n@@ -1,4 +1,5 @@\n fn render_overlays(\n     &mut self,\n     window: &mut Window,\n+    cx: &mut Context<Self>,\n )\n {\n     div()\n+    .child(render_find_replace_bar(self, theme))\n }\n".to_string(),
+            node_id: Some("qa-diff-1".to_string()),
+        });
         cx.notify();
         true
     }

@@ -9,11 +9,12 @@ use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px}
 
 use crate::{
     luna::{
-        agents_panel::render_luna_agents, dock_header::render_luna_header,
-        dock_plan::render_luna_plan, dock_questions::render_luna_questions,
-        dock_stream::render_luna_stream, dock_tabs::LunaTab, human_panel::render_human_panel,
-        media_panel::render_media_panel, proxy_panel::render_proxy_bar,
-        settings_panel::render_settings_panel, skills_panel::render_skills_panel,
+        agents_panel::render_luna_agents, diff_review::render_pending_diff_card,
+        dock_header::render_luna_header, dock_plan::render_luna_plan,
+        dock_questions::render_luna_questions, dock_stream::render_luna_stream, dock_tabs::LunaTab,
+        human_panel::render_human_panel, media_panel::render_media_panel,
+        proxy_panel::render_proxy_bar, settings_panel::render_settings_panel,
+        skills_panel::render_skills_panel,
     },
     theme::Theme,
     tokens::*,
@@ -71,6 +72,12 @@ pub(crate) fn render_luna_dock(
             view,
         ))
         .child(render_luna_tab_bar(cx, theme, view))
+        .child(if let Some(diff) = &view.luna_ui.pending_diff {
+            let diff_clone = diff.clone();
+            render_pending_diff_card(cx, view, theme, &diff_clone)
+        } else {
+            div()
+        })
         .child(
             // Tab content + composer: fills remaining height.
             div()

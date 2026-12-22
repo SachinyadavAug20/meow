@@ -10,6 +10,7 @@ pub mod agents_panel_max_parallel;
 pub mod agents_panel_workers;
 pub mod composer;
 pub mod composer_input;
+pub mod diff_review;
 pub mod dock;
 pub mod dock_header;
 pub mod dock_plan;

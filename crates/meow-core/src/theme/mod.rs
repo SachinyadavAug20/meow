@@ -57,7 +57,14 @@ pub struct ThemeDef {
     /// Cursor-line highlight.
     pub bg_cursor_line: u32,
     /// Search match highlight background.
+    #[serde(default)]
     pub bg_search_match: u32,
+    /// Diff added-line background tint.
+    #[serde(default)]
+    pub diff_add_bg: u32,
+    /// Diff removed-line background tint.
+    #[serde(default)]
+    pub diff_del_bg: u32,
     /// ---------- Borders ----------
     pub border_subtle: u32, // crisp 1px panel hairline
     pub border_active: u32, // focused panel / modal border

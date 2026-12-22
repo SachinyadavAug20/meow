@@ -168,7 +168,7 @@ impl std::fmt::Display for ToolName {
 }
 
 /// Arguments for `read_file`.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ReadFileArgs {
     pub path: PathBuf,
     pub start_line: Option<usize>,
@@ -176,19 +176,19 @@ pub struct ReadFileArgs {
 }
 
 /// Arguments for `list_dir`.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ListDirArgs {
     pub path: PathBuf,
 }
 
 /// Arguments for `search_workspace`.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SearchWorkspaceArgs {
     pub query: String,
 }
 
 /// Arguments for `propose_file_edit`.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ProposeFileEditArgs {
     pub path: PathBuf,
     pub new_content: String,
@@ -196,7 +196,7 @@ pub struct ProposeFileEditArgs {
 }
 
 /// Arguments for `run_verification`.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct RunVerificationArgs {
     pub cmd: String,
     pub timeout_secs: Option<u64>,

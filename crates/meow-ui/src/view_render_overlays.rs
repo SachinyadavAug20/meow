@@ -9,7 +9,7 @@ use crate::theme::Theme;
 use crate::view::EditorView;
 use crate::{
     find_widget, overlays, overlays_confirm, overlays_find, overlays_grep, overlays_hover,
-    view_search_match,
+    overlays_replace, view_search_match,
 };
 use gpui::{Context, IntoElement, ParentElement, Styled, Window, div};
 
@@ -109,6 +109,11 @@ impl EditorView {
                     div()
                 },
             )
+            .child(if self.find_replace_open {
+                overlays_replace::render_find_replace_bar(self, theme)
+            } else {
+                div()
+            })
             .child(
                 if matches!(self.session.vim.mode, meow_core::Mode::FilePicker) {
                     overlays_find::render_file_picker(

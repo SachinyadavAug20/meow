@@ -1,0 +1,24 @@
+# Maintainer: Meow Maintainers <maintainers@meow.editor>
+pkgname=meow
+pkgver=2.5.0
+pkgrel=1
+pkgdesc="Modal code editor with live tool-calling agent loop, inline diff approval, and session persistence"
+arch=('x86_64' 'aarch64')
+url="https://github.com/meow-editor/meow"
+license=('MIT')
+depends=('gcc-libs' 'glibc' 'fontconfig' 'freetype2' 'libxcb' 'wayland')
+makedepends=('cargo' 'rust')
+source=("meow-${pkgver}.tar.gz::https://github.com/meow-editor/meow/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "meow-${pkgver}"
+  cargo build --release --locked --offline
+}
+
+package() {
+  cd "meow-${pkgver}"
+  install -Dm755 target/release/meow "${pkgdir}/usr/bin/meow"
+  install -Dm644 packaging/linux/meow.desktop "${pkgdir}/usr/share/applications/meow.desktop"
+  install -Dm644 packaging/linux/meow.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/meow.svg"
+}

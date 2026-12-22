@@ -3167,6 +3167,7 @@ dependencies = [
  "meow-core",
  "meow-luna",
  "rayon",
+ "regex",
  "serde",
  "serde_json",
  "toml 0.8.23",

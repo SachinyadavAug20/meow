@@ -146,6 +146,8 @@ pub mod overlays_grep_rows;
 #[cfg(feature = "gpui")]
 pub mod overlays_hover;
 pub mod overlays_palette;
+#[cfg(feature = "gpui")]
+pub mod overlays_replace;
 pub mod picker_shell;
 pub mod save_as_input;
 pub mod sidebar;
