@@ -55,10 +55,11 @@ impl PlanNode {
     }
 
     /// Return `true` if `path` is within this node's allowed scope.
+    /// The special entry `"**"` matches any path (whole-workspace scope).
     pub fn is_path_allowed(&self, path: &str) -> bool {
         self.allowed_paths
             .iter()
-            .any(|p| path.starts_with(p.as_str()))
+            .any(|p| p == "**" || path.starts_with(p.as_str()))
     }
 }
 

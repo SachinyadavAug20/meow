@@ -80,6 +80,11 @@ impl Buffer {
     /// contain NUL bytes or invalid UTF-8.
     pub fn from_file(path: &std::path::Path) -> Result<Self, std::io::Error> {
         let kind = BufferKind::from_path(path);
+        // Capture on-disk mtime/length so `disk_changed()` is accurate at open;
+        // without it a dirty freshly-opened buffer spuriously opens `ExternalConflict`.
+        let metadata = std::fs::metadata(path).ok();
+        let disk_mtime = metadata.as_ref().and_then(|m| m.modified().ok());
+        let disk_len = metadata.as_ref().map(|m| m.len());
 
         // Non-text kinds: never attempt UTF-8 decode — they keep an empty rope
         // and are rendered by dedicated preview components in `meow-ui`.
@@ -100,8 +105,8 @@ impl Buffer {
                 undo_stack: UndoStack::default(),
                 redo_stack: UndoStack::default(),
                 saved_revision: 0,
-                disk_mtime: None,
-                disk_len: None,
+                disk_mtime,
+                disk_len,
                 tx_depth: 0,
                 active_tx: None,
                 line_undo_original: None,

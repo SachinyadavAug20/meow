@@ -63,45 +63,49 @@ pub(crate) fn render_reply_drafter(
             &view.luna_ui.human_intent,
             "Short intent (e.g. agree + explain OS threads over tokio)…",
         ))
-        // Draft in My Voice button.
+        // Draft in My Voice button: right-aligned, content-sized row (never a
+        // 100%-width green banner bar).
         .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(SPACE_XS))
-                .cursor_pointer()
-                .rounded_none()
-                .px(px(SPACE_XS))
-                .py(px(SPACE_XS))
-                .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.accent_fg()))
-                .bg(gpui::Background::from(gpui::rgb(theme.accent)))
-                .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
-                .child("Draft in My Voice")
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, _, mut_cx| {
-                        let snippets: Vec<String> = this
-                            .luna_ui
-                            .rag_index
-                            .search(&this.luna_ui.human_intent, 3, 500, &|id| {
-                                this.luna_ui.rag_chunks.get(id).cloned()
-                            })
-                            .iter()
-                            .map(|s| s.content.clone())
-                            .collect();
-                        let input = DraftInput {
-                            incoming: this.luna_ui.human_incoming.clone(),
-                            intent: this.luna_ui.human_intent.clone(),
-                            rag_snippets: snippets,
-                            voice_skill: this.luna_ui.human_voice_skill.clone(),
-                        };
-                        let drafted = draft_reply(&input);
-                        this.luna_ui.human_pr_draft = drafted.text;
-                        mut_cx.notify();
-                    }),
-                ),
+            div().flex().justify_end().child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(SPACE_XS))
+                    .cursor_pointer()
+                    .rounded_none()
+                    .px(px(12.0))
+                    .py(px(5.0))
+                    .whitespace_nowrap()
+                    .text_size(px(10.0))
+                    .text_color(gpui::rgb(theme.accent_fg()))
+                    .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                    .border_1()
+                    .border_color(gpui::rgb(theme.border_subtle))
+                    .child("Draft in My Voice")
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, mut_cx| {
+                            let snippets: Vec<String> = this
+                                .luna_ui
+                                .rag_index
+                                .search(&this.luna_ui.human_intent, 3, 500, &|id| {
+                                    this.luna_ui.rag_chunks.get(id).cloned()
+                                })
+                                .iter()
+                                .map(|s| s.content.clone())
+                                .collect();
+                            let input = DraftInput {
+                                incoming: this.luna_ui.human_incoming.clone(),
+                                intent: this.luna_ui.human_intent.clone(),
+                                rag_snippets: snippets,
+                                voice_skill: this.luna_ui.human_voice_skill.clone(),
+                            };
+                            let drafted = draft_reply(&input);
+                            this.luna_ui.human_pr_draft = drafted.text;
+                            mut_cx.notify();
+                        }),
+                    ),
+            ),
         )
         // Draft result box.
         .child(render_draft_box(cx, theme, draft))

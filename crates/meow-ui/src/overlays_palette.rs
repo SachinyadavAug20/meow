@@ -94,21 +94,18 @@ fn render_command_groups(
         }
     }
 
-    // How many command rows fit in the scrollable list.
-    let visible_rows = (PICKER_LIST_H / MODAL_ROW_H).floor() as usize;
+    let max_px = PICKER_LIST_H - 8.0;
     let mut out: Vec<Div> = Vec::new();
-    let mut rows_used = 0usize;
-    let header_cost = 1usize; // a category header consumes roughly one row slot
+    let mut px_used = 0.0;
 
     for (gi, (category, items)) in groups.iter().enumerate() {
         if items.is_empty() {
             continue;
         }
-        // Only render this group's header if at least one of its rows will be
-        // visible inside the slice.
-        let remaining = visible_rows.saturating_sub(rows_used);
-        if remaining < header_cost + 1 {
-            // Not enough room for a header plus at least one row — stop.
+        let header_px = 22.0 + if gi == 0 { 4.0 } else { 8.0 } + 2.0;
+        // Only emit a category header when there is room for it plus at least
+        // one command row, so we never end with a dangling `THEME` header.
+        if px_used + header_px + MODAL_ROW_H > max_px {
             break;
         }
         out.push(
@@ -128,12 +125,13 @@ fn render_command_groups(
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(category.to_uppercase()),
         );
-        rows_used += header_cost;
+        px_used += header_px;
 
-        // Render rows for this group up to the remaining visible budget.
-        let group_budget = remaining.saturating_sub(header_cost);
-        let render_count = items.len().min(group_budget);
-        for cmd in items.iter().take(render_count) {
+        // Render rows for this group until the list height budget is exhausted.
+        for cmd in items {
+            if px_used + MODAL_ROW_H > max_px {
+                break;
+            }
             let global_pos = matches.iter().position(|c| c.id == cmd.id).unwrap_or(0);
             out.push(render_command_row(
                 cmd,
@@ -143,10 +141,7 @@ fn render_command_groups(
                 cx,
                 global_pos == sel,
             ));
-            rows_used += 1;
-        }
-        if rows_used >= visible_rows {
-            break;
+            px_used += MODAL_ROW_H;
         }
     }
     out

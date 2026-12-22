@@ -32,38 +32,39 @@ impl EditorView {
         }
     }
 
-    /// Seed 2 synthetic diagnostics (1 Error, 1 Warning) on the active Rust
-    /// buffer so the canvas paints red/amber underlines, 2px gutter bars, and
-    /// the status bar reports `E:1 W:1`.
+    /// Seed 2 synthetic diagnostics (1 Error, 1 Warning); token spans located
+    /// dynamically so underlines land on `activity_rail` and `PreviewState`.
     fn qa_lsp_diagnostics(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("crates/meow-ui/src/view.rs");
         self.open_file(path.clone(), cx);
         self.session
             .lsp_state
             .set_active_server("rust".to_string(), "rust-analyzer".to_string());
-        self.session.lsp_state.set_diagnostics(
-            path,
-            vec![
-                // `activity_rail` on Line 2 (0-indexed line 1) as Error — full token span.
-                EngineDiagnostic {
-                    line: 1,
-                    start_col: 4,
-                    end_col: 17,
-                    severity: DiagnosticSeverity::Error,
-                    message: "cannot find value `activity_rail` in this scope".to_string(),
-                    source: None,
-                },
-                // `PreviewState` on Line 4 (0-indexed line 3) as Warning — full token span.
-                EngineDiagnostic {
-                    line: 3,
-                    start_col: 13,
-                    end_col: 25,
-                    severity: DiagnosticSeverity::Warning,
-                    message: "unused import: `PreviewState`".to_string(),
-                    source: None,
-                },
-            ],
-        );
+        let mut diags = Vec::new();
+        let mut add = |token: &str, severity: DiagnosticSeverity, message: &str| {
+            let Some(buf) = self.session.workspace.active_buffer() else {
+                return;
+            };
+            for line in 0..buf.line_count() {
+                let text = buf.line_str(line).unwrap_or_default();
+                if let Some(col) = text.find(token) {
+                    diags.push(EngineDiagnostic {
+                        line,
+                        start_col: col,
+                        end_col: col + token.len(),
+                        severity,
+                        message: message.to_string(),
+                        source: None,
+                    });
+                    return;
+                }
+            }
+        };
+        let m1 = "cannot find value `activity_rail` in this scope";
+        let m2 = "unused import: `PreviewState`";
+        add("activity_rail", DiagnosticSeverity::Error, m1);
+        add("PreviewState", DiagnosticSeverity::Warning, m2);
+        self.session.lsp_state.set_diagnostics(path, diags);
         cx.notify();
         true
     }

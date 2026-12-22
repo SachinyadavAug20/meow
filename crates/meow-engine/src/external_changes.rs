@@ -15,6 +15,12 @@ impl EditorSession {
     ///
     /// Returns `true` if the UI should redraw (dialog opened or status set).
     pub fn check_active_buffer_external_changes(&mut self) -> bool {
+        // Never overwrite an already-open dialog (UnsavedSingle, UnsavedMulti,
+        // SaveAs, ExternalConflict) when the window regains focus on
+        // Wayland/Hyprland. The dialog takes precedence over disk-change checks.
+        if self.dialog_state.dialog.is_some() {
+            return false;
+        }
         let Some(buf) = self.workspace.active_buffer() else {
             return false;
         };

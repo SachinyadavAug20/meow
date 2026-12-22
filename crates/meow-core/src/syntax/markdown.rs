@@ -22,17 +22,11 @@ pub fn highlight(line: &str) -> Vec<HighlightSpan> {
 
     // --- Line-start (block-level) constructs ------------------------------
 
-    // ATX heading: 1-6 `#` at line start (the heading token covers only the `#`s;
-    // the optional following space is handled by inline highlighting as Plain).
-    if let Some((kind, end)) = heading_prefix(bytes) {
-        let mut spans = vec![HighlightSpan::new(0, end, kind)];
-        let rest = &line[end..];
-        if !rest.is_empty() {
-            let mut inline = highlight_inline(rest);
-            offset_spans(&mut inline, end);
-            spans.extend(inline);
-        }
-        return finalize(spans, n);
+    // ATX heading: 1-6 `#` at line start. Color the entire heading line
+    // (e.g. `## Overview`, not just the `##`) with `TokenKind::Heading`,
+    // matching VS Code / Neovim.
+    if let Some(kind) = heading_prefix(bytes) {
+        return finalize(vec![HighlightSpan::new(0, n, kind)], n);
     }
 
     // Blockquote: `>` at line start (the comment token covers only the `>`;
@@ -131,9 +125,8 @@ fn finalize(mut spans: Vec<HighlightSpan>, n: usize) -> Vec<HighlightSpan> {
     coalesced
 }
 
-/// Heading prefix: 1-6 `#` at start, returns (kind, byte_end_after_prefix).
-/// Covers only the `#`s; the optional following space is Plain.
-fn heading_prefix(bytes: &[u8]) -> Option<(TokenKind, usize)> {
+/// Heading kind: `true` when the line starts with 1-6 `#` (an ATX heading).
+fn heading_prefix(bytes: &[u8]) -> Option<TokenKind> {
     let mut count = 0usize;
     while count < bytes.len() && count < 6 && bytes[count] == b'#' {
         count += 1;
@@ -141,7 +134,7 @@ fn heading_prefix(bytes: &[u8]) -> Option<(TokenKind, usize)> {
     if count == 0 {
         return None;
     }
-    Some((TokenKind::Heading, count))
+    Some(TokenKind::Heading)
 }
 
 /// Thematic break prefix: `---` / `***` / `___` (3+ identical, optional trailing spaces).

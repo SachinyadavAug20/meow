@@ -61,7 +61,7 @@ pub(super) fn execute_tool(inner: &RunnerInner, tc: &ToolCall) -> ExecutorResult
             let node = PlanNode::new(
                 "loop-runner",
                 "Loop runner edit",
-                vec![".".to_string()],
+                vec!["**".to_string()],
                 vec![],
             );
             let diff = propose_file_edit(&inner.executor, AGENT_ID, &node, args)?;

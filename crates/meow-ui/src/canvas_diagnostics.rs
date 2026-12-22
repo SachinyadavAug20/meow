@@ -57,10 +57,19 @@ pub fn paint_diagnostic_underlines(
         // `ShapedLine::x_for_index` for exact pixel geometry (not 2-char stubs).
         let shaped = shaped_lines.get(i);
         let text = shaped.map(|s| s.text.as_str()).unwrap_or("");
-        let min_start = line_diags.iter().map(|d| d.start_col).min().unwrap_or(0);
+        // Diagnostic columns are relative to the logical line start, but `text`
+        // is the visual row's segment which begins at `row.start_char` (soft
+        // wrap / horizontal scroll). Convert to segment-relative columns before
+        // indexing into `text` so underlines land pixel-for-pixel on the token.
+        let row_start = row.start_char;
+        let min_start = line_diags
+            .iter()
+            .map(|d| d.start_col.saturating_sub(row_start))
+            .min()
+            .unwrap_or(0);
         let max_end = line_diags
             .iter()
-            .map(|d| d.end_col)
+            .map(|d| d.end_col.saturating_sub(row_start))
             .max()
             .unwrap_or(min_start + 1);
         let start_byte = text

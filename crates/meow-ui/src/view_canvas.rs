@@ -113,7 +113,15 @@ impl EditorView {
                 show_relative: self.session.workspace.show_relative_numbers,
                 show_line_numbers: self.session.workspace.number,
                 theme: theme.clone(),
-                search_pattern: None,
+                // Live search highlights: the find/replace overlay query takes
+                // priority, falling back to the active Vim `/` search buffer.
+                search_pattern: if self.find_replace_open && !self.find_replace.query.is_empty() {
+                    Some(self.find_replace.query.clone())
+                } else if !self.session.vim.search_buf.is_empty() {
+                    Some(self.session.vim.search_buf.clone())
+                } else {
+                    None
+                },
                 font,
                 font_size: self.font_size,
                 line_height: self.line_height,

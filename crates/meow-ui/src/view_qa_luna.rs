@@ -10,7 +10,8 @@ use crate::luna::dock_tabs::LunaTab;
 use crate::view::EditorView;
 use gpui::Context;
 use meow_engine::luna::{
-    AgentPhase, ClarifyingQuestion, NodeStatus, PendingDiff, PlanGraph, PlanNode,
+    AgentPhase, CaptureKind, CapturedAsset, ClarifyingQuestion, NodeStatus, PendingDiff, PlanGraph,
+    PlanNode,
 };
 use std::path::{Path, PathBuf};
 
@@ -89,6 +90,10 @@ impl EditorView {
         graph.add_node(n3);
         graph.add_node(n4);
         self.luna.control.plan = Some(graph);
+        // The plan is only rendered by `dock_plan` once the agent is waiting for
+        // approval, so pair the graph with `AwaitingApproval` instead of leaving
+        // the phase idle (which shows "No plan defined").
+        self.luna.control.phase = AgentPhase::AwaitingApproval;
         cx.notify();
         true
     }
@@ -180,6 +185,23 @@ impl EditorView {
         self.open_file(path.clone(), cx);
         self.luna_ui.luna_open = true;
         self.luna_ui.tab = LunaTab::Media;
+        // Seed two realistic mock captures so the Media gallery (26_luna_media)
+        // visually verifies the capture cards: `Attach to Proxy`, `Copy PR MD`,
+        // and `Open`.
+        self.luna_ui.media_captures.push(CapturedAsset {
+            path: PathBuf::from("docs/screenshots/home.png"),
+            kind: CaptureKind::Screenshot,
+            width: Some(1280),
+            height: Some(800),
+            size_bytes: 245_000,
+        });
+        self.luna_ui.media_captures.push(CapturedAsset {
+            path: PathBuf::from("docs/screenshots/28_luna_diff.png"),
+            kind: CaptureKind::Screenshot,
+            width: Some(1440),
+            height: Some(900),
+            size_bytes: 512_000,
+        });
         cx.notify();
         true
     }

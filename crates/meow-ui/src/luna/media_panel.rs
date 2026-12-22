@@ -125,18 +125,21 @@ fn render_record_button(cx: &mut gpui::Context<EditorView>, theme: &Theme, recor
         .px(px(SPACE_MD))
         .py(px(SPACE_XS))
         .text_size(px(11.0))
+        // Idle: crisp secondary button (`fg_primary` on `bg_elevated`, strong
+        // border). Recording: red danger (`accent_fg()` on `error`) — never
+        // dark text on a dark background.
         .text_color(if recording {
-            gpui::rgb(theme.bg_panel)
-        } else {
             gpui::rgb(theme.accent_fg())
+        } else {
+            gpui::rgb(theme.fg_primary)
         })
         .bg(if recording {
-            gpui::Background::from(gpui::rgb(theme.accent))
+            gpui::Background::from(gpui::rgb(theme.error))
         } else {
-            gpui::Background::from(gpui::rgb(theme.bg_panel))
+            gpui::Background::from(gpui::rgb(theme.bg_elevated))
         })
         .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
+        .border_color(gpui::rgb(theme.border_strong))
         .child(if recording { "Stop" } else { "Rec" })
         .on_mouse_down(
             MouseButton::Left,

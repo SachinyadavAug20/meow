@@ -191,27 +191,24 @@ fn render_signature_help(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> O
         return None;
     }
     let (x, y) = cursor_anchor(view, ctx);
-    let mut x = x;
-    let w = 560.0;
-    if x + w > ctx.win_w {
-        x = (ctx.win_w - w).max(44.0 + ctx.gutter_w);
-    }
     // Anchor above the cursor line, clamped inside canvas bounds.
     const SIGNATURE_BAR_H: f32 = 34.0;
     let mut y = (y - SIGNATURE_BAR_H - 6.0).max(ctx.canvas_top);
     if y + SIGNATURE_BAR_H > ctx.win_h {
         y = (ctx.win_h - SIGNATURE_BAR_H).max(ctx.canvas_top);
     }
+    // `min_w`/`max_w` (no fixed width, no `overflow_hidden`) so the signature
+    // label wraps instead of clipping `-> bool` to `-> boo` on narrow windows.
     let mut card = div()
         .absolute()
         .left(px(x))
         .top(px(y))
-        .w(px(w))
+        .min_w(px(360.0))
+        .max_w(px(640.0))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .rounded_none()
-        .overflow_hidden()
         .flex()
         .flex_col()
         .px(px(8.0))

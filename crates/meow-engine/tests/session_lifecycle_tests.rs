@@ -280,6 +280,48 @@ fn external_disk_change_detected_when_clean() {
 }
 
 #[test]
+fn external_change_check_preserves_open_dialog() {
+    // A dirty buffer backed by a real file: without the dialog guard, an
+    // external change check would open `ExternalConflict`. With a dialog already
+    // open, the check must return `false` and leave the dialog untouched.
+    let f1 = std::env::temp_dir().join(format!("meow_dialog_guard_{}", std::process::id()));
+    std::fs::write(&f1, "content").unwrap();
+
+    let mut ws = Workspace::new();
+    let mut buf = meow_core::Buffer::from_file(&f1).unwrap();
+    buf.insert_str(Position::origin(), "unsaved edit");
+    assert!(buf.dirty);
+    let buf_id = buf.id;
+    ws.buffers.push(buf);
+    let mut session = EditorSession::new(ws);
+
+    // Open an UnsavedSingle dialog first.
+    session.dialog_state.dialog = Some(ConfirmDialog::UnsavedSingle {
+        buffer_id: buf_id,
+        filename: f1.file_name().unwrap().to_string_lossy().to_string(),
+        rel_path: None,
+        pending: PendingAction::CloseTab(buf_id),
+        focused_btn: 0,
+    });
+    assert!(session.is_dialog_open());
+
+    let result = session.check_active_buffer_external_changes();
+    assert!(
+        !result,
+        "should not process external changes with a dialog open"
+    );
+    assert!(
+        matches!(
+            session.dialog_state.dialog,
+            Some(ConfirmDialog::UnsavedSingle { .. })
+        ),
+        "existing dialog must be preserved"
+    );
+
+    let _ = std::fs::remove_file(&f1);
+}
+
+#[test]
 fn atomic_save_writes_full_content_no_temp_files() {
     let f1 = std::env::temp_dir().join(format!("meow_atomic_{}", std::process::id()));
     std::fs::write(&f1, "original").unwrap();

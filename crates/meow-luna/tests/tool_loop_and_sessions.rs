@@ -12,6 +12,7 @@ use meow_luna::types::CancelToken;
 use meow_luna::types::{ChatRequest, StreamChunk, ToolCall};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -19,6 +20,17 @@ use std::time::Duration;
 /// Stub provider that emits a read_file delta then a propose_file_edit tool call, then Done.
 struct StubEditProvider {
     events: Vec<StreamChunk>,
+}
+
+/// Unique temp dir per call so parallel tests in the same binary don't collide
+/// on the same workspace root (e.g. the shared `hello.txt`).
+fn temp_dir() -> PathBuf {
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("meow-loop-test-{}-{}", std::process::id(), n));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
 }
 
 impl LlmProvider for StubEditProvider {
@@ -38,13 +50,6 @@ impl LlmProvider for StubEditProvider {
         let _ = tx.send(StreamChunk::Done);
         Ok(())
     }
-}
-
-fn temp_dir() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("meow-loop-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
 }
 
 #[test]
@@ -71,7 +76,6 @@ fn tool_loop_blocks_until_approved() {
 
     let runner = AgentLoopRunner::with_root(dir.clone()).unwrap();
     let (events_tx, events_rx) = mpsc::channel::<LoopEvent>();
-    let (resp_tx, _resp_rx) = mpsc::channel::<DiffResponse>();
 
     let handle = runner.spawn(
         Box::new(StubEditProvider { events }),
@@ -103,8 +107,8 @@ fn tool_loop_blocks_until_approved() {
     let content = std::fs::read_to_string(dir.join("hello.txt")).unwrap();
     assert_eq!(content, "old content\n");
 
-    // Approve the diff
-    resp_tx.send(DiffResponse::Accept).unwrap();
+    // Approve the diff through the real LoopHandle response channel.
+    handle.respond(DiffResponse::Accept);
 
     // Wait for the loop to finish
     let result = handle.join();
@@ -132,9 +136,8 @@ fn tool_loop_rejects_diff() {
 
     let runner = AgentLoopRunner::with_root(dir.clone()).unwrap();
     let (events_tx, events_rx) = mpsc::channel::<LoopEvent>();
-    let (resp_tx, _resp_rx) = mpsc::channel::<DiffResponse>();
 
-    let _handle = runner.spawn(
+    let handle = runner.spawn(
         Box::new(StubEditProvider { events }),
         meow_luna::types::ChatSession::new("stub", "stub-model"),
         Box::new(move |e| {
@@ -157,10 +160,8 @@ fn tool_loop_rejects_diff() {
     }
     let _diff = diff.expect("should receive DiffProposed");
 
-    // Reject the diff
-    resp_tx
-        .send(DiffResponse::Reject("not aligned".into()))
-        .unwrap();
+    // Reject the diff through the real LoopHandle response channel.
+    handle.respond(DiffResponse::Reject("not aligned".into()));
 
     // Give the thread time to process
     thread::sleep(Duration::from_millis(200));

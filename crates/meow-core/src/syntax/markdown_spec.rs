@@ -8,9 +8,12 @@ fn headings_are_heading_kind() {
         let line = format!("{} {}", "#".repeat(level), "Title");
         let spans = highlight(&line);
         assert!(!spans.is_empty(), "heading level {level} produced no spans");
+        // The entire ATX heading line (e.g. `## Title`, not just `##`) is
+        // colored `Heading`.
         assert_eq!(spans[0].kind, TokenKind::Heading);
         assert_eq!(spans[0].start_byte, 0);
-        assert_eq!(spans[0].end_byte, level);
+        assert_eq!(spans[0].end_byte, line.len());
+        assert_eq!(spans.len(), 1, "heading line should be a single span");
     }
 }
 
