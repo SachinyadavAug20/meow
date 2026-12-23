@@ -14,6 +14,7 @@ pub mod composer_input;
 pub mod diff_review;
 pub mod dock;
 pub mod dock_header;
+pub mod dock_modified;
 pub mod dock_plan;
 pub mod dock_plan_nodes;
 pub mod dock_plan_status;

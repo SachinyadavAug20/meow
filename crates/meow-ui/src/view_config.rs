@@ -72,6 +72,9 @@ impl EditorView {
             if let Some(autopairs) = ed.autopairs {
                 self.session.workspace.set_autopairs(autopairs);
             }
+            if let Some(trim) = ed.trim_trailing_whitespace {
+                self.trim_trailing_whitespace = trim;
+            }
         }
         cx.notify();
     }

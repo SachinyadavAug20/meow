@@ -15,6 +15,7 @@ pub mod event;
 pub mod human;
 pub mod loop_runner;
 pub mod media;
+pub mod project_rules;
 pub mod provider;
 pub mod provider_anthropic;
 pub mod provider_anthropic_tools;
@@ -44,6 +45,7 @@ pub use human::{
 pub use media::{
     CaptureError, CaptureKind, CapturedAsset, RecordingSession, capture_screenshot, start_recording,
 };
+pub use project_rules::{ProjectRules, load_project_rules};
 pub use proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use rag::{
     BM25Index, BM25Result, Chunk, ChunkId, ChunkKind, Doc, HybridIndex, Snippet, chunk, tokenize,

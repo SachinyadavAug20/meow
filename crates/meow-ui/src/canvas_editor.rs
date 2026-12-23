@@ -227,9 +227,19 @@ impl EditorCanvas {
                 continue;
             }
             paint_row_owned(
-                window, cx, &row.text, &row.spans, code_x, row_y, cell_w, cell_h, font,
+                window,
+                cx,
+                &row.text,
+                &row.spans,
+                code_x,
+                row_y,
+                cell_w,
+                cell_h,
+                font,
                 0, // scroll_left: text is already sliced to the segment
                 theme,
+                cursor_row_idx,
+                i,
             );
         }
 

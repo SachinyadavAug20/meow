@@ -23,6 +23,12 @@ pub struct EditorView {
     pub(crate) theme_engine: ThemeEngine,
     pub focus_handle: FocusHandle,
     pub(crate) focused: bool,
+    /// Save hygiene: trim trailing whitespace on manual save when true.
+    pub(crate) trim_trailing_whitespace: bool,
+    /// Background workspace/git fingerprint watcher (started on startup).
+    pub(crate) workspace_watcher: Option<meow_engine::WorkspaceWatcher>,
+    /// Watcher event channel, polled each render frame.
+    pub(crate) watcher_rx: Option<std::sync::mpsc::Receiver<meow_engine::WatchEvent>>,
     pub(crate) cell_w: f32,
     pub(crate) cell_h: f32,
     pub(crate) screen_rows: usize,
@@ -173,6 +179,9 @@ impl EditorView {
             },
             focus_handle,
             focused: false,
+            trim_trailing_whitespace: true,
+            workspace_watcher: None,
+            watcher_rx: None,
             cell_w: 8.0,
             cell_h: 16.0,
             screen_rows: 30,
@@ -241,8 +250,10 @@ impl EditorView {
             git_hunk_lines: Vec::new(),
         };
         // Record the workspace root in the XDG session state store.
-        if let Some(root) = view.session.workspace.root_dir.as_deref() {
-            view.state_store.record_workspace(root);
+        if let Some(root) = view.session.workspace.root_dir.clone() {
+            view.state_store.record_workspace(root.as_path());
+            // Start the background workspace/git fingerprint watcher (unless MEOW_QA_ACTION is set).
+            view.start_workspace_watcher(&root);
         }
         view.init_startup(window, cx, should_restore_session);
         view

@@ -50,6 +50,7 @@ pub enum Language {
     Graphql,
     Env,
     Wasm,
+    Diff,
 }
 
 impl Language {
@@ -100,6 +101,7 @@ impl Language {
             "tf" | "tfvars" | "hcl" => Language::Terraform,
             "graphql" | "gql" => Language::Graphql,
             "wasm" => Language::Wasm,
+            "diff" | "patch" => Language::Diff,
             "ipynb" => Language::Json,
             // No extension → check special filenames
             _ => {
@@ -173,6 +175,7 @@ impl Language {
             Language::Graphql => "GraphQL",
             Language::Env => "Env",
             Language::Wasm => "Wasm",
+            Language::Diff => "Diff",
         }
     }
 

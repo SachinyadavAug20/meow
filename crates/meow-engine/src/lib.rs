@@ -6,6 +6,7 @@ pub mod explorer_cmd;
 pub mod explorer_tree;
 pub mod external_changes;
 pub mod find_replace;
+pub mod fs_watcher;
 pub mod git_blame;
 pub mod git_gutter;
 pub mod git_panel;
@@ -62,6 +63,7 @@ pub mod workspace_session;
 pub mod workspace_tree;
 pub mod workspace_viewport;
 
+pub use fs_watcher::{WatchEvent, WorkspaceWatcher};
 pub use session::{EditorSession, SessionOutcome};
 pub use vim::VimEngine;
 pub use workspace::{FileEntry, Workspace};

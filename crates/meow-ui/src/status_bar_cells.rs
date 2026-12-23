@@ -52,6 +52,7 @@ pub(crate) fn language_label(language: Language) -> &'static str {
         Language::Graphql => "GraphQL",
         Language::Env => "Env",
         Language::Wasm => "Wasm",
+        Language::Diff => "Diff",
     }
 }
 pub(crate) fn status_mode_cell(mode_label: &str, mode_color: u32, theme: &Theme) -> Div {

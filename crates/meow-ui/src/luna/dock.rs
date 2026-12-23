@@ -11,11 +11,12 @@ use crate::{
     luna::{
         agents_panel::render_luna_agents, composer_context::drain_and_reload_modified_files,
         diff_review::render_pending_diff_card, dock_header::render_luna_header,
-        dock_plan::render_luna_plan, dock_questions::render_luna_questions,
-        dock_stream::render_luna_stream, dock_tabs::LunaTab, history_drawer::render_history_drawer,
-        human_panel::render_human_panel, media_panel::render_media_panel,
-        mention_picker::render_mention_picker, proxy_panel::render_proxy_bar,
-        settings_panel::render_settings_panel, skills_panel::render_skills_panel,
+        dock_modified::render_modified_session_files, dock_plan::render_luna_plan,
+        dock_questions::render_luna_questions, dock_stream::render_luna_stream, dock_tabs::LunaTab,
+        history_drawer::render_history_drawer, human_panel::render_human_panel,
+        media_panel::render_media_panel, mention_picker::render_mention_picker,
+        proxy_panel::render_proxy_bar, settings_panel::render_settings_panel,
+        skills_panel::render_skills_panel,
     },
     theme::Theme,
     tokens::*,
@@ -105,6 +106,7 @@ pub(crate) fn render_luna_dock(
                 })
         })
         .child(render_rag_footer(view, cx, theme))
+        .child(render_modified_session_files(cx, view, theme))
         .child(render_settings_panel(view, cx, theme))
         // `@`-file mention popup, floats above the composer input.
         .child(render_mention_picker(view, cx, theme))

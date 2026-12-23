@@ -143,6 +143,7 @@ pub mod view_startup;
 pub mod view_status_meta;
 #[cfg(feature = "gpui")]
 pub mod view_theme;
+pub mod view_watcher;
 
 #[cfg(feature = "gpui")]
 pub mod breadcrumb;

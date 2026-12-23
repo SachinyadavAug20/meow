@@ -243,6 +243,14 @@ impl EditorView {
                             return true;
                         }
                         if let Some(buf) = self.session.workspace.active_buffer_mut() {
+                            // Save hygiene: trim trailing whitespace on manual
+                            // save when enabled and the language isn't
+                            // Markdown (two trailing spaces = hard line break).
+                            if self.trim_trailing_whitespace
+                                && buf.language != meow_core::Language::Markdown
+                            {
+                                buf.trim_trailing_whitespace();
+                            }
                             let _ = buf.save();
                         }
                         self.session.workspace.set_status("Saved".to_string());

@@ -14,6 +14,9 @@ impl Render for EditorView {
         // every render frame; zero overhead when no fetch is in flight).
         self.drain_git_snapshot(cx);
 
+        // Poll the workspace/git fingerprint watcher and refresh affected UI.
+        self.poll_workspace_watcher(cx);
+
         // Re-bind keyboard focus when window is active but view lacks focus
         // (Wayland/Hyprland can lose focus; checked every render).
         if !self.focus_handle.is_focused(window) && window.is_window_active() {

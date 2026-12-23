@@ -1,4 +1,5 @@
 use crate::Buffer;
+use crate::whitespace::trim_trailing_spaces_preserving_newlines;
 use std::path::PathBuf;
 
 impl Buffer {
@@ -12,6 +13,19 @@ impl Buffer {
         self.disk_mtime = std::fs::metadata(path).ok().and_then(|m| m.modified().ok());
         self.disk_len = std::fs::metadata(path).ok().map(|m| m.len());
         Ok(())
+    }
+
+    /// Trim trailing ASCII spaces/tabs from every line of the buffer's text,
+    /// preserving line endings and leading indentation. Marks the buffer dirty
+    /// if anything changed. Markdown files are NOT trimmed here — callers
+    /// must skip Markdown because two trailing spaces are a hard line break.
+    pub fn trim_trailing_whitespace(&mut self) {
+        let current = self.rope.to_string();
+        let trimmed = trim_trailing_spaces_preserving_newlines(&current);
+        if trimmed != current {
+            self.rope = ropey::Rope::from(trimmed.as_str());
+            self.dirty = true;
+        }
     }
 
     pub fn save_as(&mut self, path: PathBuf) -> Result<(), std::io::Error> {

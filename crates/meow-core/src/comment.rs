@@ -27,7 +27,8 @@ pub fn comment_prefix(language: Language) -> Option<&'static str> {
         | Language::Swift
         | Language::Zig
         | Language::Dart
-        | Language::Scala => Some("//"),
+        | Language::Scala
+        | Language::Diff => Some("//"),
         // Hash-style: `#`
         Language::Python
         | Language::Toml

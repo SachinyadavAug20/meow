@@ -185,6 +185,7 @@ pub(crate) fn language_id_string(lang: Language) -> String {
         Language::Graphql => "graphql".to_string(),
         Language::Env => "env".to_string(),
         Language::Wasm => "wasm".to_string(),
+        Language::Diff => "diff".to_string(),
     }
 }
 

@@ -17,6 +17,9 @@ pub mod engine_sessions;
 pub mod engine_stream;
 pub mod engine_undo;
 
+#[cfg(test)]
+mod engine_loop_tests;
+
 pub use engine::{LunaEngine, LunaMode, StreamEvent, ToolTraceEntry};
 pub use meow_luna::agents::{
     AgentId, AgentRole, ArbitrateVerdict, DomainPolicy, FileLockTable, LockDeniedReason, LockEntry,
@@ -38,6 +41,7 @@ pub use meow_luna::media::{
     RecordingSession, capture_screenshot, encode_base64, load_image_part, pr_markdown_block,
     start_recording,
 };
+pub use meow_luna::project_rules::{ProjectRules, load_project_rules};
 pub use meow_luna::proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use meow_luna::rag::{
     BM25Index, Chunk, ChunkId, ChunkKind, HybridIndex, Snippet, chunk, embed, tokenize,

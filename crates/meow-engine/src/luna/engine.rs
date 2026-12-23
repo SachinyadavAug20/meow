@@ -161,6 +161,19 @@ impl LunaEngine {
         std::mem::take(&mut self.modified_files)
     }
 
+    /// Unique list of files modified by applied Luna diffs this session,
+    /// derived from `applied_diff_history` (newest first, deduped).
+    pub fn modified_session_files(&self) -> Vec<PathBuf> {
+        let mut seen = std::collections::HashSet::new();
+        let mut out: Vec<PathBuf> = Vec::new();
+        for backup in self.applied_diff_history.iter().rev() {
+            if seen.insert(backup.path.clone()) {
+                out.push(backup.path.clone());
+            }
+        }
+        out
+    }
+
     /// Whether the configured provider has an API key (env var).
     pub fn is_configured(&self) -> bool {
         self.config.profile().and_then(|p| p.api_key()).is_some()

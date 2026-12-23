@@ -30,6 +30,7 @@ pub struct EditorConfig {
     pub ignore_case: Option<bool>,
     pub smart_case: Option<bool>,
     pub autopairs: Option<bool>,
+    pub trim_trailing_whitespace: Option<bool>,
 }
 
 /// Font options (`[font]`).
@@ -83,6 +84,7 @@ impl AppConfig {
                 ignore_case: Some(false),
                 smart_case: Some(true),
                 autopairs: Some(true),
+                trim_trailing_whitespace: Some(true),
             }),
             font: Some(FontConfig {
                 font_family: Some("JetBrainsMono Nerd Font".to_string()),
@@ -130,6 +132,7 @@ fn merge_editor(
             ignore_case: o.ignore_case.or(b.ignore_case),
             smart_case: o.smart_case.or(b.smart_case),
             autopairs: o.autopairs.or(b.autopairs),
+            trim_trailing_whitespace: o.trim_trailing_whitespace.or(b.trim_trailing_whitespace),
         }),
         (None, Some(o)) => Some(o.clone()),
         (Some(b), None) => Some(b.clone()),

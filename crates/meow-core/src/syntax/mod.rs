@@ -2,6 +2,7 @@ pub mod c_cpp_specs;
 pub mod csharp_java_specs;
 pub mod css_scss;
 pub mod dart_scala_specs;
+pub mod diff;
 pub mod docker_makefile;
 pub mod elixir_haskell_r_julia_specs;
 pub mod generic;
@@ -134,6 +135,7 @@ impl SyntaxHighlighter for NativeHighlighter {
             Language::Env => styles_config::highlight_env(line),
             Language::Dockerfile => styles_config::highlight_dockerfile(line),
             Language::Makefile => styles_config::highlight_makefile(line),
+            Language::Diff => diff::highlight(line),
             // --- Generic data-driven tokenizers ---
             _ => generic::highlight_generic(line, lang).unwrap_or_default(),
         }

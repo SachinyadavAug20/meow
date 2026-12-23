@@ -86,6 +86,7 @@ pub fn language_rules(language: Language) -> LanguageRules {
         Language::Env => envish(Language::Env),
         Language::Wasm => wasmish(Language::Wasm),
         Language::PlainText => plaintext(Language::PlainText),
+        Language::Diff => plaintext(Language::Diff),
     }
 }
 

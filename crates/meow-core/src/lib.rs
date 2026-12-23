@@ -34,6 +34,7 @@ pub mod theme;
 pub mod theme_vscode;
 pub mod undo;
 pub mod utf8;
+pub mod whitespace;
 pub mod wrap;
 pub mod wrap_words;
 

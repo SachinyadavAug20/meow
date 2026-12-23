@@ -104,6 +104,8 @@ pub fn paint_row_owned(
     font: &gpui::Font,
     scroll_left: usize,
     theme: &Theme,
+    cursor_line_idx: Option<usize>,
+    current_line_idx: usize,
 ) {
     // `origin_x` already accounts for gutter + left padding.
     // All span byte offsets are char boundaries (guaranteed by the syntax
@@ -149,7 +151,8 @@ pub fn paint_row_owned(
     }
 
     // Indent guides: subtle 1px vertical lines at every 4-column stop inside
-    // leading whitespace (skipped on column 0).
+    // leading whitespace (skipped on column 0). The cursor line's enclosing
+    // indent guide is highlighted in `theme.border_active`.
     crate::canvas_indent::paint_indent_guides(
         window,
         line_text,
@@ -159,5 +162,7 @@ pub fn paint_row_owned(
         cell_w,
         scroll_left,
         theme,
+        cursor_line_idx,
+        current_line_idx,
     );
 }
