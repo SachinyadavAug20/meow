@@ -5,8 +5,9 @@ use crate::loop_runner::runner::{AGENT_ID, DiffResponse};
 use crate::loop_runner::runner_inner::RunnerInner;
 use crate::redaction::redact_secrets as redact_secrets_tool;
 use crate::tools::{
-    ExecutorError, ExecutorResult, PendingDiff, ProposeFileEditArgs, ReadFileArgs,
+    ExecutorError, ExecutorResult, PendingDiff, PolicyDecision, ProposeFileEditArgs, ReadFileArgs,
     VerificationOutcome, list_dir, propose_file_edit, run_verification, search_workspace,
+    validate_verification_command,
 };
 use crate::types::ToolCall;
 use serde_json::json;
@@ -80,6 +81,17 @@ pub(super) fn execute_tool(inner: &RunnerInner, tc: &ToolCall) -> ExecutorResult
                     path: "<tool>".to_string(),
                     reason: "empty verification command".to_string(),
                 });
+            }
+            // Safety policy: block destructive verification commands before
+            // any shell is ever spawned.
+            match validate_verification_command(cmd) {
+                PolicyDecision::Deny(reason) => {
+                    return Err(ExecutorError::Io {
+                        path: "<tool>".to_string(),
+                        reason: format!("Blocked by ToolPolicy: {reason}"),
+                    });
+                }
+                PolicyDecision::Allow => {}
             }
             let outcome: VerificationOutcome =
                 run_verification(&inner.executor, cmd.to_string(), None)?;

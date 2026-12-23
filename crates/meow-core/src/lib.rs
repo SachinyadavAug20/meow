@@ -28,6 +28,7 @@ pub mod mode;
 pub mod plugin;
 pub mod position;
 pub mod scroll;
+pub mod snippets;
 pub mod symbols;
 pub mod symbols_lang;
 pub mod syntax;

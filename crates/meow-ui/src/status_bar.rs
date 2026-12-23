@@ -5,10 +5,11 @@ use crate::tokens::{CELL_PAD_X, TEXT_CHROME};
 use crate::view::EditorView;
 
 use crate::status_bar_cells::{
-    language_label, status_cursor_cell, status_diagnostic_cell, status_encoding_cell,
-    status_file_cell, status_git_branch_cell, status_language_cell, status_mode_cell,
-    status_preview_meta_cell, status_server_cell, status_wrap_cell,
+    language_label, status_cursor_cell, status_diagnostic_cell, status_file_cell,
+    status_git_branch_cell, status_language_cell, status_mode_cell, status_preview_meta_cell,
+    status_server_cell, status_wrap_cell,
 };
+use crate::status_bar_encoding::{status_encoding_cell, status_line_ending_cell};
 
 pub const STATUS_BAR_HEIGHT: f32 = crate::tokens::STATUS_BAR_H;
 
@@ -38,6 +39,7 @@ pub fn render_status_bar(
     warnings: usize,
     server_name: Option<&str>,
     status_message: Option<&str>,
+    line_ending: &'static str,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Div {
@@ -79,7 +81,7 @@ pub fn render_status_bar(
 
     // Git branch cell: shown whenever git_branch is Some, across all modes.
     if let Some(branch) = git_branch {
-        left = left.child(status_git_branch_cell(branch, theme));
+        left = left.child(status_git_branch_cell(branch, theme, cx));
     }
 
     // Active file cell: shown when a buffer is open.
@@ -105,6 +107,7 @@ pub fn render_status_bar(
         // "UTF-8 | WRAP | Text" metadata.
         right.push(status_cursor_cell(line, col, line_count, theme));
         right.push(status_encoding_cell(theme));
+        right.push(status_line_ending_cell(line_ending, theme));
         if wrap {
             right.push(status_wrap_cell(cx, theme));
         }

@@ -81,7 +81,11 @@ pub(crate) fn status_mode_cell(mode_label: &str, mode_color: u32, theme: &Theme)
                 .child(mode_label.to_uppercase()),
         )
 }
-pub(crate) fn status_git_branch_cell(branch: &str, theme: &Theme) -> Div {
+pub(crate) fn status_git_branch_cell(
+    branch: &str,
+    theme: &Theme,
+    cx: &mut gpui::Context<crate::view::EditorView>,
+) -> Div {
     div()
         .h_full()
         .px(px(CELL_PAD_X))
@@ -90,6 +94,7 @@ pub(crate) fn status_git_branch_cell(branch: &str, theme: &Theme) -> Div {
         .items_center()
         .border_r_1()
         .border_color(gpui::rgb(theme.border_subtle))
+        .cursor_pointer()
         .child(
             div()
                 .w(px(ICON_SM))
@@ -106,6 +111,13 @@ pub(crate) fn status_git_branch_cell(branch: &str, theme: &Theme) -> Div {
                 .text_size(px(TEXT_CHROME))
                 .font_weight(FontWeight::MEDIUM)
                 .child(branch.to_string()),
+        )
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, mut_cx| {
+                this.open_branch_picker(mut_cx);
+                mut_cx.stop_propagation();
+            }),
         )
 }
 pub(crate) fn status_file_cell(filename: &str, dirty: bool, theme: &Theme) -> Div {
@@ -165,22 +177,6 @@ pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, the
                 } else {
                     String::new()
                 }),
-        )
-}
-pub(crate) fn status_encoding_cell(theme: &Theme) -> Div {
-    div()
-        .h_full()
-        .px(px(CELL_PAD_X))
-        .flex()
-        .items_center()
-        .flex_shrink_0()
-        .border_l_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .child(
-            div()
-                .text_color(gpui::rgb(theme.fg_muted))
-                .text_size(px(TEXT_CHROME))
-                .child("UTF-8"),
         )
 }
 pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme) -> Div {

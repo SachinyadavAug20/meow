@@ -9,7 +9,7 @@ use crate::theme::Theme;
 use crate::view::EditorView;
 use crate::{
     find_widget, overlays, overlays_confirm, overlays_find, overlays_grep, overlays_hover,
-    overlays_replace, view_search_match,
+    overlays_replace, view_search_match, view_zen,
 };
 use gpui::{Context, IntoElement, ParentElement, Styled, Window, div};
 
@@ -195,10 +195,27 @@ impl EditorView {
             } else {
                 div()
             })
-            .child(if self.runner.open {
-                self.render_runner_drawer(theme, cx)
+            .child(if self.branch_picker.open {
+                self.render_branch_picker(theme, cx)
             } else {
                 div()
+            })
+            .child(if self.snippet_picker.open {
+                Self::render_snippet_picker(
+                    theme,
+                    cx,
+                    &self.snippet_picker.query,
+                    &self.snippet_picker.snippets,
+                    self.snippet_picker.selected,
+                    &self.snippet_picker.scroll,
+                )
+            } else {
+                div()
+            })
+            .child(if view_zen::zen_active(self) || !self.runner.open {
+                div()
+            } else {
+                self.render_runner_drawer(theme, cx)
             })
             .child(self.toast_manager.render(theme))
             .child(crate::overlays_inline_edit::render_inline_edit_bar(

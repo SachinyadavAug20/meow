@@ -104,6 +104,10 @@ pub struct EditorView {
     pub(crate) recent_picker: crate::overlays_recent::RecentPickerState,
     /// Bottom Command Runner drawer state.
     pub(crate) runner: crate::runner_state::RunnerState,
+    /// Git branch switcher sheet state (`Ctrl+Shift+B`).
+    pub(crate) branch_picker: crate::overlays_branches::BranchPickerState,
+    /// Code snippet picker state (`Edit: Insert Snippet`).
+    pub(crate) snippet_picker: crate::overlays_snippets::SnippetPickerState,
     /// Source Control sidebar state (Ctrl+Shift+G).
     pub(crate) git_sidebar: crate::git_sidebar_state::GitSidebarState,
     /// Transient toast notifications (auto-dismissing).
@@ -158,6 +162,8 @@ pub struct EditorView {
     /// Git hunk popover state (`gp`): whether open and the hunk lines to show.
     pub(crate) git_hunk_popover_open: bool,
     pub(crate) git_hunk_lines: Vec<String>,
+    /// Zen Mode state (`F11` / `View: Toggle Zen Mode`).
+    pub(crate) zen: crate::view_zen::ZenState,
 }
 impl EditorView {
     pub fn new(
@@ -223,6 +229,8 @@ impl EditorView {
             ws_symbol_picker: crate::overlays_ws_symbols::WsSymbolPickerState::default(),
             recent_picker: crate::overlays_recent::RecentPickerState::default(),
             runner: crate::runner_state::RunnerState::new(),
+            branch_picker: crate::overlays_branches::BranchPickerState::default(),
+            snippet_picker: crate::overlays_snippets::SnippetPickerState::default(),
             git_sidebar: crate::git_sidebar_state::GitSidebarState::new(),
             toast_manager: crate::toast::ToastManager::default(),
             preview_state: None,
@@ -251,6 +259,7 @@ impl EditorView {
             git_blame_info: None,
             git_hunk_popover_open: false,
             git_hunk_lines: Vec::new(),
+            zen: crate::view_zen::ZenState::default(),
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.clone() {

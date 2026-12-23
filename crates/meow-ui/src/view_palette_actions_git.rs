@@ -75,6 +75,39 @@ impl EditorView {
         }
     }
 
+    /// Execute git stash and branch switcher palette commands.
+    pub(crate) fn palette_execute_git_stash_branch(
+        &mut self,
+        id: &str,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match id {
+            "git.switch-branch" => {
+                self.open_branch_picker(cx);
+                true
+            }
+            "git.stash-push" => {
+                let root = self.session.workspace.root_dir.clone().unwrap_or_default();
+                match meow_engine::git_branches::git_stash_push(&root, None) {
+                    Ok(msg) => self.session.workspace.set_status(msg),
+                    Err(e) => self.session.workspace.set_status(e),
+                }
+                cx.notify();
+                true
+            }
+            "git.stash-pop" => {
+                let root = self.session.workspace.root_dir.clone().unwrap_or_default();
+                match meow_engine::git_branches::git_stash_pop(&root) {
+                    Ok(msg) => self.session.workspace.set_status(msg),
+                    Err(e) => self.session.workspace.set_status(e),
+                }
+                cx.notify();
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Execute Luna-related palette commands.
     pub(crate) fn palette_execute_luna(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
         match id {

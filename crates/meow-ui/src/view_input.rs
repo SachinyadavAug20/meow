@@ -28,8 +28,6 @@ impl EditorView {
             return;
         }
         // --- Step 1b: Ctrl+K inline quick-edit bar (toggle) ---
-        // Open/close the inline edit bar. Takes priority so the bar works with
-        // the Luna dock closed or open.
         if crate::view_inline_edit::maybe_toggle_inline_edit(self, cx, keystroke) {
             return;
         }
@@ -64,16 +62,12 @@ impl EditorView {
         if self.ws_symbol_picker.open && self.handle_ws_symbol_picker_key(keystroke, cx) {
             return;
         }
-        // --- Recent Workspaces switcher input (Ctrl+Shift+R) ---
-        if self.recent_picker.open && self.handle_recent_picker_key(keystroke, cx) {
+        // --- Git Branch Switcher sheet input (Ctrl+Shift+B) ---
+        if self.branch_picker.open && self.handle_branch_picker_key(keystroke, cx) {
             return;
         }
-        // --- Command Runner drawer input (Ctrl+`) ---
-        if self.runner.open && crate::runner_state::handle_runner_input(self, keystroke, cx) {
-            return;
-        }
-        // --- Git sidebar commit input ---
-        if self.handle_git_keys(keystroke, cx) {
+        // --- Snippet picker input ---
+        if self.snippet_picker.open && self.handle_snippet_picker_key(keystroke, cx) {
             return;
         }
         // --- Step 2: Global chords (Ctrl/Alt modifiers only) ---
@@ -82,11 +76,7 @@ impl EditorView {
                 return;
             }
         } else {
-            // Text-input modal is open: only allow global chords that don't
-            // conflict with text input. Skip Ctrl+P/N/J/K/W/U.
-            let ctrl = keystroke.modifiers.control;
-            let is_text_nav_chord = ctrl && matches!(key_str, "p" | "n" | "j" | "k" | "w" | "u");
-            if !is_text_nav_chord && self.handle_global_chords(keystroke, window, cx) {
+            if self.handle_text_input_modal(event, window, cx, keystroke) {
                 return;
             }
         }
@@ -99,37 +89,6 @@ impl EditorView {
             && self.handle_editing_keys(keystroke, cx)
         {
             return;
-        }
-        if crate::view_inline_edit::is_text_input_modal_open(self) {
-            if self.theme_picker_open {
-                if self.handle_theme_picker_key(event, window, cx) {
-                    return;
-                }
-            } else if self.palette_open {
-                if crate::view_palette::handle_palette_key(self, event, cx) {
-                    window.focus(&self.focus_handle);
-                    return;
-                }
-            } else if matches!(self.session.vim.mode, Mode::FilePicker) {
-                if self.handle_file_picker_nav(keystroke, cx) {
-                    return;
-                }
-            } else if matches!(self.session.vim.mode, Mode::LiveGrep) {
-                self.handle_live_grep_key(keystroke, window, cx);
-                return;
-            } else if matches!(self.session.vim.mode, Mode::Command | Mode::Search { .. }) {
-                // Command bar and search widget fall through to Vim engine.
-            } else if self
-                .session
-                .explorer
-                .as_ref()
-                .is_some_and(|e| e.prompt.is_some())
-            {
-                self.handle_explorer_prompt_key(event, cx);
-                return;
-            } else if self.find_replace_open && self.handle_find_replace_key(event, cx) {
-                return;
-            }
         }
         if self.session.vim.mode == Mode::FileExplorer
             && self
@@ -198,7 +157,6 @@ impl EditorView {
             self.session.workspace.viewport_rows = self.screen_rows.max(1);
             // Convert to a core key once; used both for auto-pairs and the engine.
             let core_key = key_input.to_core_key();
-
             // --- Smart auto-pairs (Insert mode, UI layer only; VimEngine untouched) ---
             let outcome =
                 if let Some(outcome) = view_pairs::handle_insert_pairs(self, core_key.clone()) {
@@ -224,8 +182,6 @@ impl EditorView {
             // reaches 2+ chars. Zero-LSP local fallback provides instant
             // IntelliSense when no server is running.
             if self.session.vim.mode == Mode::Insert {
-                // Gather all needed buffer info under one immutable borrow,
-                // then release it before mutating completion state.
                 let (should_trigger, comp_open, _start_col, _cur_col, token) = self
                     .get_buffer()
                     .map_or((false, false, 0, 0, String::new()), |buf| {
@@ -265,7 +221,6 @@ impl EditorView {
                 if should_trigger && !comp_open {
                     self.request_completion_at_cursor(cx);
                 } else if comp_open {
-                    // Live-filter the open popup as the user types.
                     self.session
                         .completion_state
                         .completion
@@ -284,7 +239,51 @@ impl EditorView {
         }
         cx.notify();
     }
+
+    /// Handle text-input modal (theme picker, palette, file picker, live grep,
+    /// explorer prompt, find & replace) key input. Returns `true` if consumed.
+    fn handle_text_input_modal(
+        &mut self,
+        event: &gpui::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        keystroke: &gpui::Keystroke,
+    ) -> bool {
+        if crate::view_inline_edit::is_text_input_modal_open(self) {
+            if self.theme_picker_open {
+                if self.handle_theme_picker_key(event, window, cx) {
+                    return true;
+                }
+            } else if self.palette_open {
+                if crate::view_palette::handle_palette_key(self, event, cx) {
+                    window.focus(&self.focus_handle);
+                    return true;
+                }
+            } else if matches!(self.session.vim.mode, Mode::FilePicker) {
+                if self.handle_file_picker_nav(keystroke, cx) {
+                    return true;
+                }
+            } else if matches!(self.session.vim.mode, Mode::LiveGrep) {
+                self.handle_live_grep_key(keystroke, window, cx);
+                return true;
+            } else if matches!(self.session.vim.mode, Mode::Command | Mode::Search { .. }) {
+                // Command bar and search widget fall through to Vim engine.
+            } else if self
+                .session
+                .explorer
+                .as_ref()
+                .is_some_and(|e| e.prompt.is_some())
+            {
+                self.handle_explorer_prompt_key(event, cx);
+                return false;
+            } else if self.find_replace_open && self.handle_find_replace_key(event, cx) {
+                return true;
+            }
+        }
+        false
+    }
 }
+
 #[cfg(test)]
 mod tests {
     /// Caret regression guard: modal_shell.rs must not contain the fake pipe

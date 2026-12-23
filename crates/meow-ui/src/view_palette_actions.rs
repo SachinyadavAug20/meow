@@ -18,6 +18,12 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
     if view.palette_execute_git(id, cx) {
         return;
     }
+    if view.palette_execute_git_stash_branch(id, cx) {
+        return;
+    }
+    if view.palette_execute_theme(id, cx) {
+        return;
+    }
     if view.palette_execute_luna(id, cx) {
         return;
     }
@@ -35,6 +41,25 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         }
         "luna.toggle-dock" => {
             crate::luna::toggle_luna(view);
+        }
+        "git.switch-branch" => {
+            view.open_branch_picker(cx);
+        }
+        "git.stash-push" => {
+            let root = view.session.workspace.root_dir.clone().unwrap_or_default();
+            match meow_engine::git_branches::git_stash_push(&root, None) {
+                Ok(msg) => view.session.workspace.set_status(msg),
+                Err(e) => view.session.workspace.set_status(e),
+            }
+            cx.notify();
+        }
+        "git.stash-pop" => {
+            let root = view.session.workspace.root_dir.clone().unwrap_or_default();
+            match meow_engine::git_branches::git_stash_pop(&root) {
+                Ok(msg) => view.session.workspace.set_status(msg),
+                Err(e) => view.session.workspace.set_status(e),
+            }
+            cx.notify();
         }
         "luna.inline-edit" => {
             view.luna_ui.inline_edit_open = true;
@@ -85,54 +110,6 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
             }
             cx.notify();
         }
-        id if id.starts_with("theme.accent.") => {
-            let accent_name = id.strip_prefix("theme.accent.").unwrap();
-            let accent = match accent_name {
-                "default" => None,
-                "blue" => Some(0x0969da),
-                "lavender" => Some(0x8250df),
-                "mauve" => Some(0xc4a7e7),
-                "green" => Some(0x1a7f37),
-                "peach" => Some(0xe0af68),
-                "pink" => Some(0xf7768e),
-                "teal" => Some(0x2a9d8f),
-                _ => None,
-            };
-            if let Some(a) = accent {
-                view.theme_engine
-                    .apply_overrides(crate::theme::ThemeOverrides {
-                        accent: Some(a),
-                        cursor: None,
-                        selection: None,
-                    });
-            } else {
-                // Default: clear override (revert to theme's built-in accent).
-                view.theme_engine
-                    .apply_overrides(crate::theme::ThemeOverrides {
-                        accent: None,
-                        cursor: None,
-                        selection: None,
-                    });
-            }
-            view.theme = view.theme_engine.current_theme().clone();
-            cx.notify();
-        }
-        id if id.starts_with("theme.") => {
-            let theme_id = id.strip_prefix("theme.").unwrap();
-            if theme_id == "auto" {
-                // Follow the system preference.
-                let kind = if view.theme_engine.system_is_light {
-                    meow_core::theme::ThemeKind::Light
-                } else {
-                    meow_core::theme::ThemeKind::Dark
-                };
-                view.theme_engine.switch_to_kind(kind);
-            } else {
-                view.theme_engine.switch(theme_id);
-            }
-            view.theme = view.theme_engine.current_theme().clone();
-            cx.notify();
-        }
         "setting.soft-wrap" => {
             ws.wrap = !ws.wrap;
             cx.notify();
@@ -161,6 +138,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         }
         "setting.font-reset" => {
             view.set_font_size(14.0, cx);
+        }
+        "view.toggle-zen" => {
+            view.toggle_zen_mode(cx);
         }
         "config.open-global" => {
             view.open_config_file(meow_engine::config::global_config_path(), cx);
@@ -226,6 +206,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         }
         "edit.sort-lines" => {
             view.sort_selection_lines(cx);
+        }
+        "edit.insert-snippet" => {
+            view.open_snippet_picker(cx);
         }
         "symbols.go-to-symbol" => {
             view.symbol_picker.open = true;

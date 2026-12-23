@@ -105,6 +105,11 @@ impl EditorView {
             self.open_ws_symbol_picker(cx);
             return true;
         }
+        // Ctrl+Shift+B -> open the Git branch switcher sheet.
+        if keystroke.key == "b" && ctrl && keystroke.modifiers.shift {
+            self.open_branch_picker(cx);
+            return true;
+        }
         // Ctrl+Shift+G -> toggle the Source Control sidebar.
         if keystroke.key == "g" && ctrl && keystroke.modifiers.shift {
             self.git_sidebar.open = !self.git_sidebar.open;
@@ -264,6 +269,11 @@ impl EditorView {
                 "t" if keystroke.modifiers.shift => {
                     // Ctrl+Shift+T -> reopen closed tab.
                     self.reopen_closed_tab(cx);
+                    return true;
+                }
+                "f11" => {
+                    // F11 -> toggle Zen Mode.
+                    self.toggle_zen_mode(cx);
                     return true;
                 }
                 "/" => {

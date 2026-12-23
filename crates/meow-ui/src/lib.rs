@@ -27,6 +27,7 @@ pub mod home_screen;
 pub mod home_screen_actions;
 #[cfg(feature = "gpui")]
 pub mod icons;
+pub mod keybindings_data;
 pub mod keymap;
 #[cfg(feature = "gpui")]
 pub mod luna;
@@ -37,6 +38,8 @@ pub mod minimap;
 #[cfg(feature = "gpui")]
 pub mod minimap_cache;
 #[cfg(feature = "gpui")]
+pub mod overlays_branches;
+#[cfg(feature = "gpui")]
 pub mod overlays_find;
 #[cfg(feature = "gpui")]
 pub mod overlays_fuzzy;
@@ -44,6 +47,7 @@ pub mod overlays_fuzzy;
 pub mod overlays_git_hunk;
 #[cfg(feature = "gpui")]
 pub mod overlays_recent;
+pub mod overlays_snippets;
 #[cfg(feature = "gpui")]
 pub mod overlays_symbols;
 #[cfg(feature = "gpui")]
@@ -119,6 +123,7 @@ pub mod view_palette;
 pub mod view_palette_actions;
 #[cfg(feature = "gpui")]
 pub mod view_palette_actions_git;
+pub mod view_palette_actions_theme;
 #[cfg(feature = "gpui")]
 pub mod view_preview;
 pub mod view_preview_keys;
@@ -149,6 +154,8 @@ pub mod view_tab_lifecycle;
 #[cfg(feature = "gpui")]
 pub mod view_theme;
 pub mod view_watcher;
+#[cfg(feature = "gpui")]
+pub mod view_zen;
 
 #[cfg(feature = "gpui")]
 pub mod breadcrumb;
@@ -223,6 +230,8 @@ pub mod split_state;
 pub mod status_bar;
 #[cfg(feature = "gpui")]
 pub mod status_bar_cells;
+#[cfg(feature = "gpui")]
+pub mod status_bar_encoding;
 #[cfg(feature = "gpui")]
 pub mod syntax_cache;
 #[cfg(feature = "gpui")]

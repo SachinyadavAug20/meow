@@ -8,6 +8,7 @@ pub mod external_changes;
 pub mod find_replace;
 pub mod fs_watcher;
 pub mod git_blame;
+pub mod git_branches;
 pub mod git_gutter;
 pub mod git_panel;
 pub mod git_status;

@@ -65,7 +65,22 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "Luna",
         Some("Ctrl+L"),
     ),
+    (
+        "git.switch-branch",
+        "Git: Switch Branch (Ctrl+Shift+B)",
+        "Git",
+        Some("Ctrl+Shift+B"),
+    ),
+    ("git.stash-push", "Git: Stash Changes", "Git", None),
+    ("git.stash-pop", "Git: Pop Stash", "Git", None),
     ("edit.sort-lines", "Edit: Sort Lines (:sort)", "Edit", None),
+    ("edit.insert-snippet", "Edit: Insert Snippet", "Edit", None),
+    (
+        "view.toggle-zen",
+        "View: Toggle Zen Mode (F11)",
+        "View",
+        Some("F11"),
+    ),
     (
         "symbols.go-to-symbol-workspace",
         "Go to Symbol in Workspace (Ctrl+T)",

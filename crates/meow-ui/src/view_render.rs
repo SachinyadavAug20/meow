@@ -1,7 +1,7 @@
 use crate::view_lsp::language_id_string;
 use crate::{
     activity_rail, canvas_painting, luna, overlays_git_hunk, overlays_keybindings, status_bar,
-    tab_bar, view::EditorView, view_layout, view_scroll, view_status_meta,
+    tab_bar, view::EditorView, view_layout, view_scroll, view_status_meta, view_zen,
 };
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -83,7 +83,7 @@ impl Render for EditorView {
 
         let canvas_h = win_h - chrome_h;
         self.screen_rows = view_scroll::compute_screen_rows(canvas_h, self.cell_h);
-        let main_panel_content = self.editor_or_home_content(
+        let mut main_panel_content = self.editor_or_home_content(
             window,
             cx,
             &theme,
@@ -93,6 +93,17 @@ impl Render for EditorView {
             mode_color,
             cursor_visible,
         );
+
+        // When Zen Mode is active, center the canvas with a max width so the
+        // editor reads like a distraction-free document.
+        if view_zen::zen_active(self) {
+            main_panel_content = div()
+                .flex()
+                .justify_center()
+                .flex_1()
+                .min_w_0()
+                .child(main_panel_content.max_w(px(960.0)));
+        }
 
         // Status-bar metadata: derived from the active buffer when a file is
         // open, otherwise the simplified Home Screen status bar.
@@ -117,6 +128,18 @@ impl Render for EditorView {
             .map(|buf| language_id_string(buf.language))
             .filter(|id| !id.is_empty())
             .and_then(|id| self.session.lsp_state.active_server(&id).cloned());
+
+        // Line-ending indicator computed from the active buffer's first lines.
+        let line_ending = self
+            .get_buffer()
+            .map(|buf| {
+                let sample: String = (0..buf.line_count().min(50))
+                    .filter_map(|l| buf.line_str(l))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                crate::status_bar_encoding::detect_line_ending(&sample)
+            })
+            .unwrap_or("LF");
 
         // Root shell: top row (rail | explorer | main panel) plus a continuous
         // Status Bar row below it (spans x = 44..W).
@@ -144,37 +167,43 @@ impl Render for EditorView {
                     .min_h_0()
                     .flex()
                     .flex_row()
-                    .child(activity_rail::render_activity_rail(
-                        view_layout::rail_active(
-                            &self.session.vim.mode,
-                            self.session.workspace.sidebar_open,
-                            self.get_buffer()
-                                .map(|b| b.title() == "Tutor")
-                                .unwrap_or(false),
-                            self.git_sidebar.open,
-                        ),
-                        self.hovered_rail,
-                        self.theme_picker_open,
-                        self.session.workspace.sidebar_open || self.get_buffer().is_some(),
-                        &theme,
-                        cx,
-                    ))
-                    .child(if self.session.workspace.sidebar_open {
-                        view_layout::explorer_panel(
-                            &self.session.workspace,
-                            self.session.explorer.as_ref(),
-                            &self.git_status,
+                    .child(if view_zen::zen_active(self) {
+                        div()
+                    } else {
+                        activity_rail::render_activity_rail(
+                            view_layout::rail_active(
+                                &self.session.vim.mode,
+                                self.session.workspace.sidebar_open,
+                                self.get_buffer()
+                                    .map(|b| b.title() == "Tutor")
+                                    .unwrap_or(false),
+                                self.git_sidebar.open,
+                            ),
+                            self.hovered_rail,
+                            self.theme_picker_open,
+                            self.session.workspace.sidebar_open || self.get_buffer().is_some(),
                             &theme,
-                            &self.explorer_scroll_handle,
                             cx,
                         )
-                    } else {
-                        div()
                     })
-                    .child(if self.git_sidebar.open {
-                        self.render_git_sidebar(&theme, cx)
-                    } else {
+                    .child(
+                        if view_zen::zen_active(self) || !self.session.workspace.sidebar_open {
+                            div()
+                        } else {
+                            view_layout::explorer_panel(
+                                &self.session.workspace,
+                                self.session.explorer.as_ref(),
+                                &self.git_status,
+                                &theme,
+                                &self.explorer_scroll_handle,
+                                cx,
+                            )
+                        },
+                    )
+                    .child(if view_zen::zen_active(self) || !self.git_sidebar.open {
                         div()
+                    } else {
+                        self.render_git_sidebar(&theme, cx)
                     })
                     .child(if self.split.enabled {
                         // Vertical split: primary canvas (left) | 1px divider |
@@ -206,7 +235,11 @@ impl Render for EditorView {
                     } else {
                         main_panel_content
                     })
-                    .child(luna::render_luna_dock(self, cx, &theme)),
+                    .child(if view_zen::zen_active(self) {
+                        div()
+                    } else {
+                        luna::render_luna_dock(self, cx, &theme)
+                    }),
             )
             // Status Bar row: continuous from x = 44 (right of Activity Rail) to
             // x = window_width, directly below the Explorer + Editor + Dock.
@@ -238,6 +271,7 @@ impl Render for EditorView {
                             status_warnings,
                             status_server.as_deref(),
                             self.session.workspace.status_message.as_deref(),
+                            line_ending,
                             &theme,
                             cx,
                         )
