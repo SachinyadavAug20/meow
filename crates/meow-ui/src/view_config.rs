@@ -89,6 +89,11 @@ impl EditorView {
         // Reload Luna config (profiles, API keys from env) so edits to
         // ~/.config/meow/luna.toml or new env vars take effect immediately.
         self.luna.config = meow_engine::luna::LunaConfig::load();
+        // Refresh the cached project-rules source so the composer badge reflects
+        // the current workspace after a config reload.
+        let root = self.session.workspace.root_dir.clone().unwrap_or_default();
+        self.luna_ui.rules_source =
+            meow_engine::luna::load_project_rules(&root).map(|r| r.source_rel);
         self.show_toast("Reloaded editor & Luna config", cx);
     }
 

@@ -27,6 +27,12 @@ const KEYBINDINGS: &[Keybind] = &[
         "Ctrl+Tab / Ctrl+Shift+Tab",
         "Next / previous buffer tab",
     ),
+    (
+        "Navigation",
+        "Ctrl+Shift+T",
+        "Reopen most recently closed tab",
+    ),
+    ("Navigation", "Ctrl+T", "Go to Symbol in Workspace"),
     ("Navigation", "Alt+1..9", "Switch to tab 1..9"),
     ("Navigation", "gd", "Go to Definition"),
     ("Navigation", "Ctrl+O / Ctrl+I", "Jump list back / forward"),

@@ -100,6 +100,11 @@ impl EditorView {
             self.open_recent_picker(cx);
             return true;
         }
+        // Ctrl+T -> open the Workspace-Wide Symbol Search sheet.
+        if keystroke.key == "t" && ctrl {
+            self.open_ws_symbol_picker(cx);
+            return true;
+        }
         // Ctrl+Shift+G -> toggle the Source Control sidebar.
         if keystroke.key == "g" && ctrl && keystroke.modifiers.shift {
             self.git_sidebar.open = !self.git_sidebar.open;
@@ -146,16 +151,14 @@ impl EditorView {
         if keystroke.key == "i" && ctrl && crate::view_nav_history::jump_forward(self, cx) {
             return true;
         }
-        // Ctrl+Tab / Ctrl+Shift+Tab -> next/prev tab.
+        // Ctrl+Tab / Ctrl+Shift+Tab -> next/prev tab (wraps cleanly).
         if keystroke.key == "tab" && ctrl {
             if keystroke.modifiers.shift {
-                self.session.workspace.prev_buffer();
+                self.cycle_tab(-1, cx);
             } else {
-                self.session.workspace.next_buffer();
+                self.cycle_tab(1, cx);
             }
-            self.sync_preview_state(cx);
             view_editing::sync_cursor_view(self, window);
-            cx.notify();
             return true;
         }
         // Alt+1..9 -> switch tab 1..9.

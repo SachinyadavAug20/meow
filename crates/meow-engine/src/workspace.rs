@@ -139,7 +139,6 @@ impl Workspace {
             }
         }
     }
-
     /// If the only open buffer is an unmodified empty scratch buffer, replace
     /// it with the given file buffer so `scratch` never pollutes the tab bar.
     /// Returns the index of the new buffer.
@@ -182,7 +181,6 @@ impl Workspace {
             Err(_) => self.active_buffer,
         }
     }
-
     /// Close the current buffer tab.
     pub fn close_active_buffer(&mut self) {
         if self.buffers.is_empty() {
@@ -195,8 +193,9 @@ impl Workspace {
             && !path.as_os_str().is_empty()
         {
             let pos = removed.cursor_position();
-            // Keep the stack bounded.
-            if self.closed_tabs.len() >= 32 {
+            // Deduplicate and keep the stack bounded to 16 entries.
+            self.closed_tabs.retain(|(p, _, _)| p != &path);
+            if self.closed_tabs.len() >= 16 {
                 self.closed_tabs.remove(0);
             }
             self.closed_tabs.push((path, pos.line, pos.col));

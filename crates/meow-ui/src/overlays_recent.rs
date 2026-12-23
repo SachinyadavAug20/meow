@@ -157,6 +157,13 @@ impl EditorView {
         self.restore_workspace_session_if_empty(cx);
         // Record this workspace as most recent.
         let _ = record_recent(&root);
+        // Restart the workspace watcher so it tracks the new workspace's
+        // filesystem/git changes instead of the old one.
+        self.restart_workspace_watcher(&root);
+        // Refresh the cached project-rules source so the composer badge
+        // reflects the new workspace.
+        self.luna_ui.rules_source =
+            meow_engine::luna::load_project_rules(&root).map(|r| r.source_rel);
         self.session
             .workspace
             .set_status(format!("Switched workspace to {}", root.display()));

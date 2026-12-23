@@ -60,6 +60,10 @@ impl EditorView {
         if self.symbol_picker.open && self.handle_symbol_sheet_key(keystroke, cx) {
             return;
         }
+        // --- Workspace-Wide Symbol Search sheet input (Ctrl+T) ---
+        if self.ws_symbol_picker.open && self.handle_ws_symbol_picker_key(keystroke, cx) {
+            return;
+        }
         // --- Recent Workspaces switcher input (Ctrl+Shift+R) ---
         if self.recent_picker.open && self.handle_recent_picker_key(keystroke, cx) {
             return;
@@ -192,7 +196,6 @@ impl EditorView {
             // Sync viewport_rows from the actual visible row count BEFORE
             // handling the key, so ViewportScroll math uses current rows.
             self.session.workspace.viewport_rows = self.screen_rows.max(1);
-
             // Convert to a core key once; used both for auto-pairs and the engine.
             let core_key = key_input.to_core_key();
 
@@ -269,7 +272,6 @@ impl EditorView {
                         .update_prefix(token);
                 }
             }
-
             self.lsp_dispatch_pending(cx);
             EditorView::handle_key_outcome(self, outcome, window, cx);
             view_editing::sync_cursor_view(self, window);

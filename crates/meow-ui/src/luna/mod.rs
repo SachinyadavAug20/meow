@@ -11,6 +11,7 @@ pub mod agents_panel_workers;
 pub mod composer;
 pub mod composer_context;
 pub mod composer_input;
+pub mod composer_rules;
 pub mod diff_review;
 pub mod dock;
 pub mod dock_header;

@@ -123,6 +123,9 @@ fn render_context_toolbar(
             theme,
             has_buffer,
         ))
+        .child(crate::luna::composer_rules::render_rules_badge(
+            view, cx, theme,
+        ))
 }
 
 /// One context-pill micro-button: `theme.fg_primary` on `theme.bg_elevated`

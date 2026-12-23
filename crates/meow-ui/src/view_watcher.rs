@@ -43,6 +43,15 @@ impl EditorView {
         }
     }
 
+    /// Restart the workspace watcher for a new root (called on workspace
+    /// switch via Ctrl+Shift+R so the watcher tracks the new workspace's
+    /// filesystem/git changes instead of the old one).
+    pub(crate) fn restart_workspace_watcher(&mut self, root: &std::path::Path) {
+        self.workspace_watcher = None;
+        self.watcher_rx = None;
+        self.start_workspace_watcher(root);
+    }
+
     /// Refresh Git status bar branch, active buffer gutter, and Git sidebar.
     fn refresh_git_on_change(&mut self, cx: &mut Context<Self>) {
         // Re-snapshot git status for the active buffer.

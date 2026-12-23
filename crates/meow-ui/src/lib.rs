@@ -47,6 +47,8 @@ pub mod overlays_recent;
 #[cfg(feature = "gpui")]
 pub mod overlays_symbols;
 #[cfg(feature = "gpui")]
+pub mod overlays_ws_symbols;
+#[cfg(feature = "gpui")]
 pub mod preview;
 #[cfg(feature = "gpui")]
 pub mod problems_actions;
@@ -141,6 +143,8 @@ pub mod view_snapshot;
 pub mod view_split;
 pub mod view_startup;
 pub mod view_status_meta;
+#[cfg(feature = "gpui")]
+pub mod view_tab_lifecycle;
 #[cfg(feature = "gpui")]
 pub mod view_theme;
 pub mod view_watcher;

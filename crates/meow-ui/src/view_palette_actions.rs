@@ -177,6 +177,18 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "file.reopen-closed-tab" => {
             view.reopen_closed_tab(cx);
         }
+        "file.cycle-tab-next" => {
+            view.cycle_tab(1, cx);
+        }
+        "file.cycle-tab-prev" => {
+            view.cycle_tab(-1, cx);
+        }
+        "file.close-other-tabs" => {
+            view.close_other_tabs(cx);
+        }
+        "file.close-saved-tabs" => {
+            view.close_saved_tabs(cx);
+        }
         "search.live-grep" => {
             view.open_live_grep(cx);
         }
@@ -227,6 +239,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
                 })
                 .unwrap_or_default();
             cx.notify();
+        }
+        "symbols.go-to-symbol-workspace" => {
+            view.open_ws_symbol_picker(cx);
         }
         "view.toggle-vertical-split" => {
             let current_idx = view.session.workspace.active_buffer;

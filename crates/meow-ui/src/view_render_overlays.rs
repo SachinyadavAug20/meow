@@ -185,6 +185,11 @@ impl EditorView {
             } else {
                 div()
             })
+            .child(if self.ws_symbol_picker.open {
+                self.render_ws_symbol_picker(theme, cx)
+            } else {
+                div()
+            })
             .child(if self.recent_picker.open {
                 self.render_recent_picker(theme, cx)
             } else {

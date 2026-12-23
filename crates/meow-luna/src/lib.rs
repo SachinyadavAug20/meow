@@ -10,6 +10,7 @@ pub mod agents;
 pub mod config;
 pub mod config_defaults;
 pub mod control;
+pub mod custom_commands;
 pub mod error;
 pub mod event;
 pub mod human;
@@ -36,6 +37,7 @@ pub mod tools;
 pub mod types;
 
 pub use config::{LunaConfig, ProviderKind, ProviderProfile};
+pub use custom_commands::{CustomSlashCommand, load_custom_commands, render_custom_command};
 pub use error::LunaError;
 pub use event::{Counters, LunaEvent, WakeCallback};
 pub use human::{

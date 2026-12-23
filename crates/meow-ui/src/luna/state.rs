@@ -123,6 +123,10 @@ pub struct LunaUiState {
     pub history_open: bool,
     /// Saved sessions loaded from `.meow/sessions/`, newest first.
     pub saved_sessions: Vec<LunaSession>,
+    /// Relative path to the active project rules file (`.meow/rules.md` or `AGENTS.md`),
+    /// populated on startup, config reload, and workspace switch so render() does
+    /// zero disk I/O.
+    pub rules_source: Option<String>,
 }
 
 impl LunaUiState {
@@ -168,6 +172,7 @@ impl LunaUiState {
             pending_diff: None,
             history_open: false,
             saved_sessions: Vec::new(),
+            rules_source: None,
         }
     }
 }

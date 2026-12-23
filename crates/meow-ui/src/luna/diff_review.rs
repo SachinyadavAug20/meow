@@ -34,6 +34,14 @@ pub fn render_pending_diff_card(
         .count();
 
     let path_str = diff.path.to_string_lossy().to_string();
+    let diff_name = diff
+        .path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("diff")
+        .to_string();
+    let diff_text = diff.diff.clone();
+    let diff_root = _view.session.workspace.root_dir.clone();
 
     div()
         .flex()
@@ -160,11 +168,28 @@ pub fn render_pending_diff_card(
                         .text_size(px(10.0))
                         .text_color(gpui::rgb(theme.fg_primary))
                         .cursor_pointer()
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, mut_cx| {
+                                let Some(root) = diff_root.as_deref() else {
+                                    return;
+                                };
+                                let scratch = root.join(format!(".meow/{diff_name}.diff"));
+                                if let Err(e) = std::fs::write(&scratch, &diff_text) {
+                                    this.session
+                                        .workspace
+                                        .set_status(format!("Failed to write diff: {e}"));
+                                    mut_cx.notify();
+                                    return;
+                                }
+                                this.open_file_at(scratch, 0, 0, mut_cx);
+                                mut_cx.notify();
+                            }),
+                        )
                         .child("Open Diff in Tab"),
                 ),
         )
 }
-
 /// Accept and apply an active `PendingDiff`, mirroring the "Accept & Write"
 /// button. Handles both the live-loop (Controlled mode) diff and the
 /// standalone/UI-owned diff, then reloads any open buffer that was modified.
@@ -246,7 +271,6 @@ fn render_diff_lines(diff: &PendingDiff, theme: &Theme) -> Vec<Div> {
     }
     out
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

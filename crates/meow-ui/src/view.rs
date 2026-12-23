@@ -98,6 +98,8 @@ pub struct EditorView {
     pub(crate) git_gutter: crate::view_git_gutter::GitGutterState,
     /// Go-to-Symbol sheet state.
     pub(crate) symbol_picker: crate::overlays_symbols::SymbolPickerState,
+    /// Workspace-Wide Symbol Search sheet state (`Ctrl+T`).
+    pub(crate) ws_symbol_picker: crate::overlays_ws_symbols::WsSymbolPickerState,
     /// Recent Workspaces switcher sheet state (`Ctrl+Shift+R`).
     pub(crate) recent_picker: crate::overlays_recent::RecentPickerState,
     /// Bottom Command Runner drawer state.
@@ -218,6 +220,7 @@ impl EditorView {
             git_status: meow_engine::git_status::GitStatus::default(),
             git_gutter: crate::view_git_gutter::GitGutterState::new(),
             symbol_picker: crate::overlays_symbols::SymbolPickerState::default(),
+            ws_symbol_picker: crate::overlays_ws_symbols::WsSymbolPickerState::default(),
             recent_picker: crate::overlays_recent::RecentPickerState::default(),
             runner: crate::runner_state::RunnerState::new(),
             git_sidebar: crate::git_sidebar_state::GitSidebarState::new(),
@@ -252,6 +255,10 @@ impl EditorView {
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.clone() {
             view.state_store.record_workspace(root.as_path());
+            // Cache the project-rules source so the composer badge can render
+            // without disk I/O on every frame.
+            view.luna_ui.rules_source =
+                meow_engine::luna::load_project_rules(&root).map(|r| r.source_rel);
             // Start the background workspace/git fingerprint watcher (unless MEOW_QA_ACTION is set).
             view.start_workspace_watcher(&root);
         }

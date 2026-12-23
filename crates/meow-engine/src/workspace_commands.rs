@@ -250,12 +250,26 @@ impl Workspace {
     }
 
     /// Close buffer at `idx`, reindexing the active buffer if needed.
+    /// Records the closed tab (path + cursor) so `Ctrl+Shift+T` can reopen it.
     /// Returns `true` if a buffer was closed, `false` if none existed.
     pub fn close_buffer_at(&mut self, idx: usize) -> bool {
         if self.buffers.is_empty() || idx >= self.buffers.len() {
             return false;
         }
-        self.buffers.remove(idx);
+        // Record the closed tab before removing, so `Ctrl+Shift+T` can reopen it.
+        let removed = self.buffers.remove(idx);
+        if let Some(path) = removed.path.clone()
+            && !path.as_os_str().is_empty()
+        {
+            let pos = removed.cursor_position();
+            if self.closed_tabs.iter().any(|(p, _, _)| p == &path) {
+                self.closed_tabs.retain(|(p, _, _)| p != &path);
+            }
+            if self.closed_tabs.len() >= 16 {
+                self.closed_tabs.remove(0);
+            }
+            self.closed_tabs.push((path, pos.line, pos.col));
+        }
         if self.buffers.is_empty() {
             self.buffers.push(Buffer::empty());
             self.active_buffer = 0;

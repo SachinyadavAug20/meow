@@ -5,6 +5,7 @@ use crate::luna::composer_input::send_luna_message;
 use crate::view::EditorView;
 use gpui::Context;
 use meow_core::luna::{ContextPill, ContextPillKind};
+use meow_engine::luna::{load_custom_commands, render_custom_command};
 
 /// Available commands, shown for unknown input.
 const AVAILABLE: &str = "/clear · /compact · /fix · /review · /test";
@@ -98,9 +99,34 @@ pub(crate) fn dispatch(view: &mut EditorView, cx: &mut Context<EditorView>, inpu
             true
         }
         _ => {
-            view.session
-                .workspace
-                .set_status(format!("Unknown slash command. Available: {AVAILABLE}"));
+            // Look up user-defined custom commands from .meow/commands/*.md.
+            let root = view.session.workspace.root_dir.clone().unwrap_or_default();
+            let custom = load_custom_commands(&root);
+            if let Some(cmd) = custom.iter().find(|c| c.name == cmd) {
+                let active_file = view
+                    .session
+                    .workspace
+                    .active_buffer()
+                    .and_then(|b| b.path.as_ref())
+                    .and_then(|p| p.strip_prefix(&root).ok())
+                    .and_then(|p| p.to_str())
+                    .map(|s| s.to_string());
+                let rendered = render_custom_command(cmd, args, active_file.as_deref());
+                view.luna_ui.chat_input = rendered;
+                send_luna_message(view, cx);
+                return true;
+            }
+            let custom_names: Vec<&str> = custom.iter().map(|c| c.name.as_str()).collect();
+            if !custom_names.is_empty() {
+                view.session.workspace.set_status(format!(
+                    "Unknown slash command. Built-ins: {AVAILABLE} · Custom: {}",
+                    custom_names.join(" · ")
+                ));
+            } else {
+                view.session
+                    .workspace
+                    .set_status(format!("Unknown slash command. Available: {AVAILABLE}"));
+            }
             cx.notify();
             true
         }

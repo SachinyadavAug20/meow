@@ -4,6 +4,36 @@
 //! default unfiltered Command Palette.
 
 pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
+    (
+        "file.reopen-closed-tab",
+        "File: Reopen Closed Tab (Ctrl+Shift+T)",
+        "File",
+        Some("Ctrl+Shift+T"),
+    ),
+    (
+        "file.cycle-tab-next",
+        "File: Next Tab (Ctrl+Tab)",
+        "File",
+        Some("Ctrl+Tab"),
+    ),
+    (
+        "file.cycle-tab-prev",
+        "File: Previous Tab (Ctrl+Shift+Tab)",
+        "File",
+        Some("Ctrl+Shift+Tab"),
+    ),
+    (
+        "file.close-other-tabs",
+        "File: Close Other Tabs",
+        "File",
+        None,
+    ),
+    (
+        "file.close-saved-tabs",
+        "File: Close Saved Tabs",
+        "File",
+        None,
+    ),
     ("file.open-file", "File: Open File", "File", Some("Ctrl+P")),
     (
         "search.live-grep",
@@ -34,6 +64,12 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "Luna: Toggle AI Dock",
         "Luna",
         Some("Ctrl+L"),
+    ),
+    (
+        "symbols.go-to-symbol-workspace",
+        "Go to Symbol in Workspace (Ctrl+T)",
+        "Navigation",
+        Some("Ctrl+T"),
     ),
     (
         "luna.inline-edit",

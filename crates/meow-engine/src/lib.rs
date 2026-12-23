@@ -60,6 +60,7 @@ pub mod workspace_root;
 pub mod workspace_scroll;
 pub mod workspace_search;
 pub mod workspace_session;
+pub mod workspace_symbols;
 pub mod workspace_tree;
 pub mod workspace_viewport;
 

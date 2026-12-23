@@ -30,6 +30,9 @@ pub use meow_luna::control::{
     AgentPhase, ClarifyingQuestion, ControlError, ControlMachine, ControlResult, NodeStatus,
     PlanGraph, PlanNode, Watchdog, WatchdogVerdict,
 };
+pub use meow_luna::custom_commands::{
+    CustomSlashCommand, load_custom_commands, render_custom_command,
+};
 pub use meow_luna::event::WakeCallback;
 pub use meow_luna::human::{
     DraftInput, Stylometrics, compute_stylometrics, draft_reply, generate_voice_skill,
