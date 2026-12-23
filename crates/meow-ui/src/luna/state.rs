@@ -71,6 +71,10 @@ pub struct LunaUiState {
     pub proxy_input: String,
     /// Current Luna composer input text.
     pub chat_input: String,
+    /// Active `@file` mention query, if any (None when the mention picker is closed).
+    pub mention_query: Option<String>,
+    /// Selected row index within the mention picker.
+    pub mention_selected: usize,
     /// Recent media captures for the Media tab gallery.
     pub media_captures: Vec<CapturedAsset>,
     /// Image paths attached from the Media gallery to the Prompt Proxy bar
@@ -140,6 +144,8 @@ impl LunaUiState {
             compiled_prompt: None,
             proxy_input: String::new(),
             chat_input: String::new(),
+            mention_query: None,
+            mention_selected: 0,
             media_captures: Vec::new(),
             attached_images: Vec::new(),
             media_recording: None,

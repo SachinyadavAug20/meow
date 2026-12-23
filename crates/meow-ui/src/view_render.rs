@@ -1,7 +1,7 @@
 use crate::view_lsp::language_id_string;
 use crate::{
-    activity_rail, canvas_painting, luna, overlays_git_hunk, status_bar, tab_bar, view::EditorView,
-    view_layout, view_scroll, view_status_meta,
+    activity_rail, canvas_painting, luna, overlays_git_hunk, overlays_keybindings, status_bar,
+    tab_bar, view::EditorView, view_layout, view_scroll, view_status_meta,
 };
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -250,6 +250,10 @@ impl Render for EditorView {
                 self,
                 &theme,
                 window.bounds(),
+            ))
+            // Keybindings reference sheet (`F1`) — floats above everything.
+            .child(overlays_keybindings::render_keybindings_sheet(
+                self, cx, &theme,
             ))
     }
 }

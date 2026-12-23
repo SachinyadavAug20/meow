@@ -12,6 +12,7 @@ pub mod git_panel;
 pub mod git_status;
 pub mod grep;
 pub mod ignore;
+pub mod jump_list;
 pub mod lsp_diagnostics;
 pub mod lsp_jumplist;
 pub mod lsp_state;

@@ -1,0 +1,267 @@
+//! Inline `@file` mention picker for the Luna composer.
+//!
+//! Typing `@` at the start of the composer input (or after whitespace)
+//! activates the picker, which filters workspace-relative file paths.
+//! Confirming a row pushes a `ContextPillKind::File` pill and closes the
+//! picker. Sharp `0px` grid throughout.
+
+use gpui::{
+    Background, Context, Div, InteractiveElement, MouseButton, ParentElement, SharedString, Styled,
+    div, px,
+};
+use std::path::PathBuf;
+
+use crate::{theme::Theme, tokens::*, view::EditorView};
+use meow_core::luna::{ContextPill, ContextPillKind};
+
+/// Handle keyboard input for the mention picker. Returns `true` when the key
+/// was consumed by the picker.
+pub(crate) fn handle_mention_input(
+    view: &mut EditorView,
+    event: &gpui::KeyDownEvent,
+    cx: &mut Context<EditorView>,
+) -> bool {
+    let keystroke = &event.keystroke;
+    let key_str = keystroke.key.as_str();
+
+    // Snapshot the query so the immutable borrow for matching ends before we
+    // mutate `mention_query` below.
+    let query = match view.luna_ui.mention_query.as_deref() {
+        Some(q) => q.to_string(),
+        None => return false,
+    };
+    let matches = mention_matches(view, &query);
+
+    // Esc dismisses the picker without inserting anything.
+    if key_str == "escape" {
+        view.luna_ui.mention_query = None;
+        view.luna_ui.mention_selected = 0;
+        cx.notify();
+        return true;
+    }
+
+    // Up/Down navigate the filtered list.
+    if key_str == "up" || key_str == "down" {
+        if !matches.is_empty() {
+            if key_str == "up" {
+                view.luna_ui.mention_selected = view.luna_ui.mention_selected.saturating_sub(1);
+            } else {
+                view.luna_ui.mention_selected =
+                    (view.luna_ui.mention_selected + 1).min(matches.len() - 1);
+            }
+            cx.notify();
+        }
+        return true;
+    }
+
+    // Enter / Tab confirm the selected match.
+    if key_str == "enter" || key_str == "tab" {
+        return confirm_mention(view, cx);
+    }
+
+    // Printable character: append to the query and re-filter.
+    if key_str.len() == 1 {
+        let ch = key_str.chars().next().unwrap();
+        view.luna_ui.mention_query.as_mut().unwrap().push(ch);
+        view.luna_ui.mention_selected = 0;
+        cx.notify();
+        return true;
+    }
+
+    // Backspace: pop the last char; empty query dismisses the picker.
+    if key_str == "backspace" {
+        let q = view.luna_ui.mention_query.as_mut().unwrap();
+        q.pop();
+        if q.is_empty() {
+            view.luna_ui.mention_query = None;
+            view.luna_ui.mention_selected = 0;
+        }
+        cx.notify();
+        return true;
+    }
+
+    false
+}
+
+/// Confirm the currently selected mention: push a `ContextPillKind::File`
+/// pill, strip the `@<query>` from the input, and close the picker.
+fn confirm_mention(view: &mut EditorView, cx: &mut Context<EditorView>) -> bool {
+    let query = match view.luna_ui.mention_query.take() {
+        Some(q) => q,
+        None => return false,
+    };
+    let matches = mention_matches(view, &query);
+    if matches.is_empty() {
+        view.luna_ui.mention_selected = 0;
+        cx.notify();
+        return true;
+    }
+    let sel = view.luna_ui.mention_selected.min(matches.len() - 1);
+    let path = &matches[sel];
+    view.luna_ui.mention_selected = 0;
+
+    // Deduplicate: don't push the same file pill twice.
+    if !view
+        .luna_ui
+        .context
+        .iter()
+        .any(|p| p.path == path.to_str().unwrap_or("") && p.kind == ContextPillKind::File)
+    {
+        view.luna_ui.context.push(ContextPill {
+            path: path.to_string_lossy().to_string(),
+            line_range: None,
+            kind: ContextPillKind::File,
+        });
+    }
+
+    // Strip the trailing `@<query>` (and a preceding space) from the input.
+    if let Some(text) = view.luna_ui.chat_input.strip_suffix(&format!("@{query}")) {
+        view.luna_ui.chat_input = text.to_string();
+    } else if let Some(rest) = view.luna_ui.chat_input.strip_suffix(&query) {
+        // Remove a single preceding space if present.
+        view.luna_ui.chat_input = rest.strip_suffix(' ').unwrap_or(rest).to_string();
+    }
+    cx.notify();
+    true
+}
+
+/// Workspace-relative file paths matching `query` (case-insensitive substring),
+/// capped at 6.
+fn mention_matches(view: &EditorView, query: &str) -> Vec<PathBuf> {
+    let q = query.to_lowercase();
+    let root = match view.session.workspace.root_dir.as_deref() {
+        Some(r) => r,
+        None => return Vec::new(),
+    };
+    let mut out: Vec<PathBuf> = Vec::new();
+    collect_files(root, &mut out, &q, 6);
+    out
+}
+
+/// Recursively collect file paths (relative to `root`) whose name contains `q`,
+/// capped at `limit`.
+fn collect_files(dir: &std::path::Path, out: &mut Vec<PathBuf>, q: &str, limit: usize) {
+    if out.len() >= limit {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if out.len() >= limit {
+            break;
+        }
+        let path = entry.path();
+        if path.is_dir() {
+            collect_files(&path, out, q, limit);
+        } else if let Some(name) = path.file_name().and_then(|n| n.to_str())
+            && name.to_lowercase().contains(q)
+            && let Ok(rel) = path.strip_prefix(dir)
+        {
+            out.push(rel.to_path_buf());
+        }
+    }
+}
+
+/// Render the mention popup above the composer input. Empty when closed.
+pub(crate) fn render_mention_picker(
+    view: &EditorView,
+    cx: &mut gpui::Context<EditorView>,
+    theme: &Theme,
+) -> Div {
+    let Some(query) = view.luna_ui.mention_query.as_deref() else {
+        return div();
+    };
+    let matches = mention_matches(view, query);
+    if matches.is_empty() {
+        return div();
+    }
+
+    div()
+        .absolute()
+        .left(px(SPACE_MD))
+        .top(px(SPACE_MD))
+        .w(px(420.0))
+        .max_w(px(420.0))
+        .max_h(px(200.0))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_active))
+        .rounded_none()
+        .overflow_hidden()
+        .flex()
+        .flex_col()
+        .p(px(SPACE_XS))
+        .gap(px(SPACE_XS))
+        .child(
+            div()
+                .text_size(px(TEXT_MICRO))
+                .text_color(gpui::rgb(theme.fg_secondary))
+                .child(format!("@{query} ({})", matches.len())),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .overflow_hidden()
+                .flex()
+                .flex_col()
+                .children(matches.iter().enumerate().map(|(i, path)| {
+                    let selected = i == view.luna_ui.mention_selected;
+                    let label = path.to_string_lossy().to_string();
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(SPACE_XS))
+                        .px(px(SPACE_SM))
+                        .py(px(SPACE_XS))
+                        .cursor_pointer()
+                        .rounded_none()
+                        .bg(if selected {
+                            Background::from(gpui::rgb(theme.accent))
+                        } else {
+                            Background::from(gpui::rgb(theme.bg_panel))
+                        })
+                        .text_color(if selected {
+                            gpui::rgb(theme.accent_fg())
+                        } else {
+                            gpui::rgb(theme.fg_primary)
+                        })
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, mut_cx| {
+                                this.luna_ui.mention_selected = i;
+                                let _ = confirm_mention(this, mut_cx);
+                            }),
+                        )
+                        .child(SharedString::from(label))
+                })),
+        )
+}
+
+/// Try to activate the `@`-mention picker when `@` is typed at input start or
+/// after whitespace. `was_changed` should be true only when the keystroke
+/// actually modified the composer input. Returns `true` when activated.
+pub(crate) fn try_activate_mention(
+    view: &mut EditorView,
+    cx: &mut Context<EditorView>,
+    was_changed: bool,
+) -> bool {
+    if !was_changed || view.luna_ui.mention_query.is_some() {
+        return false;
+    }
+    if let Some('@') = view.luna_ui.chat_input.chars().last() {
+        let before = view
+            .luna_ui
+            .chat_input
+            .get(..view.luna_ui.chat_input.len().saturating_sub(1))
+            .and_then(|s| s.chars().last());
+        if view.luna_ui.chat_input.len() == 1 || before.is_some_and(|c| c.is_whitespace()) {
+            view.luna_ui.mention_query = Some(String::new());
+            view.luna_ui.mention_selected = 0;
+            cx.notify();
+            return true;
+        }
+    }
+    false
+}

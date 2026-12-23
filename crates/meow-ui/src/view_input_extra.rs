@@ -53,6 +53,11 @@ impl EditorView {
         }
         // Ctrl+Shift+O -> Go to Symbol in File (bottom Command Sheet).
         if keystroke.key == "o" && ctrl && keystroke.modifiers.shift {
+            if let Some(buf) = self.session.workspace.active_buffer()
+                && let Some(path) = buf.path.clone()
+            {
+                crate::view_nav_history::push_jump(self, &path, buf.cursor_position());
+            }
             self.symbol_picker.open = true;
             self.symbol_picker.query.clear();
             self.symbol_picker.selected = 0;
@@ -127,6 +132,13 @@ impl EditorView {
         if keystroke.key == "l" && ctrl {
             luna::toggle_luna(self);
             cx.notify();
+            return true;
+        }
+        // Ctrl+o / Ctrl+i -> jump list back / forward.
+        if keystroke.key == "o" && ctrl && crate::view_nav_history::jump_back(self, cx) {
+            return true;
+        }
+        if keystroke.key == "i" && ctrl && crate::view_nav_history::jump_forward(self, cx) {
             return true;
         }
         // Ctrl+Tab / Ctrl+Shift+Tab -> next/prev tab.
@@ -240,7 +252,7 @@ impl EditorView {
                 }
                 "/" => {
                     // Ctrl+/ -> toggle line comment for the current line(s).
-                    self.toggle_line_comment(cx);
+                    crate::view_comments::toggle_line_comment(self, cx);
                     return true;
                 }
                 "h" => {

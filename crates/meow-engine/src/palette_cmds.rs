@@ -238,6 +238,12 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         None,
     ),
     (
+        "edit.toggle-line-comment",
+        "Edit: Toggle Line Comment (Ctrl+/)",
+        "Edit",
+        Some("Ctrl+/"),
+    ),
+    (
         "symbols.go-to-symbol",
         "Go to Symbol in File (Ctrl+Shift+O)",
         "Navigation",
@@ -277,6 +283,12 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
     (
         "help.quick-reference",
         "Help: Open Quick Reference (:help)",
+        "Navigation",
+        None,
+    ),
+    (
+        "help.keyboard-shortcuts",
+        "Help: Keyboard Shortcuts (F1)",
         "Navigation",
         None,
     ),

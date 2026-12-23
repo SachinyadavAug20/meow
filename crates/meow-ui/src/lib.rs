@@ -64,6 +64,8 @@ pub mod view_actions_extra;
 pub mod view_canvas;
 pub mod view_commands;
 #[cfg(feature = "gpui")]
+pub mod view_comments;
+#[cfg(feature = "gpui")]
 pub mod view_config;
 #[cfg(feature = "gpui")]
 pub mod view_content;
@@ -102,6 +104,10 @@ pub mod view_lsp_complete;
 pub mod view_lsp_events;
 #[cfg(feature = "gpui")]
 pub mod view_mouse;
+#[cfg(feature = "gpui")]
+pub mod view_nav_history;
+#[cfg(feature = "gpui")]
+pub mod view_pairs;
 #[cfg(feature = "gpui")]
 pub mod view_palette;
 #[cfg(feature = "gpui")]
@@ -187,6 +193,8 @@ pub mod overlays_grep_snippet;
 pub mod overlays_hover;
 #[cfg(feature = "gpui")]
 pub mod overlays_inline_edit;
+#[cfg(feature = "gpui")]
+pub mod overlays_keybindings;
 pub mod overlays_palette;
 #[cfg(feature = "gpui")]
 pub mod overlays_replace;

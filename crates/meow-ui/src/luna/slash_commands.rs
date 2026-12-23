@@ -1,0 +1,215 @@
+//! Luna composer slash commands (`/clear`, `/compact`, `/fix`, `/review`,
+//! `/test`) dispatched at the top of [`crate::luna::composer_input::send_luna_message`].
+
+use crate::luna::composer_input::send_luna_message;
+use crate::view::EditorView;
+use gpui::Context;
+use meow_core::luna::{ContextPill, ContextPillKind};
+
+/// Available commands, shown for unknown input.
+const AVAILABLE: &str = "/clear · /compact · /fix · /review · /test";
+
+/// Max bytes of `git diff` to attach to `/review`.
+const DIFF_MAX_BYTES: usize = 6_000;
+
+/// Parse a slash command body into `(command, args)`.
+///
+/// `input` should already have the leading `/` stripped and be trimmed.
+pub(crate) fn parse_command(input: &str) -> (&str, &str) {
+    match input.split_once(' ') {
+        Some((cmd, args)) => (cmd, args.trim()),
+        None => (input.trim(), ""),
+    }
+}
+
+/// Fold all but the last 4 messages into a single compacted summary message.
+///
+/// Returns the number of messages folded (0 when nothing was compacted).
+pub(crate) fn compact_messages(messages: &mut Vec<meow_luna::types::ChatMessage>) -> usize {
+    if messages.len() <= 4 {
+        return 0;
+    }
+    let folded = messages.len();
+    let keep = messages.split_off(messages.len() - 4);
+    messages.clear();
+    messages.push(meow_luna::types::ChatMessage::text(
+        meow_luna::types::Role::System,
+        format!("[Compacted earlier conversation — {folded} turns]"),
+    ));
+    messages.extend(keep);
+    folded
+}
+
+/// Dispatch a slash command. Returns `true` when `input` was a slash command
+/// that was handled locally (and should NOT be forwarded to the LLM).
+pub(crate) fn dispatch(view: &mut EditorView, cx: &mut Context<EditorView>, input: &str) -> bool {
+    let (cmd, args) = parse_command(input);
+    match cmd {
+        "clear" => {
+            view.luna.start_new_session();
+            view.luna_ui.chat_input.clear();
+            view.session
+                .workspace
+                .set_status("Started new Luna session".to_string());
+            cx.notify();
+            true
+        }
+        "compact" => {
+            let folded = compact_messages(&mut view.luna.session.messages);
+            if folded > 0 {
+                view.luna.usage.total = 0;
+                view.session
+                    .workspace
+                    .set_status("Compacted conversation history".to_string());
+            }
+            cx.notify();
+            true
+        }
+        "fix" => {
+            attach_fix_pills(view);
+            let prompt = if args.is_empty() {
+                "Fix the active diagnostics in this file.".to_string()
+            } else {
+                format!("Fix the active diagnostics in this file. {args}")
+            };
+            view.luna_ui.chat_input = prompt;
+            send_luna_message(view, cx);
+            true
+        }
+        "review" => {
+            let diff = git_diff(view);
+            let prompt = if diff.is_empty() {
+                "Review the current workspace changes. There are no uncommitted changes."
+                    .to_string()
+            } else {
+                format!("Review these workspace changes:\n\n```diff\n{diff}\n```")
+            };
+            view.luna_ui.chat_input = prompt;
+            send_luna_message(view, cx);
+            true
+        }
+        "test" => {
+            view.runner.open = true;
+            view.runner.tab = crate::runner_state::BottomDrawerTab::Runner;
+            view.session
+                .workspace
+                .set_status("Running tests…".to_string());
+            crate::runner_state::run_command(view, "cargo test --lib".to_string(), cx);
+            true
+        }
+        _ => {
+            view.session
+                .workspace
+                .set_status(format!("Unknown slash command. Available: {AVAILABLE}"));
+            cx.notify();
+            true
+        }
+    }
+}
+
+/// Attach `Sel` (±15 lines around cursor) and `Diag` (active-buffer diagnostics)
+/// context pills for `/fix`.
+fn attach_fix_pills(view: &mut EditorView) {
+    let active_path = view
+        .session
+        .workspace
+        .active_buffer()
+        .and_then(|b| b.path.clone());
+    view.luna_ui.context.push(ContextPill {
+        path: String::new(),
+        line_range: None,
+        kind: ContextPillKind::Sel,
+    });
+    if let Some(path) = active_path {
+        view.luna_ui.context.push(ContextPill {
+            path: path.to_string_lossy().to_string(),
+            line_range: None,
+            kind: ContextPillKind::Diag,
+        });
+    }
+}
+
+/// Capture `git diff --cached` (falling back to unstaged `git diff`), truncated.
+fn git_diff(view: &EditorView) -> String {
+    let Some(root) = view.session.workspace.root_dir.as_deref() else {
+        return String::new();
+    };
+    let output = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(root)
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .unwrap_or_default()
+    };
+    let mut diff = output(&["diff", "--cached"]);
+    if diff.trim().is_empty() {
+        diff = output(&["diff"]);
+    }
+    if diff.len() > DIFF_MAX_BYTES {
+        diff.truncate(DIFF_MAX_BYTES);
+        while !diff.is_char_boundary(diff.len()) {
+            diff.pop();
+        }
+        diff.push_str("\n…[truncated]…");
+    }
+    diff
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_command_splits_cmd_and_args() {
+        assert_eq!(parse_command("clear"), ("clear", ""));
+        assert_eq!(parse_command("compact"), ("compact", ""));
+        assert_eq!(parse_command("fix"), ("fix", ""));
+        assert_eq!(parse_command("fix the bug"), ("fix", "the bug"));
+        assert_eq!(parse_command("review"), ("review", ""));
+        assert_eq!(parse_command("test"), ("test", ""));
+        assert_eq!(parse_command("   "), ("", ""));
+    }
+
+    #[test]
+    fn compact_messages_folds_older_messages() {
+        let mut messages: Vec<meow_luna::types::ChatMessage> = (0..6)
+            .map(|i| {
+                meow_luna::types::ChatMessage::text(
+                    meow_luna::types::Role::User,
+                    format!("message {i}"),
+                )
+            })
+            .collect();
+        let folded = compact_messages(&mut messages);
+        assert_eq!(folded, 6);
+        // Last 4 kept verbatim, plus 1 compacted summary = 5 total.
+        assert_eq!(messages.len(), 5);
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.text_concat().contains("[Compacted earlier conversation"))
+        );
+        // The last 4 (messages 2..5) preserved verbatim.
+        assert_eq!(messages[1].text_concat(), "message 2");
+        assert_eq!(messages[4].text_concat(), "message 5");
+    }
+
+    #[test]
+    fn compact_messages_no_fold_when_few_messages() {
+        let mut messages: Vec<meow_luna::types::ChatMessage> =
+            vec![meow_luna::types::ChatMessage::text(
+                meow_luna::types::Role::User,
+                "hi",
+            )];
+        assert_eq!(compact_messages(&mut messages), 0);
+        assert_eq!(messages.len(), 1);
+    }
+
+    #[test]
+    fn compact_messages_empty() {
+        let mut messages: Vec<meow_luna::types::ChatMessage> = Vec::new();
+        assert_eq!(compact_messages(&mut messages), 0);
+    }
+}

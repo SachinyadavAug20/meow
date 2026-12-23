@@ -1,5 +1,5 @@
-use crate::{view::EditorView, view_editing};
-use gpui::{ClipboardItem, Context, KeyDownEvent, Window};
+use crate::{view::EditorView, view_editing, view_pairs};
+use gpui::{Context, KeyDownEvent, Window};
 use meow_core::Mode;
 impl EditorView {
     /// Handle key down on the editor canvas.
@@ -15,6 +15,17 @@ impl EditorView {
         if !self.focused {
             window.focus(&self.focus_handle);
             self.focused = true;
+        }
+        // --- F1: searchable keybindings reference sheet ---
+        if key_str == "f1" {
+            crate::overlays_keybindings::open_keybindings_sheet(self, cx);
+            return;
+        }
+        // --- Keybindings sheet input while open ---
+        if self.keybindings_open
+            && crate::overlays_keybindings::handle_keybindings_key(self, event, cx)
+        {
+            return;
         }
         // --- Step 1b: Ctrl+K inline quick-edit bar (toggle) ---
         // Open/close the inline edit bar. Takes priority so the bar works with
@@ -141,6 +152,12 @@ impl EditorView {
         if self.handle_normal_mode_overlay_keys(keystroke, window, cx) {
             return;
         }
+        // --- Marks: `m<char>` sets a path-keyed mark, `'<char>` / `` `<char> `` jumps ---
+        if self.session.vim.mode == Mode::Normal
+            && crate::view_nav_history::handle_mark_key(self, key_str, cx)
+        {
+            return;
+        }
         // --- Step 7: VimEngine (Normal / Insert / Visual / VisualLine / Replace) ---
         if let Some(key_input) = crate::keymap::to_key_input(event) {
             // Rename dialog: confirm on Enter, dismiss on Esc (before vim sees
@@ -171,7 +188,17 @@ impl EditorView {
             // Sync viewport_rows from the actual visible row count BEFORE
             // handling the key, so ViewportScroll math uses current rows.
             self.session.workspace.viewport_rows = self.screen_rows.max(1);
-            let outcome = self.session.handle_key(key_input.to_core_key());
+
+            // Convert to a core key once; used both for auto-pairs and the engine.
+            let core_key = key_input.to_core_key();
+
+            // --- Smart auto-pairs (Insert mode, UI layer only; VimEngine untouched) ---
+            let outcome =
+                if let Some(outcome) = view_pairs::handle_insert_pairs(self, core_key.clone()) {
+                    outcome
+                } else {
+                    self.session.handle_key(core_key)
+                };
             // Keep the shared dirty flag in sync for the OS window-close
             // handler (checked by `on_window_should_close`).
             self.session.dirty_flag.store(
@@ -240,40 +267,7 @@ impl EditorView {
             }
 
             self.lsp_dispatch_pending(cx);
-            if outcome.quit {
-                self.persist_workspace_session();
-                cx.quit();
-            }
-            if let Some(text) = &outcome.clipboard_write
-                && self.last_clipboard_write.as_ref() != Some(text)
-            {
-                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                self.last_clipboard_write = Some(text.clone());
-            }
-            if let Some(theme_id) = &outcome.theme_request {
-                if theme_id.is_empty() {
-                    self.theme_picker_open(cx);
-                } else {
-                    self.theme_engine.switch(theme_id);
-                    self.theme = self.theme_engine.current_theme().clone();
-                }
-                cx.notify();
-            }
-            if outcome.config_reload {
-                self.reload_config(cx);
-            }
-            if outcome.config_open_global {
-                self.open_config_file(meow_engine::config::global_config_path(), cx);
-            }
-            if outcome.config_open_local {
-                self.init_workspace_config(cx);
-            }
-            if outcome.saved {
-                self.refresh_git_status(cx);
-                self.refresh_git_gutter_for_active_buffer(cx);
-                self.lsp_save_active_document();
-                self.persist_workspace_session();
-            }
+            EditorView::handle_key_outcome(self, outcome, window, cx);
             view_editing::sync_cursor_view(self, window);
             // --- Viewport scroll sync (Phase 3) ---
             if self.session.workspace.take_viewport_scroll_dirty() {

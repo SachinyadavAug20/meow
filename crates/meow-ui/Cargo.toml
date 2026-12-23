@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 meow-core = { path = "../meow-core" }
 meow-engine = { path = "../meow-engine" }
+meow-luna = { path = "../meow-luna" }
 meow-lsp = { path = "../meow-lsp" }
 gpui = { workspace = true, optional = true }
 toml = { workspace = true }

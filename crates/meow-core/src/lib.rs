@@ -7,6 +7,7 @@ pub mod buffer_session;
 pub mod buffer_word;
 pub mod command;
 pub mod comment;
+pub mod comments;
 pub mod config;
 pub mod enter_rules;
 pub mod error;

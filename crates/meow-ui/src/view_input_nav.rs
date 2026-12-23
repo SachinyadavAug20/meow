@@ -273,9 +273,14 @@ impl EditorView {
             window.focus(&self.focus_handle);
             return true;
         } else if let Some(rest) = buf.strip_prefix(':') {
-            // `:N` → jump to line N.
+            // `:N` → jump to line N. Record a jump so Ctrl+o returns.
             self.session.vim.mode = Mode::Normal;
             if let Ok(line) = rest.trim().parse::<usize>() {
+                if let Some(buf) = self.session.workspace.active_buffer()
+                    && let Some(path) = buf.path.clone()
+                {
+                    crate::view_nav_history::push_jump(self, &path, buf.cursor_position());
+                }
                 self.goto_line(line, cx);
             }
             cx.notify();

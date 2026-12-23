@@ -26,6 +26,7 @@ pub mod human_panel;
 pub mod input_editing;
 pub mod media_gallery;
 pub mod media_panel;
+pub mod mention_picker;
 pub mod message;
 pub mod message_blocks;
 pub mod proxy_panel;
@@ -35,6 +36,7 @@ pub mod reply_drafter_ui;
 pub mod settings_panel;
 pub mod settings_panel_provider;
 pub mod skills_panel;
+pub mod slash_commands;
 pub mod state;
 pub mod voice_profile;
 

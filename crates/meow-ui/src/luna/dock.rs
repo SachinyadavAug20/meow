@@ -14,8 +14,8 @@ use crate::{
         dock_plan::render_luna_plan, dock_questions::render_luna_questions,
         dock_stream::render_luna_stream, dock_tabs::LunaTab, history_drawer::render_history_drawer,
         human_panel::render_human_panel, media_panel::render_media_panel,
-        proxy_panel::render_proxy_bar, settings_panel::render_settings_panel,
-        skills_panel::render_skills_panel,
+        mention_picker::render_mention_picker, proxy_panel::render_proxy_bar,
+        settings_panel::render_settings_panel, skills_panel::render_skills_panel,
     },
     theme::Theme,
     tokens::*,
@@ -106,6 +106,8 @@ pub(crate) fn render_luna_dock(
         })
         .child(render_rag_footer(view, cx, theme))
         .child(render_settings_panel(view, cx, theme))
+        // `@`-file mention popup, floats above the composer input.
+        .child(render_mention_picker(view, cx, theme))
 }
 
 /// Tab bar: compact `0px` buttons with an active `2px` accent bottom stripe.

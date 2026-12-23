@@ -25,6 +25,11 @@ pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<Ed
     if text.trim().is_empty() {
         return;
     }
+    // Slash commands are handled locally and never forwarded to the LLM.
+    if text.trim_start().starts_with('/') {
+        crate::luna::slash_commands::dispatch(view, cx, &text);
+        return;
+    }
 
     // Assemble the user prompt text, prepending resolved context pill content
     // (File / Sel / Diag) ahead of the user's text. Each pill resolves at send
@@ -135,6 +140,13 @@ pub(crate) fn handle_luna_input(
         return;
     }
 
+    // Mention picker takes priority over normal input while active.
+    if view.luna_ui.mention_query.is_some()
+        && crate::luna::mention_picker::handle_mention_input(view, event, cx)
+    {
+        return;
+    }
+
     // Read the system clipboard once for paste (Ctrl+V / Cmd+V).
     let clipboard_text = read_clipboard_string(cx);
 
@@ -144,6 +156,7 @@ pub(crate) fn handle_luna_input(
         clipboard_text,
         true, // multiline
     );
+    let was_changed = matches!(result, FieldKeyResult::Changed);
     match result {
         FieldKeyResult::Submit => {
             if !view.luna_ui.chat_input.trim().is_empty() {
@@ -165,6 +178,10 @@ pub(crate) fn handle_luna_input(
         }
         FieldKeyResult::Changed | FieldKeyResult::Ignored => cx.notify(),
     }
+
+    // Activate the `@`-mention picker when `@` is typed at input start or
+    // after whitespace.
+    let _ = crate::luna::mention_picker::try_activate_mention(view, cx, was_changed);
 
     // Ctrl+C: copy the focused composer text to the system clipboard.
     if is_copy_key(keystroke) && !view.luna_ui.chat_input.is_empty() {

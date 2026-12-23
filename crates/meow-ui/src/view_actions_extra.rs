@@ -1,7 +1,9 @@
 //! View action helpers: search, preview state, sidebar, tasks, keymaps, and
 //! editing operations (line comments, select all, copy/cut).
 use gpui::{Context, Window};
-use meow_core::{Language, Mode};
+use meow_core::Mode;
+use meow_engine::config::global_config_path;
+use meow_engine::session::SessionOutcome;
 
 use crate::view::EditorView;
 
@@ -130,92 +132,6 @@ impl EditorView {
         }
     }
 
-    /// Toggle line comments on the current line (or all selected lines).
-    ///
-    /// Language-aware: `//` for C-family, `#` for Python/Ruby/shell, `--` for
-    /// SQL, `<!-- -->` for HTML/XML. If the first selected line is already
-    /// commented, uncomments all selected lines; otherwise comments them.
-    pub(crate) fn toggle_line_comment(&mut self, cx: &mut Context<Self>) {
-        let Some(buf) = self.session.workspace.active_buffer_mut() else {
-            return;
-        };
-        let comment = match buf.language {
-            Language::Rust
-            | Language::TypeScript
-            | Language::JavaScript
-            | Language::Go
-            | Language::C
-            | Language::Cpp
-            | Language::CSharp
-            | Language::Java
-            | Language::Kotlin
-            | Language::Swift
-            | Language::Zig
-            | Language::Dart
-            | Language::Scala => "//",
-            Language::Python | Language::Toml | Language::Json => "#",
-            Language::Markdown | Language::PlainText | Language::Shell => "#",
-            Language::Sql | Language::Yaml => "#",
-            Language::Html | Language::Xml | Language::Vue | Language::Svelte => "<!-- -->",
-            Language::Css | Language::Scss => "/* */",
-            Language::Lua
-            | Language::Elixir
-            | Language::Haskell
-            | Language::R
-            | Language::Julia
-            | Language::Nix
-            | Language::Env
-            | Language::Wasm => "#",
-            Language::Dockerfile
-            | Language::Makefile
-            | Language::Terraform
-            | Language::Graphql
-            | Language::Php => "#",
-            _ => "//",
-        };
-
-        let anchor = self.session.selection.anchor.line;
-        let head = self.session.selection.head.line;
-        let (start, end) = if anchor <= head {
-            (anchor, head)
-        } else {
-            (head, anchor)
-        };
-
-        let mut all_commented = true;
-        for line in start..=end {
-            let line_str = buf.line_str(line).unwrap_or_default();
-            let trimmed = line_str.trim_start();
-            if !trimmed.starts_with(comment) {
-                all_commented = false;
-                break;
-            }
-        }
-
-        for line in start..=end {
-            let line_str = buf.line_str(line).unwrap_or_default();
-            let trimmed = line_str.trim_start();
-            let indent = line_str.len() - trimmed.len();
-            let new_line = if all_commented {
-                let rest = trimmed.strip_prefix(comment).unwrap_or(trimmed);
-                let rest = rest.strip_prefix(' ').unwrap_or(rest);
-                format!("{}{}", " ".repeat(indent), rest)
-            } else {
-                format!("{} {} {}", " ".repeat(indent), comment, trimmed)
-            };
-            if new_line != line_str {
-                let start_char = buf.pos_to_char(meow_core::Position { line, col: 0 });
-                let line_len = buf.line_len(line).unwrap_or(0);
-                let end_char = buf.pos_to_char_inclusive(meow_core::Position {
-                    line,
-                    col: line_len,
-                });
-                buf.replace_range(start_char, end_char, &new_line);
-            }
-        }
-        cx.notify();
-    }
-
     /// Select all text in the active buffer (Ctrl+A in Normal mode).
     pub(crate) fn select_all(&mut self, cx: &mut Context<Self>) {
         let Some(buf) = self.session.workspace.active_buffer() else {
@@ -259,5 +175,49 @@ impl EditorView {
             }
         })
         .detach();
+    }
+
+    /// Handle the `SessionOutcome` produced by a key press: quit, clipboard,
+    /// theme, config, and save side-effects.
+    pub(crate) fn handle_key_outcome(
+        view: &mut EditorView,
+        outcome: SessionOutcome,
+        _window: &mut Window,
+        cx: &mut Context<EditorView>,
+    ) {
+        if outcome.quit {
+            view.persist_workspace_session();
+            cx.quit();
+        }
+        if let Some(text) = &outcome.clipboard_write
+            && view.last_clipboard_write.as_ref() != Some(text)
+        {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+            view.last_clipboard_write = Some(text.clone());
+        }
+        if let Some(theme_id) = &outcome.theme_request {
+            if theme_id.is_empty() {
+                view.theme_picker_open(cx);
+            } else {
+                view.theme_engine.switch(theme_id);
+                view.theme = view.theme_engine.current_theme().clone();
+            }
+            cx.notify();
+        }
+        if outcome.config_reload {
+            view.reload_config(cx);
+        }
+        if outcome.config_open_global {
+            view.open_config_file(global_config_path(), cx);
+        }
+        if outcome.config_open_local {
+            view.init_workspace_config(cx);
+        }
+        if outcome.saved {
+            view.refresh_git_status(cx);
+            view.refresh_git_gutter_for_active_buffer(cx);
+            view.lsp_save_active_document();
+            view.persist_workspace_session();
+        }
     }
 }

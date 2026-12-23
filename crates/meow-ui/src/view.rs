@@ -28,31 +28,23 @@ pub struct EditorView {
     pub(crate) screen_rows: usize,
     pub(crate) canvas_width: f32,
     pub(crate) canvas_origin_x: f32,
-    /// Multi-buffer syntax highlight cache: only visible lines are tokenized,
-    /// and each buffer's cache persists across renders so tab switches are
-    /// zero full-file tokenization.
+    /// Multi-buffer syntax highlight cache; only visible lines are tokenized,
+    /// each buffer's cache persists across renders so tab switches are cheap.
     pub(crate) syntax_cache: SyntaxCache,
     /// Shaped-line cache to avoid re-shaping unchanged visible lines.
     pub(crate) shaped_line_cache: ShapedLineCache,
-    /// Last text written to the OS clipboard, used to avoid redundant writes
-    /// and to detect when the external clipboard has newer content.
+    /// Last text written to the OS clipboard.
     pub(crate) last_clipboard_write: Option<String>,
-    /// Single-entry cache of minimap line signatures, keyed by
-    /// `(buffer_id, revision)`. Cursor-movement frames hit the cache and skip
-    /// re-tokenization entirely.
+    /// Single-entry cache of minimap line signatures.
     pub(crate) minimap_cache: MinimapCache,
     /// Cache of `(cell_w, cell_h)` from `measure_cell_metrics`, keyed by
-    /// `(font_size_bits, code_font, line_height_bits)`. Cursor-movement frames
-    /// skip repeated font shaping/measurement.
+    /// `(font_size_bits, code_font, line_height_bits)`.
     #[expect(
         clippy::type_complexity,
         reason = "inline cache key/value tuple; kept inline to stay under the 300 LOC cap"
     )]
     pub(crate) cell_metrics_cache: Option<((u32, String, u32), (f32, f32))>,
-    /// Monotonic generation counter for live-grep searches. Incremented on
-    /// every keystroke in `Mode::LiveGrep`; async search tasks capture the
-    /// generation at spawn time and abort if it has changed by the time results
-    /// return, preventing stale results from overwriting a newer query.
+    /// Monotonic generation counter for live-grep searches.
     pub(crate) grep_generation: u64,
     /// Dynamic line-height multiplier (default 1.5, clamped 1.1..=2.2).
     pub(crate) line_height: f32,
@@ -68,18 +60,13 @@ pub struct EditorView {
     pub(crate) palette_scroll_handle: ScrollHandle,
     pub(crate) theme_picker_scroll_handle: ScrollHandle,
     pub(crate) file_picker_scroll_handle: ScrollHandle,
-    /// Scroll handle for the active preview viewport (Markdown / Binary Hex /
-    /// zoomed Image). Reset to top whenever the active buffer switches so each
-    /// preview starts at its beginning.
+    /// Scroll handle for the active preview viewport.
     pub(crate) preview_scroll_handle: ScrollHandle,
     /// Pending `g` prefix for explorer `gg` (go-to-top) navigation.
     pub(crate) explorer_g_pending: bool,
-    /// Dynamic font size in px (default 14.0, clamped 10.0..=26.0). Changing
-    /// this re-derives `cell_h` and invalidates `shaped_line_cache` so zoom is
-    /// crisp and instantaneous.
+    /// Dynamic font size in px.
     pub(crate) font_size: f32,
-    /// Mouse drag state: anchor position of an in-progress drag-selection,
-    /// or `None` when no drag is active.
+    /// Mouse drag anchor, or `None` when no drag is active.
     pub(crate) mouse_drag_start: Option<Position>,
     /// Timestamp of the last left-click, used for double-click detection.
     pub(crate) last_click_time: Option<std::time::Instant>,
@@ -146,6 +133,16 @@ pub struct EditorView {
     pub(crate) grep_replace_focused: bool,
     /// Per-buffer code folding state.
     pub(crate) folds: crate::view_folds::FoldViewState,
+    /// Cross-file jump list (`Ctrl-o` back / `Ctrl-i` forward).
+    pub(crate) jump_list: meow_engine::jump_list::JumpList,
+    /// Buffer marks keyed by `(path, char)` (`m<char>` / `'<char>`).
+    pub(crate) jump_marks: std::collections::HashMap<(std::path::PathBuf, char), Position>,
+    /// Awaiting a mark char after `m` (set) or `'`/`` ` `` (jump).
+    pub(crate) mark_pending: Option<bool>,
+    /// Keybindings sheet (`F1`) open state and live filter.
+    pub(crate) keybindings_open: bool,
+    pub(crate) keybindings_filter: String,
+    pub(crate) keybindings_selected: usize,
     /// Last git-blame result for the status bar (`gb`).
     pub(crate) git_blame_info: Option<meow_engine::git_blame::BlameInfo>,
     /// Git hunk popover state (`gp`): whether open and the hunk lines to show.
@@ -230,6 +227,12 @@ impl EditorView {
             grep_replace_query: String::new(),
             grep_replace_focused: false,
             folds: crate::view_folds::FoldViewState::new(),
+            jump_list: meow_engine::jump_list::JumpList::default(),
+            jump_marks: std::collections::HashMap::new(),
+            mark_pending: None,
+            keybindings_open: false,
+            keybindings_filter: String::new(),
+            keybindings_selected: 0,
             git_blame_info: None,
             git_hunk_popover_open: false,
             git_hunk_lines: Vec::new(),

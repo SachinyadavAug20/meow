@@ -209,6 +209,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "buffer.close-tab" => {
             view.close_buffer(cx);
         }
+        "edit.toggle-line-comment" => {
+            crate::view_comments::toggle_line_comment(view, cx);
+        }
         "symbols.go-to-symbol" => {
             view.symbol_picker.open = true;
             view.symbol_picker.query.clear();
