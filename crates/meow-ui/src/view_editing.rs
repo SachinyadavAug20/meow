@@ -82,8 +82,14 @@ impl EditorView {
                     return true;
                 }
                 "d" => {
-                    // Ctrl+D -> select word / add cursor.
-                    self.select_word_or_add_cursor(cx);
+                    // Ctrl+D: Normal mode keeps Neovim half-page-down parity
+                    // (let the vim engine scroll). Insert/Visual mode
+                    // quick-selects the word under the cursor into Find &
+                    // Replace.
+                    if matches!(self.session.vim.mode, Mode::Normal) {
+                        return false;
+                    }
+                    self.quick_select_next_occurrence(cx);
                     return true;
                 }
                 _ => {}
@@ -165,52 +171,6 @@ impl EditorView {
             (head, anchor)
         };
         buf.text_between(start, end)
-    }
-
-    /// Select the word under the cursor (Ctrl+D). Enters Visual mode.
-    pub(crate) fn select_word_or_add_cursor(&mut self, cx: &mut Context<Self>) {
-        let Some(buf) = self.session.workspace.active_buffer() else {
-            return;
-        };
-        let pos = buf.cursor_position();
-        let line_str = buf.line_str(pos.line).unwrap_or_default();
-        let chars: Vec<char> = line_str.chars().collect();
-        if pos.col >= chars.len() {
-            return;
-        }
-        let c = chars[pos.col];
-        if !c.is_alphanumeric() && c != '_' {
-            return;
-        }
-        let mut start = pos.col;
-        while start > 0
-            && (chars[start.saturating_sub(1)].is_alphanumeric()
-                || chars[start.saturating_sub(1)] == '_')
-        {
-            start -= 1;
-        }
-        let mut end = pos.col;
-        while end < chars.len() && (chars[end].is_alphanumeric() || chars[end] == '_') {
-            end += 1;
-        }
-        self.session.selection = meow_core::Selection::new(
-            meow_core::Position {
-                line: pos.line,
-                col: start,
-            },
-            meow_core::Position {
-                line: pos.line,
-                col: end,
-            },
-        );
-        if let Some(b) = self.session.workspace.active_buffer_mut() {
-            b.set_cursor_position(meow_core::Position {
-                line: pos.line,
-                col: end,
-            });
-        }
-        self.session.vim.mode = Mode::Visual;
-        cx.notify();
     }
 
     /// Move the current line up by one (Alt+Up).

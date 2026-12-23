@@ -38,6 +38,10 @@ pub mod overlays_symbols;
 #[cfg(feature = "gpui")]
 pub mod preview;
 #[cfg(feature = "gpui")]
+pub mod problems_actions;
+#[cfg(feature = "gpui")]
+pub mod problems_panel;
+#[cfg(feature = "gpui")]
 pub mod toast;
 #[cfg(feature = "gpui")]
 pub mod tutor;
@@ -101,11 +105,15 @@ pub mod view_qa_lsp;
 #[cfg(feature = "gpui")]
 pub mod view_qa_luna;
 #[cfg(feature = "gpui")]
+pub mod view_quick_select;
+#[cfg(feature = "gpui")]
 pub mod view_scroll;
 pub mod view_search_match;
 pub mod view_sidebar;
 #[cfg(feature = "gpui")]
 pub mod view_snapshot;
+#[cfg(feature = "gpui")]
+pub mod view_split;
 pub mod view_status_meta;
 #[cfg(feature = "gpui")]
 pub mod view_theme;
@@ -173,6 +181,7 @@ pub mod sidebar;
 pub mod sidebar_row_geom;
 #[cfg(feature = "gpui")]
 pub mod sidebar_rows;
+pub mod split_state;
 #[cfg(feature = "gpui")]
 pub mod status_bar;
 #[cfg(feature = "gpui")]

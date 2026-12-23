@@ -134,6 +134,8 @@ pub struct EditorView {
     pub(crate) find_replace_open: bool,
     /// Find & Replace state machine (query, replacement, matches, active index).
     pub(crate) find_replace: meow_engine::find_replace::FindReplaceState,
+    /// Vertical split-pane state (Ctrl+\): secondary pane beside the primary canvas.
+    pub(crate) split: crate::split_state::SplitState,
 }
 impl EditorView {
     pub fn new(
@@ -206,6 +208,7 @@ impl EditorView {
             doc_versions: HashMap::new(),
             find_replace_open: false,
             find_replace: meow_engine::find_replace::FindReplaceState::new(),
+            split: crate::split_state::SplitState::new(),
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.as_deref() {

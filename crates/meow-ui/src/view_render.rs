@@ -163,7 +163,36 @@ impl Render for EditorView {
                     } else {
                         div()
                     })
-                    .child(main_panel_content)
+                    .child(if self.split.enabled {
+                        // Vertical split: primary canvas (left) | 1px divider |
+                        // secondary pane (right), each flex_1 for a sharp 50/50 split.
+                        div()
+                            .flex()
+                            .flex_row()
+                            .flex_1()
+                            .min_h_0()
+                            .child(main_panel_content.flex_1().min_w_0())
+                            .child(
+                                div()
+                                    .w(px(1.0))
+                                    .flex_shrink_0()
+                                    .bg(Background::from(gpui::rgb(theme.border_subtle))),
+                            )
+                            .child(
+                                self.render_secondary_pane(
+                                    window,
+                                    cx,
+                                    &theme,
+                                    self.cell_w,
+                                    self.cell_h,
+                                    self.screen_rows,
+                                )
+                                .flex_1()
+                                .min_w_0(),
+                            )
+                    } else {
+                        main_panel_content
+                    })
                     .child(luna::render_luna_dock(self, cx, &theme)),
             )
             // Status Bar row: continuous from x = 44 (right of Activity Rail) to

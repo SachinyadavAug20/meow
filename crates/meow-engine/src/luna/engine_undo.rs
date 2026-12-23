@@ -152,10 +152,18 @@ mod tests {
     use super::*;
     use meow_luna::tools::ToolExecutor;
     use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn temp_dir() -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("meow-engine-undo-test-{}", std::process::id()));
+        // Unique per-test directory so parallel `cargo test --workspace`
+        // invocations never collid on `remove_dir_all`/`create_dir_all` of the
+        // same PID-based directory.
+        static UNDO_TEMP_COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "meow-engine-undo-test-{}-{}",
+            std::process::id(),
+            UNDO_TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

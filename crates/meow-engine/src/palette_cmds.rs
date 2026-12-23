@@ -231,6 +231,18 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "Navigation",
         Some("Ctrl+Shift+O"),
     ),
+    (
+        "view.toggle-vertical-split",
+        "View: Toggle Vertical Split (Ctrl+\\)",
+        "View",
+        Some("Ctrl+\\\\"),
+    ),
+    (
+        "view.toggle-problems-panel",
+        "View: Toggle Problems Panel (Ctrl+Shift+M)",
+        "View",
+        Some("Ctrl+Shift+M"),
+    ),
     ("help.tutor", "Help: Open Neovim Tutor", "Navigation", None),
     (
         "help.quick-reference",

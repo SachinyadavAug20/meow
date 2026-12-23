@@ -23,6 +23,15 @@ use meow_lsp::types::*;
 
 /// Point `find_binary_in_path` at our Python mock LSP server so `LspManager`
 /// spawns it instead of a real (possibly missing) server binary.
+///
+/// The binary path is cached in a `OnceLock` so `env::set_var` (which is not
+/// thread-safe) is invoked exactly once, even when `e2e_lsp_full_lifecycle`
+/// and `e2e_lsp_queued_didopen_after_initialized` run concurrently under
+/// `cargo test --workspace`. Without this, two test threads racing on
+/// `env::set_var("MEOW_LSP_TEST_BINARY", ...)` is undefined behavior and a
+/// leading cause of the intermittent ~20% timeout.
+static MOCK_BINARY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
 fn setup_mock_binary() {
     let script = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
@@ -33,7 +42,13 @@ fn setup_mock_binary() {
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755));
     }
-    unsafe { env::set_var("MEOW_LSP_TEST_BINARY", script.to_str().unwrap()) };
+    let path_str = script.to_str().unwrap().to_string();
+    // `get_or_init` runs the closure on exactly one thread, so the
+    // non-thread-safe `env::set_var` below is invoked exactly once.
+    MOCK_BINARY.get_or_init(|| {
+        unsafe { env::set_var("MEOW_LSP_TEST_BINARY", &path_str) };
+        path_str
+    });
 }
 
 #[test]

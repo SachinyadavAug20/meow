@@ -1,7 +1,9 @@
 //! Extra EditorView input handling — Quick Open prefix resolution and
 //! git-status refresh. Kept separate so `view_input.rs` stays under 300 LOC.
 
-use crate::{luna, view::EditorView, view_editing};
+use crate::{
+    luna, runner_state::BottomDrawerTab, split_state::SplitPane, view::EditorView, view_editing,
+};
 use gpui::{Context, Window};
 use meow_core::{KeyInput, Mode};
 use meow_engine::session_quit::QuitOutcome;
@@ -112,6 +114,21 @@ impl EditorView {
             cx.notify();
             return true;
         }
+        // Ctrl+\ -> toggle the vertical split editor (Ctrl+\) side-by-side pane.
+        if keystroke.key == "\\" && ctrl {
+            let current_idx = self.session.workspace.active_buffer;
+            let buffer_count = self.session.workspace.buffers.len();
+            self.split.toggle(current_idx, buffer_count);
+            cx.notify();
+            return true;
+        }
+        // Ctrl+Shift+M -> toggle the bottom drawer onto the Problems tab.
+        if keystroke.key == "m" && ctrl && keystroke.modifiers.shift {
+            self.runner.open = true;
+            self.runner.tab = BottomDrawerTab::Problems;
+            cx.notify();
+            return true;
+        }
         // Ctrl+f -> toggle Explorer sidebar (1-press toggle).
         if keystroke.key == "f" && ctrl {
             self.toggle_sidebar(cx);
@@ -158,6 +175,19 @@ impl EditorView {
         if ctrl {
             match keystroke.key.as_str() {
                 "w" => {
+                    // Ctrl+W in Normal mode with a split active switches the
+                    // focused pane (Left <-> Right). Otherwise it closes the
+                    // tab, preserving existing behavior.
+                    if self.split.enabled
+                        && matches!(self.session.vim.mode, meow_core::Mode::Normal)
+                    {
+                        match self.split.active_pane {
+                            SplitPane::Left => self.split.focus_right(),
+                            SplitPane::Right => self.split.focus_left(),
+                        }
+                        cx.notify();
+                        return true;
+                    }
                     self.close_buffer(cx);
                     return true;
                 }

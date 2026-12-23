@@ -5,6 +5,7 @@
 //! `crate::palette_cmds::BUILTIN_COMMANDS`).
 
 use crate::luna::composer_context::reload_buffer_at;
+use crate::runner_state::BottomDrawerTab;
 use crate::view::EditorView;
 use gpui::Context;
 use meow_core::{Buffer, Mode, Position};
@@ -197,6 +198,17 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
                     meow_core::symbols::extract_symbols(&text, buf.language)
                 })
                 .unwrap_or_default();
+            cx.notify();
+        }
+        "view.toggle-vertical-split" => {
+            let current_idx = view.session.workspace.active_buffer;
+            let buffer_count = view.session.workspace.buffers.len();
+            view.split.toggle(current_idx, buffer_count);
+            cx.notify();
+        }
+        "view.toggle-problems-panel" => {
+            view.runner.open = true;
+            view.runner.tab = BottomDrawerTab::Problems;
             cx.notify();
         }
         "help.tutor" => {

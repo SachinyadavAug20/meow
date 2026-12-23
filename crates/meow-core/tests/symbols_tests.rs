@@ -1,7 +1,7 @@
 //! Unit tests for `meow_core::symbols` — pure-Rust symbol extraction.
 
 use meow_core::Language;
-use meow_core::symbols::{extract_symbols, SymbolKind};
+use meow_core::symbols::{SymbolKind, extract_symbols};
 
 #[test]
 fn rust_symbols() {

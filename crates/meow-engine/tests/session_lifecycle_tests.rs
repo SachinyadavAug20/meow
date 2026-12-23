@@ -11,6 +11,7 @@ use meow_engine::session::SessionOutcome;
 use meow_engine::session_dialog::{ConfirmDialog, PendingAction};
 use meow_engine::session_quit::QuitOutcome;
 use meow_engine::workspace::Workspace;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn make_session_with_dirty_buffer() -> (EditorSession, BufferId) {
     let mut ws = Workspace::new();
@@ -323,7 +324,16 @@ fn external_change_check_preserves_open_dialog() {
 
 #[test]
 fn atomic_save_writes_full_content_no_temp_files() {
-    let f1 = std::env::temp_dir().join(format!("meow_atomic_{}", std::process::id()));
+    // Unique per-test temp directory so parallel `cargo test --workspace`
+    // invocations never collide on the same temp file or directory listing.
+    static SAVE_COUNTER: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "meow_atomic_save_{}_{}",
+        std::process::id(),
+        SAVE_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f1 = dir.join("file.txt");
     std::fs::write(&f1, "original").unwrap();
 
     let mut buf = meow_core::Buffer::from_file(&f1).unwrap();
@@ -338,9 +348,9 @@ fn atomic_save_writes_full_content_no_temp_files() {
     let written = std::fs::read_to_string(&f1).unwrap();
     assert_eq!(written, "new contentoriginal");
 
-    // Verify no stray temp files.
-    let dir = std::fs::read_dir(std::env::temp_dir()).unwrap();
-    let temp_files: Vec<_> = dir
+    // Verify no stray temp files in this test's own directory.
+    let temp_files: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
         .filter_map(|e| e.ok())
         .filter(|e| {
             e.file_name()
@@ -351,7 +361,7 @@ fn atomic_save_writes_full_content_no_temp_files() {
         .collect();
     assert!(temp_files.is_empty(), "stray temp files: {:?}", temp_files);
 
-    let _ = std::fs::remove_file(&f1);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

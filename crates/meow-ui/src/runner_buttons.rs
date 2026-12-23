@@ -13,39 +13,6 @@ use crate::theme::Theme;
 use crate::tokens::{SPACE_MD, TEXT_CHROME};
 use crate::view::EditorView;
 
-/// Secondary chip button. Clicking sets the input and runs the command.
-pub(crate) fn chip(
-    theme: &Theme,
-    label: &str,
-    command: &str,
-    cx: &mut gpui::Context<EditorView>,
-) -> Div {
-    let command = command.to_string();
-    div()
-        .h(px(20.0))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .px(px(SPACE_MD))
-        .text_size(px(TEXT_CHROME))
-        .text_color(gpui::rgb(theme.fg_primary))
-        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_strong))
-        .rounded_none()
-        .cursor_pointer()
-        .child(label.to_string())
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, _event, _window, mut_cx| {
-                this.runner.input = command.clone();
-                crate::runner_state::run_command(this, command.clone(), mut_cx);
-                mut_cx.stop_propagation();
-            }),
-        )
-}
-
 /// Primary CTA: attaches the last 80 output lines to the Luna composer.
 pub(crate) fn send_to_luna_button(
     view: &mut EditorView,

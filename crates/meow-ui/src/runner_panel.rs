@@ -7,9 +7,13 @@
 //! attaches the last 80 output lines to the Luna composer.
 
 use gpui::prelude::*;
-use gpui::{Background, Div, FontWeight, div, font, px};
+use gpui::{
+    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled,
+    div, font, px,
+};
 
-use crate::runner_buttons::{chip, clear_button, close_button, send_to_luna_button, stop_button};
+use crate::runner_buttons::{clear_button, close_button, send_to_luna_button, stop_button};
+use crate::runner_state::BottomDrawerTab;
 use crate::theme::Theme;
 use crate::tokens::{SPACE_MD, TEXT_CHROME};
 use crate::view::EditorView;
@@ -18,9 +22,21 @@ impl EditorView {
     /// Render the bottom Command Runner drawer.
     ///
     /// Sharp `0px` corners, `h(px(220.0))`, `bg_panel`, `border_t_1
-    /// border_strong`. At most one primary CTA ("Send to Luna") per panel.
+    /// border_strong`. Two crisp tabs (Runner | Problems) sit in the header;
+    /// Problems lists active LSP diagnostics with a 1-click Fix-with-Luna
+    /// action. At most one primary CTA ("Send to Luna") per panel.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn render_runner_drawer(&mut self, theme: &Theme, cx: &mut Context<Self>) -> Div {
+        let diag_count = BottomDrawerTab::diagnostic_count(self);
+        let has_errors = BottomDrawerTab::has_errors(self);
+        let tab_color = if has_errors {
+            theme.error
+        } else if diag_count > 0 {
+            theme.warning
+        } else {
+            theme.fg_muted
+        };
+
         let status_text = if self.runner.running {
             "Running".to_string()
         } else if let Some(code) = self.runner.exit_code {
@@ -40,25 +56,7 @@ impl EditorView {
             theme.error
         };
 
-        let output = div()
-            .id("runner-output")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.runner.scroll)
-            .bg(Background::from(gpui::rgb(theme.background)))
-            .text_size(px(TEXT_CHROME))
-            .text_color(gpui::rgb(theme.fg_primary))
-            .font(font(theme.code_font.clone()))
-            .p(px(SPACE_MD))
-            .children(
-                self.runner
-                    .output_lines
-                    .iter()
-                    .enumerate()
-                    .map(|(i, line)| div().id(("runner-line", i)).child(line.clone())),
-            );
-
+        // Header tab bar: Runner | Problems({count}).
         let header = div()
             .h(px(30.0))
             .flex_shrink_0()
@@ -71,23 +69,40 @@ impl EditorView {
             .border_color(gpui::rgb(theme.border_strong))
             .child(
                 div()
-                    .text_size(px(TEXT_CHROME))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(gpui::rgb(theme.fg_primary))
-                    .child("Runner"),
+                    .flex()
+                    .gap(px(0.0))
+                    .border_b_1()
+                    .border_color(gpui::rgb(theme.border_strong))
+                    .child(self.runner_tab_button(
+                        theme,
+                        cx,
+                        BottomDrawerTab::Runner,
+                        diag_count,
+                        true,
+                    ))
+                    .child(self.runner_tab_button(
+                        theme,
+                        cx,
+                        BottomDrawerTab::Problems,
+                        diag_count,
+                        false,
+                    )),
             )
             .child(div().flex_1())
             .child(
                 div()
-                    .flex()
-                    .gap(px(6.0))
-                    .child(chip(theme, "Check", "cargo check", cx))
-                    .child(chip(theme, "Test", "cargo test --lib", cx))
-                    .child(chip(theme, "Git Status", "git status -sb", cx)),
+                    .text_size(px(TEXT_CHROME))
+                    .text_color(gpui::rgb(tab_color))
+                    .child(if diag_count == 0 {
+                        "No problems".to_string()
+                    } else if has_errors {
+                        format!("{diag_count} problems")
+                    } else {
+                        format!("{diag_count} warnings")
+                    }),
             )
             .child(
                 div()
-                    .flex_shrink_0()
                     .text_size(px(TEXT_CHROME))
                     .text_color(gpui::rgb(status_color))
                     .child(status_text),
@@ -101,35 +116,65 @@ impl EditorView {
             .child(clear_button(theme, cx))
             .child(close_button(theme, cx));
 
-        let input_row = div()
-            .h(px(30.0))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .gap(px(SPACE_MD))
-            .px(px(SPACE_MD))
-            .bg(Background::from(gpui::rgb(theme.bg_panel)))
-            .border_t_1()
-            .border_color(gpui::rgb(theme.border_strong))
-            .child(
-                div()
-                    .text_size(px(TEXT_CHROME))
-                    .text_color(gpui::rgb(theme.fg_muted))
-                    .child("$"),
-            )
-            .child(
-                div()
+        let body = match self.runner.tab {
+            BottomDrawerTab::Runner => {
+                let output = div()
+                    .id("runner-output")
                     .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.runner.scroll)
+                    .bg(Background::from(gpui::rgb(theme.background)))
                     .text_size(px(TEXT_CHROME))
                     .text_color(gpui::rgb(theme.fg_primary))
-                    .child(if self.runner.input.is_empty() {
-                        "Type a command (e.g. cargo test --lib)".to_string()
-                    } else {
-                        self.runner.input.clone()
-                    }),
-            );
+                    .font(font(theme.code_font.clone()))
+                    .p(px(SPACE_MD))
+                    .children(
+                        self.runner
+                            .output_lines
+                            .iter()
+                            .enumerate()
+                            .map(|(i, line)| div().id(("runner-line", i)).child(line.clone())),
+                    );
+                let input_row = div()
+                    .h(px(30.0))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .gap(px(SPACE_MD))
+                    .px(px(SPACE_MD))
+                    .bg(Background::from(gpui::rgb(theme.bg_panel)))
+                    .border_t_1()
+                    .border_color(gpui::rgb(theme.border_strong))
+                    .child(
+                        div()
+                            .text_size(px(TEXT_CHROME))
+                            .text_color(gpui::rgb(theme.fg_muted))
+                            .child("$"),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .text_size(px(TEXT_CHROME))
+                            .text_color(gpui::rgb(theme.fg_primary))
+                            .child(if self.runner.input.is_empty() {
+                                "Type a command (e.g. cargo test --lib)".to_string()
+                            } else {
+                                self.runner.input.clone()
+                            }),
+                    );
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .child(output)
+                    .child(input_row)
+            }
+            BottomDrawerTab::Problems => self.render_problems_panel(theme, cx).flex_1().min_h_0(),
+        };
 
         div()
             .absolute()
@@ -144,7 +189,65 @@ impl EditorView {
             .flex()
             .flex_col()
             .child(header)
-            .child(output)
-            .child(input_row)
+            .child(body)
+    }
+
+    /// A single bottom-drawer tab button: `Runner` or `Problems({count})`.
+    ///
+    /// Sharp `0px` with an active bottom accent stripe. Active tab shows
+    /// `theme.accent`; inactive shows `theme.fg_secondary`.
+    fn runner_tab_button(
+        &mut self,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+        tab: BottomDrawerTab,
+        diag_count: usize,
+        is_runner: bool,
+    ) -> Div {
+        let active = self.runner.tab == tab;
+        let label = if is_runner {
+            tab.label().to_string()
+        } else {
+            format!("{} ({diag_count})", tab.label())
+        };
+        div()
+            .h(px(30.0))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .px(px(SPACE_MD))
+            .text_size(px(TEXT_CHROME))
+            .font_weight(if active {
+                FontWeight::SEMIBOLD
+            } else {
+                FontWeight::NORMAL
+            })
+            .text_color(if active {
+                gpui::rgb(theme.accent)
+            } else {
+                gpui::rgb(theme.fg_secondary)
+            })
+            .bg(if active {
+                Background::from(gpui::rgb(theme.bg_elevated))
+            } else {
+                Background::from(gpui::rgb(theme.bg_panel))
+            })
+            .border_b_1()
+            .border_color(if active {
+                gpui::rgb(theme.border_active)
+            } else {
+                gpui::rgb(theme.border_strong)
+            })
+            .rounded_none()
+            .cursor_pointer()
+            .child(label)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, mut_cx| {
+                    this.runner.tab = tab;
+                    mut_cx.stop_propagation();
+                    mut_cx.notify();
+                }),
+            )
     }
 }

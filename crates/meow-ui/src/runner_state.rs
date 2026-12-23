@@ -12,11 +12,22 @@ use std::time::Duration;
 use gpui::prelude::*;
 
 use crate::view::EditorView;
+use meow_engine::lsp_diagnostics::DiagnosticSeverity;
+
+/// Which tab of the bottom drawer is currently shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BottomDrawerTab {
+    #[default]
+    Runner,
+    Problems,
+}
 
 /// State for the bottom Command Runner drawer (`Ctrl+\``).
 pub(crate) struct RunnerState {
     /// Whether the drawer is open.
     pub(crate) open: bool,
+    /// Active bottom-drawer tab: Runner (shell output) or Problems (LSP diagnostics).
+    pub(crate) tab: BottomDrawerTab,
     /// Current command line input.
     pub(crate) input: String,
     /// Whether a command is currently executing.
@@ -39,6 +50,7 @@ impl RunnerState {
     pub(crate) fn new() -> Self {
         Self {
             open: false,
+            tab: BottomDrawerTab::default(),
             input: String::new(),
             running: false,
             output_lines: Vec::new(),
@@ -224,5 +236,43 @@ pub(crate) fn handle_runner_input(
             true
         }
         _ => false,
+    }
+}
+
+// Tab label / diagnostic helpers for `BottomDrawerTab`.
+impl BottomDrawerTab {
+    /// Label shown on the tab button.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            BottomDrawerTab::Runner => "Runner",
+            BottomDrawerTab::Problems => "Problems",
+        }
+    }
+
+    /// Total active diagnostics across open buffers, used for the tab badge.
+    pub(crate) fn diagnostic_count(view: &EditorView) -> usize {
+        view.session
+            .workspace
+            .buffers
+            .iter()
+            .filter_map(|buf| buf.path.clone())
+            .map(|path| view.session.lsp_state.diagnostics_for(&path).len())
+            .sum()
+    }
+
+    /// Whether any open buffer has an Error severity diagnostic.
+    pub(crate) fn has_errors(view: &EditorView) -> bool {
+        view.session
+            .workspace
+            .buffers
+            .iter()
+            .filter_map(|buf| buf.path.clone())
+            .any(|path| {
+                view.session
+                    .lsp_state
+                    .diagnostics_for(&path)
+                    .iter()
+                    .any(|d| d.severity == DiagnosticSeverity::Error)
+            })
     }
 }
