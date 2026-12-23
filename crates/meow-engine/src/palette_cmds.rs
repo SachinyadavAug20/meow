@@ -225,6 +225,12 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "Navigation",
         None,
     ),
+    (
+        "symbols.go-to-symbol",
+        "Go to Symbol in File (Ctrl+Shift+O)",
+        "Navigation",
+        Some("Ctrl+Shift+O"),
+    ),
     ("help.tutor", "Help: Open Neovim Tutor", "Navigation", None),
     (
         "help.quick-reference",

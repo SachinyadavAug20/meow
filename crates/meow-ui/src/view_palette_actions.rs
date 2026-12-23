@@ -183,6 +183,22 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "buffer.close-tab" => {
             view.close_buffer(cx);
         }
+        "symbols.go-to-symbol" => {
+            view.symbol_picker.open = true;
+            view.symbol_picker.query.clear();
+            view.symbol_picker.selected = 0;
+            view.symbol_picker.items = view
+                .get_buffer()
+                .map(|buf| {
+                    let text: String = (0..buf.line_count())
+                        .filter_map(|l| buf.line_str(l))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    meow_core::symbols::extract_symbols(&text, buf.language)
+                })
+                .unwrap_or_default();
+            cx.notify();
+        }
         "help.tutor" => {
             view.open_tutor_buffer(cx);
         }

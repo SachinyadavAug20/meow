@@ -1,9 +1,11 @@
 //! Custom keymap handling and file picker navigation.
 //! Kept separate so `view_input_extra.rs` stays under 300 LOC.
 
-use gpui::{Context, Keystroke};
+use gpui::{Context, Keystroke, Window};
 
 use crate::view::EditorView;
+use crate::view_editing;
+use meow_core::{Mode, Position};
 
 impl EditorView {
     /// Check custom keymap bindings (.meow/keymaps.toml) before dispatching to
@@ -103,5 +105,119 @@ impl EditorView {
             cx.notify();
         }
         consumed
+    }
+
+    /// Jump the cursor to the next git hunk (skipping contiguous lines within
+    /// the same hunk) and scroll it into view. Shows a brief status message.
+    pub(crate) fn goto_next_git_hunk(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.goto_git_hunk(window, cx, true);
+    }
+
+    /// Jump the cursor to the previous git hunk and scroll it into view.
+    pub(crate) fn goto_prev_git_hunk(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.goto_git_hunk(window, cx, false);
+    }
+
+    fn goto_git_hunk(&mut self, window: &mut Window, cx: &mut Context<Self>, next: bool) {
+        let Some(buf) = self.session.workspace.active_buffer_mut() else {
+            self.session
+                .workspace
+                .set_status("No buffer open".to_string());
+            cx.notify();
+            return;
+        };
+        let Some(path) = buf.path.as_deref() else {
+            self.session
+                .workspace
+                .set_status("No file path".to_string());
+            cx.notify();
+            return;
+        };
+        let changes = self.git_gutter.git_changes.get(path).cloned();
+        let Some(changes) = changes else {
+            self.session
+                .workspace
+                .set_status("No Git changes".to_string());
+            cx.notify();
+            return;
+        };
+        let current = buf.cursor_position().line;
+        let target = if next {
+            meow_engine::git_gutter::next_hunk_line(&changes, current)
+        } else {
+            meow_engine::git_gutter::prev_hunk_line(&changes, current)
+        };
+        let Some(target) = target else {
+            self.session
+                .workspace
+                .set_status("No Git changes".to_string());
+            cx.notify();
+            return;
+        };
+        buf.set_cursor_position(Position {
+            line: target,
+            col: 0,
+        });
+        self.session.workspace.scroll_top = target.saturating_sub(2);
+        view_editing::sync_cursor_view(self, window);
+        self.session.workspace.set_status(if next {
+            format!("Next Git hunk (Ln {})", target + 1)
+        } else {
+            format!("Prev Git hunk (Ln {})", target + 1)
+        });
+        cx.notify();
+    }
+
+    /// Handle Normal-mode overlay keys: active-preview handling, clipboard
+    /// sync on paste, and `]c`/`[c` git-hunk navigation.
+    pub(crate) fn handle_normal_mode_overlay_keys(
+        &mut self,
+        keystroke: &gpui::Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        // --- Step 6: Active Preview — ONLY when no modal/prompt/search/command bar ---
+        if self.session.vim.mode == Mode::Normal
+            && !crate::view_inline_edit::is_text_input_modal_open(self)
+            && self.is_preview_active()
+            && self.handle_preview_keys(keystroke, cx)
+        {
+            return true;
+        }
+        // --- Clipboard sync: before a paste ---
+        if self.should_read_clipboard_on_paste(keystroke)
+            && let Some(item) = cx.read_from_clipboard()
+            && let Some(text) = item.text()
+            && self.last_clipboard_write.as_ref() != Some(&text)
+        {
+            self.session.vim.external_paste_text = Some(text);
+        }
+        // --- Git hunk navigation: ]c / [c ---
+        self.handle_git_hunk_keys(keystroke, window, cx)
+    }
+
+    pub(crate) fn handle_git_hunk_keys(
+        &mut self,
+        keystroke: &gpui::Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let key_str = keystroke.key.as_str();
+        if self.session.vim.mode != Mode::Normal || key_str != "c" {
+            return false;
+        }
+        let pending = self.session.vim.pending;
+        let is_next = matches!(pending, meow_engine::vim::PendingKey::RBracket);
+        let is_prev = matches!(pending, meow_engine::vim::PendingKey::LBracket);
+        if !is_next && !is_prev {
+            return false;
+        }
+        self.session.vim.pending = meow_engine::vim::PendingKey::None;
+        if is_next {
+            self.goto_next_git_hunk(window, cx);
+        } else {
+            self.goto_prev_git_hunk(window, cx);
+        }
+        true
     }
 }

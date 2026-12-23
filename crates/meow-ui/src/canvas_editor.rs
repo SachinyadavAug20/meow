@@ -1,13 +1,19 @@
 use gpui::{Bounds, Pixels, ShapedLine, Window, px};
 
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
 use meow_core::{Mode, Position, Selection};
+use meow_engine::git_gutter::GitLineChange;
 use meow_engine::lsp_state::EngineDiagnostic;
 
 use crate::canvas_brackets::paint_matching_brackets;
 use crate::canvas_cursor::{find_cursor_row_idx, row_x_for_col};
 use crate::canvas_cursor_paint::paint_cursor;
 use crate::canvas_diagnostics::{paint_diagnostic_underlines, paint_gutter_diagnostics};
-use crate::canvas_gutter::{paint_active_line_highlight, paint_gutter_line_numbers};
+use crate::canvas_gutter::{
+    paint_active_line_highlight, paint_git_gutter_indicators, paint_gutter_line_numbers,
+};
 use crate::canvas_painting::{LEFT_PAD, TOP_PAD, paint_quad, paint_row_owned};
 use crate::canvas_row::CanvasRow;
 use crate::canvas_search::paint_search_highlights;
@@ -51,6 +57,8 @@ impl EditorCanvas {
         show_line_numbers: bool,
         search_pattern: Option<&str>,
         diagnostics: &[EngineDiagnostic],
+        git_changes: &HashMap<PathBuf, HashMap<usize, GitLineChange>>,
+        active_path: Option<&Path>,
     ) {
         let origin_x = bounds.origin.x.to_f64() as f32;
         let origin_y = bounds.origin.y.to_f64() as f32;
@@ -182,6 +190,22 @@ impl EditorCanvas {
             cell_w,
             theme,
         );
+
+        // Live git diff gutter indicators on the right edge of the gutter.
+        if let Some(path) = active_path {
+            paint_git_gutter_indicators(
+                window,
+                visible_lines,
+                git_changes,
+                path,
+                origin_y,
+                cell_h,
+                h,
+                gutter_x,
+                gutter_w,
+                theme,
+            );
+        }
 
         let visible_rows = ((h / cell_h).max(1.0)) as usize;
         // Syntax-highlighted text rows.

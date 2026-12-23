@@ -6,6 +6,7 @@ pub mod explorer_cmd;
 pub mod explorer_tree;
 pub mod external_changes;
 pub mod find_replace;
+pub mod git_gutter;
 pub mod git_status;
 pub mod grep;
 pub mod ignore;

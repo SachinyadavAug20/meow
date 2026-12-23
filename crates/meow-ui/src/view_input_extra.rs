@@ -2,7 +2,7 @@
 //! git-status refresh. Kept separate so `view_input.rs` stays under 300 LOC.
 
 use crate::{luna, view::EditorView, view_editing};
-use gpui::{Context, KeyDownEvent, Window};
+use gpui::{Context, Window};
 use meow_core::{KeyInput, Mode};
 use meow_engine::session_quit::QuitOutcome;
 
@@ -85,6 +85,30 @@ impl EditorView {
             self.session.workspace.home_screen = false;
             self.session.vim.mode = meow_core::Mode::FilePicker;
             self.session.vim.command_buf = ":".to_string();
+            cx.notify();
+            return true;
+        }
+        // Ctrl+Shift+O -> Go to Symbol in File (bottom Command Sheet).
+        if keystroke.key == "o" && ctrl && keystroke.modifiers.shift {
+            self.symbol_picker.open = true;
+            self.symbol_picker.query.clear();
+            self.symbol_picker.selected = 0;
+            self.symbol_picker.items = self
+                .get_buffer()
+                .map(|buf| {
+                    let text: String = (0..buf.line_count())
+                        .filter_map(|l| buf.line_str(l))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    meow_core::symbols::extract_symbols(&text, buf.language)
+                })
+                .unwrap_or_default();
+            cx.notify();
+            return true;
+        }
+        // Ctrl+` -> toggle the Command Runner drawer.
+        if keystroke.key == "`" && ctrl {
+            self.runner.open = !self.runner.open;
             cx.notify();
             return true;
         }
@@ -215,64 +239,6 @@ impl EditorView {
                 _ => {}
             }
         }
-        false
-    }
-
-    /// Handle keyboard input while the Find & Replace overlay is open.
-    ///
-    /// Printable characters append to the Find query (re-finding on every
-    /// keystroke). Backspace removes the last character. Enter jumps to the
-    /// next match. Esc closes the overlay.
-    pub(crate) fn handle_find_replace_key(
-        &mut self,
-        event: &KeyDownEvent,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let keystroke = &event.keystroke;
-        let key = keystroke.key.as_str();
-
-        // Esc -> close overlay.
-        if key == "escape" {
-            self.find_replace_open = false;
-            self.find_replace.active_index = None;
-            cx.notify();
-            return true;
-        }
-
-        // Enter -> next match.
-        if key == "enter" {
-            self.find_replace.next_match();
-            cx.notify();
-            return true;
-        }
-
-        // Printable characters -> append to Find query and re-find.
-        if let Some(ch) = keystroke.key_char.as_deref()
-            && !ch.is_empty()
-            && !keystroke.modifiers.control
-            && !keystroke.modifiers.alt
-        {
-            let c = ch.chars().next().unwrap_or('\0');
-            if c != '\0' && c != '\n' && c != '\r' {
-                self.find_replace.query.push(c);
-                if let Some(buf) = self.session.workspace.active_buffer() {
-                    self.find_replace.find_all(buf);
-                }
-                cx.notify();
-                return true;
-            }
-        }
-
-        // Backspace -> remove last char from query and re-find.
-        if key == "backspace" {
-            self.find_replace.query.pop();
-            if let Some(buf) = self.session.workspace.active_buffer() {
-                self.find_replace.find_all(buf);
-            }
-            cx.notify();
-            return true;
-        }
-
         false
     }
 }

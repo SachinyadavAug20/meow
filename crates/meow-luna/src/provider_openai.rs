@@ -15,7 +15,7 @@ use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use crate::error::LunaError;
-use crate::provider_bodies::openai_body;
+use crate::provider_openai_bodies::openai_body;
 use crate::provider_openai_tools::ToolCallAccumulator;
 use crate::sse::{SseParser, is_done};
 use crate::types::{CancelToken, ChatRequest, StreamChunk, TokenUsage};

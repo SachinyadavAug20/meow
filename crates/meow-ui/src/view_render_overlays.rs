@@ -169,6 +169,23 @@ impl EditorView {
             } else {
                 div()
             })
+            .child(if self.symbol_picker.open {
+                crate::overlays_symbols::render_symbol_sheet(
+                    theme,
+                    cx,
+                    &self.symbol_picker.query,
+                    &self.symbol_picker.items,
+                    self.symbol_picker.selected,
+                    &self.symbol_picker.scroll,
+                )
+            } else {
+                div()
+            })
+            .child(if self.runner.open {
+                self.render_runner_drawer(theme, cx)
+            } else {
+                div()
+            })
             .child(self.toast_manager.render(theme))
             .child(crate::overlays_inline_edit::render_inline_edit_bar(
                 self, cx, theme,

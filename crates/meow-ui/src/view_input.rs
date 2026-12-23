@@ -45,6 +45,14 @@ impl EditorView {
             crate::luna::composer_input::handle_luna_input(self, event, cx);
             return;
         }
+        // --- Go-to-Symbol sheet input (Ctrl+Shift+O) ---
+        if self.symbol_picker.open && self.handle_symbol_sheet_key(keystroke, cx) {
+            return;
+        }
+        // --- Command Runner drawer input (Ctrl+`) ---
+        if self.runner.open && crate::runner_state::handle_runner_input(self, keystroke, cx) {
+            return;
+        }
         // --- Step 2: Global chords (Ctrl/Alt modifiers only) ---
         if !crate::view_inline_edit::is_text_input_modal_open(self) {
             if self.handle_global_chords(keystroke, window, cx) {
@@ -125,21 +133,9 @@ impl EditorView {
         if self.handle_custom_keymaps(keystroke, cx) {
             return;
         }
-        // --- Step 6: Active Preview — ONLY when no modal/prompt/search/command bar ---
-        if self.session.vim.mode == Mode::Normal
-            && !crate::view_inline_edit::is_text_input_modal_open(self)
-            && self.is_preview_active()
-            && self.handle_preview_keys(keystroke, cx)
-        {
+        // --- Normal-mode overlay keys (preview, clipboard, git hunk) ---
+        if self.handle_normal_mode_overlay_keys(keystroke, window, cx) {
             return;
-        }
-        // --- Clipboard sync: before a paste ---
-        if self.should_read_clipboard_on_paste(keystroke)
-            && let Some(item) = cx.read_from_clipboard()
-            && let Some(text) = item.text()
-            && self.last_clipboard_write.as_ref() != Some(&text)
-        {
-            self.session.vim.external_paste_text = Some(text);
         }
         // --- Step 7: VimEngine (Normal / Insert / Visual / VisualLine / Replace) ---
         if let Some(key_input) = crate::keymap::to_key_input(event) {
@@ -271,6 +267,7 @@ impl EditorView {
             }
             if outcome.saved {
                 self.refresh_git_status(cx);
+                self.refresh_git_gutter_for_active_buffer(cx);
                 self.lsp_save_active_document();
             }
             view_editing::sync_cursor_view(self, window);

@@ -101,6 +101,12 @@ pub struct EditorView {
     pub(crate) state_store: meow_engine::state_store::StateStore,
     /// Async git status cache for Explorer/Tab badges.
     pub(crate) git_status: meow_engine::git_status::GitStatus,
+    /// Per-buffer live git diff gutter state (added / modified / deleted).
+    pub(crate) git_gutter: crate::view_git_gutter::GitGutterState,
+    /// Go-to-Symbol sheet state.
+    pub(crate) symbol_picker: crate::overlays_symbols::SymbolPickerState,
+    /// Bottom Command Runner drawer state.
+    pub(crate) runner: crate::runner_state::RunnerState,
     /// Transient toast notifications (auto-dismissing).
     pub(crate) toast_manager: crate::toast::ToastManager,
     /// Preview state for the active buffer (image / PDF / binary) and preview
@@ -184,6 +190,9 @@ impl EditorView {
             custom_keymaps: Vec::new(),
             state_store: meow_engine::state_store::StateStore::load(),
             git_status: meow_engine::git_status::GitStatus::default(),
+            git_gutter: crate::view_git_gutter::GitGutterState::new(),
+            symbol_picker: crate::overlays_symbols::SymbolPickerState::default(),
+            runner: crate::runner_state::RunnerState::new(),
             toast_manager: crate::toast::ToastManager::default(),
             preview_state: None,
             markdown_cache: crate::markdown_cache::MarkdownCache::new(),

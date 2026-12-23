@@ -130,6 +130,11 @@ impl EditorView {
                     .and_then(|buf| buf.path.as_ref())
                     .map(|path| self.session.lsp_state.diagnostics_for(path).to_vec())
                     .unwrap_or_default(),
+                git_changes: self.git_gutter.git_changes.clone(),
+                active_path: self
+                    .get_buffer()
+                    .and_then(|buf| buf.path.as_deref())
+                    .map(|p| p.to_path_buf()),
             }));
         editor_area = editor_area.on_mouse_down(
             MouseButton::Left,

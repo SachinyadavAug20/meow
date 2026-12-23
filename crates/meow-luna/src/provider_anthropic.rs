@@ -2,13 +2,24 @@
 //!
 //! Auth: `x-api-key: <key>` + `anthropic-version: 2023-06-01`.
 //! Endpoint: `https://api.anthropic.com/v1/messages`.
+//!
+//! Native tool calling: [`crate::provider_bodies::anthropic_body`] attaches
+//! Anthropic `tools` to the request body, and the stream below accumulates
+//! `content_block_start`/`content_block_delta`/`content_block_stop` `tool_use`
+//! fragments via [`crate::provider_anthropic_tools::AnthropicToolAccumulator`]
+//! and flushes them as [`crate::types::StreamChunk::ToolCallDelta`]s.
 
 use std::io::{BufRead, BufReader};
 use std::sync::mpsc::Sender;
+use std::time::Duration;
+
+use serde_json::Value;
 
 use crate::error::LunaError;
-use crate::provider::sse_loop;
+use crate::provider::send_chunk;
+use crate::provider_anthropic_tools::AnthropicToolAccumulator;
 use crate::provider_bodies::anthropic_body;
+use crate::sse::SseParser;
 use crate::types::{CancelToken, ChatRequest, StreamChunk, TokenUsage};
 
 /// Anthropic Messages API provider.
@@ -38,7 +49,12 @@ impl crate::provider::LlmProvider for AnthropicProvider {
         let url = "https://api.anthropic.com/v1/messages";
         let body = anthropic_body(&req);
 
-        let resp = ureq::post(url)
+        let agent = ureq::AgentBuilder::new()
+            .timeout_connect(Duration::from_secs(10))
+            .timeout_read(Duration::from_secs(60))
+            .build();
+        let resp = agent
+            .post(url)
             .set("x-api-key", &self.api_key)
             .set("anthropic-version", "2023-06-01")
             .set("Content-Type", "application/json")
@@ -57,30 +73,82 @@ impl crate::provider::LlmProvider for AnthropicProvider {
             return Err(LunaError::Http(format!("status {status}: {body}")));
         }
 
-        sse_loop(
-            reader,
-            |value| {
-                let rtype = value.get("type").and_then(|t| t.as_str());
-                let text = if rtype == Some("content_block_delta") {
-                    value
-                        .get("delta")
-                        .and_then(|d| d.get("text"))
-                        .and_then(|t| t.as_str())
-                        .map(|s| s.to_string())
-                } else {
-                    None
-                };
-                let usage = value.get("usage").map(|u| TokenUsage {
-                    prompt: u.get("input_tokens").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
-                    completion: u.get("output_tokens").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
-                    total: u.get("total_tokens").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
-                });
-                Some((text, usage))
-            },
-            tx,
-            cancel,
-        )
+        let mut parser = SseParser::new(reader);
+        let mut accumulator = AnthropicToolAccumulator::new();
+        loop {
+            if cancel.is_cancelled() {
+                return Err(LunaError::Cancelled);
+            }
+            match parser
+                .next_event()
+                .map_err(|e| LunaError::Sse(e.to_string()))?
+            {
+                Some(event) => {
+                    if event.data.trim().is_empty() {
+                        continue;
+                    }
+                    let value: Value = serde_json::from_str(&event.data)
+                        .map_err(|e| LunaError::Json(e.to_string()))?;
+                    let rtype = value.get("type").and_then(|v| v.as_str());
+                    let index = value.get("index").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                    match rtype {
+                        Some("content_block_start") => {
+                            let content_block =
+                                value.get("content_block").cloned().unwrap_or(Value::Null);
+                            accumulator.content_block_start(index, &content_block);
+                        }
+                        Some("content_block_delta") => {
+                            let delta = value.get("delta").cloned().unwrap_or(Value::Null);
+                            // Text delta.
+                            if delta.get("type").and_then(|t| t.as_str()) == Some("text_delta")
+                                && let Some(text) = delta.get("text").and_then(|t| t.as_str())
+                                && !text.is_empty()
+                            {
+                                send_chunk(&tx, StreamChunk::Delta(text.to_string()), &cancel)?;
+                            }
+                            accumulator.content_block_delta(index, &delta);
+                        }
+                        Some("content_block_stop") => {
+                            accumulator.content_block_stop(index, &tx, &cancel)?;
+                        }
+                        Some("message_delta") => {
+                            if let Some(usage) = value.get("usage")
+                                && let Some(u) = usage_from(usage)
+                            {
+                                send_chunk(&tx, StreamChunk::Usage(u), &cancel)?;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                None => {
+                    // Stream ended without an explicit terminator: flush and
+                    // signal completion.
+                    // (Any in-flight block without a stop is dropped here.)
+                    let _ = tx.send(StreamChunk::Done);
+                    return Ok(());
+                }
+            }
+        }
     }
+}
+
+/// Extract [`TokenUsage`] from an Anthropic `usage` object.
+fn usage_from(value: &Value) -> Option<TokenUsage> {
+    Some(TokenUsage {
+        prompt: value
+            .get("input_tokens")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0) as u32,
+        completion: value
+            .get("output_tokens")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0) as u32,
+        total: value
+            .get("total_tokens")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0) as u32,
+    })
 }
 
 #[cfg(test)]

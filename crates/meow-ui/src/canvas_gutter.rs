@@ -2,7 +2,11 @@
 
 use gpui::{App, Bounds, Window, point, px};
 
+use std::collections::HashMap;
+use std::path::Path;
+
 use meow_core::Position;
+use meow_engine::git_gutter::GitLineChange;
 
 use crate::canvas_painting::{FONT_SIZE, GUTTER_FONT_SIZE, LINE_NUMBER_WIDTH, paint_quad};
 use crate::canvas_row::CanvasRow;
@@ -217,6 +221,75 @@ pub fn paint_gutter_line_numbers(
             cell_h,
             theme,
         );
+    }
+}
+
+/// Paint live git diff gutter indicators on the right edge of the gutter.
+///
+/// For each visible first-segment row whose logical line is present in
+/// `git_changes` for `path`:
+/// - `Added` / `Modified`: a crisp 2px-wide vertical indicator strip on the
+///   right edge of the gutter (`success` / `accent`).
+/// - `DeletedBelow`: a 2px-high horizontal tick in `error` at the bottom edge
+///   of the row.
+///
+/// Indicators use `rounded_none()` and sit flush against the gutter's right
+/// edge so they never overlap the code text.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_git_gutter_indicators(
+    window: &mut Window,
+    visible_lines: &[CanvasRow],
+    git_changes: &HashMap<std::path::PathBuf, HashMap<usize, GitLineChange>>,
+    path: &Path,
+    origin_y: f32,
+    cell_h: f32,
+    h: f32,
+    gutter_x: f32,
+    gutter_w: f32,
+    theme: &Theme,
+) {
+    let visible_rows = ((h / cell_h).max(1.0)) as usize;
+    let indicator_x = gutter_x + gutter_w - 2.0;
+    for (i, row) in visible_lines.iter().enumerate().take(visible_rows) {
+        if !row.is_first_segment {
+            continue;
+        }
+        let Some(change) = git_changes
+            .get(path)
+            .and_then(|lines| lines.get(&row.logical_line))
+        else {
+            continue;
+        };
+        let row_y = origin_y + crate::canvas_painting::TOP_PAD + cell_h * i as f32;
+        match change {
+            GitLineChange::Added | GitLineChange::Modified => {
+                let color = match change {
+                    GitLineChange::Added => theme.success,
+                    GitLineChange::Modified => theme.accent,
+                    _ => unreachable!(),
+                };
+                paint_quad(
+                    window,
+                    Bounds::new(
+                        point(px(indicator_x), px(row_y)),
+                        gpui::size(px(2.0), px(cell_h)),
+                    ),
+                    color,
+                );
+            }
+            GitLineChange::DeletedBelow => {
+                // 2px high horizontal tick at the bottom edge of the row.
+                let tick_y = row_y + cell_h - 2.0;
+                paint_quad(
+                    window,
+                    Bounds::new(
+                        point(px(indicator_x), px(tick_y)),
+                        gpui::size(px(2.0), px(2.0)),
+                    ),
+                    theme.error,
+                );
+            }
+        }
     }
 }
 

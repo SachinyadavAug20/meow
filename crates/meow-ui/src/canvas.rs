@@ -5,6 +5,8 @@ use crate::theme::Theme;
 use gpui::{Font, IntoElement, ShapedLine, Styled};
 use meow_core::{Mode, Position, Selection};
 use meow_engine::lsp_state::EngineDiagnostic;
+use std::collections::HashMap;
+use std::path::PathBuf;
 ///
 /// All data is owned so it can be moved into the `'static` GPU paint closures.
 pub struct CanvasProps {
@@ -36,6 +38,10 @@ pub struct CanvasProps {
     /// Diagnostics for the active buffer (already filtered by path), used to
     /// paint line underlines and gutter indicators.
     pub diagnostics: Vec<EngineDiagnostic>,
+    /// Per-file live git diff gutter state: path → current-line → change.
+    pub git_changes: HashMap<PathBuf, HashMap<usize, meow_engine::git_gutter::GitLineChange>>,
+    /// Active buffer path, used to look up its git changes while painting.
+    pub active_path: Option<PathBuf>,
 }
 
 /// Build the editor canvas element from the given props.
@@ -58,6 +64,8 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
         font_size,
         line_height,
         diagnostics,
+        git_changes,
+        active_path,
     } = props;
 
     gpui::canvas(
@@ -81,7 +89,9 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 scroll_left,
                 show_relative,
                 show_line_numbers,
-                diagnostics,
+                diagnostics.clone(),
+                git_changes.clone(),
+                active_path.clone(),
             )
         },
         move |bounds,
@@ -103,6 +113,8 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
             show_relative,
             show_line_numbers,
             diagnostics,
+            git_changes,
+            active_path,
         ),
               window,
               cx| {
@@ -127,6 +139,8 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 show_line_numbers,
                 search_pattern.as_deref(),
                 &diagnostics,
+                &git_changes,
+                active_path.as_deref(),
             );
         },
     )
