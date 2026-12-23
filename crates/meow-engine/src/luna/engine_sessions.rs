@@ -8,7 +8,7 @@ use std::time::UNIX_EPOCH;
 
 use meow_luna::control::ControlMachine;
 use meow_luna::session_store::{LunaSession, SerializableMessage, SerializableTokenUsage};
-use meow_luna::types::{ChatMessage, ChatSession, ContentPart, Role};
+use meow_luna::types::{ChatMessage, ChatSession, ContentPart, Role, TokenUsage};
 
 use crate::luna::engine::{LunaEngine, LunaMode};
 
@@ -102,6 +102,7 @@ impl LunaEngine {
         self.pending_diff = None;
         self.modified_files.clear();
         self.error = None;
+        self.usage = TokenUsage::default();
         Ok(())
     }
 
@@ -111,6 +112,39 @@ impl LunaEngine {
             .delete(session_id)
             .map(|_| ())
             .map_err(|e| e.to_string())
+    }
+
+    /// Export the current session as clean Markdown: role headings + body,
+    /// stripping raw internal context wrappers.
+    pub fn export_session_markdown(&self) -> String {
+        let mut out = String::new();
+        out.push_str("# Luna Session Export\n\n");
+        out.push_str(&format!("- **Session ID:** {}\n", self.session_id));
+        out.push_str(&format!(
+            "- **Provider/Model:** {}/{}\n",
+            self.session.provider, self.session.model
+        ));
+        out.push_str(&format!(
+            "- **Messages:** {}\n",
+            self.session.messages.len()
+        ));
+        out.push_str(&format!(
+            "- **Total Tokens:** {}\n\n",
+            self.effective_total_tokens()
+        ));
+        out.push_str("---\n\n");
+        for msg in &self.session.messages {
+            let role_label = match msg.role {
+                Role::System => "System",
+                Role::User => "User",
+                Role::Assistant => "Assistant",
+                Role::Tool => "Tool",
+            };
+            out.push_str(&format!("## {}\n\n", role_label));
+            out.push_str(&msg.text_concat());
+            out.push_str("\n\n---\n\n");
+        }
+        out
     }
 
     /// Save the current non-empty session, stop any stream, clear messages,
@@ -124,6 +158,7 @@ impl LunaEngine {
         self.pending_diff = None;
         self.modified_files.clear();
         self.error = None;
+        self.usage = TokenUsage::default();
         self.control = ControlMachine::new();
         self.session_id = next_session_id();
         if let Some(profile) = self.config.profile().cloned() {

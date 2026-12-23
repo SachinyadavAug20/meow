@@ -185,7 +185,6 @@ impl EditorView {
             // Keep LSP documents in sync and dispatch pending LSP actions
             // (`gd`, `K`, `]d`, `[d`) set by the engine.
             self.lsp_sync_active_document();
-
             // Auto-trigger completion in Insert mode on trigger characters
             // (`.`, `:`, `/`, `::`, `->`) or when the current identifier token
             // reaches 2+ chars. Zero-LSP local fallback provides instant
@@ -229,7 +228,6 @@ impl EditorView {
                             token,
                         )
                     });
-
                 if should_trigger && !comp_open {
                     self.request_completion_at_cursor(cx);
                 } else if comp_open {
@@ -243,6 +241,7 @@ impl EditorView {
 
             self.lsp_dispatch_pending(cx);
             if outcome.quit {
+                self.persist_workspace_session();
                 cx.quit();
             }
             if let Some(text) = &outcome.clipboard_write
@@ -273,6 +272,7 @@ impl EditorView {
                 self.refresh_git_status(cx);
                 self.refresh_git_gutter_for_active_buffer(cx);
                 self.lsp_save_active_document();
+                self.persist_workspace_session();
             }
             view_editing::sync_cursor_view(self, window);
             // --- Viewport scroll sync (Phase 3) ---

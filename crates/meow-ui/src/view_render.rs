@@ -1,7 +1,7 @@
 use crate::view_lsp::language_id_string;
 use crate::{
-    activity_rail, canvas_painting, luna, status_bar, tab_bar, view::EditorView, view_layout,
-    view_scroll, view_status_meta,
+    activity_rail, canvas_painting, luna, overlays_git_hunk, status_bar, tab_bar, view::EditorView,
+    view_layout, view_scroll, view_status_meta,
 };
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -234,6 +234,7 @@ impl Render for EditorView {
                             status_errors,
                             status_warnings,
                             status_server.as_deref(),
+                            self.session.workspace.status_message.as_deref(),
                             &theme,
                             cx,
                         )
@@ -244,5 +245,11 @@ impl Render for EditorView {
             // grep, theme picker, command palette, toasts, confirm dialogs,
             // hover card.
             .child(self.render_overlays(window, cx, &theme))
+            // Git hunk popover (`gp`) — floats above everything.
+            .child(overlays_git_hunk::render_git_hunk_popover(
+                self,
+                &theme,
+                window.bounds(),
+            ))
     }
 }

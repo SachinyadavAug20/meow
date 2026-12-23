@@ -5,6 +5,7 @@ use gpui::{Background, Div, InteractiveElement, MouseButton, ParentElement, Styl
 
 use crate::{
     icons::{cat_paw_icon, close_icon, plus_icon, settings_icon},
+    luna::dock_tokens::{render_export_md_button, render_token_pill},
     theme::Theme,
     tokens::*,
     view::EditorView,
@@ -18,12 +19,11 @@ use meow_engine::luna::{LunaMode, ProviderKind};
 /// 100% visible, never clipped.
 ///
 /// Row 2 (26px): Left = active model badge (truncated cleanly). Right =
-/// `≈{tokens} tok` + `History` button.
+/// token counter + `History` button + `Export MD` button.
 pub(crate) fn render_luna_header(
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
     streaming: bool,
-    tokens: u32,
     view: &mut EditorView,
 ) -> Div {
     let profile = view.luna.config.profile().cloned().unwrap_or_default();
@@ -167,26 +167,12 @@ pub(crate) fn render_luna_header(
                         .child(profile.model.clone()),
                 )
                 .child(
-                    // Right: token counter + History button.
+                    // Right: token counter + History + Export MD buttons.
                     div()
                         .flex()
                         .items_center()
                         .gap(px(SPACE_XS))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(SPACE_XS))
-                                .px(px(SPACE_SM))
-                                .py(px(SPACE_XS))
-                                .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-                                .border_1()
-                                .border_color(gpui::rgb(theme.border_subtle))
-                                .rounded_none()
-                                .text_size(px(TEXT_MICRO))
-                                .text_color(gpui::rgb(theme.fg_secondary))
-                                .child(format!("≈{tokens} tok")),
-                        )
+                        .child(render_token_pill(theme, view, &profile.model))
                         .child(
                             div()
                                 .flex()
@@ -219,7 +205,8 @@ pub(crate) fn render_luna_header(
                                         mut_cx.notify();
                                     }),
                                 ),
-                        ),
+                        )
+                        .child(render_export_md_button(cx, theme)),
                 ),
         )
 }

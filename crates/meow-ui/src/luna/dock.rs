@@ -21,7 +21,7 @@ use crate::{
     tokens::*,
     view::EditorView,
 };
-use meow_engine::luna::{HybridIndex, Role};
+use meow_engine::luna::HybridIndex;
 
 /// Toggle the Luna dock open/closed.
 pub(crate) fn toggle_luna(view: &mut EditorView) {
@@ -41,17 +41,6 @@ pub(crate) fn render_luna_dock(
     let streaming = view.luna.streaming;
     let is_configured = view.luna.is_configured();
 
-    // Rough token estimate: ~4 chars per token across assistant messages.
-    let total_chars: usize = view
-        .luna
-        .session
-        .messages
-        .iter()
-        .filter(|m| m.role == Role::Assistant)
-        .map(|m| m.text_concat().len())
-        .sum::<usize>();
-    let tokens = total_chars / 4;
-
     div()
         .w(px(420.0))
         .h_full()
@@ -64,13 +53,7 @@ pub(crate) fn render_luna_dock(
         .flex()
         .flex_col()
         .min_h_0()
-        .child(render_luna_header(
-            cx,
-            theme,
-            streaming,
-            tokens as u32,
-            view,
-        ))
+        .child(render_luna_header(cx, theme, streaming, view))
         .child(render_luna_tab_bar(cx, theme, view))
         // Pending diff card: show whichever is active — the live loop's
         // `view.luna.pending_diff` or the standalone/QA `view.luna_ui.pending_diff`.

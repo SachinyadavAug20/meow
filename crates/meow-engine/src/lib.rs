@@ -6,6 +6,7 @@ pub mod explorer_cmd;
 pub mod explorer_tree;
 pub mod external_changes;
 pub mod find_replace;
+pub mod git_blame;
 pub mod git_gutter;
 pub mod git_panel;
 pub mod git_status;
@@ -49,6 +50,7 @@ pub mod workspace_replace_apply;
 pub mod workspace_root;
 pub mod workspace_scroll;
 pub mod workspace_search;
+pub mod workspace_session;
 pub mod workspace_tree;
 pub mod workspace_viewport;
 

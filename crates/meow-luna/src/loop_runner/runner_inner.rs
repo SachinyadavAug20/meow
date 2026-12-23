@@ -137,7 +137,10 @@ impl RunnerInner {
                         stream_err = Some(e);
                         break;
                     }
-                    StreamChunk::Usage(_) => {}
+                    StreamChunk::Usage(u) => {
+                        on_event(LoopEvent::Usage { usage: u });
+                        wake();
+                    }
                 }
             }
 

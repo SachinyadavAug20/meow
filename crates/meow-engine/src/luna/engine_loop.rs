@@ -37,6 +37,7 @@ impl LunaEngine {
                 LoopEvent::ToolResult { tool, result } => StreamEvent::ToolResult { tool, result },
                 LoopEvent::DiffProposed(diff) => StreamEvent::DiffProposed(diff),
                 LoopEvent::FileModified(path) => StreamEvent::FileModified(path),
+                LoopEvent::Usage { usage } => StreamEvent::Usage(usage),
                 LoopEvent::Done => StreamEvent::Done,
                 LoopEvent::Error(err) => StreamEvent::Error(err),
             };
@@ -75,10 +76,10 @@ impl LunaEngine {
         let on_event = move |e: meow_luna::event::LunaEvent| {
             let se = match e {
                 meow_luna::event::LunaEvent::Delta { text, .. } => StreamEvent::Delta(text),
+                meow_luna::event::LunaEvent::Usage { usage, .. } => StreamEvent::Usage(usage),
                 meow_luna::event::LunaEvent::Done { .. } => StreamEvent::Done,
                 meow_luna::event::LunaEvent::Error { error, .. } => StreamEvent::Error(error),
-                meow_luna::event::LunaEvent::Usage { .. }
-                | meow_luna::event::LunaEvent::ToolCall { .. } => return,
+                meow_luna::event::LunaEvent::ToolCall { .. } => return,
             };
             let _ = events_tx.send(se);
         };

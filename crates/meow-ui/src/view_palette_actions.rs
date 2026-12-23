@@ -14,6 +14,14 @@ use meow_core::{Buffer, Mode, Position};
 pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<EditorView>) {
     view.palette_close(cx);
 
+    // Git and Luna commands are handled in view_palette_actions_git.rs.
+    if view.palette_execute_git(id, cx) {
+        return;
+    }
+    if view.palette_execute_luna(id, cx) {
+        return;
+    }
+
     let ws = &mut view.session.workspace;
     match id {
         "theme.select" => {

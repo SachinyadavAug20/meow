@@ -18,6 +18,7 @@ impl EditorView {
                 cx.notify();
             }
         }
+        self.persist_workspace_session();
     }
 
     /// Close the active buffer tab, respecting the dirty-buffer guard.
@@ -60,6 +61,7 @@ impl EditorView {
         }
         self.sync_preview_state(cx);
         cx.notify();
+        self.persist_workspace_session();
     }
 
     /// Open `path` in a new buffer tab (smart scratch replacement).
@@ -82,6 +84,7 @@ impl EditorView {
         // Reset the preview scroll so each newly opened preview starts at top.
         self.preview_scroll_handle = ScrollHandle::new();
         cx.notify();
+        self.persist_workspace_session();
     }
 
     /// Open `path` and place the cursor at `(line, col)`.
@@ -162,6 +165,7 @@ impl EditorView {
             self.reveal_active_file_if_explorer();
             self.sync_preview_state(cx);
             cx.notify();
+            self.persist_workspace_session();
         }
     }
 

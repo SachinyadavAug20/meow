@@ -2,6 +2,7 @@
 //! Kept separate so `view_input_extra.rs` stays under 300 LOC.
 
 use crate::keymap;
+use crate::overlays_git_hunk::close_git_hunk_popover;
 use crate::view::EditorView;
 use crate::view_editing;
 use gpui::{Context, Keystroke, Window};
@@ -192,8 +193,19 @@ impl EditorView {
         {
             self.session.vim.external_paste_text = Some(text);
         }
+        // --- Esc closes the git hunk popover ---
+        if keystroke.key.as_str() == "escape" && self.git_hunk_popover_open {
+            close_git_hunk_popover(self);
+            cx.notify();
+            return true;
+        }
         // --- Git hunk navigation: ]c / [c ---
         if self.handle_git_hunk_keys(keystroke, window, cx) {
+            return true;
+        }
+        // --- `g`-pending: gb (git blame) / gp (hunk popover) ---
+        // Intercepted here so the vim engine's `g_pending` never sees `b`/`p`.
+        if self.handle_g_pending_keys(keystroke, window, cx) {
             return true;
         }
         // Vim `z` pending: fold commands (za/zc/zo/zM/zR) handled here,

@@ -41,6 +41,8 @@ pub mod overlays_find;
 #[cfg(feature = "gpui")]
 pub mod overlays_fuzzy;
 #[cfg(feature = "gpui")]
+pub mod overlays_git_hunk;
+#[cfg(feature = "gpui")]
 pub mod overlays_symbols;
 #[cfg(feature = "gpui")]
 pub mod preview;
@@ -87,6 +89,8 @@ pub mod view_input;
 #[cfg(feature = "gpui")]
 pub mod view_input_extra;
 #[cfg(feature = "gpui")]
+pub mod view_input_git;
+#[cfg(feature = "gpui")]
 pub mod view_input_nav;
 #[cfg(feature = "gpui")]
 pub mod view_layout;
@@ -102,6 +106,8 @@ pub mod view_mouse;
 pub mod view_palette;
 #[cfg(feature = "gpui")]
 pub mod view_palette_actions;
+#[cfg(feature = "gpui")]
+pub mod view_palette_actions_git;
 #[cfg(feature = "gpui")]
 pub mod view_preview;
 pub mod view_preview_keys;
@@ -119,6 +125,7 @@ pub mod view_quick_select;
 #[cfg(feature = "gpui")]
 pub mod view_scroll;
 pub mod view_search_match;
+pub mod view_session_persist;
 pub mod view_sidebar;
 #[cfg(feature = "gpui")]
 pub mod view_snapshot;

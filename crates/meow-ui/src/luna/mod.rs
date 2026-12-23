@@ -20,6 +20,7 @@ pub mod dock_plan_status;
 pub mod dock_questions;
 pub mod dock_stream;
 pub mod dock_tabs;
+pub mod dock_tokens;
 pub mod history_drawer;
 pub mod human_panel;
 pub mod input_editing;

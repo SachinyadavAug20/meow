@@ -1,42 +1,88 @@
 use anyhow::Result;
 use gpui::{App, AppContext, Application, WindowBounds, WindowOptions, point, px, size};
-use meow_core::Buffer;
+use meow_core::{Buffer, Position};
 use meow_engine::{config::resolve_config, workspace::Workspace};
 use meow_ui::{icons::MeowAssets, theme::Theme, view::EditorView};
 
+mod cli;
+use cli::CliAction;
+
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    let file_args: Vec<String> = args[1..].to_vec();
 
-    let mut workspace = Workspace::new();
+    // --- Zero-dep CLI parsing: --version, --help, file:line:col -----------
+    let cli_action = cli::parse_cli_args(args[1..].to_vec());
 
-    // Resolve the canonical workspace root from the first CLI arg (if any).
-    let cli_path = file_args.first().map(std::path::Path::new);
+    // Handle --version / --help immediately, before GPUI initialization.
+    match &cli_action {
+        CliAction::Version => {
+            CliAction::Version.print_version();
+            return Ok(());
+        }
+        CliAction::Help => {
+            CliAction::Help.print_help();
+            return Ok(());
+        }
+        CliAction::Open { .. } => {}
+    }
+
+    let CliAction::Open {
+        workspace: cli_workspace,
+        files: cli_files,
+    } = cli_action
+    else {
+        unreachable!("help/version handled above")
+    };
+
+    // Resolve the canonical workspace root from the CLI workspace or first file.
+    let first_path = cli_files.first().map(|ft| ft.path.as_path());
+    let cli_path = cli_workspace.as_deref().or(first_path);
     let root = Workspace::resolve_workspace_root(cli_path);
+    let mut workspace = Workspace::new();
     workspace.root_dir = Some(root.clone());
     workspace.build_file_tree();
     workspace.read_git_branch();
 
-    // Layered config (defaults < global < workspace) so an explicit
-    // `[font]` section wins over the built-in defaults at startup.
+    // Layered config (defaults < global < workspace).
     let config = resolve_config(&root);
 
-    // Open the file from CLI args (if any) after the root is established.
-    if let Some(first_file) = file_args.first() {
-        let path = std::path::Path::new(first_file);
+    // Open the file(s) from CLI args (if any).
+    let mut first_file_opened = false;
+    for ft in &cli_files {
+        let path = &ft.path;
         if path.is_file() {
-            workspace.open_file_replacing_scratch(path);
+            let (line, col) = match (ft.line, ft.col) {
+                (Some(line), Some(col)) => {
+                    // Convert 1-based line/col from CLI to 0-based.
+                    let line0 = line.saturating_sub(1);
+                    let col0 = col.saturating_sub(1);
+                    workspace.open_file_replacing_scratch(path);
+                    if let Some(buf) = workspace.active_buffer_mut() {
+                        buf.set_cursor_position(Position {
+                            line: line0,
+                            col: col0,
+                        });
+                    }
+                    workspace.scroll_top = 0;
+                    (line0, col0)
+                }
+                _ => {
+                    workspace.open_file_replacing_scratch(path);
+                    (0, 0)
+                }
+            };
+            let _ = (line, col);
+            first_file_opened = true;
         }
     }
 
     // Home Screen: when launching with no file args (meow or meow .),
     // show the Home Screen instead of an empty scratch tab.
-    if file_args.is_empty()
-        || (file_args.len() == 1 && std::path::Path::new(&file_args[0]).is_dir())
+    if cli_files.is_empty()
+        || (cli_files.len() == 1 && std::path::Path::new(&cli_files[0].path).is_dir())
     {
         workspace.home_screen = true;
-        // Don't push a scratch buffer; the Home Screen is shown instead.
-    } else {
+    } else if !first_file_opened {
         // Always start with at least one (scratch) buffer so the view never
         // panics on "no active buffer".
         if workspace.buffers.is_empty() {
@@ -44,15 +90,15 @@ fn main() -> Result<()> {
         }
     }
 
+    // Restore the saved session only when no file argument was passed and
+    // MEOW_QA_ACTION is unset (kept deterministic for Visual QA).
+    let should_restore_session = cli_files.is_empty() && std::env::var("MEOW_QA_ACTION").is_err();
+
     Application::new()
         .with_assets(MeowAssets)
         .run(move |cx: &mut App| {
             // Detect the best available coding font and apply it to the theme.
             let available_fonts = cx.text_system().all_font_names();
-            // Default theme is Meow Midnight (first built-in preset); the
-            // Theme Picker / `:theme` can switch at runtime. A user-configured
-            // `config.font_family` (if installed) wins over the built-in
-            // priority list.
             let mut theme = Theme::from_def(&meow_core::theme::all_presets()[0]);
             theme.code_font = Theme::detect_code_font(
                 &available_fonts,
@@ -80,7 +126,11 @@ fn main() -> Result<()> {
                     }),
                     ..Default::default()
                 },
-                move |window, cx| cx.new(|cx| EditorView::new(workspace, theme, window, cx)),
+                move |window, cx| {
+                    cx.new(|cx| {
+                        EditorView::new(workspace, theme, window, cx, should_restore_session)
+                    })
+                },
             );
 
             if open_result.is_err() {

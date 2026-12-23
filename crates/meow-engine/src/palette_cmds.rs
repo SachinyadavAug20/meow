@@ -63,6 +63,12 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
     ),
     ("luna.undo-last-edit", "Luna: Undo Last Edit", "Luna", None),
     (
+        "luna.export-markdown",
+        "Luna: Export Chat as Markdown",
+        "Luna",
+        None,
+    ),
+    (
         "theme.select",
         "Theme: Select Color Theme...",
         "Theme",
@@ -254,6 +260,18 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "Git: Open Source Control (Ctrl+Shift+G)",
         "Git",
         Some("Ctrl+Shift+G"),
+    ),
+    (
+        "git.blame-line",
+        "Git: Blame Current Line (gb)",
+        "Git",
+        None,
+    ),
+    (
+        "git.preview-hunk",
+        "Git: Preview Hunk at Cursor (gp)",
+        "Git",
+        None,
     ),
     ("help.tutor", "Help: Open Neovim Tutor", "Navigation", None),
     (

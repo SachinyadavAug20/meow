@@ -18,7 +18,7 @@ use meow_luna::provider::LlmProvider;
 use meow_luna::runtime::LunaRuntime;
 use meow_luna::session_store::SessionStore;
 use meow_luna::tools::{PendingDiff, ToolExecutor};
-use meow_luna::types::{CancelToken, ChatMessage, ChatSession, Role};
+use meow_luna::types::{CancelToken, ChatMessage, ChatSession, Role, TokenUsage};
 use std::path::PathBuf;
 use std::sync::mpsc;
 
@@ -49,6 +49,9 @@ pub struct LunaEngine {
     /// Compact execution traces surfaced in the chat stream (cleared on New
     /// Chat / session load).
     pub tool_traces: Vec<ToolTraceEntry>,
+    /// Accumulated token usage from SSE provider streams (falls back to
+    /// char/4 estimate when providers don't report usage).
+    pub usage: TokenUsage,
     /// Live agent loop handle (Controlled mode only).
     pub loop_handle: Option<LoopHandle>,
     /// Cancellation token shared with the live loop.
@@ -97,6 +100,7 @@ impl LunaEngine {
             watchdog: Watchdog::new(),
             tool_executor: ToolExecutor::new().expect("workspace root accessible"),
             tool_traces: Vec::new(),
+            usage: TokenUsage::default(),
             loop_handle: None,
             loop_cancel: None,
             pending_diff: None,
@@ -160,6 +164,39 @@ impl LunaEngine {
     /// Whether the configured provider has an API key (env var).
     pub fn is_configured(&self) -> bool {
         self.config.profile().and_then(|p| p.api_key()).is_some()
+    }
+
+    /// Context budget (max tokens) for the configured model.
+    ///
+    /// Defaults: 128_000 for Nemotron / GPT-4o / Claude / Gemini class models,
+    /// 32_768 for smaller local Ollama models.
+    pub fn context_budget_tokens(model: &str) -> u32 {
+        let m = model.to_lowercase();
+        if m.contains("ollama")
+            || m.contains("llama-3")
+            || m.contains("llama-2")
+            || m.contains("phi")
+            || m.contains("gemma")
+        {
+            32_768
+        } else {
+            128_000
+        }
+    }
+
+    /// Effective total token count: real usage when available, otherwise the
+    /// char/4 session estimate.
+    pub fn effective_total_tokens(&self) -> u32 {
+        if self.usage.total > 0 {
+            return self.usage.total;
+        }
+        let total_chars: usize = self
+            .session
+            .messages
+            .iter()
+            .map(|m| m.text_concat().len())
+            .sum();
+        (total_chars / 4) as u32
     }
 }
 

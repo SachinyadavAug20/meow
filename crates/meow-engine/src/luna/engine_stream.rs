@@ -7,7 +7,7 @@
 use crate::luna::engine::LunaEngine;
 use crate::luna::engine_undo::{is_tool_result_ok, truncate};
 use meow_luna::tools::PendingDiff;
-use meow_luna::types::{ChatMessage, Role};
+use meow_luna::types::{ChatMessage, Role, TokenUsage};
 use serde_json;
 use std::path::PathBuf;
 
@@ -20,6 +20,8 @@ pub enum StreamEvent {
     ToolCall { name: String, arguments: String },
     /// Result of a tool execution fed back to the conversation.
     ToolResult { tool: String, result: String },
+    /// Final token usage for the completed request.
+    Usage(TokenUsage),
     /// A `propose_file_edit` diff awaiting user approval (live loop only).
     DiffProposed(PendingDiff),
     /// An approved diff was applied to disk; the matching open buffer should
@@ -129,6 +131,12 @@ impl LunaEngine {
                             output_preview: truncate(&result, 240),
                         });
                     }
+                }
+                Ok(StreamEvent::Usage(usage)) => {
+                    changed = true;
+                    self.usage.prompt = self.usage.prompt.saturating_add(usage.prompt);
+                    self.usage.completion = self.usage.completion.saturating_add(usage.completion);
+                    self.usage.total = self.usage.total.saturating_add(usage.total);
                 }
                 Ok(StreamEvent::DiffProposed(diff)) => {
                     changed = true;

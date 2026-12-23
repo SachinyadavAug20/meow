@@ -31,6 +31,8 @@ pub enum LoopEvent {
     Done,
     /// Stream terminated with an error.
     Error(String),
+    /// Final token usage for the completed request.
+    Usage { usage: crate::types::TokenUsage },
 }
 
 /// The UI's response to a [`LoopEvent::DiffProposed`].

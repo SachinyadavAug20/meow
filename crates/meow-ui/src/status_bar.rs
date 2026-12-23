@@ -1,7 +1,7 @@
 use gpui::{Background, Context, Div, ParentElement, Styled, div, px};
 
 use crate::theme::Theme;
-use crate::tokens::TEXT_CHROME;
+use crate::tokens::{CELL_PAD_X, TEXT_CHROME};
 use crate::view::EditorView;
 
 use crate::status_bar_cells::{
@@ -37,13 +37,14 @@ pub fn render_status_bar(
     errors: usize,
     warnings: usize,
     server_name: Option<&str>,
+    status_message: Option<&str>,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Div {
     let language_str = language_label(language);
 
     // ┌─────────────────────────────────────────────────────────────────┐
-    // │ Left segments — mode, git branch, active file                   │
+    // │ Left segments — mode pill → git branch → active file → status   │
     // └─────────────────────────────────────────────────────────────────┘
     // No `.gap(px(8.0))` — cells are separated by crisp 1px vertical hairlines
     // instead of arbitrary gaps, so the grid reads as one continuous flush bar.
@@ -51,6 +52,25 @@ pub fn render_status_bar(
 
     // Mode cell: flush at x = 0, full height, with right hairline separator.
     left = left.child(status_mode_cell(mode_label, mode_color, theme));
+
+    // Status message cell: transient blame / hunk messages.
+    if let Some(msg) = status_message {
+        left = left.child(
+            div()
+                .h_full()
+                .px(px(CELL_PAD_X))
+                .pr(px(CELL_PAD_X))
+                .flex()
+                .items_center()
+                .flex_shrink_0()
+                .text_size(px(TEXT_CHROME))
+                .text_color(gpui::rgb(theme.fg_primary))
+                .child(msg.to_string()),
+        );
+        if git_branch.is_some() || !filename.is_empty() {
+            left = left.child(separator(theme));
+        }
+    }
 
     // Separator hairline between mode and git branch.
     if git_branch.is_some() {

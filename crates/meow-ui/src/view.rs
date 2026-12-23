@@ -146,6 +146,11 @@ pub struct EditorView {
     pub(crate) grep_replace_focused: bool,
     /// Per-buffer code folding state.
     pub(crate) folds: crate::view_folds::FoldViewState,
+    /// Last git-blame result for the status bar (`gb`).
+    pub(crate) git_blame_info: Option<meow_engine::git_blame::BlameInfo>,
+    /// Git hunk popover state (`gp`): whether open and the hunk lines to show.
+    pub(crate) git_hunk_popover_open: bool,
+    pub(crate) git_hunk_lines: Vec<String>,
 }
 impl EditorView {
     pub fn new(
@@ -153,6 +158,7 @@ impl EditorView {
         theme: Theme,
         window: &mut Window,
         cx: &mut Context<Self>,
+        should_restore_session: bool,
     ) -> Self {
         let focus_handle = cx.focus_handle();
         cx.activate(true);
@@ -224,6 +230,9 @@ impl EditorView {
             grep_replace_query: String::new(),
             grep_replace_focused: false,
             folds: crate::view_folds::FoldViewState::new(),
+            git_blame_info: None,
+            git_hunk_popover_open: false,
+            git_hunk_lines: Vec::new(),
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.as_deref() {
@@ -275,6 +284,11 @@ impl EditorView {
         view.lsp_init(cx);
         // Open the active buffer's document (lazily spawns its language server).
         view.lsp_open_active_document();
+        // Restore the saved workspace session (tabs, cursor, scroll, sidebar,
+        // split) when launching with no file argument and QA mode is off.
+        if should_restore_session {
+            view.restore_workspace_session_if_empty(cx);
+        }
         view
     }
 }
