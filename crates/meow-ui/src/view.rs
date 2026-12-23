@@ -107,6 +107,8 @@ pub struct EditorView {
     pub(crate) symbol_picker: crate::overlays_symbols::SymbolPickerState,
     /// Bottom Command Runner drawer state.
     pub(crate) runner: crate::runner_state::RunnerState,
+    /// Source Control sidebar state (Ctrl+Shift+G).
+    pub(crate) git_sidebar: crate::git_sidebar_state::GitSidebarState,
     /// Transient toast notifications (auto-dismissing).
     pub(crate) toast_manager: crate::toast::ToastManager,
     /// Preview state for the active buffer (image / PDF / binary) and preview
@@ -136,6 +138,14 @@ pub struct EditorView {
     pub(crate) find_replace: meow_engine::find_replace::FindReplaceState,
     /// Vertical split-pane state (Ctrl+\): secondary pane beside the primary canvas.
     pub(crate) split: crate::split_state::SplitState,
+    /// Live Grep replace mode state (Ctrl+Shift+H).
+    pub(crate) grep_replace_open: bool,
+    /// Replace query text.
+    pub(crate) grep_replace_query: String,
+    /// Whether the Replace input currently has focus.
+    pub(crate) grep_replace_focused: bool,
+    /// Per-buffer code folding state.
+    pub(crate) folds: crate::view_folds::FoldViewState,
 }
 impl EditorView {
     pub fn new(
@@ -195,6 +205,7 @@ impl EditorView {
             git_gutter: crate::view_git_gutter::GitGutterState::new(),
             symbol_picker: crate::overlays_symbols::SymbolPickerState::default(),
             runner: crate::runner_state::RunnerState::new(),
+            git_sidebar: crate::git_sidebar_state::GitSidebarState::new(),
             toast_manager: crate::toast::ToastManager::default(),
             preview_state: None,
             markdown_cache: crate::markdown_cache::MarkdownCache::new(),
@@ -209,6 +220,10 @@ impl EditorView {
             find_replace_open: false,
             find_replace: meow_engine::find_replace::FindReplaceState::new(),
             split: crate::split_state::SplitState::new(),
+            grep_replace_open: false,
+            grep_replace_query: String::new(),
+            grep_replace_focused: false,
+            folds: crate::view_folds::FoldViewState::new(),
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.as_deref() {

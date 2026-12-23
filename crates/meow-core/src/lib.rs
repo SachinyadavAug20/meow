@@ -11,6 +11,8 @@ pub mod config;
 pub mod enter_rules;
 pub mod error;
 pub mod event;
+pub mod folds;
+pub mod folds_state;
 pub mod indent;
 pub mod key_input;
 pub mod language;

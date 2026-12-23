@@ -1,3 +1,4 @@
+use crate::runner_state::BottomDrawerTab;
 use crate::view::EditorView;
 use gpui::Context;
 use meow_core::{Mode, buffer_kind::PreviewMode};
@@ -173,6 +174,97 @@ impl EditorView {
                     self.find_replace.replacement = "pub(crate)".to_string();
                     self.find_replace.find_all(buf);
                 }
+            }
+            "split_editor" => {
+                // Open two files and enable vertical split (QA scenario 30).
+                self.session.workspace.home_screen = false;
+                let path1 = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
+                let path2 = std::path::PathBuf::from("crates/meow-core/src/buffer.rs");
+                self.open_file(path1, cx);
+                // Open second file in a new buffer.
+                if let Some(buf) = self.session.workspace.active_buffer() {
+                    let _ = buf;
+                }
+                self.open_file(path2, cx);
+                let current_idx = self.session.workspace.active_buffer;
+                let buffer_count = self.session.workspace.buffers.len();
+                self.split.toggle(current_idx, buffer_count);
+                cx.notify();
+            }
+            "problems_drawer" => {
+                // Seed diagnostics and open the bottom drawer on Problems tab
+                // (QA scenario 31).
+                self.session.workspace.home_screen = false;
+                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
+                self.open_file(path, cx);
+                self.runner.open = true;
+                self.runner.tab = BottomDrawerTab::Problems;
+                // Seed realistic diagnostics via LSP state.
+                let active_path = self
+                    .session
+                    .workspace
+                    .active_buffer()
+                    .and_then(|b| b.path.clone())
+                    .unwrap_or(std::path::PathBuf::from("crates/meow-ui/src/view.rs"));
+                self.session.lsp_state.set_diagnostics(
+                    active_path,
+                    vec![
+                        meow_engine::lsp_diagnostics::EngineDiagnostic {
+                            line: 0,
+                            start_col: 0,
+                            end_col: 3,
+                            severity: meow_engine::lsp_diagnostics::DiagnosticSeverity::Error,
+                            message: "unused import: `foo`".to_string(),
+                            source: Some("rustc".to_string()),
+                        },
+                        meow_engine::lsp_diagnostics::EngineDiagnostic {
+                            line: 5,
+                            start_col: 4,
+                            end_col: 10,
+                            severity: meow_engine::lsp_diagnostics::DiagnosticSeverity::Error,
+                            message: "missing semicolon".to_string(),
+                            source: Some("rustc".to_string()),
+                        },
+                        meow_engine::lsp_diagnostics::EngineDiagnostic {
+                            line: 10,
+                            start_col: 2,
+                            end_col: 8,
+                            severity: meow_engine::lsp_diagnostics::DiagnosticSeverity::Warning,
+                            message: "variable never read".to_string(),
+                            source: Some("rustc".to_string()),
+                        },
+                    ],
+                );
+                cx.notify();
+            }
+            "symbols_sheet" => {
+                // Open a source file and open Go-to-Symbol sheet (QA scenario 32).
+                self.session.workspace.home_screen = false;
+                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
+                self.open_file(path, cx);
+                self.symbol_picker.open = true;
+                self.symbol_picker.query.clear();
+                self.symbol_picker.selected = 0;
+                self.symbol_picker.items = self
+                    .get_buffer()
+                    .map(|buf| {
+                        let text: String = (0..buf.line_count())
+                            .filter_map(|l| buf.line_str(l))
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        meow_core::symbols::extract_symbols(&text, buf.language)
+                    })
+                    .unwrap_or_default();
+                cx.notify();
+            }
+            "git_panel" => {
+                // Open the Source Control sidebar (QA scenario 33).
+                self.session.workspace.home_screen = false;
+                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
+                self.open_file(path, cx);
+                self.git_sidebar.open = true;
+                self.refresh_git_snapshot(cx);
+                cx.notify();
             }
             _ => {}
         }

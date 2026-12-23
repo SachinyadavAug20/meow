@@ -4,6 +4,7 @@ use gpui::{
 };
 use meow_core::{TokenKind, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
+use std::collections::HashSet;
 
 impl EditorView {
     /// Build the code editor canvas as a `flex_1` content block (Code mode, or
@@ -22,9 +23,32 @@ impl EditorView {
         show_minimap: bool,
     ) -> Div {
         let highlighter = Highlighter::default();
+        // Build a set of hidden (folded) line numbers so collapsed fold
+        // ranges are skipped during rendering.
+        let hidden_lines: HashSet<usize> = {
+            let mut hs = std::collections::HashSet::new();
+            if let Some(ranges) = self.active_fold_ranges() {
+                let state = self.folds.state_for(
+                    self.session
+                        .workspace
+                        .active_buffer()
+                        .map(|b| b.id.0 as usize)
+                        .unwrap_or(0),
+                );
+                for r in &ranges {
+                    if state.collapsed.contains(&r.start_line) {
+                        for ln in (r.start_line + 1)..r.end_line {
+                            hs.insert(ln);
+                        }
+                    }
+                }
+            }
+            hs
+        };
         let highlighted: Vec<(usize, String, Vec<meow_core::HighlightSpan>)> = s
             .visible_texts
             .iter()
+            .filter(|(row, _)| !hidden_lines.contains(row))
             .map(|(row, text)| {
                 let spans = self.syntax_cache.get_or_highlight_line(
                     s.buffer_id,

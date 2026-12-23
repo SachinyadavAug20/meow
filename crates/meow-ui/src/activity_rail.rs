@@ -4,7 +4,8 @@
 
 use crate::activity_rail_button::rail_button;
 use crate::icons::{
-    book_open_icon, file_search_icon, render_folder_icon, search_icon, settings_icon,
+    book_open_icon, file_search_icon, git_branch_icon, render_folder_icon, search_icon,
+    settings_icon,
 };
 use crate::theme::Theme;
 use crate::tokens::{ACCENT_STRIPE, ICON_MD, ICON_RAIL};
@@ -31,6 +32,7 @@ pub enum RailDest {
     LiveGrep,
     FileFinder,
     Tutor,
+    Git,
 }
 
 /// Render the slim left activity icon rail (44px wide).
@@ -106,6 +108,16 @@ pub fn render_activity_rail(
                     |color| book_open_icon(ICON_RAIL, color),
                     active == Some(RailDest::Tutor),
                     hovered_rail == Some(RailDest::Tutor),
+                ))
+                .child(rail_button(
+                    cx,
+                    theme,
+                    "rail-btn-git",
+                    RailDest::Git,
+                    "Source Control",
+                    |color| git_branch_icon(ICON_RAIL, color),
+                    active == Some(RailDest::Git),
+                    hovered_rail == Some(RailDest::Git),
                 )),
         )
         .child(render_rail_spacer())

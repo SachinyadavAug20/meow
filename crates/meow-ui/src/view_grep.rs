@@ -3,6 +3,7 @@ use meow_core::Mode;
 use meow_engine::grep::LiveGrep;
 use std::time::Duration;
 
+use crate::overlays_grep_replace::handle_replace_input;
 use crate::view::EditorView;
 
 impl EditorView {
@@ -20,6 +21,11 @@ impl EditorView {
         let key = keystroke.key.as_str();
         let ctrl = keystroke.modifiers.control;
         let alt = keystroke.modifiers.alt;
+
+        // Replace input handling when Ctrl+Shift+H replace mode is active.
+        if self.grep_replace_open && !ctrl && !alt && handle_replace_input(self, keystroke, cx) {
+            return;
+        }
 
         match key {
             "escape" => {

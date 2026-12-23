@@ -1,11 +1,11 @@
 //! Custom keymap handling and file picker navigation.
 //! Kept separate so `view_input_extra.rs` stays under 300 LOC.
 
-use gpui::{Context, Keystroke, Window};
-
+use crate::keymap;
 use crate::view::EditorView;
 use crate::view_editing;
-use meow_core::{Mode, Position};
+use gpui::{Context, Keystroke, Window};
+use meow_core::{KeyInput, Mode, Position};
 
 impl EditorView {
     /// Check custom keymap bindings (.meow/keymaps.toml) before dispatching to
@@ -193,9 +193,19 @@ impl EditorView {
             self.session.vim.external_paste_text = Some(text);
         }
         // --- Git hunk navigation: ]c / [c ---
-        self.handle_git_hunk_keys(keystroke, window, cx)
+        if self.handle_git_hunk_keys(keystroke, window, cx) {
+            return true;
+        }
+        // Vim `z` pending: fold commands (za/zc/zo/zM/zR) handled here,
+        // scroll commands (zz/zt/zb) fall through to the vim engine.
+        self.handle_z_pending(keystroke, cx)
     }
 
+    /// Handle Vim `z` fold commands in Normal mode:
+    /// `za` toggle, `zc` close, `zo` open, `zM` close all, `zR` open all.
+    ///
+    /// Caller must first check `self.session.vim.pending == PendingKey::Z`.
+    /// Returns `true` if a fold command was consumed.
     pub(crate) fn handle_git_hunk_keys(
         &mut self,
         keystroke: &gpui::Keystroke,
@@ -219,5 +229,47 @@ impl EditorView {
             self.goto_prev_git_hunk(window, cx);
         }
         true
+    }
+
+    /// Quick Open prefix handling (FilePicker mode).
+    ///
+    /// Ctrl+P opens Quick Open (file finder). Typing `>` switches to the
+    /// Command Palette; typing `:N` jumps to line N. These are resolved on
+    /// Enter so that regular file picking still works for plain queries.
+    pub(crate) fn handle_quick_open_prefix(
+        &mut self,
+        window: &mut Window,
+        event: &gpui::KeyDownEvent,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.session.vim.mode != Mode::FilePicker {
+            return false;
+        }
+        let Some(key_input) = keymap::to_key_input(event) else {
+            return false;
+        };
+        let KeyInput::Enter = key_input.to_core_key() else {
+            return false;
+        };
+        let buf = self.session.vim.command_buf.clone();
+        if let Some(rest) = buf.strip_prefix('>') {
+            // `>cmd` → open Command Palette with the filter pre-filled.
+            self.session.vim.mode = Mode::Normal;
+            self.palette_set_filter(rest.trim().to_string(), cx);
+            self.palette_open(cx);
+            cx.notify();
+            window.focus(&self.focus_handle);
+            return true;
+        } else if let Some(rest) = buf.strip_prefix(':') {
+            // `:N` → jump to line N.
+            self.session.vim.mode = Mode::Normal;
+            if let Ok(line) = rest.trim().parse::<usize>() {
+                self.goto_line(line, cx);
+            }
+            cx.notify();
+            window.focus(&self.focus_handle);
+            return true;
+        }
+        false
     }
 }

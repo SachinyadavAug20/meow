@@ -53,6 +53,10 @@ impl EditorView {
         if self.runner.open && crate::runner_state::handle_runner_input(self, keystroke, cx) {
             return;
         }
+        // --- Git sidebar commit input ---
+        if self.handle_git_keys(keystroke, cx) {
+            return;
+        }
         // --- Step 2: Global chords (Ctrl/Alt modifiers only) ---
         if !crate::view_inline_edit::is_text_input_modal_open(self) {
             if self.handle_global_chords(keystroke, window, cx) {

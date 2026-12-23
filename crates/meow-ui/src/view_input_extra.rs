@@ -5,7 +5,6 @@ use crate::{
     luna, runner_state::BottomDrawerTab, split_state::SplitPane, view::EditorView, view_editing,
 };
 use gpui::{Context, Window};
-use meow_core::{KeyInput, Mode};
 use meow_engine::session_quit::QuitOutcome;
 
 impl EditorView {
@@ -13,44 +12,6 @@ impl EditorView {
     ///
     /// Ctrl+P opens Quick Open (file finder). Typing `>` switches to the
     /// Command Palette; typing `:N` jumps to line N. These are resolved on
-    /// Enter so that regular file picking still works for plain queries.
-    pub(crate) fn handle_quick_open_prefix(
-        &mut self,
-        window: &mut Window,
-        event: &gpui::KeyDownEvent,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        if self.session.vim.mode != Mode::FilePicker {
-            return false;
-        }
-        let Some(key_input) = crate::keymap::to_key_input(event) else {
-            return false;
-        };
-        let KeyInput::Enter = key_input.to_core_key() else {
-            return false;
-        };
-        let buf = self.session.vim.command_buf.clone();
-        if let Some(rest) = buf.strip_prefix('>') {
-            // `>cmd` → open Command Palette with the filter pre-filled.
-            self.session.vim.mode = Mode::Normal;
-            self.palette_set_filter(rest.trim().to_string(), cx);
-            self.palette_open(cx);
-            cx.notify();
-            window.focus(&self.focus_handle);
-            return true;
-        } else if let Some(rest) = buf.strip_prefix(':') {
-            // `:N` → jump to line N.
-            self.session.vim.mode = Mode::Normal;
-            if let Ok(line) = rest.trim().parse::<usize>() {
-                self.goto_line(line, cx);
-            }
-            cx.notify();
-            window.focus(&self.focus_handle);
-            return true;
-        }
-        false
-    }
-
     /// Global chords that work everywhere (font zoom, Ctrl+p/f/g/j/l/Tab,
     /// Alt+1..9, Ctrl+w/q/t//, image zoom). Returns `true` if the key was
     /// consumed.
@@ -126,6 +87,34 @@ impl EditorView {
         if keystroke.key == "m" && ctrl && keystroke.modifiers.shift {
             self.runner.open = true;
             self.runner.tab = BottomDrawerTab::Problems;
+            cx.notify();
+            return true;
+        }
+        // Ctrl+Shift+G -> toggle the Source Control sidebar.
+        if keystroke.key == "g" && ctrl && keystroke.modifiers.shift {
+            self.git_sidebar.open = !self.git_sidebar.open;
+            if self.git_sidebar.open {
+                self.refresh_git_snapshot(cx);
+            }
+            cx.notify();
+            return true;
+        }
+        // Ctrl+Shift+H -> open Live Grep with Replace mode (Ctrl+Shift+H).
+        if keystroke.key == "h" && ctrl && keystroke.modifiers.shift {
+            self.session.workspace.home_screen = false;
+            self.session.vim.mode = meow_core::Mode::LiveGrep;
+            self.grep_replace_open = true;
+            self.grep_replace_focused = true;
+            self.grep_replace_query.clear();
+            if self.session.grep.is_none() {
+                let root_dir = self
+                    .session
+                    .workspace
+                    .root_dir
+                    .as_deref()
+                    .unwrap_or(std::path::Path::new(""));
+                self.session.grep = Some(meow_engine::grep::LiveGrep::new(root_dir));
+            }
             cx.notify();
             return true;
         }

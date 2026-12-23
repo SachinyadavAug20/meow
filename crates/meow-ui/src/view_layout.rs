@@ -13,10 +13,15 @@ pub fn rail_active(
     mode: &Mode,
     sidebar_open: bool,
     is_tutor_buffer: bool,
+    git_sidebar_open: bool,
 ) -> Option<activity_rail::RailDest> {
     // Explorer is active when the sidebar is open OR we're in FileExplorer mode.
     if sidebar_open || matches!(mode, Mode::FileExplorer) {
         return Some(activity_rail::RailDest::Explorer);
+    }
+    // Git sidebar takes priority for the rail highlight.
+    if git_sidebar_open {
+        return Some(activity_rail::RailDest::Git);
     }
     match mode {
         Mode::LiveGrep => Some(activity_rail::RailDest::LiveGrep),

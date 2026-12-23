@@ -118,6 +118,12 @@ pub fn rail_button(
                 this.session.vim.mode = meow_core::Mode::Normal;
                 this.open_tutor_buffer(cx);
             }
+            crate::activity_rail::RailDest::Git => {
+                this.git_sidebar.open = !this.git_sidebar.open;
+                if this.git_sidebar.open {
+                    this.refresh_git_snapshot(cx);
+                }
+            }
         }
         cx.notify();
     };

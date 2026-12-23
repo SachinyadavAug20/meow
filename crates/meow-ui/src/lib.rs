@@ -10,6 +10,13 @@ pub mod canvas_selection;
 #[cfg(feature = "gpui")]
 pub mod find_widget;
 #[cfg(feature = "gpui")]
+pub mod git_sidebar;
+#[cfg(feature = "gpui")]
+pub mod git_sidebar_actions;
+#[cfg(feature = "gpui")]
+pub mod git_sidebar_rows;
+pub mod git_sidebar_state;
+#[cfg(feature = "gpui")]
 pub mod home_files;
 #[cfg(feature = "gpui")]
 pub mod home_files_card;
@@ -65,6 +72,9 @@ pub mod view_explorer;
 pub mod view_explorer_prompt;
 #[cfg(feature = "gpui")]
 pub mod view_find_replace;
+pub mod view_fold_keys;
+#[cfg(feature = "gpui")]
+pub mod view_folds;
 #[cfg(feature = "gpui")]
 pub mod view_git_gutter;
 #[cfg(feature = "gpui")]
@@ -160,6 +170,8 @@ pub mod overlays_confirm_dialogs;
 pub mod overlays_grep;
 #[cfg(feature = "gpui")]
 pub mod overlays_grep_preview;
+#[cfg(feature = "gpui")]
+pub mod overlays_grep_replace;
 #[cfg(feature = "gpui")]
 pub mod overlays_grep_rows;
 #[cfg(feature = "gpui")]

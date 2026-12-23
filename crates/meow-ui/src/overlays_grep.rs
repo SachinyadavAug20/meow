@@ -13,11 +13,13 @@ use crate::modal_shell::{
     close_modal, leading_icon, modal_list, query_text_div, result_count_badge, search_header,
 };
 use crate::overlays_grep_preview::{preview_pane, read_preview_lines};
+use crate::overlays_grep_replace::render_replace_row;
 use crate::overlays_grep_rows::build_rows;
 use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::Theme;
 use crate::tokens::PICKER_LIST_H;
 use crate::view::EditorView;
+use meow_engine::workspace_replace::ReplacePreview;
 
 /// Centered live-grep modal (`860×520px`) with dimmed backdrop.
 ///
@@ -25,17 +27,31 @@ use crate::view::EditorView;
 /// card, uniform search header, uniform list rows, right preview pane, compact
 /// footer.
 pub fn render_grep(
-    _window: &gpui::Window,
     grep: Option<&meow_engine::grep::LiveGrep>,
     workspace: &Workspace,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
     _is_searching: bool,
     scroll_handle: &ScrollHandle,
+    grep_replace: Option<&str>,
 ) -> Div {
     let empty_grep = meow_engine::grep::LiveGrep::new(std::path::Path::new(""));
     let grep = grep.unwrap_or(&empty_grep);
     let match_count = grep.matches.len();
+
+    let grep_replace_open = grep_replace.is_some();
+    let grep_replace_query = grep_replace.unwrap_or("");
+
+    // Replace preview: count matches of the find query across the workspace.
+    let replace_preview = if grep_replace_open && !grep.query.is_empty() {
+        let root_dir = workspace
+            .root_dir
+            .as_deref()
+            .unwrap_or(std::path::Path::new(""));
+        meow_engine::workspace_replace::preview_workspace_replace(root_dir, &grep.query, true)
+    } else {
+        ReplacePreview::default()
+    };
 
     // Preview pane: ±5 lines around the selected match.
     // Reads only the needed lines from disk (bounded) instead of the whole
@@ -66,6 +82,21 @@ pub fn render_grep(
                     theme.fg_muted,
                 )),
             ),
+        )
+        // Replace input row: shown only when Ctrl+Shift+H replace mode is on.
+        .child(
+            if let Some(replace_row) = render_replace_row(
+                grep_replace_open,
+                false, // replace_focused — updated via key handling
+                grep_replace_query,
+                theme,
+                cx,
+                &replace_preview,
+            ) {
+                replace_row
+            } else {
+                div()
+            },
         )
         .child(
             div()

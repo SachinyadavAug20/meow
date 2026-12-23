@@ -57,6 +57,10 @@ SCREENSHOT_SYNC_MAP = {
     "27_luna_light": "27_luna_light.png",
     "28_luna_diff": "28_luna_diff.png",
     "29_find_replace": "29_find_replace.png",
+    "30_split_editor": "30_split_editor.png",
+    "31_problems_drawer": "31_problems_drawer.png",
+    "32_symbols_sheet": "32_symbols_sheet.png",
+    "33_git_panel": "33_git_panel.png",
 }
 
 # SVG source for the icon-only app logo (embedded in icon_assets.rs and
@@ -117,6 +121,10 @@ SCENARIOS = [
     ("27_luna_light", [".", ], "luna_light", True),
     ("28_luna_diff", [".", ], "luna_diff", True),
     ("29_find_replace", ["crates/meow-ui/src/view.rs"], "find_replace", True),
+    ("30_split_editor", ["crates/meow-ui/src/view.rs"], "split_editor", True),
+    ("31_problems_drawer", ["crates/meow-ui/src/view.rs"], "problems_drawer", True),
+    ("32_symbols_sheet", ["crates/meow-ui/src/view.rs"], "symbols_sheet", True),
+    ("33_git_panel", ["crates/meow-ui/src/view.rs"], "git_panel", True),
 ]
 
 STARTUP_TIMEOUT_S = 5.0

@@ -14,6 +14,12 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         Some("Ctrl+Shift+F"),
     ),
     (
+        "search.replace-workspace",
+        "Search: Replace in Workspace (Ctrl+Shift+H)",
+        "Search",
+        Some("Ctrl+Shift+H"),
+    ),
+    (
         "explorer.toggle",
         "View: Toggle Explorer",
         "View",
@@ -242,6 +248,12 @@ pub const BUILTIN_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "View: Toggle Problems Panel (Ctrl+Shift+M)",
         "View",
         Some("Ctrl+Shift+M"),
+    ),
+    (
+        "view.toggle-git-sidebar",
+        "Git: Open Source Control (Ctrl+Shift+G)",
+        "Git",
+        Some("Ctrl+Shift+G"),
     ),
     ("help.tutor", "Help: Open Neovim Tutor", "Navigation", None),
     (

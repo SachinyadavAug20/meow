@@ -10,6 +10,10 @@ use gpui::{
 use meow_core::Mode;
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Drain any pending async git snapshot result (25ms-equivalent poll on
+        // every render frame; zero overhead when no fetch is in flight).
+        self.drain_git_snapshot(cx);
+
         // Re-bind keyboard focus when window is active but view lacks focus
         // (Wayland/Hyprland can lose focus; checked every render).
         if !self.focus_handle.is_focused(window) && window.is_window_active() {
@@ -144,6 +148,7 @@ impl Render for EditorView {
                             self.get_buffer()
                                 .map(|b| b.title() == "Tutor")
                                 .unwrap_or(false),
+                            self.git_sidebar.open,
                         ),
                         self.hovered_rail,
                         self.theme_picker_open,
@@ -160,6 +165,11 @@ impl Render for EditorView {
                             &self.explorer_scroll_handle,
                             cx,
                         )
+                    } else {
+                        div()
+                    })
+                    .child(if self.git_sidebar.open {
+                        self.render_git_sidebar(&theme, cx)
                     } else {
                         div()
                     })

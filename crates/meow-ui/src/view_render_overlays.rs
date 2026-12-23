@@ -132,13 +132,17 @@ impl EditorView {
             .child(
                 if matches!(self.session.vim.mode, meow_core::Mode::LiveGrep) {
                     overlays_grep::render_grep(
-                        window,
                         self.session.grep.as_ref(),
                         &self.session.workspace,
                         theme,
                         cx,
                         self.is_grep_searching,
                         &self.grep_scroll_handle,
+                        if self.grep_replace_open {
+                            Some(&self.grep_replace_query)
+                        } else {
+                            None
+                        },
                     )
                 } else {
                     div()

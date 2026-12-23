@@ -172,6 +172,23 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "search.live-grep" => {
             view.open_live_grep(cx);
         }
+        "search.replace-workspace" => {
+            view.session.workspace.home_screen = false;
+            view.session.vim.mode = meow_core::Mode::LiveGrep;
+            view.grep_replace_open = true;
+            view.grep_replace_focused = true;
+            view.grep_replace_query.clear();
+            if view.session.grep.is_none() {
+                let root_dir = view
+                    .session
+                    .workspace
+                    .root_dir
+                    .as_deref()
+                    .unwrap_or(std::path::Path::new(""));
+                view.session.grep = Some(meow_engine::grep::LiveGrep::new(root_dir));
+            }
+            cx.notify();
+        }
         "explorer.toggle" => {
             view.toggle_sidebar(cx);
         }
@@ -209,6 +226,13 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "view.toggle-problems-panel" => {
             view.runner.open = true;
             view.runner.tab = BottomDrawerTab::Problems;
+            cx.notify();
+        }
+        "view.toggle-git-sidebar" => {
+            view.git_sidebar.open = !view.git_sidebar.open;
+            if view.git_sidebar.open {
+                view.refresh_git_snapshot(cx);
+            }
             cx.notify();
         }
         "help.tutor" => {
