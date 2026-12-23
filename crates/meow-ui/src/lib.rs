@@ -100,6 +100,7 @@ pub mod view_input_git;
 pub mod view_input_nav;
 #[cfg(feature = "gpui")]
 pub mod view_layout;
+pub mod view_line_ops;
 #[cfg(feature = "gpui")]
 pub mod view_lsp;
 #[cfg(feature = "gpui")]

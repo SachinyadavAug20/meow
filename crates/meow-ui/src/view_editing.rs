@@ -1,8 +1,8 @@
-//! Editing operations: copy/cut, word selection, line move/duplicate, and
-//! global editing key chord handling.
+//! Editing operations: copy/cut, word selection, and global editing key chord
+//! handling. Line move/duplicate/sort live in `crate::view_line_ops`.
 use crate::view::EditorView;
 use gpui::{ClipboardItem, Context, Keystroke, Window};
-use meow_core::{KeyInput, Mode};
+use meow_core::{KeyInput, Mode, Selection};
 /// Sync vertical/horizontal scroll to the active buffer's cursor position.
 pub(crate) fn sync_cursor_view(view: &mut EditorView, window: &mut Window) {
     if let Some(buf) = view.session.workspace.active_buffer() {
@@ -96,18 +96,18 @@ impl EditorView {
             }
         }
 
-        // Alt+Up / Alt+Down -> move line up/down.
+        // Alt+Up / Alt+Down -> move line up/down (delegated to view_line_ops).
         if keystroke.modifiers.alt && !ctrl {
             match keystroke.key.as_str() {
                 "up" => {
-                    self.move_line_up(cx);
+                    self.move_selection_up(cx);
                     return true;
                 }
                 "down" => {
                     if keystroke.modifiers.shift {
-                        self.duplicate_line(cx);
+                        self.duplicate_selection_down(cx);
                     } else {
-                        self.move_line_down(cx);
+                        self.move_selection_down(cx);
                     }
                     return true;
                 }
@@ -117,9 +117,7 @@ impl EditorView {
 
         false
     }
-}
 
-impl EditorView {
     /// Copy the current selection to the OS clipboard (Ctrl+C).
     pub(crate) fn copy_selection(&mut self, cx: &mut Context<Self>) {
         let text = self.selected_text();
@@ -150,7 +148,7 @@ impl EditorView {
         let end_char = buf.pos_to_char_inclusive(end);
         buf.delete_range(start_char, end_char);
         buf.set_cursor_position(start);
-        self.session.selection = meow_core::Selection::caret(start);
+        self.session.selection = Selection::caret(start);
         self.session.vim.mode = Mode::Normal;
         cx.notify();
     }
@@ -171,90 +169,5 @@ impl EditorView {
             (head, anchor)
         };
         buf.text_between(start, end)
-    }
-
-    /// Move the current line up by one (Alt+Up).
-    pub(crate) fn move_line_up(&mut self, cx: &mut Context<Self>) {
-        self.move_line(cx, -1);
-    }
-
-    /// Move the current line down by one (Alt+Down).
-    pub(crate) fn move_line_down(&mut self, cx: &mut Context<Self>) {
-        self.move_line(cx, 1);
-    }
-
-    /// Move the current line by `delta` lines (-1 or +1).
-    fn move_line(&mut self, cx: &mut Context<Self>, delta: isize) {
-        let Some(buf) = self.session.workspace.active_buffer_mut() else {
-            return;
-        };
-        let line = buf.cursor_position().line as isize;
-        let target = (line + delta).clamp(0, buf.line_count().saturating_sub(1) as isize) as usize;
-        if target == line as usize {
-            return;
-        }
-        let line_len = buf.line_len(line as usize).unwrap_or(0);
-        let start_char = buf.pos_to_char(meow_core::Position {
-            line: line as usize,
-            col: 0,
-        });
-        let end_char = buf.pos_to_char_inclusive(meow_core::Position {
-            line: line as usize,
-            col: line_len,
-        });
-        let removed: String = buf
-            .rope
-            .get_slice(start_char..end_char)
-            .map_or(String::new(), |s| s.to_string());
-        buf.rope.remove(start_char..end_char);
-        let insert_at = if delta < 0 {
-            buf.pos_to_char(meow_core::Position {
-                line: target,
-                col: 0,
-            })
-        } else {
-            buf.pos_to_char_inclusive(meow_core::Position {
-                line: target,
-                col: buf.line_len(target).unwrap_or(0),
-            })
-        };
-        buf.rope.insert(insert_at, &removed);
-        buf.dirty = true;
-        buf.revision += 1;
-        buf.set_cursor_position(meow_core::Position {
-            line: target,
-            col: 0,
-        });
-        cx.notify();
-    }
-
-    /// Duplicate the current line down (Shift+Alt+Down).
-    pub(crate) fn duplicate_line(&mut self, cx: &mut Context<Self>) {
-        let Some(buf) = self.session.workspace.active_buffer_mut() else {
-            return;
-        };
-        let line = buf.cursor_position().line;
-        let line_len = buf.line_len(line).unwrap_or(0);
-        let start_char = buf.pos_to_char(meow_core::Position { line, col: 0 });
-        let end_char = buf.pos_to_char_inclusive(meow_core::Position {
-            line,
-            col: line_len,
-        });
-        let removed: String = buf
-            .rope
-            .get_slice(start_char..end_char)
-            .map_or(String::new(), |s| s.to_string());
-        let insert_at = buf.pos_to_char_inclusive(meow_core::Position {
-            line,
-            col: line_len,
-        });
-        buf.rope.insert(insert_at, &format!("\n{}", removed));
-        buf.dirty = true;
-        buf.revision += 1;
-        buf.set_cursor_position(meow_core::Position {
-            line: line + 1,
-            col: 0,
-        });
-        cx.notify();
     }
 }

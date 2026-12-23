@@ -49,6 +49,7 @@ pub use meow_luna::proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use meow_luna::rag::{
     BM25Index, Chunk, ChunkId, ChunkKind, HybridIndex, Snippet, chunk, embed, tokenize,
 };
+pub use meow_luna::redaction::redact_secrets as redact_secrets_tool;
 pub use meow_luna::session_store::LunaSession;
 pub use meow_luna::skills::schema::{SkillManifest, SkillMatch, SkillSource};
 pub use meow_luna::skills::{

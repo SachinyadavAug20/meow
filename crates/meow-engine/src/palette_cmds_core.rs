@@ -65,6 +65,7 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "Luna",
         Some("Ctrl+L"),
     ),
+    ("edit.sort-lines", "Edit: Sort Lines (:sort)", "Edit", None),
     (
         "symbols.go-to-symbol-workspace",
         "Go to Symbol in Workspace (Ctrl+T)",

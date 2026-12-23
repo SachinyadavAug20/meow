@@ -3,6 +3,7 @@
 use crate::control::plan_graph::PlanNode;
 use crate::loop_runner::runner::{AGENT_ID, DiffResponse};
 use crate::loop_runner::runner_inner::RunnerInner;
+use crate::redaction::redact_secrets as redact_secrets_tool;
 use crate::tools::{
     ExecutorError, ExecutorResult, PendingDiff, ProposeFileEditArgs, ReadFileArgs,
     VerificationOutcome, list_dir, propose_file_edit, run_verification, search_workspace,
@@ -110,6 +111,10 @@ pub(super) fn wait_for_response(inner: &mut RunnerInner) -> Option<DiffResponse>
 }
 
 /// Feed a tool result back into the conversation as a Tool role message.
+///
+/// Secrets are redacted from `read_file`, `search_workspace`, and
+/// `run_verification` outputs before they are fed back to the remote LLM or
+/// persisted, so leaked API keys never leave the machine.
 pub(super) fn feed_tool_result(
     _inner: &RunnerInner,
     tool: &str,
@@ -117,14 +122,20 @@ pub(super) fn feed_tool_result(
     session: &mut crate::types::ChatSession,
     on_event: &mut Box<dyn FnMut(super::LoopEvent) + Send>,
 ) {
-    let payload = json!({ "tool": tool, "result": result }).to_string();
+    let redacted = matches!(tool, "read_file" | "search_workspace" | "run_verification");
+    let (sanitized, _redacted_count) = if redacted {
+        redact_secrets_tool(result)
+    } else {
+        (result.to_string(), 0)
+    };
+    let payload = json!({ "tool": tool, "result": sanitized }).to_string();
     session.messages.push(crate::types::ChatMessage::text(
         crate::types::Role::Tool,
         payload,
     ));
     on_event(super::LoopEvent::ToolResult {
         tool: tool.to_string(),
-        result: result.to_string(),
+        result: sanitized,
     });
 }
 

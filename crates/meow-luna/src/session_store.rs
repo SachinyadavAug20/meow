@@ -7,6 +7,7 @@
 //!
 //! Pure `std` + `serde`: zero `gpui`, `tokio`, `rmpv`, `nvim`.
 
+use crate::redaction::redact_secrets as redact_secrets_tool;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -125,9 +126,17 @@ impl SessionStore {
     }
 
     /// Save a session atomically (temp file + rename). Returns the session id.
+    /// Sanitizes all message content through `redact_secrets` so pasted secrets
+    /// never persist on disk in `.meow/sessions/<id>.json`.
     pub fn save(&self, session: &LunaSession) -> std::io::Result<()> {
         let path = self.session_path(&session.session_id);
-        let json = serde_json::to_string_pretty(session)
+        // Deep-clone and redact all message content before serialization.
+        let mut sanitized = session.clone();
+        for msg in &mut sanitized.messages {
+            let (clean, _) = redact_secrets_tool(&msg.content);
+            msg.content = clean;
+        }
+        let json = serde_json::to_string_pretty(&sanitized)
             .map_err(|e| std::io::Error::other(e.to_string()))?;
         let temp = path.with_extension("json.tmp");
         fs::write(&temp, json)?;

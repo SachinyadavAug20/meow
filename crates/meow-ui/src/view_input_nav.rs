@@ -274,8 +274,12 @@ impl EditorView {
             return true;
         } else if let Some(rest) = buf.strip_prefix(':') {
             // `:N` → jump to line N. Record a jump so Ctrl+o returns.
+            // `:sort` → sort the current line range lexicographically.
+            let trimmed = rest.trim();
             self.session.vim.mode = Mode::Normal;
-            if let Ok(line) = rest.trim().parse::<usize>() {
+            if trimmed == "sort" {
+                self.sort_selection_lines(cx);
+            } else if let Ok(line) = trimmed.parse::<usize>() {
                 if let Some(buf) = self.session.workspace.active_buffer()
                     && let Some(path) = buf.path.clone()
                 {

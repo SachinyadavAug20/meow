@@ -61,6 +61,9 @@ SCREENSHOT_SYNC_MAP = {
     "31_problems_drawer": "31_problems_drawer.png",
     "32_symbols_sheet": "32_symbols_sheet.png",
     "33_git_panel": "33_git_panel.png",
+    "34_command_runner": "34_command_runner.png",
+    "35_keybindings_sheet": "35_keybindings_sheet.png",
+    "36_ws_symbols": "36_ws_symbols.png",
 }
 
 # SVG source for the icon-only app logo (embedded in icon_assets.rs and
@@ -125,6 +128,9 @@ SCENARIOS = [
     ("31_problems_drawer", ["crates/meow-ui/src/view.rs"], "problems_drawer", True),
     ("32_symbols_sheet", ["crates/meow-ui/src/view.rs"], "symbols_sheet", True),
     ("33_git_panel", ["crates/meow-ui/src/view.rs"], "git_panel", True),
+    ("34_command_runner", ["crates/meow-ui/src/view.rs"], "command_runner", True),
+    ("35_keybindings_sheet", ["crates/meow-ui/src/view.rs"], "keybindings_sheet", True),
+    ("36_ws_symbols", ["crates/meow-ui/src/view.rs"], "ws_symbols", True),
 ]
 
 STARTUP_TIMEOUT_S = 5.0

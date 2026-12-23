@@ -224,6 +224,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "edit.toggle-line-comment" => {
             crate::view_comments::toggle_line_comment(view, cx);
         }
+        "edit.sort-lines" => {
+            view.sort_selection_lines(cx);
+        }
         "symbols.go-to-symbol" => {
             view.symbol_picker.open = true;
             view.symbol_picker.query.clear();

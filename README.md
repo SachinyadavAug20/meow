@@ -110,6 +110,8 @@ Screenshots are auto-regenerated on every visual QA run via `python3 scripts/vis
 | **Live Config Hot-Reload** | `:reloadconfig` / `:config reload` / Command Palette "Config: Reload Editor & Luna Config" reloads `meow.toml` and `luna.toml` live without restarting — theme, font, editor options, and Luna profiles/env all take effect immediately. |
 | **Strict six-crate boundary** | `meow-core → meow-engine → meow-ui → meow-app`, plus standalone `meow-lsp` and `meow-luna`. `meow-ui` routes all Luna types exclusively through `meow_engine::luna::*` (zero direct `meow-luna` dependency). |
 | **Complete push_jump() wiring** | `Ctrl+O`/`Ctrl+I` jump-list back/forward works from every jump source: Live Grep, Problems drawer, Go-to-Symbol, `:line`, Git sidebar, and buffer marks. |
+| **Line manipulation ops** | `Alt+Up`/`Alt+Down` move the current line or selection; `Shift+Alt+Down` duplicates; `:sort` sorts the selected range — all as single undoable transactions in pure `meow-core`. |
+| **Automatic secret redaction** | Luna redacts leaked API keys/tokens (`nvapi-`, `sk-ant-`, `sk-`, `AIza`, `ghp_`, `AKIA`, `xoxb-`, `xoxp-`) to `[REDACTED_SECRET]` in all LLM-bound tool outputs and persisted sessions. |
 
 ---
 
@@ -139,6 +141,7 @@ Screenshots are auto-regenerated on every visual QA run via `python3 scripts/vis
 | **Command Palette** | `Ctrl+P` — "Luna: Toggle Controlled / Direct Chat", "Luna: Open Session History", "Luna: Re-index Workspace RAG", "Luna: Undo Last Edit". |
 | **Accept Pending Diff** | `Ctrl+Enter` — accept & write an active `PendingDiff` without touching the mouse. |
 | **Context Pills** | `+File`, `+Sel`, `+Diag` — attach bounded file, selection, or diagnostic context (12 KiB cap). |
+| **Custom Slash Commands** | `.meow/commands/*.md` prompt templates auto-discovered; `/<name> <args>` expands `{{args}}`/`{{file}}` and runs in Controlled mode. |
 | **Async Hybrid RAG** | Local BM25 + vector index re-indexed in the background (`Luna: Re-index Workspace RAG`). |
 | **Providers** | NVIDIA NIM (`nvidia/nemotron-3.5-super-vl-120b-a12b` via `NVIDIA_API_KEY`, with multimodal vision), OpenAI-compatible, Anthropic, Gemini, Ollama. |
 
@@ -231,6 +234,9 @@ python3 scripts/visual_qa.py --sync-docs
 | Editor | `Ctrl+Shift+H` | Search & Replace in Workspace |
 | Editor | `Ctrl+O` / `Ctrl+I` | Jump List back / forward |
 | Editor | `Ctrl+/` / `gcc` | Toggle line comment (Smart Pairs aware) |
+| Editor | `Alt+Up` / `Alt+Down` | Move current line or selection up / down |
+| Editor | `Shift+Alt+Down` | Duplicate current line or range down |
+| Editor | `:sort` | Sort selected lines lexicographically |
 | Editor | `gd` | Go to definition (LSP) |
 | Editor | `K` | Hover (LSP) |
 | Editor | `]d` / `[d` | Next / previous diagnostic |

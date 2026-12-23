@@ -46,6 +46,9 @@ const KEYBINDINGS: &[Keybind] = &[
         "Comment current line / range (Visual)",
     ),
     ("Editing", "Ctrl+D", "Duplicate line / cursor down"),
+    ("Editing", "Alt+Up / Alt+Down", "Move line up / down"),
+    ("Editing", "Shift+Alt+Down", "Duplicate line down"),
+    ("Editing", ":sort", "Sort selected lines lexicographically"),
     ("Editing", "Ctrl+H", "Find & Replace overlay"),
     (
         "Editing",

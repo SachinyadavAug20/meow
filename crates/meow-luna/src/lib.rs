@@ -27,6 +27,7 @@ pub mod provider_openai_bodies;
 mod provider_openai_tools;
 pub mod proxy;
 pub mod rag;
+pub mod redaction;
 pub mod runtime;
 #[cfg(test)]
 mod runtime_tests;
@@ -42,7 +43,7 @@ pub use error::LunaError;
 pub use event::{Counters, LunaEvent, WakeCallback};
 pub use human::{
     DraftInput, Stylometrics, compute_stylometrics, draft_reply, generate_voice_skill,
-    ingest_folder, redact_secrets,
+    ingest_folder,
 };
 pub use media::{
     CaptureError, CaptureKind, CapturedAsset, RecordingSession, capture_screenshot, start_recording,
@@ -52,6 +53,7 @@ pub use proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use rag::{
     BM25Index, BM25Result, Chunk, ChunkId, ChunkKind, Doc, HybridIndex, Snippet, chunk, tokenize,
 };
+pub use redaction::redact_secrets;
 pub use runtime::LunaRuntime;
 pub use session_store::{
     DecisionLogEntry, LunaSession, SerializableMessage, SerializableTokenUsage,

@@ -266,6 +266,31 @@ impl EditorView {
                 self.refresh_git_snapshot(cx);
                 cx.notify();
             }
+            "command_runner" => {
+                // Open the bottom Command Runner drawer (QA scenario 34).
+                self.session.workspace.home_screen = false;
+                self.runner.open = true;
+                self.runner.input = String::new();
+                cx.notify();
+            }
+            "keybindings_sheet" => {
+                // Open the F1 Keybindings Reference Sheet (QA scenario 35).
+                self.session.workspace.home_screen = false;
+                self.keybindings_open = true;
+                self.keybindings_filter.clear();
+                self.keybindings_selected = 0;
+                cx.notify();
+            }
+            "ws_symbols" => {
+                // Open the Ctrl+T Workspace Symbol Search sheet (QA scenario 36).
+                self.session.workspace.home_screen = false;
+                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
+                self.open_file(path, cx);
+                self.ws_symbol_picker.open = true;
+                self.ws_symbol_picker.query.clear();
+                self.ws_symbol_picker.selected = 0;
+                cx.notify();
+            }
             _ => {}
         }
         cx.notify();
