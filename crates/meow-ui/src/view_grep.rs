@@ -1,10 +1,11 @@
 use gpui::{Context, Window};
-use meow_core::Mode;
+use meow_core::{Mode, Position};
 use meow_engine::grep::LiveGrep;
 use std::time::Duration;
 
 use crate::overlays_grep_replace::handle_replace_input;
 use crate::view::EditorView;
+use crate::view_nav_history::push_jump;
 
 impl EditorView {
     /// Handle a key press while the live-grep modal is focused.
@@ -41,6 +42,7 @@ impl EditorView {
                     .and_then(|g| g.selected_match())
                     .map(|m| (m.path.clone(), m.line_num, m.col));
                 if let Some((path, line, col)) = target {
+                    push_jump(self, &path, Position { line, col });
                     self.session.vim.mode = Mode::Normal;
                     self.open_file_at(path, line, col, cx);
                 }

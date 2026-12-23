@@ -92,6 +92,8 @@ pub struct EditorView {
     pub(crate) git_gutter: crate::view_git_gutter::GitGutterState,
     /// Go-to-Symbol sheet state.
     pub(crate) symbol_picker: crate::overlays_symbols::SymbolPickerState,
+    /// Recent Workspaces switcher sheet state (`Ctrl+Shift+R`).
+    pub(crate) recent_picker: crate::overlays_recent::RecentPickerState,
     /// Bottom Command Runner drawer state.
     pub(crate) runner: crate::runner_state::RunnerState,
     /// Source Control sidebar state (Ctrl+Shift+G).
@@ -207,6 +209,7 @@ impl EditorView {
             git_status: meow_engine::git_status::GitStatus::default(),
             git_gutter: crate::view_git_gutter::GitGutterState::new(),
             symbol_picker: crate::overlays_symbols::SymbolPickerState::default(),
+            recent_picker: crate::overlays_recent::RecentPickerState::default(),
             runner: crate::runner_state::RunnerState::new(),
             git_sidebar: crate::git_sidebar_state::GitSidebarState::new(),
             toast_manager: crate::toast::ToastManager::default(),
@@ -241,57 +244,7 @@ impl EditorView {
         if let Some(root) = view.session.workspace.root_dir.as_deref() {
             view.state_store.record_workspace(root);
         }
-        // Reveal the active file in the explorer tree on startup (CLI arg or
-        // QA action opened a file) so the sidebar shows the right file selected.
-        if let Some(buf) = view.session.workspace.active_buffer()
-            && let Some(path) = buf.path.as_deref()
-            && let Some(explorer) = view.session.explorer.as_mut()
-        {
-            explorer.reveal_path(path);
-            // Record the opened file in the MRU list.
-            view.state_store.record_file_open(path);
-        }
-        // Load saved config (theme, fonts, editor options) from
-        // ~/.config/meow/config.toml + <workspace>/.meow/config.toml so it
-        // applies automatically on launch. This runs before the QA action so
-        // that MEOW_QA_ACTION=light_theme can still override deterministically.
-        view.reload_config(cx);
-        // Deterministic visual-QA trigger: only active when MEOW_QA_ACTION is
-        // set (zero overhead in normal usage). Lets the QA harness reach every
-        // UI state without flaky OS keyboard injection.
-        view.apply_qa_action(cx);
-        // Kick off an async git-status refresh so Explorer/tab badges are
-        // populated without blocking the UI thread.
-        view.refresh_git_status(cx);
-        // Load custom keymaps from .meow/keymaps.toml files.
-        view.load_keymaps(cx);
-        // Immediate focus so Home Screen keys work on Wayland/Hyprland without
-        // an initial click, plus the activation observer below handles
-        // re-focus whenever the window is (re)activated by the compositor.
-        window.focus(&view.focus_handle);
-        cx.observe_window_activation(window, |this, window, cx| {
-            if window.is_window_active() {
-                window.focus(&this.focus_handle);
-                this.focused = true;
-                // External disk-change detection on window focus regain.
-                if this.session.check_active_buffer_external_changes() {
-                    cx.notify();
-                }
-            }
-        })
-        .detach();
-        // Trigger an immediate first paint so GPUI never submits a blank/black
-        // first frame on Wayland/Hyprland cold start.
-        cx.notify();
-        // Initialize the LSP manager + zero-polling wake task.
-        view.lsp_init(cx);
-        // Open the active buffer's document (lazily spawns its language server).
-        view.lsp_open_active_document();
-        // Restore the saved workspace session (tabs, cursor, scroll, sidebar,
-        // split) when launching with no file argument and QA mode is off.
-        if should_restore_session {
-            view.restore_workspace_session_if_empty(cx);
-        }
+        view.init_startup(window, cx, should_restore_session);
         view
     }
 }

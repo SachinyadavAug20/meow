@@ -1,12 +1,14 @@
 use meow_core::{EditorCommand, KeyInput, Mode, Position};
 use std::collections::HashMap;
 pub mod command;
+pub mod command_exec;
 pub mod count;
 pub mod dot_repeat;
 pub mod file_picker;
 pub mod insert;
 pub mod jumplist;
 pub mod leader;
+pub mod mod_pending;
 pub mod motions;
 pub mod motions_pending;
 pub mod motions_pending_g;
@@ -247,54 +249,5 @@ impl VimEngine {
     /// Get the current mode label for the status bar.
     pub fn mode_label(&self) -> &'static str {
         self.mode.label()
-    }
-
-    /// Get a short display of any pending multi-key sequence (e.g. `d`, `g`,
-    /// `<Space>`), for the status bar.
-    pub fn pending_display(&self) -> Option<String> {
-        let count = self.count.map(|c| c.to_string()).unwrap_or_default();
-        let key: String = match self.pending {
-            PendingKey::None => return None,
-            PendingKey::G => "g".into(),
-            PendingKey::Gr => "gr".into(),
-            PendingKey::LBracket => "[".into(),
-            PendingKey::RBracket => "]".into(),
-            PendingKey::Find {
-                forward: true,
-                till: false,
-                ..
-            } => "f".into(),
-            PendingKey::Find {
-                forward: false,
-                till: false,
-                ..
-            } => "F".into(),
-            PendingKey::Find {
-                forward: true,
-                till: true,
-                ..
-            } => "t".into(),
-            PendingKey::Find {
-                forward: false,
-                till: true,
-                ..
-            } => "T".into(),
-            PendingKey::ReplaceChar => "r".into(),
-            PendingKey::TextObject { inner: true } => "i".into(),
-            PendingKey::TextObject { inner: false } => "a".into(),
-            PendingKey::Register => "\"".into(),
-            PendingKey::Comment => "gc".into(),
-            PendingKey::MarkSet => "m".into(),
-            PendingKey::MarkJump => "`".into(),
-            PendingKey::Z => "z".into(),
-            PendingKey::BigZ => "Z".into(),
-            PendingKey::MacroRecord(reg) => format!("q{reg}"),
-            PendingKey::MacroPlay => "@".into(),
-            PendingKey::Leader => "<Space>".into(),
-            PendingKey::LeaderF => "<Space>f".into(),
-            PendingKey::LeaderB => "<Space>b".into(),
-            PendingKey::LeaderT => "<Space>th".into(),
-        };
-        Some(format!("{count}{key}"))
     }
 }

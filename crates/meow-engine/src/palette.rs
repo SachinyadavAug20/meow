@@ -19,7 +19,7 @@ impl PaletteRegistry {
     /// All built-in commands, ordered by category.
     pub fn all() -> Self {
         let mut commands: Vec<PaletteCommand> = Vec::new();
-        for (id, title, category, shortcut) in crate::palette_cmds::BUILTIN_COMMANDS {
+        for (id, title, category, shortcut) in crate::palette_cmds::builtin_commands() {
             commands.push(PaletteCommand {
                 id: id.to_string(),
                 title: title.to_string(),

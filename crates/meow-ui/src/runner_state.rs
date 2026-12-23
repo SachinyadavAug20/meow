@@ -13,6 +13,7 @@ use gpui::prelude::*;
 
 use crate::view::EditorView;
 use meow_engine::lsp_diagnostics::DiagnosticSeverity;
+use meow_engine::todo_scanner::TodoItem;
 
 /// Which tab of the bottom drawer is currently shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -20,6 +21,7 @@ pub enum BottomDrawerTab {
     #[default]
     Runner,
     Problems,
+    Todos,
 }
 
 /// State for the bottom Command Runner drawer (`Ctrl+\``).
@@ -44,6 +46,13 @@ pub(crate) struct RunnerState {
     pub(crate) output_rx: Option<mpsc::Receiver<String>>,
     /// Scroll handle for the output pane.
     pub(crate) scroll: gpui::ScrollHandle,
+    /// Workspace TODOs (TODO/FIXME/HACK/BUG) collected by the background
+    /// scanner.
+    pub(crate) todos: Vec<TodoItem>,
+    /// Whether a TODO scan is currently in flight.
+    pub(crate) todos_loading: bool,
+    /// Receive side of the background TODO scan, drained by the 25ms timer.
+    pub(crate) todos_rx: Option<std::sync::mpsc::Receiver<Vec<TodoItem>>>,
 }
 
 impl RunnerState {
@@ -59,6 +68,9 @@ impl RunnerState {
             output_tx: None,
             output_rx: None,
             scroll: gpui::ScrollHandle::new(),
+            todos: Vec::new(),
+            todos_loading: false,
+            todos_rx: None,
         }
     }
 }
@@ -246,6 +258,7 @@ impl BottomDrawerTab {
         match self {
             BottomDrawerTab::Runner => "Runner",
             BottomDrawerTab::Problems => "Problems",
+            BottomDrawerTab::Todos => "TODOs",
         }
     }
 
@@ -258,6 +271,11 @@ impl BottomDrawerTab {
             .filter_map(|buf| buf.path.clone())
             .map(|path| view.session.lsp_state.diagnostics_for(&path).len())
             .sum()
+    }
+
+    /// Number of collected workspace TODOs, used for the TODOs tab badge.
+    pub(crate) fn todo_count(view: &EditorView) -> usize {
+        view.runner.todos.len()
     }
 
     /// Whether any open buffer has an Error severity diagnostic.

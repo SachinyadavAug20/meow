@@ -10,9 +10,11 @@ use crate::{
     theme::Theme,
     tokens::{SPACE_MD, TEXT_CHROME, TEXT_MICRO},
     view::EditorView,
+    view_nav_history::push_jump,
 };
 use gpui::prelude::*;
 use gpui::{Background, Context, Div, FontWeight, MouseButton, div, px};
+use meow_core::Position;
 use meow_engine::lsp_diagnostics::{DiagnosticSeverity, EngineDiagnostic};
 use std::path::PathBuf;
 
@@ -188,6 +190,14 @@ impl EditorView {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, mut_cx| {
+                    push_jump(
+                        this,
+                        &jump_path,
+                        Position {
+                            line: jump_line,
+                            col: jump_col,
+                        },
+                    );
                     this.open_file_at(jump_path.clone(), jump_line, jump_col, mut_cx);
                     this.sync_scroll(jump_line);
                     mut_cx.notify();

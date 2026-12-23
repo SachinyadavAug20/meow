@@ -105,6 +105,11 @@ Screenshots are auto-regenerated on every visual QA run via `python3 scripts/vis
 | **XDG session state** | MRU files and last workspace in `~/.local/state/meow/state.toml` — never inside the repo. |
 | **Built-in Neovim Tutor** | Full interactive tutor (Lessons 0–7) accessible via `<Space>T` or `:tutor`. |
 | **Pure-Rust 12-language LSP** | `meow-lsp` speaks JSON-RPC 2.0 over stdio to `rust-analyzer`, `clangd`, `gopls`, `pyright`/basedpyright, `typescript-language-server`, `zls`, `lua-language-server`, `bash-language-server`, and VS Code JSON/HTML/CSS servers. Zero `gpui`, `tokio`, `rmpv`, `nvim`. |
+| **Recent Workspaces switcher** | `Ctrl+Shift+R` opens a bottom-anchored fuzzy picker of recently-opened workspaces (`~/.config/meow/recent.json`). Switching persists the outgoing session, restores the target workspace's `.meow/session.json`, and records the switch. |
+| **Bottom-drawer TODOs tab** | Third drawer tab (Runner | Problems | TODOs) with a pure-Rust workspace scanner for `TODO:`/`FIXME:`/`HACK:`/`BUG:` tags. Colored tag pills, click-to-jump with jump-list history, and a 1-click "Solve with Luna" button that attaches a ±15-line `Sel` context pill and prompts Luna to resolve the comment. |
+| **Live Config Hot-Reload** | `:reloadconfig` / `:config reload` / Command Palette "Config: Reload Editor & Luna Config" reloads `meow.toml` and `luna.toml` live without restarting — theme, font, editor options, and Luna profiles/env all take effect immediately. |
+| **Strict six-crate boundary** | `meow-core → meow-engine → meow-ui → meow-app`, plus standalone `meow-lsp` and `meow-luna`. `meow-ui` routes all Luna types exclusively through `meow_engine::luna::*` (zero direct `meow-luna` dependency). |
+| **Complete push_jump() wiring** | `Ctrl+O`/`Ctrl+I` jump-list back/forward works from every jump source: Live Grep, Problems drawer, Go-to-Symbol, `:line`, Git sidebar, and buffer marks. |
 
 ---
 
@@ -211,6 +216,7 @@ python3 scripts/visual_qa.py --sync-docs
 | Home Screen | `0`–`9` | Open MRU file by index |
 | Home Screen | `<Space>` | Leader (then `ff`, `fg`, `th`, `p`, `e`) |
 | Global | `Ctrl+p` | Command Palette |
+| Global | `Ctrl+Shift+R` | Recent Workspaces switcher |
 | Global | `Ctrl+L` | Luna Dock (open / close) |
 | Global | `Ctrl+H` | Session History (open Luna dock + history drawer) |
 | Global | `Ctrl+K` | Inline Quick-Edit (Ctrl+K bar) |
@@ -218,15 +224,30 @@ python3 scripts/visual_qa.py --sync-docs
 | Global | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Font zoom in / out / reset |
 | Global | `Alt+1`–`9` | Switch buffer tab 1–9 |
 | Global | `Ctrl+q` | Quit (guarded if unsaved changes) |
+| Editor | `Ctrl+\` | Toggle vertical split |
+| Editor | `Ctrl+Shift+O` | Go to Symbol in File (bottom Command Sheet) |
+| Editor | `Ctrl+`` | Toggle Command Runner drawer |
+| Editor | `Ctrl+Shift+M` | Toggle Problems panel (bottom drawer) |
+| Editor | `Ctrl+Shift+H` | Search & Replace in Workspace |
+| Editor | `Ctrl+O` / `Ctrl+I` | Jump List back / forward |
+| Editor | `Ctrl+/` / `gcc` | Toggle line comment (Smart Pairs aware) |
 | Editor | `gd` | Go to definition (LSP) |
 | Editor | `K` | Hover (LSP) |
 | Editor | `]d` / `[d` | Next / previous diagnostic |
 | Editor | `grn` | Rename symbol (LSP) |
+| Editor | `gb` | Git blame current line |
+| Editor | `gp` | Git preview hunk at cursor |
+| Editor | `]c` / `[c` | Next / previous git change |
+| Editor | `za` / `zc` / `zo` | Toggle / close / open fold |
 | Editor | `<Space> ff` | Fuzzy file picker |
 | Editor | `<Space> fg` | Live grep |
 | Editor | `<Space> th` | Theme picker |
+| F1 | `F1` | Searchable keybindings reference sheet |
+| Luna | `/fix` / `/review` / `/compact` / `/test` | Luna slash commands in the composer |
+| Luna | `@file` | File mention in Luna chat (attaches bounded file context) |
 | Luna Dock | `Ctrl+Enter` | Accept & write active `PendingDiff` |
 | Luna Dock | `Esc` | Dismiss innermost layer (Inline Edit → History → Settings → Prompt Proxy → Dock) |
+| Ex | `:reloadconfig` / `:config reload` | Reload editor & Luna config live (no restart) |
 
 ---
 

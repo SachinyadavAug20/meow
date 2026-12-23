@@ -43,6 +43,8 @@ pub mod overlays_fuzzy;
 #[cfg(feature = "gpui")]
 pub mod overlays_git_hunk;
 #[cfg(feature = "gpui")]
+pub mod overlays_recent;
+#[cfg(feature = "gpui")]
 pub mod overlays_symbols;
 #[cfg(feature = "gpui")]
 pub mod preview;
@@ -137,6 +139,7 @@ pub mod view_sidebar;
 pub mod view_snapshot;
 #[cfg(feature = "gpui")]
 pub mod view_split;
+pub mod view_startup;
 pub mod view_status_meta;
 #[cfg(feature = "gpui")]
 pub mod view_theme;
@@ -202,6 +205,7 @@ pub mod picker_shell;
 pub mod runner_buttons;
 pub mod runner_panel;
 pub mod runner_state;
+pub mod runner_todo_scan;
 pub mod save_as_input;
 pub mod sidebar;
 #[cfg(feature = "gpui")]
@@ -219,6 +223,8 @@ pub mod syntax_cache;
 pub mod tab_bar;
 #[cfg(feature = "gpui")]
 pub mod theme;
+#[cfg(feature = "gpui")]
+pub mod todos_panel;
 #[cfg(feature = "gpui")]
 pub mod tokens;
 #[cfg(feature = "gpui")]

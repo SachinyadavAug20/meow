@@ -185,6 +185,11 @@ impl EditorView {
             } else {
                 div()
             })
+            .child(if self.recent_picker.open {
+                self.render_recent_picker(theme, cx)
+            } else {
+                div()
+            })
             .child(if self.runner.open {
                 self.render_runner_drawer(theme, cx)
             } else {

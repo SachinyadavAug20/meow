@@ -22,13 +22,15 @@ impl EditorView {
     /// Render the bottom Command Runner drawer.
     ///
     /// Sharp `0px` corners, `h(px(220.0))`, `bg_panel`, `border_t_1
-    /// border_strong`. Two crisp tabs (Runner | Problems) sit in the header;
-    /// Problems lists active LSP diagnostics with a 1-click Fix-with-Luna
-    /// action. At most one primary CTA ("Send to Luna") per panel.
+    /// border_strong`. Three crisp tabs (Runner | Problems | TODOs) sit in the
+    /// header; TODOs lists workspace TODO/FIXME/HACK/BUG comments with
+    /// click-to-jump and a 1-click "Solve with Luna" action. At most one
+    /// primary CTA ("Send to Luna") per panel.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn render_runner_drawer(&mut self, theme: &Theme, cx: &mut Context<Self>) -> Div {
         let diag_count = BottomDrawerTab::diagnostic_count(self);
         let has_errors = BottomDrawerTab::has_errors(self);
+        let todo_count = BottomDrawerTab::todo_count(self);
         let tab_color = if has_errors {
             theme.error
         } else if diag_count > 0 {
@@ -56,7 +58,7 @@ impl EditorView {
             theme.error
         };
 
-        // Header tab bar: Runner | Problems({count}).
+        // Header tab bar: Runner | Problems({count}) | TODOs({count}).
         let header = div()
             .h(px(30.0))
             .flex_shrink_0()
@@ -85,6 +87,13 @@ impl EditorView {
                         cx,
                         BottomDrawerTab::Problems,
                         diag_count,
+                        false,
+                    ))
+                    .child(self.runner_tab_button(
+                        theme,
+                        cx,
+                        BottomDrawerTab::Todos,
+                        todo_count,
                         false,
                     )),
             )
@@ -174,6 +183,16 @@ impl EditorView {
                     .child(input_row)
             }
             BottomDrawerTab::Problems => self.render_problems_panel(theme, cx).flex_1().min_h_0(),
+            BottomDrawerTab::Todos => {
+                // Kick off a background TODO scan when the tab opens (or the
+                // user refreshes), then render the collected results.
+                if !self.runner.todos_loading && self.runner.todos.is_empty() {
+                    self.start_todo_scan(cx);
+                }
+                crate::todos_panel::render_todos_panel(self, theme, cx)
+                    .flex_1()
+                    .min_h_0()
+            }
         };
 
         div()

@@ -239,6 +239,14 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
             view.runner.tab = BottomDrawerTab::Problems;
             cx.notify();
         }
+        "workspace.open-recent" => {
+            view.open_recent_picker(cx);
+        }
+        "view.toggle-todos" => {
+            view.runner.open = true;
+            view.runner.tab = BottomDrawerTab::Todos;
+            cx.notify();
+        }
         "view.toggle-git-sidebar" => {
             view.git_sidebar.open = !view.git_sidebar.open;
             if view.git_sidebar.open {

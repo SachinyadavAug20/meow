@@ -95,6 +95,11 @@ impl EditorView {
             cx.notify();
             return true;
         }
+        // Ctrl+Shift+R -> open the Recent Workspaces switcher sheet.
+        if keystroke.key == "r" && ctrl && keystroke.modifiers.shift {
+            self.open_recent_picker(cx);
+            return true;
+        }
         // Ctrl+Shift+G -> toggle the Source Control sidebar.
         if keystroke.key == "g" && ctrl && keystroke.modifiers.shift {
             self.git_sidebar.open = !self.git_sidebar.open;

@@ -77,11 +77,16 @@ impl EditorView {
     }
 
     /// Reload global + workspace config from disk and apply it live.
+    /// Also reloads the Luna BYOK config (`luna.toml` + env) so newly edited
+    /// profiles or exported env vars take effect without restarting meow.
     pub(crate) fn reload_config(&mut self, cx: &mut Context<Self>) {
         let root = self.session.workspace.root_dir.clone().unwrap_or_default();
         let config = resolve_config(&root);
         self.apply_config(&config, cx);
-        self.show_toast("Config reloaded", cx);
+        // Reload Luna config (profiles, API keys from env) so edits to
+        // ~/.config/meow/luna.toml or new env vars take effect immediately.
+        self.luna.config = meow_engine::luna::LunaConfig::load();
+        self.show_toast("Reloaded editor & Luna config", cx);
     }
 
     /// Open a config file path in a new buffer tab.

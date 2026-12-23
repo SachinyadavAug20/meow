@@ -60,6 +60,10 @@ impl EditorView {
         if self.symbol_picker.open && self.handle_symbol_sheet_key(keystroke, cx) {
             return;
         }
+        // --- Recent Workspaces switcher input (Ctrl+Shift+R) ---
+        if self.recent_picker.open && self.handle_recent_picker_key(keystroke, cx) {
+            return;
+        }
         // --- Command Runner drawer input (Ctrl+`) ---
         if self.runner.open && crate::runner_state::handle_runner_input(self, keystroke, cx) {
             return;

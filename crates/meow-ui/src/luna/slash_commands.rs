@@ -25,15 +25,15 @@ pub(crate) fn parse_command(input: &str) -> (&str, &str) {
 /// Fold all but the last 4 messages into a single compacted summary message.
 ///
 /// Returns the number of messages folded (0 when nothing was compacted).
-pub(crate) fn compact_messages(messages: &mut Vec<meow_luna::types::ChatMessage>) -> usize {
+pub(crate) fn compact_messages(messages: &mut Vec<meow_engine::luna::ChatMessage>) -> usize {
     if messages.len() <= 4 {
         return 0;
     }
     let folded = messages.len();
     let keep = messages.split_off(messages.len() - 4);
     messages.clear();
-    messages.push(meow_luna::types::ChatMessage::text(
-        meow_luna::types::Role::System,
+    messages.push(meow_engine::luna::ChatMessage::text(
+        meow_engine::luna::Role::System,
         format!("[Compacted earlier conversation — {folded} turns]"),
     ));
     messages.extend(keep);
@@ -174,10 +174,10 @@ mod tests {
 
     #[test]
     fn compact_messages_folds_older_messages() {
-        let mut messages: Vec<meow_luna::types::ChatMessage> = (0..6)
+        let mut messages: Vec<meow_engine::luna::ChatMessage> = (0..6)
             .map(|i| {
-                meow_luna::types::ChatMessage::text(
-                    meow_luna::types::Role::User,
+                meow_engine::luna::ChatMessage::text(
+                    meow_engine::luna::Role::User,
                     format!("message {i}"),
                 )
             })
@@ -198,9 +198,9 @@ mod tests {
 
     #[test]
     fn compact_messages_no_fold_when_few_messages() {
-        let mut messages: Vec<meow_luna::types::ChatMessage> =
-            vec![meow_luna::types::ChatMessage::text(
-                meow_luna::types::Role::User,
+        let mut messages: Vec<meow_engine::luna::ChatMessage> =
+            vec![meow_engine::luna::ChatMessage::text(
+                meow_engine::luna::Role::User,
                 "hi",
             )];
         assert_eq!(compact_messages(&mut messages), 0);
@@ -209,7 +209,7 @@ mod tests {
 
     #[test]
     fn compact_messages_empty() {
-        let mut messages: Vec<meow_luna::types::ChatMessage> = Vec::new();
+        let mut messages: Vec<meow_engine::luna::ChatMessage> = Vec::new();
         assert_eq!(compact_messages(&mut messages), 0);
     }
 }
