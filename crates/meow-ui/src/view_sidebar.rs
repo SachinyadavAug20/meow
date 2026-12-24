@@ -114,6 +114,10 @@ impl EditorView {
     pub(crate) fn explorer_new_file(&mut self, cx: &mut Context<Self>) {
         if let Some(e) = &mut self.session.explorer {
             e.start_prompt(ExplorerAction::Create);
+            // Keep the explorer prompt state and vim mode consistent so that
+            // Ctrl+W / Ctrl+T route to global chords (e.g. closing a scratch
+            // tab) rather than leaking into the prompt buffer.
+            self.session.vim.mode = Mode::FileExplorer;
             self.session
                 .workspace
                 .set_status("New file — Enter to create, Esc to cancel");
