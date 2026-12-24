@@ -72,13 +72,18 @@ impl ChatSession {
     }
 }
 
-/// What a context pill references: a whole file, a selection, or diagnostics.
+/// What a context pill references: a whole file, a selection, diagnostics, or
+/// an enclosing symbol (Luna `+Sym`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ContextPillKind {
     #[default]
     File,
     Sel,
     Diag,
+    /// An enclosing symbol resolved at the cursor (`+Sym` pill). The symbol's
+    /// name is stored in [`ContextPill::path`] and its line range in
+    /// [`ContextPill::line_range`].
+    Sym,
 }
 
 /// A file referenced in the chat, shown as a removable pill above the composer.
@@ -101,9 +106,15 @@ impl ContextPill {
     }
 
     pub fn label(&self) -> String {
-        match self.line_range {
-            Some((start, end)) => format!("{}#{}–{}", self.path, start, end),
-            None => self.path.clone(),
+        match self.kind {
+            ContextPillKind::Sym => match self.line_range {
+                Some((start, end)) => format!("Sym: {} (L{}-L{})", self.path, start + 1, end + 1),
+                None => format!("Sym: {}", self.path),
+            },
+            _ => match self.line_range {
+                Some((start, end)) => format!("{}#{}–{}", self.path, start, end),
+                None => self.path.clone(),
+            },
         }
     }
 }

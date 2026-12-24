@@ -187,5 +187,21 @@ pub(crate) fn resolve_context_pill(
             let bounded = truncate_utf8(&out, max_bytes);
             Some(format!("[context: {label} diagnostics]\n{bounded}"))
         }
+        ContextPillKind::Sym => {
+            let buf = active_buf?;
+            let (start, end) = pill.line_range?;
+            let mut out = String::new();
+            for i in start..=end {
+                if let Some(l) = buf.line_str(i) {
+                    out.push_str(&l);
+                    out.push('\n');
+                }
+            }
+            if out.is_empty() {
+                return None;
+            }
+            let bounded = truncate_utf8(&out, max_bytes);
+            Some(format!("[context: {label}]\n{bounded}"))
+        }
     }
 }

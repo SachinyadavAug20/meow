@@ -165,6 +165,7 @@ impl EditorView {
 
     /// Handle keyboard input in the commit box while the git sidebar is open.
     /// Returns `true` if the key was consumed.
+    #[allow(dead_code)]
     pub(crate) fn handle_git_commit_input(
         &mut self,
         keystroke: &gpui::Keystroke,
@@ -201,6 +202,7 @@ impl EditorView {
 
     /// Handle git sidebar key input: only consumes when sidebar is open and
     /// commit input is focused. Returns `true` if the key was consumed.
+    #[allow(dead_code)]
     pub(crate) fn handle_git_keys(
         &mut self,
         keystroke: &gpui::Keystroke,

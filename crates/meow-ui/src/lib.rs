@@ -93,8 +93,11 @@ pub mod view_git_gutter;
 pub mod view_grep;
 #[cfg(feature = "gpui")]
 pub mod view_home;
-pub mod view_inline_edit;
 #[cfg(feature = "gpui")]
+pub mod view_indent_commands;
+#[cfg(feature = "gpui")]
+pub mod view_indent_detection;
+pub mod view_inline_edit;
 pub mod view_input;
 #[cfg(feature = "gpui")]
 pub mod view_input_extra;
@@ -102,6 +105,10 @@ pub mod view_input_extra;
 pub mod view_input_git;
 #[cfg(feature = "gpui")]
 pub mod view_input_nav;
+#[cfg(feature = "gpui")]
+pub mod view_input_shortcuts;
+#[cfg(feature = "gpui")]
+pub mod view_input_shortcuts_nav;
 #[cfg(feature = "gpui")]
 pub mod view_layout;
 pub mod view_line_ops;
@@ -119,11 +126,12 @@ pub mod view_nav_history;
 pub mod view_pairs;
 #[cfg(feature = "gpui")]
 pub mod view_palette;
-#[cfg(feature = "gpui")]
 pub mod view_palette_actions;
 #[cfg(feature = "gpui")]
 pub mod view_palette_actions_git;
 pub mod view_palette_actions_theme;
+#[cfg(feature = "gpui")]
+pub mod view_palette_actions_view;
 #[cfg(feature = "gpui")]
 pub mod view_preview;
 pub mod view_preview_keys;
@@ -163,6 +171,8 @@ pub mod breadcrumb;
 pub mod breadcrumb_pill;
 #[cfg(feature = "gpui")]
 pub mod breadcrumb_segments;
+#[cfg(feature = "gpui")]
+pub mod breadcrumbs_bar;
 #[cfg(feature = "gpui")]
 pub mod canvas;
 #[cfg(feature = "gpui")]

@@ -1,5 +1,7 @@
 use gpui::px;
-use gpui::{App, Background, BorderStyle, Bounds, Corners, Edges, Hsla, Pixels, Window};
+use gpui::{
+    App, Background, BorderStyle, Bounds, Corners, Edges, Hsla, Pixels, Window, point, size,
+};
 
 use meow_core::{HighlightSpan, utf8::clamp_char_boundary};
 
@@ -43,6 +45,30 @@ pub fn paint_quad_rgba(window: &mut Window, bounds: Bounds<Pixels>, color: gpui:
         border_style: BorderStyle::default(),
     };
     window.paint_quad(quad);
+}
+
+/// Paint a 1px vertical column-ruler guide at `column` (1-based character
+/// column), measured from `code_x` (start of code text). Spans the visible
+/// viewport height. Hidden when `column` is 0 (ruler off).
+pub fn paint_column_ruler(
+    window: &mut Window,
+    column: usize,
+    code_x: f32,
+    cell_w: f32,
+    origin_y: f32,
+    height: f32,
+    theme: &Theme,
+) {
+    if column == 0 {
+        return;
+    }
+    let x = code_x + (column as f32) * cell_w;
+    let y = origin_y + TOP_PAD;
+    paint_quad(
+        window,
+        Bounds::new(point(px(x), px(y)), size(px(1.0), px(height))),
+        theme.border_subtle,
+    );
 }
 
 /// Measure the cell width/height for the active font size and line height.
@@ -165,4 +191,60 @@ pub fn paint_row_owned(
         cursor_line_idx,
         current_line_idx,
     );
+}
+
+/// Paint the syntax-highlighted text rows for the editor canvas.
+///
+/// Paints each visible row using the shaped-line cache when available, falling
+/// back to `paint_row_owned`. `top_pad` is the vertical offset of the first row.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_text_rows(
+    window: &mut Window,
+    cx: &mut gpui::App,
+    visible_lines: &[crate::canvas_row::CanvasRow],
+    shaped_lines: &[gpui::ShapedLine],
+    code_x: f32,
+    cell_w: f32,
+    cell_h: f32,
+    origin_y: f32,
+    top_pad: f32,
+    viewport_h: f32,
+    font: &gpui::Font,
+    cursor_row_idx: Option<usize>,
+    theme: &crate::theme::Theme,
+) {
+    let visible_rows = ((viewport_h / cell_h).max(1.0)) as usize;
+    for i in 0..visible_rows {
+        if i >= visible_lines.len() {
+            break;
+        }
+        let row = &visible_lines[i];
+        let row_y = origin_y + top_pad + (i as f32) * cell_h;
+        if let Some(shaped) = shaped_lines.get(i)
+            && !shaped.text.is_empty()
+        {
+            let _ = shaped.paint(
+                gpui::point(px(code_x), px(row_y)),
+                gpui::px(cell_h),
+                window,
+                cx,
+            );
+            continue;
+        }
+        paint_row_owned(
+            window,
+            cx,
+            &row.text,
+            &row.spans,
+            code_x,
+            row_y,
+            cell_w,
+            cell_h,
+            font,
+            0, // scroll_left: text is already sliced to the segment
+            theme,
+            cursor_row_idx,
+            i,
+        );
+    }
 }

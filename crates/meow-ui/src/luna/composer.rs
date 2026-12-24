@@ -5,13 +5,12 @@
 
 use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
+use crate::luna::composer_send_stop::render_send_stop_button;
 use crate::{
-    icons::{chevron_right_icon, close_icon},
-    luna::composer_context::pill_label_relative,
-    theme::Theme,
-    tokens::*,
+    icons::close_icon, luna::composer_context::pill_label_relative, theme::Theme, tokens::*,
     view::EditorView,
 };
+use meow_core::breadcrumbs;
 use meow_core::luna::{ContextPill, ContextPillKind};
 
 /// Render the composer strip (context pills + toolbar + input + Send/Stop).
@@ -123,6 +122,13 @@ fn render_context_toolbar(
             theme,
             has_buffer,
         ))
+        .child(context_micro_button(
+            cx,
+            "+ Sym",
+            ContextPillKind::Sym,
+            theme,
+            has_buffer,
+        ))
         .child(crate::luna::composer_rules::render_rules_badge(
             view, cx, theme,
         ))
@@ -167,6 +173,29 @@ fn context_micro_button(
                 let Some(buf) = this.session.workspace.active_buffer() else {
                     return;
                 };
+                if kind == ContextPillKind::Sym {
+                    let cursor_line = buf.cursor_position().line;
+                    let text: String = (0..buf.line_count())
+                        .filter_map(|l| buf.line_str(l))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    if let Some(sym) =
+                        breadcrumbs::find_enclosing_symbol(&text, buf.language, cursor_line)
+                    {
+                        this.luna_ui.context.push(ContextPill {
+                            path: sym.name,
+                            line_range: Some((sym.start_line, sym.end_line)),
+                            kind: ContextPillKind::Sym,
+                        });
+                        mut_cx.notify();
+                    } else {
+                        this.session
+                            .workspace
+                            .set_status("No enclosing symbol at cursor".to_string());
+                        mut_cx.notify();
+                    }
+                    return;
+                }
                 let Some(path) = buf.path.clone() else {
                     return;
                 };
@@ -175,64 +204,6 @@ fn context_micro_button(
                     line_range: None,
                     kind,
                 });
-                mut_cx.notify();
-            }),
-        );
-    }
-    btn
-}
-
-/// The crisp Send / Stop button at the right of the composer.
-/// Idle: `theme.accent` fill + `theme.accent_fg()` text ("Send").
-/// Streaming: `theme.error` fill + `theme.accent_fg()` text ("Stop").
-fn render_send_stop_button(
-    cx: &mut gpui::Context<EditorView>,
-    theme: &Theme,
-    sending: bool,
-) -> Div {
-    let (label, icon) = if sending {
-        (
-            "Stop",
-            close_icon(13.0).text_color(gpui::rgb(theme.accent_fg())),
-        )
-    } else {
-        ("Send", chevron_right_icon(13.0, theme.accent_fg()))
-    };
-
-    let mut btn = div()
-        .w(px(52.0))
-        .h(px(26.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .gap(px(4.0))
-        .text_size(px(11.0))
-        .font_weight(gpui::FontWeight::SEMIBOLD)
-        .text_color(gpui::rgb(theme.accent_fg()))
-        .bg(if sending {
-            gpui::Background::from(gpui::rgb(theme.error))
-        } else {
-            gpui::Background::from(gpui::rgb(theme.accent))
-        })
-        .rounded_none()
-        .child(icon)
-        .child(label);
-
-    if sending {
-        btn = btn.cursor_pointer().on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, _, _, mut_cx| {
-                this.luna.stop_stream();
-                mut_cx.notify();
-            }),
-        );
-    } else {
-        btn = btn.cursor_pointer().on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, _, _, mut_cx| {
-                if !this.luna_ui.chat_input.trim().is_empty() {
-                    crate::luna::composer_input::send_luna_message(this, mut_cx);
-                }
                 mut_cx.notify();
             }),
         );

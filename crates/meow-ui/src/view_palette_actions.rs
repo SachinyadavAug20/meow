@@ -8,7 +8,7 @@ use crate::luna::composer_context::reload_buffer_at;
 use crate::runner_state::BottomDrawerTab;
 use crate::view::EditorView;
 use gpui::Context;
-use meow_core::{Buffer, Mode, Position};
+use meow_core::indent_detection::IndentStyle;
 
 /// Execute the palette command with the given `id`, closing the palette first.
 pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<EditorView>) {
@@ -140,16 +140,34 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
             view.set_font_size(14.0, cx);
         }
         "view.toggle-zen" => {
-            view.toggle_zen_mode(cx);
+            crate::view_palette_actions_view::handle_view_command(view, cx, "view.toggle-zen");
+        }
+        "view.toggle-breadcrumbs" => {
+            crate::view_palette_actions_view::handle_view_command(
+                view,
+                cx,
+                "view.toggle-breadcrumbs",
+            );
+        }
+        "view.toggle-column-ruler" => {
+            crate::view_palette_actions_view::handle_view_command(
+                view,
+                cx,
+                "view.toggle-column-ruler",
+            );
         }
         "config.open-global" => {
-            view.open_config_file(meow_engine::config::global_config_path(), cx);
+            crate::view_palette_actions_view::handle_config_command(view, cx, "config.open-global");
         }
         "config.init-workspace" => {
-            view.init_workspace_config(cx);
+            crate::view_palette_actions_view::handle_config_command(
+                view,
+                cx,
+                "config.init-workspace",
+            );
         }
         "config.reload" => {
-            view.reload_config(cx);
+            crate::view_palette_actions_view::handle_config_command(view, cx, "config.reload");
         }
         "file.find-files" => {
             view.open_file_picker(cx);
@@ -210,6 +228,16 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "edit.insert-snippet" => {
             view.open_snippet_picker(cx);
         }
+        "edit.convert-indent-spaces-4"
+        | "edit.convert-indent-spaces-2"
+        | "edit.convert-indent-tabs" => {
+            let target = match id {
+                "edit.convert-indent-spaces-4" => IndentStyle::Spaces(4),
+                "edit.convert-indent-spaces-2" => IndentStyle::Spaces(2),
+                _ => IndentStyle::Tabs(4),
+            };
+            crate::view_indent_commands::convert_indentation_command(view, target, cx);
+        }
         "symbols.go-to-symbol" => {
             view.symbol_picker.open = true;
             view.symbol_picker.query.clear();
@@ -256,25 +284,10 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
             cx.notify();
         }
         "help.tutor" => {
-            view.open_tutor_buffer(cx);
+            crate::view_palette_actions_view::handle_help_command(view, cx, "help.tutor");
         }
         "help.quick-reference" => {
-            ws.home_screen = false;
-            if let Some(idx) = ws.buffers.iter().position(|b| b.title() == "Help") {
-                ws.active_buffer = idx;
-            } else {
-                let mut buf = Buffer::empty();
-                buf.display_title = Some("Help".to_string());
-                buf.insert_str(
-                    Position::origin(),
-                    include_str!("../../../crates/meow-engine/help.txt"),
-                );
-                buf.dirty = false;
-                ws.buffers.push(buf);
-                ws.active_buffer = ws.buffers.len() - 1;
-            }
-            view.session.vim.mode = Mode::Normal;
-            cx.notify();
+            crate::view_palette_actions_view::handle_help_command(view, cx, "help.quick-reference");
         }
         _ => {}
     }

@@ -9,15 +9,35 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Line manipulation ops**: `Alt+Up`/`Alt+Down` move the current line or selection up/down; `Shift+Alt+Down` duplicates the current line or range down; `:sort` sorts the selected range lexicographically. All applied as single undoable transactions in pure `meow-core` (`line_ops.rs`), zero VimEngine involvement.
-- **Command Palette**: "Edit: Sort Lines" (`:sort`) command.
-- **Luna custom slash commands**: `.meow/commands/*.md` prompt templates are auto-discovered; typing `/<name> <args>` expands `{{args}}` and `{{file}}` placeholders and sends the rendered prompt as a Luna turn in Controlled mode.
-- **Automatic secret redaction**: `meow-luna` redacts leaked API keys and tokens (`nvapi-`, `sk-ant-`, `sk-`, `AIza`, `ghp_`, `github_pat_`, `gho_`, `AKIA`, `xoxb-`, `xoxp-`) to `[REDACTED_SECRET]` in all tool outputs fed back to the remote LLM (`read_file`, `search_workspace`, `run_verification`) and in persisted `.meow/sessions/*.json` files.
-- **Visual QA scenarios 34–36**: `command_runner`, `keybindings_sheet`, `ws_symbols` deterministic `MEOW_QA_ACTION` hooks for end-to-end screenshot verification.
+- **Breadcrumbs bar**: compact 22px path + enclosing-symbol strip beneath the tab bar (`dir › subdir › file.rs › [fn] symbol_name`). Clicking the filename copies the workspace-relative path; clicking the symbol opens Go-to-Symbol. Hidden in Zen Mode and on the Home Screen. Toggle via "View: Toggle Breadcrumbs" in the Command Palette. Default enabled. (`breadcrumbs_bar.rs`, `meow_core::breadcrumbs`)
+- **Pure-Rust bracket matcher** (`meow_core::brackets`): `find_matching_bracket` / `find_adjacent_bracket_match` with `()` `[]` `{}` recognition, string/comment skipping, 2000-line scan cap. `%` motion wired to the Vim engine; active-pair highlight painted on the editor canvas (`canvas_brackets.rs`).
+- **Indentation detection & conversion** (`meow_core::indent_detection`): `detect_indent` (Spaces/Tabs with width, GCD-based width estimation), `convert_indentation` (bidirectional Spaces↔Tabs), `status_label`. Status-bar indentation cell (`Spaces: 4` / `Tabs: 4`) that cycles on click. Palette commands: "Edit: Convert Indentation to Spaces (4/2)", "Edit: Convert Indentation to Tabs".
+- **Column ruler** (`Alt+R`): cycles `None → 80 → 100 → 120 → None`, drawn as a crisp 1px vertical guide in the editor canvas.
+- **Luna +Sym context pill**: attaches the enclosing symbol at the cursor (name + line range + source snippet capped at 160 lines) as a `Sym` context pill. Falls back gracefully with "No enclosing symbol at cursor" status when no symbol is found.
+- **Luna `/explain` slash command**: attaches the current selection or enclosing symbol and asks Luna for a concise technical explanation.
+- **Luna composer prompt history** (`meow_core::prompt_history`): Up/Down navigate up to 50 recent non-empty prompts with consecutive deduplication, draft preservation on first Up, and draft restore when Down runs past the newest entry.
 
 ### Changed
 
-- `view_editing.rs` line move/duplicate implementations now delegate to `meow_core::line_ops` (pure logic) via `view_line_ops.rs`, removing duplicated inline rope manipulation.
+- `view_input_extra.rs` LOC debt cleared: extracted `view_input_shortcuts.rs`, `view_input_shortcuts_nav.rs` (all global chord handlers), reducing the file from 301 to 38 LOC.
+- `view_palette_actions.rs` reduced by extracting `view_palette_actions_view.rs` (view/config/help command handlers).
+- Canvas text-row painting extracted to `canvas_painting::paint_text_rows`.
+- `brackets`, `breadcrumbs`, `indent_detection` tests moved to integration test files to keep source modules under the 300 LOC cap.
+
+## [1.1.0] - 2026-12-24
+
+### Added
+
+- **Zen Mode**: F11 toggle that hides all chrome (rail, sidebars, Luna dock, drawer, minimap) and centers the canvas; restores exact prior visibility on exit. `toggle_zen_mode` + "View: Toggle Zen Mode (F11)" palette command.
+- **Font zoom**: Ctrl+= / Ctrl+- / Ctrl+0 adjusts code font size within 10–26 px with instant cell/canvas recalculation.
+- **Git branch switcher**: Ctrl+Shift+B opens a bottom branch picker; "Git: Switch Branch" palette command.
+- **Git stash**: "Git: Stash Changes" / "Git: Pop Stash" palette commands.
+- **Code snippets**: "Edit: Insert Snippet" palette command with picker.
+- **LF/CRLF toggle**: status-bar line-ending cell with detection.
+
+### Changed
+
+- `view_input_extra.rs` refactored into chord-handler submodules.
 
 ## [1.0.0] - 2026-12-23
 

@@ -159,6 +159,7 @@ impl EditorView {
                     .get_buffer()
                     .and_then(|buf| buf.path.as_deref())
                     .map(|p| p.to_path_buf()),
+                column_ruler: self.column_ruler,
             }));
         editor_area = editor_area.on_mouse_down(
             MouseButton::Left,

@@ -164,6 +164,14 @@ pub struct EditorView {
     pub(crate) git_hunk_lines: Vec<String>,
     /// Zen Mode state (`F11` / `View: Toggle Zen Mode`).
     pub(crate) zen: crate::view_zen::ZenState,
+    /// Whether the breadcrumbs bar is shown beneath the tab bar (default on).
+    pub(crate) show_breadcrumbs: bool,
+    /// Auto-detected indentation style of the active buffer.
+    pub(crate) indent_style: meow_core::indent_detection::IndentStyle,
+    /// Column ruler position (None / 80 / 100 / 120), cycled with Alt+R.
+    pub(crate) column_ruler: Option<usize>,
+    /// Luna composer prompt history for Up/Down navigation.
+    pub(crate) prompt_history: meow_core::prompt_history::PromptHistory,
 }
 impl EditorView {
     pub fn new(
@@ -260,6 +268,10 @@ impl EditorView {
             git_hunk_popover_open: false,
             git_hunk_lines: Vec::new(),
             zen: crate::view_zen::ZenState::default(),
+            show_breadcrumbs: true,
+            indent_style: meow_core::indent_detection::IndentStyle::default(),
+            column_ruler: None,
+            prompt_history: meow_core::prompt_history::PromptHistory::default(),
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.clone() {

@@ -9,7 +9,10 @@ use crate::status_bar_cells::{
     status_git_branch_cell, status_language_cell, status_mode_cell, status_preview_meta_cell,
     status_server_cell, status_wrap_cell,
 };
-use crate::status_bar_encoding::{status_encoding_cell, status_line_ending_cell};
+use crate::status_bar_encoding::{
+    status_encoding_cell, status_indent_cell, status_line_ending_cell,
+};
+use meow_core::indent_detection::IndentStyle;
 
 pub const STATUS_BAR_HEIGHT: f32 = crate::tokens::STATUS_BAR_H;
 
@@ -40,6 +43,7 @@ pub fn render_status_bar(
     server_name: Option<&str>,
     status_message: Option<&str>,
     line_ending: &'static str,
+    indent_style: IndentStyle,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Div {
@@ -108,6 +112,7 @@ pub fn render_status_bar(
         right.push(status_cursor_cell(line, col, line_count, theme));
         right.push(status_encoding_cell(theme));
         right.push(status_line_ending_cell(line_ending, theme));
+        right.push(status_indent_cell(indent_style, cx, theme));
         if wrap {
             right.push(status_wrap_cell(cx, theme));
         }

@@ -42,6 +42,8 @@ pub struct CanvasProps {
     pub git_changes: HashMap<PathBuf, HashMap<usize, meow_engine::git_gutter::GitLineChange>>,
     /// Active buffer path, used to look up its git changes while painting.
     pub active_path: Option<PathBuf>,
+    /// Column ruler position (None / 80 / 100 / 120), cycled with Alt+R.
+    pub column_ruler: Option<usize>,
 }
 
 /// Build the editor canvas element from the given props.
@@ -66,6 +68,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
         diagnostics,
         git_changes,
         active_path,
+        column_ruler,
     } = props;
 
     gpui::canvas(
@@ -92,6 +95,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 diagnostics.clone(),
                 git_changes.clone(),
                 active_path.clone(),
+                column_ruler,
             )
         },
         move |bounds,
@@ -115,6 +119,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
             diagnostics,
             git_changes,
             active_path,
+            column_ruler,
         ),
               window,
               cx| {
@@ -141,6 +146,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 &diagnostics,
                 &git_changes,
                 active_path.as_deref(),
+                column_ruler,
             );
         },
     )

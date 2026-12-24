@@ -76,10 +76,40 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
     ("edit.sort-lines", "Edit: Sort Lines (:sort)", "Edit", None),
     ("edit.insert-snippet", "Edit: Insert Snippet", "Edit", None),
     (
+        "edit.convert-indent-spaces-4",
+        "Edit: Convert Indentation to Spaces (4)",
+        "Edit",
+        None,
+    ),
+    (
+        "edit.convert-indent-spaces-2",
+        "Edit: Convert Indentation to Spaces (2)",
+        "Edit",
+        None,
+    ),
+    (
+        "edit.convert-indent-tabs",
+        "Edit: Convert Indentation to Tabs",
+        "Edit",
+        None,
+    ),
+    (
         "view.toggle-zen",
         "View: Toggle Zen Mode (F11)",
         "View",
         Some("F11"),
+    ),
+    (
+        "view.toggle-column-ruler",
+        "View: Toggle Column Ruler (80/100/120)",
+        "View",
+        None,
+    ),
+    (
+        "view.toggle-breadcrumbs",
+        "View: Toggle Breadcrumbs",
+        "View",
+        None,
     ),
     (
         "symbols.go-to-symbol-workspace",

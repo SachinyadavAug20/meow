@@ -14,7 +14,7 @@ use crate::canvas_diagnostics::{paint_diagnostic_underlines, paint_gutter_diagno
 use crate::canvas_gutter::{
     paint_active_line_highlight, paint_git_gutter_indicators, paint_gutter_line_numbers,
 };
-use crate::canvas_painting::{LEFT_PAD, TOP_PAD, paint_quad, paint_row_owned};
+use crate::canvas_painting::{LEFT_PAD, TOP_PAD, paint_column_ruler, paint_quad};
 use crate::canvas_row::CanvasRow;
 use crate::canvas_search::paint_search_highlights;
 use crate::canvas_selection::paint_selection;
@@ -59,6 +59,7 @@ impl EditorCanvas {
         diagnostics: &[EngineDiagnostic],
         git_changes: &HashMap<PathBuf, HashMap<usize, GitLineChange>>,
         active_path: Option<&Path>,
+        column_ruler: Option<usize>,
     ) {
         let origin_x = bounds.origin.x.to_f64() as f32;
         let origin_y = bounds.origin.y.to_f64() as f32;
@@ -174,6 +175,17 @@ impl EditorCanvas {
             theme,
         );
 
+        // Column ruler guide (Alt+R).
+        paint_column_ruler(
+            window,
+            column_ruler.unwrap_or(0),
+            code_x,
+            cell_w,
+            origin_y,
+            h,
+            theme,
+        );
+
         // Gutter line numbers: first segment only (continuation rows blank).
         paint_gutter_line_numbers(
             window,
@@ -207,41 +219,22 @@ impl EditorCanvas {
             );
         }
 
-        let visible_rows = ((h / cell_h).max(1.0)) as usize;
         // Syntax-highlighted text rows.
-        for i in 0..visible_rows {
-            if i >= visible_lines.len() {
-                break;
-            }
-            let row = &visible_lines[i];
-            let row_y = origin_y + TOP_PAD + (i as f32) * cell_h;
-            if let Some(shaped) = shaped_lines.get(i)
-                && !shaped.text.is_empty()
-            {
-                let _ = shaped.paint(
-                    gpui::point(px(code_x), px(row_y)),
-                    gpui::px(cell_h),
-                    window,
-                    cx,
-                );
-                continue;
-            }
-            paint_row_owned(
-                window,
-                cx,
-                &row.text,
-                &row.spans,
-                code_x,
-                row_y,
-                cell_w,
-                cell_h,
-                font,
-                0, // scroll_left: text is already sliced to the segment
-                theme,
-                cursor_row_idx,
-                i,
-            );
-        }
+        crate::canvas_painting::paint_text_rows(
+            window,
+            cx,
+            visible_lines,
+            shaped_lines,
+            code_x,
+            cell_w,
+            cell_h,
+            origin_y,
+            TOP_PAD,
+            h,
+            font,
+            cursor_row_idx,
+            theme,
+        );
 
         // Diagnostic underlines + gutter indicator for any visible row that
         // intersects a diagnostic for the active buffer.

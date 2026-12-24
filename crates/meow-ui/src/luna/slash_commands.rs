@@ -4,11 +4,12 @@
 use crate::luna::composer_input::send_luna_message;
 use crate::view::EditorView;
 use gpui::Context;
+use meow_core::breadcrumbs;
 use meow_core::luna::{ContextPill, ContextPillKind};
 use meow_engine::luna::{load_custom_commands, render_custom_command};
 
 /// Available commands, shown for unknown input.
-const AVAILABLE: &str = "/clear · /compact · /fix · /review · /test";
+const AVAILABLE: &str = "/clear · /compact · /explain · /fix · /review · /test";
 
 /// Max bytes of `git diff` to attach to `/review`.
 const DIFF_MAX_BYTES: usize = 6_000;
@@ -98,6 +99,18 @@ pub(crate) fn dispatch(view: &mut EditorView, cx: &mut Context<EditorView>, inpu
             crate::runner_state::run_command(view, "cargo test --lib".to_string(), cx);
             true
         }
+        "explain" => {
+            attach_explain_pill(view);
+            let prompt = if args.is_empty() {
+                "Explain the selected code or enclosing symbol in concise technical terms."
+                    .to_string()
+            } else {
+                format!("Explain the selected code or enclosing symbol. {args}")
+            };
+            view.luna_ui.chat_input = prompt;
+            send_luna_message(view, cx);
+            true
+        }
         _ => {
             // Look up user-defined custom commands from .meow/commands/*.md.
             let root = view.session.workspace.root_dir.clone().unwrap_or_default();
@@ -151,6 +164,38 @@ fn attach_fix_pills(view: &mut EditorView) {
             path: path.to_string_lossy().to_string(),
             line_range: None,
             kind: ContextPillKind::Diag,
+        });
+    }
+}
+
+/// Attach the current selection (as a `Sel` pill) or, failing that, the
+/// enclosing symbol at the cursor (as a `Sym` pill) for `/explain`.
+fn attach_explain_pill(view: &mut EditorView) {
+    let sel = view.session.selection;
+    if !sel.is_empty() {
+        // Non-empty selection: attach the whole active buffer as a Sel pill
+        // (resolved at send time to the buffer's selection window).
+        view.luna_ui.context.push(ContextPill {
+            path: String::new(),
+            line_range: None,
+            kind: ContextPillKind::Sel,
+        });
+        return;
+    }
+    // No selection: attach the enclosing symbol at the cursor.
+    let Some(buf) = view.session.workspace.active_buffer() else {
+        return;
+    };
+    let cursor_line = buf.cursor_position().line;
+    let text: String = (0..buf.line_count())
+        .filter_map(|l| buf.line_str(l))
+        .collect::<Vec<_>>()
+        .join("\n");
+    if let Some(sym) = breadcrumbs::find_enclosing_symbol(&text, buf.language, cursor_line) {
+        view.luna_ui.context.push(ContextPill {
+            path: sym.name,
+            line_range: Some((sym.start_line, sym.end_line)),
+            kind: ContextPillKind::Sym,
         });
     }
 }

@@ -262,7 +262,7 @@ impl EditorView {
                     theme,
                     cx,
                 );
-                view_layout::main_panel(&self.session.workspace, theme, cx, tabs, content)
+                view_layout::main_panel(self, theme, cx, tabs, content)
             }
             None => view_layout::home_panel(
                 &self.session.workspace,

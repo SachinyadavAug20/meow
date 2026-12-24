@@ -176,6 +176,7 @@ impl EditorView {
     /// `↑`/`↓` navigate, `Enter` switches to the selected workspace, `Esc`
     /// closes. Printable chars type into the filter query. Returns `true` when
     /// the key was consumed.
+    #[allow(dead_code)]
     pub(crate) fn handle_recent_picker_key(
         &mut self,
         keystroke: &gpui::Keystroke,

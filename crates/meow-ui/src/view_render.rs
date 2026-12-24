@@ -130,16 +130,11 @@ impl Render for EditorView {
             .and_then(|id| self.session.lsp_state.active_server(&id).cloned());
 
         // Line-ending indicator computed from the active buffer's first lines.
-        let line_ending = self
-            .get_buffer()
-            .map(|buf| {
-                let sample: String = (0..buf.line_count().min(50))
-                    .filter_map(|l| buf.line_str(l))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                crate::status_bar_encoding::detect_line_ending(&sample)
-            })
-            .unwrap_or("LF");
+        let line_ending = crate::view_indent_detection::compute_line_ending(self);
+
+        // Auto-detect the indentation style of the active buffer so the status
+        // bar indentation cell stays current (Spaces: 4 / Tabs: 4, etc.).
+        crate::view_indent_detection::auto_detect_indent_style(self);
 
         // Root shell: top row (rail | explorer | main panel) plus a continuous
         // Status Bar row below it (spans x = 44..W).
@@ -272,6 +267,7 @@ impl Render for EditorView {
                             status_server.as_deref(),
                             self.session.workspace.status_message.as_deref(),
                             line_ending,
+                            self.indent_style,
                             &theme,
                             cx,
                         )

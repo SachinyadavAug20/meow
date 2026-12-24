@@ -4,7 +4,7 @@ use meow_engine::explorer::FileExplorer;
 use meow_engine::workspace::Workspace;
 use meow_engine::workspace_search::{find_from, smart_case};
 
-use crate::{activity_rail, breadcrumb, home_screen, sidebar, theme::Theme, view::EditorView};
+use crate::{activity_rail, breadcrumbs_bar, home_screen, sidebar, theme::Theme, view::EditorView};
 
 /// Which rail destination is active, derived from the vim mode plus workspace
 /// state (sidebar open, whether the active buffer is the Tutor buffer).
@@ -80,7 +80,7 @@ pub fn explorer_panel(
 /// sidebar is open.
 #[allow(clippy::too_many_arguments)]
 pub fn main_panel(
-    workspace: &Workspace,
+    view: &EditorView,
     theme: &Theme,
     cx: &mut Context<EditorView>,
     tabs: Div,
@@ -105,7 +105,7 @@ pub fn main_panel(
         .rounded_none()
         .overflow_hidden()
         .child(tabs.flex_shrink_0())
-        .child(breadcrumb::render_breadcrumb(workspace, theme, cx).flex_shrink_0())
+        .child(breadcrumbs_bar::render_breadcrumbs_bar(view, cx, theme).flex_shrink_0())
         .child(content)
 }
 

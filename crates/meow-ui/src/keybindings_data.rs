@@ -95,4 +95,14 @@ pub(crate) const KEYBINDINGS: &[Keybind] = &[
     ("Panels", "Ctrl+\\", "Toggle vertical split"),
     ("Panels", "F11", "Toggle Zen Mode (distraction-free)"),
     ("Panels", "F1", "This keybindings sheet"),
+    (
+        "View",
+        "View: Toggle Breadcrumbs",
+        "Show/hide the breadcrumbs bar",
+    ),
+    (
+        "View",
+        "Alt+R",
+        "Toggle column ruler (80 / 100 / 120 / off)",
+    ),
 ];

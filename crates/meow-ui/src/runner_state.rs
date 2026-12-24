@@ -217,6 +217,7 @@ pub(crate) fn run_command(view: &mut EditorView, cmd: String, cx: &mut Context<E
 
 /// Handle keyboard input for the runner command input while the drawer is
 /// open: Enter runs, Backspace deletes, printable chars type, Esc closes.
+#[allow(dead_code)]
 pub(crate) fn handle_runner_input(
     view: &mut EditorView,
     keystroke: &gpui::Keystroke,

@@ -19,12 +19,17 @@ use crate::{
 use meow_engine::luna::engine_provider::start_turn;
 use meow_engine::luna::{ChatMessage, ContentPart, Role, WakeCallback, load_image_part};
 
+pub(crate) use crate::luna::luna_question_input::handle_luna_question_input;
+
 /// Send the current input to the Luna engine and start streaming.
 pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<EditorView>) {
     let text = std::mem::take(&mut view.luna_ui.chat_input);
     if text.trim().is_empty() {
         return;
     }
+    // Record the submitted prompt in history (dedupes consecutive repeats).
+    view.prompt_history.push(text.clone());
+    view.prompt_history.reset_navigation();
     // Slash commands are handled locally and never forwarded to the LLM.
     if text.trim_start().starts_with('/') {
         crate::luna::slash_commands::dispatch(view, cx, &text);
@@ -131,6 +136,25 @@ pub(crate) fn handle_luna_input(
 ) {
     let keystroke = &event.keystroke;
 
+    // Up/Down navigate the composer prompt history for single-line input. The
+    // first Up preserves the in-progress draft; Down restores it past the
+    // newest entry.
+    if keystroke.key == "Up" && !view.luna_ui.chat_input.contains('\n') {
+        let _ = view
+            .prompt_history
+            .navigate_up(&view.luna_ui.chat_input)
+            .map(|prev| view.luna_ui.chat_input = prev);
+        cx.notify();
+        return;
+    }
+    if keystroke.key == "Down" && !view.luna_ui.chat_input.contains('\n') {
+        let _ = view.prompt_history.navigate_down().map(|next| {
+            view.luna_ui.chat_input = next;
+        });
+        cx.notify();
+        return;
+    }
+
     // Ctrl+Enter: accept an active PendingDiff without touching the mouse.
     if keystroke.key == "Enter"
         && keystroke.modifiers.control
@@ -228,48 +252,6 @@ pub(crate) fn handle_luna_settings_input(
     match result {
         FieldKeyResult::Escape => {
             view.luna_ui.settings_open = false;
-            cx.notify();
-            true
-        }
-        FieldKeyResult::Changed | FieldKeyResult::Submit | FieldKeyResult::Ignored => {
-            cx.notify();
-            true
-        }
-    }
-}
-
-/// Route keyboard input to a custom clarifying-answer text field while it is
-/// focused. Returns `true` if the key was consumed.
-pub(crate) fn handle_luna_question_input(
-    view: &mut EditorView,
-    event: &KeyDownEvent,
-    cx: &mut gpui::Context<EditorView>,
-) -> bool {
-    let Some(qid) = view.luna_ui.custom_qid.clone() else {
-        return false;
-    };
-    let keystroke = &event.keystroke;
-
-    let clipboard_text = read_clipboard_string(cx);
-
-    // Ctrl+C: copy the custom answer.
-    if is_copy_key(keystroke)
-        && let Some(answer) = view.luna_ui.answers.get(&qid)
-        && !answer.is_empty()
-    {
-        cx.write_to_clipboard(ClipboardItem::new_string(answer.clone()));
-        cx.notify();
-        return true;
-    }
-
-    let answer = match view.luna_ui.answers.get_mut(&qid) {
-        Some(a) => a,
-        None => return false,
-    };
-    let result = apply_field_key(answer, event, clipboard_text, false);
-    match result {
-        FieldKeyResult::Escape => {
-            view.luna_ui.custom_qid = None;
             cx.notify();
             true
         }
