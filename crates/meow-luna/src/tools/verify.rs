@@ -5,17 +5,34 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::tools::policy::validate_verification_command;
 use crate::tools::types::{ExecutorError, ExecutorResult, ToolExecutor, VerificationOutcome};
 use crate::types::CancelToken;
 
 /// Run a verification command on a background thread with a hard timeout
 /// and `CancelToken`. Returns exit code + capped stdout/stderr.
+///
+/// The command is gated through [`validate_verification_command`] so that
+/// ALL callers (control_flow.rs, runner_tools.rs) are subject to the same
+/// allowlist/denylist policy before any process is spawned.
 pub fn run_verification(
     executor: &ToolExecutor,
     cmd: String,
     timeout_secs: Option<u64>,
 ) -> ExecutorResult<VerificationOutcome> {
-    let _ = executor; // executor available for future use (e.g. cwd scoping)
+    // Gate every caller through the safety policy before spawning anything.
+    if !matches!(
+        validate_verification_command(&cmd),
+        crate::tools::policy::PolicyDecision::Allow
+    ) {
+        return Ok(VerificationOutcome {
+            exit_code: None,
+            stdout: String::new(),
+            stderr: "command blocked by verification policy".to_string(),
+            passed: false,
+            timed_out: false,
+        });
+    }
     let (tx, rx) = mpsc::channel();
     let timeout = timeout_secs
         .map(Duration::from_secs)
@@ -23,6 +40,8 @@ pub fn run_verification(
 
     let cancel = CancelToken::new();
     let cancel_for_thread = cancel.clone();
+
+    let root = executor.root_path().clone();
 
     let handle = thread::spawn(move || {
         let parts: Vec<&str> = cmd.split_whitespace().collect();
@@ -39,6 +58,7 @@ pub fn run_verification(
 
         match Command::new(parts[0])
             .args(&parts[1..])
+            .current_dir(&root)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()

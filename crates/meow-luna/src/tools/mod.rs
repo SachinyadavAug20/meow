@@ -8,6 +8,8 @@ pub mod edit_ops;
 pub mod executor;
 pub mod fs_ops;
 pub mod policy;
+#[cfg(test)]
+mod policy_tests;
 pub mod types;
 pub mod verify;
 

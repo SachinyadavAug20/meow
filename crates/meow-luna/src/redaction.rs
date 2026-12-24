@@ -3,78 +3,48 @@
 //! Pure-Rust zero-regex-bloat scanner that redacts leaked API keys and tokens
 //! to `[REDACTED_SECRET]` before tool outputs leave the machine to a remote
 //! LLM or get saved to `.meow/sessions/*.json`. Zero new crate dependencies.
+//!
+//! Individual pattern layers live in [`crate::redaction_patterns`].
 
-/// Secret token prefixes to scan for, with the minimum token length required
-/// after the prefix to avoid false positives on short words.
-const SECRET_PREFIXES: &[(&str, usize)] = &[
-    ("nvapi-", 12),      // NVIDIA NIM API keys
-    ("sk-ant-", 12),     // Anthropic API keys
-    ("sk-", 20),         // OpenAI / Stripe-style keys (>= 20 to avoid false positives)
-    ("AIza", 24),        // Google / Gemini API keys
-    ("ghp_", 12),        // GitHub personal access tokens
-    ("github_pat_", 12), // GitHub fine-grained PATs
-    ("gho_", 12),        // GitHub OAuth tokens
-    ("AKIA", 16),        // AWS Access Key IDs (>= 16 uppercase alnum)
-    ("xoxb-", 12),       // Slack bot tokens
-    ("xoxp-", 12),       // Slack user tokens
-];
-
-/// Redaction placeholder.
-const REDACTED: &str = "[REDACTED_SECRET]";
+use crate::redaction_patterns::{
+    redact_bearer_tokens, redact_env_assignments, redact_jwt_tokens, redact_pem_blocks,
+    redact_prefix_based,
+};
 
 /// Scan `input` for high-confidence secret tokens and replace each with
 /// `[REDACTED_SECRET]`.
 ///
+/// Applies multiple layers: prefix-based tokens, `Authorization: Bearer`,
+/// `.env` assignments, JWTs (`eyJ...`), and PEM private key blocks.
+///
 /// Returns `(sanitized_text, redaction_count)`.
 pub fn redact_secrets(input: &str) -> (String, usize) {
-    let mut out = String::with_capacity(input.len());
-    let mut count = 0usize;
-    let mut remaining = input;
-    while !remaining.is_empty() {
-        // Find the earliest secret prefix in the remaining text.
-        let mut best: Option<(&str, usize, usize)> = None;
-        for (prefix, min_len) in SECRET_PREFIXES {
-            if let Some(idx) = remaining.find(prefix) {
-                match best {
-                    None => best = Some((prefix, *min_len, idx)),
-                    Some((_, _, best_idx)) if idx < best_idx => {
-                        best = Some((prefix, *min_len, idx));
-                    }
-                    _ => {}
-                }
-            }
-        }
-        let Some((prefix, min_len, idx)) = best else {
-            // No more secrets; push the rest and finish.
-            out.push_str(remaining);
-            break;
-        };
-        // Push everything before the match.
-        out.push_str(&remaining[..idx]);
-        // Advance past the prefix.
-        let after_prefix = &remaining[idx + prefix.len()..];
-        // Count consecutive token chars: [A-Za-z0-9_\-.]
-        let token_len = after_prefix
-            .chars()
-            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-' || *c == '.')
-            .count();
-        if token_len >= min_len {
-            // Confirmed secret: redact the prefix + token.
-            out.push_str(REDACTED);
-            count += 1;
-            remaining = &after_prefix[token_len..];
-        } else {
-            // Not a valid secret (token too short); push the prefix and continue.
-            out.push_str(prefix);
-            remaining = after_prefix;
-        }
-    }
-    (out, count)
+    let (text, c1) = redact_prefix_based(input);
+    let (text, c2) = redact_bearer_tokens(&text);
+    let (text, c3) = redact_env_assignments(&text);
+    let (text, c4) = redact_jwt_tokens(&text);
+    let (text, c5) = redact_pem_blocks(&text);
+    (text, c1 + c2 + c3 + c4 + c5)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_input() {
+        let (out, count) = redact_secrets("");
+        assert_eq!(count, 0);
+        assert_eq!(out, "");
+    }
+
+    #[test]
+    fn no_secrets() {
+        let text = "print('hello world')\nfn main() {}\n";
+        let (out, count) = redact_secrets(text);
+        assert_eq!(count, 0);
+        assert_eq!(out, text);
+    }
 
     #[test]
     fn redacts_nvapi_key() {
@@ -100,7 +70,6 @@ mod tests {
 
     #[test]
     fn sk_short_key_not_redacted_false_positive() {
-        // "sk-" with a short token (< 20 chars) should NOT be redacted.
         let (out, count) = redact_secrets("sk-abc123");
         assert_eq!(count, 0);
         assert_eq!(out, "sk-abc123");
@@ -157,21 +126,6 @@ mod tests {
     }
 
     #[test]
-    fn empty_input() {
-        let (out, count) = redact_secrets("");
-        assert_eq!(count, 0);
-        assert_eq!(out, "");
-    }
-
-    #[test]
-    fn no_secrets() {
-        let text = "print('hello world')\nfn main() {}\n";
-        let (out, count) = redact_secrets(text);
-        assert_eq!(count, 0);
-        assert_eq!(out, text);
-    }
-
-    #[test]
     fn secret_at_end_of_string() {
         let (out, count) = redact_secrets("token=sk-1234567890abcdefghijkl");
         assert_eq!(count, 1);
@@ -183,5 +137,64 @@ mod tests {
         let (out, count) = redact_secrets("sk-abc.def-ghi_jkl123456789");
         assert_eq!(count, 1);
         assert!(!out.contains("sk-"));
+    }
+
+    #[test]
+    fn redacts_bearer_token() {
+        let (out, count) =
+            redact_secrets("Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9");
+        assert_eq!(count, 1);
+        assert!(!out.contains("eyJhbGci"));
+        assert!(out.contains("Authorization: Bearer [REDACTED_SECRET]"));
+    }
+
+    #[test]
+    fn redacts_env_assignments() {
+        let (out, count) = redact_secrets("API_KEY=sk-1234567890abcdefghij SECRET=mysecret");
+        // 3 redactions: prefix scan catches `sk-...`, env scan catches `API_KEY=...` and `SECRET=...`
+        assert_eq!(count, 3);
+        assert!(!out.contains("sk-1234567890"));
+        assert!(!out.contains("mysecret"));
+        assert!(out.contains("API_KEY=[REDACTED_SECRET]"));
+        assert!(out.contains("SECRET=[REDACTED_SECRET]"));
+    }
+
+    #[test]
+    fn redacts_jwt() {
+        let (out, count) = redact_secrets(
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNtP",
+        );
+        assert_eq!(count, 1);
+        assert!(!out.contains("eyJhbGci"));
+        assert!(out.contains("[REDACTED_SECRET]"));
+    }
+
+    #[test]
+    fn redacts_pem_private_key() {
+        let pem = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC...\n-----END PRIVATE KEY-----";
+        let (out, count) = redact_secrets(pem);
+        assert_eq!(count, 1);
+        assert!(!out.contains("MIIEvQIBADAN"));
+        assert!(!out.contains("-----BEGIN PRIVATE KEY-----"));
+        assert!(!out.contains("-----END PRIVATE KEY-----"));
+        assert!(out.contains("[REDACTED_SECRET]"));
+    }
+
+    #[test]
+    fn redacts_pem_rsa_private_key() {
+        let pem =
+            "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA...\n-----END RSA PRIVATE KEY-----";
+        let (out, count) = redact_secrets(pem);
+        assert_eq!(count, 1);
+        assert!(!out.contains("MIIEpAIBAAKCAQEA"));
+        assert!(out.contains("[REDACTED_SECRET]"));
+    }
+
+    #[test]
+    fn redact_combines_all_layers() {
+        let text = "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9 API_KEY=sk-1234567890abcdefghij -----BEGIN PRIVATE KEY-----\nMIIEvQIBADAN...\n-----END PRIVATE KEY-----";
+        let (_out, count) = redact_secrets(text);
+        // 4 redactions: bearer token (1) + sk-... prefix (1) + API_KEY env (1) + PEM block (1)
+        assert_eq!(count, 4);
     }
 }

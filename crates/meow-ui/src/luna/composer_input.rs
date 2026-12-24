@@ -136,10 +136,18 @@ pub(crate) fn handle_luna_input(
 ) {
     let keystroke = &event.keystroke;
 
+    // Mention picker takes priority over normal input while active (checked
+    // before prompt-history navigation so @-picker Up/Down is never hijacked).
+    if view.luna_ui.mention_query.is_some()
+        && crate::luna::mention_picker::handle_mention_input(view, event, cx)
+    {
+        return;
+    }
+
     // Up/Down navigate the composer prompt history for single-line input. The
     // first Up preserves the in-progress draft; Down restores it past the
     // newest entry.
-    if keystroke.key == "Up" && !view.luna_ui.chat_input.contains('\n') {
+    if keystroke.key == "up" && !view.luna_ui.chat_input.contains('\n') {
         let _ = view
             .prompt_history
             .navigate_up(&view.luna_ui.chat_input)
@@ -147,7 +155,7 @@ pub(crate) fn handle_luna_input(
         cx.notify();
         return;
     }
-    if keystroke.key == "Down" && !view.luna_ui.chat_input.contains('\n') {
+    if keystroke.key == "down" && !view.luna_ui.chat_input.contains('\n') {
         let _ = view.prompt_history.navigate_down().map(|next| {
             view.luna_ui.chat_input = next;
         });
@@ -156,18 +164,11 @@ pub(crate) fn handle_luna_input(
     }
 
     // Ctrl+Enter: accept an active PendingDiff without touching the mouse.
-    if keystroke.key == "Enter"
+    if keystroke.key == "enter"
         && keystroke.modifiers.control
         && (view.luna.pending_diff.is_some() || view.luna_ui.pending_diff.is_some())
     {
         accept_pending_diff(view, cx);
-        return;
-    }
-
-    // Mention picker takes priority over normal input while active.
-    if view.luna_ui.mention_query.is_some()
-        && crate::luna::mention_picker::handle_mention_input(view, event, cx)
-    {
         return;
     }
 

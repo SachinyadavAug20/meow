@@ -106,6 +106,20 @@ impl AnthropicToolAccumulator {
         }
         Ok(())
     }
+
+    /// Flush any in-flight (started but not stopped) tool_use blocks on EOF so
+    /// no partial tool call is silently dropped.
+    pub(crate) fn flush_remaining(
+        &mut self,
+        tx: &Sender<StreamChunk>,
+        cancel: &CancelToken,
+    ) -> Result<(), LunaError> {
+        let indices: Vec<usize> = self.blocks.keys().copied().collect();
+        for index in indices {
+            self.content_block_stop(index, tx, cancel)?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

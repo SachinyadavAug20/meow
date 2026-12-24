@@ -24,6 +24,48 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Canvas text-row painting extracted to `canvas_painting::paint_text_rows`.
 - `brackets`, `breadcrumbs`, `indent_detection` tests moved to integration test files to keep source modules under the 300 LOC cap.
 
+## [1.3.1] - Audit & Hardening
+
+### Security
+
+- **Luna slash commands**: Strip leading `/` before parsing so `/clear`, `/diff`, `/review`, `/test`, `/explain` no longer all hit "Unknown slash command"; split on any whitespace. Removed unreadable dummy "Diff" context pill from `/diff`.
+- **Luna context pill × panic**: `cx.stop_propagation()` on pill `×` removal so it doesn't bubble to the pin-toggle handler; guard pill index with `get_mut(i)` to prevent out-of-bounds after sibling removal.
+- **Luna composer key casing**: Lowercase GPUI key checks (`"up"`/`"down"`/`"enter"`) so Prompt History and Ctrl+Enter diff-accept work; mention-picker check moved above prompt-history navigation.
+- **Luna `@file` mention picker**: `collect_files` now takes workspace `root` for correct relative paths; skips `.git`, `target`, `node_modules`.
+- **Luna Open Diff in Tab**: `create_dir_all(".meow")` before writing the scratch diff file.
+- **GPUI keystroke casing**: All overlay pickers, runner, save-as, git sidebar, grep-replace, dialog keys, and rename dialog now use lowercase key names (`"escape"`, `"enter"`, `"backspace"`) matching GPUI's actual emissions.
+- **Modal key leaks**: Pickers/dialogs always `return` (never fall through to VimEngine); recent_picker wired; F1 guarded from hijacking active text-input modals; explorer prompt returns `true`.
+- **Filtered navigation**: Snippet/branch/recent pickers clamp selection against `matches.len()` (filtered) instead of the unfiltered list length.
+- **UTF-8 safety**: `word_at_cursor` maps char↔byte offsets via `char_indices()`; `find_visible_occurrences` checks boundaries with `chars().next_back()/next()`; `text_transforms` uses `chars[..]` slicing; `comments` `leading_ws` returns a byte offset. Regression tests for `caféLatte`, `é_foo`, NBSP.
+- **Snippets**: Removed stray `}` from Python snippets; `#` → `//` in Go snippets; unique temp dir names in tests.
+- **CLI**: `meow file:42` now jumps to line 42, col 0 (was requiring both line and col).
+- **Brackets**: Strip trailing `//` comments before backward scanning; `skip_string_backward` counts consecutive `\` so `\"` doesn't terminate early.
+- **Breadcrumbs**: `max_lines == 0` guard in `extract_symbol_slice`; heading requires whitespace after `#`.
+- **Indent**: Clamp `target.width()` to `>= 1`.
+- **Line ops**: Bounds guard in `duplicate_lines`/`sort_lines`.
+- **Git branches**: Filter out `(HEAD detached ...)` entries.
+- **Symbols**: Handle `pub(in crate::foo)` by scanning to matching `)`.
+
+### Changed
+
+- **Outline sidebar**: Fixed width uses `SIDEBAR_W` (no longer pushes canvas off-screen); interactive filter with focus state; `justify_end` for line numbers; `window.focus()` after jump; filter header visible when empty.
+- **Word occurrence highlights**: Wired through `CanvasProps` → `EditorCanvas::paint` → `paint_word_occurrences`; `show_word_occurrences` toggle via palette command.
+- **Zen Mode**: Hides status bar row (incl. RAIL_W spacer); `outline_open` included in `ZenSnapshot`.
+- **Breadcrumbs**: Renamed `BREADCRUNBS_BAR_H` → `BREADCRUMBS_BAR_H`; shared `breadcrumb_height()` helper.
+- **Status bar**: Avoids double separator when a status message is present.
+- **Light themes**: Replaced hardcoded dark hex literals with `theme.*` tokens in home screen rows, PDF preview, palette keycaps, and folder icons.
+- **detect_line_ending**: Uses `str::matches` instead of `str::lines` so CRLF files are correctly detected.
+- **Gemini provider**: URL now includes `?alt=sse&key=` for real SSE frames; unique tool-call IDs (`gemini-{idx}-{part_idx}`).
+- **OpenAI/NVIDIA provider**: Tool results no longer duplicated in the request body.
+- **Anthropic provider**: Captures `input_tokens` from `message_start.message.usage`; computes `total = prompt + completion`; flushes unclosed `tool_use` blocks on EOF.
+- **Usage accumulation**: Replaces (not adds) cumulative per-chunk usage from Gemini.
+- **Agent loop**: Does not emit `LoopEvent::Done` after `LoopEvent::Error`.
+- **Verification policy**: `run_verification` gates through `validate_verification_command`; sets `.current_dir()` to workspace root. Policy rejects shell metacharacters (`\n`, `\r`, `$`, `>`, `<`, `(`, `)`, `` ` ``), forbidden substrings (`--ext-diff`, `-exec`), blocked pairs (`cargo run`, `cargo install`, `python3 -m pip/http.server/pdb`), and allows only explicit (program, subcommand) pairs.
+- **SessionStore**: `session_path` rejects empty IDs and IDs containing `/`, `\`, `..`, or `\0` (path traversal). `save` redacts title, plan graph, and decision log in addition to messages.
+- **Redaction**: Expanded to cover `Authorization: Bearer <token>`, PEM private key blocks, `.env`-style assignments (`API_KEY=`, etc.), and JWTs (`eyJ...`). Wired across slash commands, context pills, session export, and session store persistence.
+- **CI**: LOC audit excludes the `total` line; release matrix uses explicit `include:` combinations (no broken Cartesian product); `--offline` dropped from cargo build; release job separated from build job.
+- **Packaging**: AUR PKGBUILD URL points to `SachinyadavAug20/Meow`; `--offline` replaced with `cargo fetch --locked` in `prepare()`; removed non-existent `meow.svg` install line.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added
@@ -85,7 +127,6 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - `.meow/rules.md` / `AGENTS.md` auto-loading project rules with clickable Rules badge in the composer.
 - Async local Hybrid RAG (BM25 + vectors).
 - SessionStore history + Markdown export.
-- Automatic secret redaction guard (see above).
 
 ### Git & Developer Tools
 

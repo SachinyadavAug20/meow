@@ -47,7 +47,7 @@ impl crate::provider::LlmProvider for GeminiProvider {
         cancel: CancelToken,
     ) -> Result<(), LunaError> {
         let url = format!(
-            "https://generativelanguage.googleapis.com/v1beta/models/{}:streamGenerateContent?key={}",
+            "https://generativelanguage.googleapis.com/v1beta/models/{}:streamGenerateContent?alt=sse&key={}",
             self.model, self.api_key
         );
         let body = gemini_body(&req);
@@ -126,7 +126,7 @@ fn gemini_event_chunks(value: &Value) -> (String, Vec<ToolCall>, Option<TokenUsa
                 .and_then(|c| c.get("parts"))
                 .and_then(|p| p.as_array())
             {
-                for part in parts {
+                for (part_idx, part) in parts.iter().enumerate() {
                     if let Some(t) = part.get("text").and_then(|t| t.as_str()) {
                         text.push_str(t);
                     }
@@ -135,7 +135,7 @@ fn gemini_event_chunks(value: &Value) -> (String, Vec<ToolCall>, Option<TokenUsa
                     {
                         let args = fc.get("args").map(|v| v.to_string()).unwrap_or_default();
                         calls.push(ToolCall {
-                            id: format!("gemini-{idx}"),
+                            id: format!("gemini-{idx}-{part_idx}"),
                             name: name.to_string(),
                             arguments: args,
                         });
@@ -188,7 +188,7 @@ mod tests {
         let (text, calls, usage) = gemini_event_chunks(&value);
         assert_eq!(text, "Calling read_file done");
         assert_eq!(calls.len(), 1);
-        assert_eq!(calls[0].id, "gemini-0");
+        assert_eq!(calls[0].id, "gemini-0-1");
         assert_eq!(calls[0].name, "read_file");
         assert_eq!(calls[0].arguments, r#"{"path":"src/main.rs"}"#);
         assert!(usage.is_none());
@@ -219,7 +219,7 @@ mod tests {
         .unwrap();
         let (_text, calls, _usage) = gemini_event_chunks(&value);
         assert_eq!(calls.len(), 2);
-        assert_eq!(calls[0].id, "gemini-0");
-        assert_eq!(calls[1].id, "gemini-1");
+        assert_eq!(calls[0].id, "gemini-0-0");
+        assert_eq!(calls[1].id, "gemini-1-0");
     }
 }

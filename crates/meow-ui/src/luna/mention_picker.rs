@@ -127,7 +127,7 @@ fn confirm_mention(view: &mut EditorView, cx: &mut Context<EditorView>) -> bool 
 }
 
 /// Workspace-relative file paths matching `query` (case-insensitive substring),
-/// capped at 6.
+/// capped at 6. Skips `.git`, `target`, and `node_modules`.
 fn mention_matches(view: &EditorView, query: &str) -> Vec<PathBuf> {
     let q = query.to_lowercase();
     let root = match view.session.workspace.root_dir.as_deref() {
@@ -135,14 +135,26 @@ fn mention_matches(view: &EditorView, query: &str) -> Vec<PathBuf> {
         None => return Vec::new(),
     };
     let mut out: Vec<PathBuf> = Vec::new();
-    collect_files(root, &mut out, &q, 6);
+    collect_files(root, root, &mut out, &q, 6);
     out
 }
 
-/// Recursively collect file paths (relative to `root`) whose name contains `q`,
-/// capped at `limit`.
-fn collect_files(dir: &std::path::Path, out: &mut Vec<PathBuf>, q: &str, limit: usize) {
+/// Recursively collect file paths under `root` whose name contains `q`,
+/// capped at `limit`. Skips `.git`, `target`, and `node_modules`.
+/// Returned paths are relative to `root`.
+fn collect_files(
+    root: &std::path::Path,
+    dir: &std::path::Path,
+    out: &mut Vec<PathBuf>,
+    q: &str,
+    limit: usize,
+) {
     if out.len() >= limit {
+        return;
+    }
+    if let Some(name) = dir.file_name().and_then(|n| n.to_str())
+        && matches!(name, ".git" | "target" | "node_modules")
+    {
         return;
     }
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -154,10 +166,10 @@ fn collect_files(dir: &std::path::Path, out: &mut Vec<PathBuf>, q: &str, limit: 
         }
         let path = entry.path();
         if path.is_dir() {
-            collect_files(&path, out, q, limit);
+            collect_files(root, &path, out, q, limit);
         } else if let Some(name) = path.file_name().and_then(|n| n.to_str())
             && name.to_lowercase().contains(q)
-            && let Ok(rel) = path.strip_prefix(dir)
+            && let Ok(rel) = path.strip_prefix(root)
         {
             out.push(rel.to_path_buf());
         }

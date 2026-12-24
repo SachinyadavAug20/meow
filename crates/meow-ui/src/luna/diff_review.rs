@@ -6,6 +6,7 @@
 //! Diff lines use `theme.diff_add_bg` / `theme.diff_del_bg` tints.
 
 use crate::luna::composer_context::{drain_and_reload_modified_files, reload_buffer_at};
+use crate::luna::diff_helpers::watchdog_badge;
 use crate::theme::Theme;
 use crate::tokens::*;
 use crate::view::EditorView;
@@ -174,6 +175,7 @@ pub fn render_pending_diff_card(
                                 let Some(root) = diff_root.as_deref() else {
                                     return;
                                 };
+                                let _ = std::fs::create_dir_all(root.join(".meow"));
                                 let scratch = root.join(format!(".meow/{diff_name}.diff"));
                                 if let Err(e) = std::fs::write(&scratch, &diff_text) {
                                     this.session
@@ -203,24 +205,6 @@ pub(crate) fn accept_pending_diff(view: &mut EditorView, cx: &mut gpui::Context<
         reload_buffer_at(view, cx, &diff.path);
     }
     cx.notify();
-}
-
-/// Watchdog pill badge.
-fn watchdog_badge(label: &str, theme: &Theme) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .justify_center()
-        .px(px(SPACE_XS))
-        .py(px(0.0))
-        .h(px(16.0))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_hover)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .rounded_none()
-        .text_size(px(9.0))
-        .text_color(gpui::rgb(theme.fg_secondary))
-        .child(SharedString::from(label.to_string()))
 }
 
 /// Render unified diff lines with green/red tint backgrounds.

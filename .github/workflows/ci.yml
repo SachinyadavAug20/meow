@@ -43,7 +43,7 @@ jobs:
 
       - name: LOC audit (<= 300 per file)
         run: |
-          OUT=$(find crates -name '*.rs' -exec wc -l {} + | sort -n | awk '$1 > 300 {print}')
+          OUT=$(find crates -name '*.rs' -exec wc -l {} + | sort -n | awk '$2 != "total" && $1 > 300 {print}')
           if [ -n "$OUT" ]; then
             echo "Files over 300 LOC:"
             echo "$OUT"

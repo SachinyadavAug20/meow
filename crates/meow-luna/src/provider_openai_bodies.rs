@@ -26,18 +26,7 @@ pub(crate) fn openai_body(req: &ChatRequest) -> serde_json::Value {
                     role => role.as_str(),
                 };
                 let content = if m.role == Role::Tool {
-                    serde_json::json!(format!(
-                        "[Tool Result — {}]: {}",
-                        m.parts
-                            .iter()
-                            .filter_map(|p| match p {
-                                ContentPart::Text(t) => Some(t.as_str()),
-                                _ => None,
-                            })
-                            .collect::<Vec<_>>()
-                            .join("\n"),
-                        m.text_concat()
-                    ))
+                    serde_json::json!(format!("[Tool Result]: {}", m.text_concat()))
                 } else if m
                     .parts
                     .iter()

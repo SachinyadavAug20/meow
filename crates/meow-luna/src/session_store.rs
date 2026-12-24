@@ -88,9 +88,21 @@ impl SessionStore {
         Ok(Self { sessions_dir })
     }
 
-    /// Path for a given session id.
-    fn session_path(&self, session_id: &str) -> PathBuf {
-        self.sessions_dir.join(format!("{session_id}.json"))
+    /// Path for a given session id. Rejects empty ids or ids containing
+    /// path separators, `..`, or NUL bytes to block path traversal.
+    pub(crate) fn session_path(&self, session_id: &str) -> std::io::Result<PathBuf> {
+        if session_id.is_empty()
+            || session_id.contains('/')
+            || session_id.contains('\\')
+            || session_id.contains("..")
+            || session_id.contains('\0')
+        {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!("invalid session id: {session_id:?}"),
+            ));
+        }
+        Ok(self.sessions_dir.join(format!("{session_id}.json")))
     }
 
     /// List all saved session ids (newest first by mtime).
@@ -129,12 +141,43 @@ impl SessionStore {
     /// Sanitizes all message content through `redact_secrets` so pasted secrets
     /// never persist on disk in `.meow/sessions/<id>.json`.
     pub fn save(&self, session: &LunaSession) -> std::io::Result<()> {
-        let path = self.session_path(&session.session_id);
-        // Deep-clone and redact all message content before serialization.
+        let path = self.session_path(&session.session_id)?;
+        // Deep-clone and redact all secret-bearing fields before serialization.
         let mut sanitized = session.clone();
+        // Redact title.
+        let (clean, _) = redact_secrets_tool(&sanitized.title);
+        sanitized.title = clean;
+        // Redact all message content.
         for msg in &mut sanitized.messages {
             let (clean, _) = redact_secrets_tool(&msg.content);
             msg.content = clean;
+        }
+        // Redact plan graph (goal + node titles + verification commands).
+        if let Some(ref mut pg) = sanitized.plan_graph {
+            let (clean, _) = redact_secrets_tool(&pg.goal);
+            pg.goal = clean;
+            for node in &mut pg.nodes {
+                let (clean, _) = redact_secrets_tool(&node.title);
+                node.title = clean;
+                if let Some(ref mut cmd) = node.verification_cmd {
+                    let (clean, _) = redact_secrets_tool(cmd);
+                    *cmd = clean;
+                }
+            }
+        }
+        // Redact decision log entries (question answers, diff reasons).
+        for entry in &mut sanitized.decision_log {
+            match entry {
+                DecisionLogEntry::QuestionAnswered { answer, .. } => {
+                    let (clean, _) = redact_secrets_tool(answer);
+                    *answer = clean;
+                }
+                DecisionLogEntry::DiffRejected { reason, .. } => {
+                    let (clean, _) = redact_secrets_tool(reason);
+                    *reason = clean;
+                }
+                DecisionLogEntry::DiffApproved { .. } => {}
+            }
         }
         let json = serde_json::to_string_pretty(&sanitized)
             .map_err(|e| std::io::Error::other(e.to_string()))?;
@@ -146,7 +189,7 @@ impl SessionStore {
 
     /// Load a session by id. Returns `None` if not found.
     pub fn load(&self, session_id: &str) -> std::io::Result<Option<LunaSession>> {
-        let path = self.session_path(session_id);
+        let path = self.session_path(session_id)?;
         if !path.exists() {
             return Ok(None);
         }
@@ -158,97 +201,12 @@ impl SessionStore {
 
     /// Delete a saved session by id.
     pub fn delete(&self, session_id: &str) -> std::io::Result<bool> {
-        let path = self.session_path(session_id);
+        let path = self.session_path(session_id)?;
         if path.exists() {
             fs::remove_file(&path)?;
             Ok(true)
         } else {
             Ok(false)
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::SystemTime;
-
-    fn test_session() -> LunaSession {
-        LunaSession {
-            session_id: "test-001".to_string(),
-            title: "Test session".to_string(),
-            created_at: SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap()
-                .as_secs()
-                .to_string(),
-            mode: "Controlled".to_string(),
-            messages: vec![SerializableMessage {
-                role: "user".to_string(),
-                content: "hello".to_string(),
-            }],
-            control_phase: "Idle".to_string(),
-            plan_graph: None,
-            token_usage: SerializableTokenUsage::default(),
-            decision_log: vec![DecisionLogEntry::DiffApproved {
-                path: "src/main.rs".to_string(),
-            }],
-        }
-    }
-
-    #[test]
-    fn save_load_roundtrip() {
-        let dir = tempfile_dir();
-        let store = SessionStore::open(&dir).unwrap();
-        let session = test_session();
-        store.save(&session).unwrap();
-        let loaded = store.load("test-001").unwrap().unwrap();
-        assert_eq!(loaded.session_id, "test-001");
-        assert_eq!(loaded.title, "Test session");
-        assert_eq!(loaded.messages.len(), 1);
-        assert_eq!(loaded.decision_log.len(), 1);
-    }
-
-    #[test]
-    fn list_sessions_newest_first() {
-        let dir = tempfile_dir();
-        let store = SessionStore::open(&dir).unwrap();
-        let mut s1 = test_session();
-        s1.session_id = "s1".to_string();
-        let mut s2 = test_session();
-        s2.session_id = "s2".to_string();
-        store.save(&s1).unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(10));
-        store.save(&s2).unwrap();
-        let ids = store.list_sessions().unwrap();
-        assert_eq!(ids, vec!["s2", "s1"]);
-    }
-
-    #[test]
-    fn delete_session() {
-        let dir = tempfile_dir();
-        let store = SessionStore::open(&dir).unwrap();
-        let session = test_session();
-        store.save(&session).unwrap();
-        assert!(store.delete("test-001").unwrap());
-        assert!(store.load("test-001").unwrap().is_none());
-        assert!(!store.delete("test-001").unwrap());
-    }
-
-    #[test]
-    fn load_missing_session_returns_none() {
-        let dir = tempfile_dir();
-        let store = SessionStore::open(&dir).unwrap();
-        assert!(store.load("nonexistent").unwrap().is_none());
-    }
-
-    fn tempfile_dir() -> PathBuf {
-        static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir =
-            std::env::temp_dir().join(format!("meow-session-test-{}-{}", std::process::id(), n));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        dir
     }
 }

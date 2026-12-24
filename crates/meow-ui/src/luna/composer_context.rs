@@ -160,13 +160,15 @@ pub(crate) fn resolve_context_pill(
             let p = path?;
             let text = std::fs::read_to_string(p).ok()?;
             let bounded = truncate_utf8(&text, max_bytes);
-            Some(format!("[context: {label}]\n{bounded}"))
+            let (redacted, _) = meow_engine::luna::redact_secrets_tool(&bounded);
+            Some(format!("[context: {label}]\n{redacted}"))
         }
         ContextPillKind::Sel => {
             let buf = active_buf?;
             let text = selection_window_text(buf, 15);
             let bounded = truncate_utf8(&text, max_bytes);
-            Some(format!("[context: {label}]\n{bounded}"))
+            let (redacted, _) = meow_engine::luna::redact_secrets_tool(&bounded);
+            Some(format!("[context: {label}]\n{redacted}"))
         }
         ContextPillKind::Diag => {
             let p = path?;
@@ -185,7 +187,8 @@ pub(crate) fn resolve_context_pill(
                 out.push_str(&format!("{}: {} [{}]\n", d.line + 1, d.message, sev));
             }
             let bounded = truncate_utf8(&out, max_bytes);
-            Some(format!("[context: {label} diagnostics]\n{bounded}"))
+            let (redacted, _) = meow_engine::luna::redact_secrets_tool(&bounded);
+            Some(format!("[context: {label} diagnostics]\n{redacted}"))
         }
         ContextPillKind::Sym => {
             let buf = active_buf?;
@@ -201,7 +204,8 @@ pub(crate) fn resolve_context_pill(
                 return None;
             }
             let bounded = truncate_utf8(&out, max_bytes);
-            Some(format!("[context: {label}]\n{bounded}"))
+            let (redacted, _) = meow_engine::luna::redact_secrets_tool(&bounded);
+            Some(format!("[context: {label}]\n{redacted}"))
         }
     }
 }

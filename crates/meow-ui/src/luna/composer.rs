@@ -248,7 +248,10 @@ fn render_context_pills(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
-                        this.luna_ui.context[i].pinned = !this.luna_ui.context[i].pinned;
+                        // Guard against index shift if a sibling pill was just removed.
+                        if let Some(pill) = this.luna_ui.context.get_mut(i) {
+                            pill.pinned = !pill.pinned;
+                        }
                         mut_cx.notify();
                     }),
                 )
@@ -277,7 +280,10 @@ fn render_context_pills(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
-                                this.luna_ui.context.remove(i);
+                                cx.stop_propagation();
+                                if i < this.luna_ui.context.len() {
+                                    this.luna_ui.context.remove(i);
+                                }
                                 cx.notify();
                             }),
                         ),

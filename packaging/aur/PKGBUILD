@@ -4,21 +4,25 @@ pkgver=1.0.0
 pkgrel=1
 pkgdesc="Modal code editor with a six-crate pure-Rust + GPUI architecture, live tool-calling agent loop (Luna BYOK), inline diff approval, session persistence, and a pure-Rust 12-language LSP"
 arch=('x86_64' 'aarch64')
-url="https://github.com/meow-editor/meow"
+url="https://github.com/SachinyadavAug20/Meow"
 license=('MIT')
 depends=('gcc-libs' 'glibc' 'fontconfig' 'freetype2' 'libxcb' 'wayland')
 makedepends=('cargo' 'rust')
-source=("meow-${pkgver}.tar.gz::https://github.com/meow-editor/meow/archive/refs/tags/v${pkgver}.tar.gz")
+source=("meow-${pkgver}.tar.gz::https://github.com/SachinyadavAug20/Meow/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('SKIP')
+
+prepare() {
+  cd "meow-${pkgver}"
+  cargo fetch --locked
+}
 
 build() {
   cd "meow-${pkgver}"
-  cargo build --release --locked --offline
+  cargo build --release --locked
 }
 
 package() {
   cd "meow-${pkgver}"
   install -Dm755 target/release/meow "${pkgdir}/usr/bin/meow"
   install -Dm644 packaging/linux/meow.desktop "${pkgdir}/usr/share/applications/meow.desktop"
-  install -Dm644 packaging/linux/meow.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/meow.svg"
 }

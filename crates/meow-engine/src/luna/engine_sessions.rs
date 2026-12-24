@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::UNIX_EPOCH;
 
 use meow_luna::control::ControlMachine;
+use meow_luna::redact_secrets;
 use meow_luna::session_store::{LunaSession, SerializableMessage, SerializableTokenUsage};
 use meow_luna::types::{ChatMessage, ChatSession, ContentPart, Role, TokenUsage};
 
@@ -141,7 +142,8 @@ impl LunaEngine {
                 Role::Tool => "Tool",
             };
             out.push_str(&format!("## {}\n\n", role_label));
-            out.push_str(&msg.text_concat());
+            let (redacted, _) = redact_secrets(&msg.text_concat());
+            out.push_str(&redacted);
             out.push_str("\n\n---\n\n");
         }
         out

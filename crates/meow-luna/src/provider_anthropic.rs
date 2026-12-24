@@ -92,6 +92,15 @@ impl crate::provider::LlmProvider for AnthropicProvider {
                     let rtype = value.get("type").and_then(|v| v.as_str());
                     let index = value.get("index").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
                     match rtype {
+                        Some("message_start") => {
+                            // Capture input_tokens from message_start.message.usage.
+                            if let Some(msg) = value.get("message")
+                                && let Some(usage) = msg.get("usage")
+                                && let Some(u) = usage_from(usage)
+                            {
+                                send_chunk(&tx, StreamChunk::Usage(u), &cancel)?;
+                            }
+                        }
                         Some("content_block_start") => {
                             let content_block =
                                 value.get("content_block").cloned().unwrap_or(Value::Null);
@@ -122,9 +131,9 @@ impl crate::provider::LlmProvider for AnthropicProvider {
                     }
                 }
                 None => {
-                    // Stream ended without an explicit terminator: flush and
+                    // Stream ended: flush any in-flight tool_use blocks, then
                     // signal completion.
-                    // (Any in-flight block without a stop is dropped here.)
+                    accumulator.flush_remaining(&tx, &cancel)?;
                     let _ = tx.send(StreamChunk::Done);
                     return Ok(());
                 }
@@ -134,20 +143,22 @@ impl crate::provider::LlmProvider for AnthropicProvider {
 }
 
 /// Extract [`TokenUsage`] from an Anthropic `usage` object.
+///
+/// `total` is computed as `prompt + completion` since Anthropic does not
+/// always emit `total_tokens`.
 fn usage_from(value: &Value) -> Option<TokenUsage> {
+    let prompt = value
+        .get("input_tokens")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as u32;
+    let completion = value
+        .get("output_tokens")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as u32;
     Some(TokenUsage {
-        prompt: value
-            .get("input_tokens")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(0) as u32,
-        completion: value
-            .get("output_tokens")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(0) as u32,
-        total: value
-            .get("total_tokens")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(0) as u32,
+        prompt,
+        completion,
+        total: prompt.saturating_add(completion),
     })
 }
 

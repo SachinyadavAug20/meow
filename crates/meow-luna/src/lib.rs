@@ -28,10 +28,13 @@ mod provider_openai_tools;
 pub mod proxy;
 pub mod rag;
 pub mod redaction;
+pub mod redaction_patterns;
 pub mod runtime;
 #[cfg(test)]
 mod runtime_tests;
 pub mod session_store;
+#[cfg(test)]
+mod session_store_tests;
 pub mod skills;
 pub mod sse;
 pub mod tools;

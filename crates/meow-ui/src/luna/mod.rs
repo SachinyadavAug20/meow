@@ -13,6 +13,7 @@ pub mod composer_context;
 pub mod composer_input;
 pub mod composer_rules;
 pub mod composer_send_stop;
+pub mod diff_helpers;
 pub mod diff_review;
 pub mod dock;
 pub mod dock_header;

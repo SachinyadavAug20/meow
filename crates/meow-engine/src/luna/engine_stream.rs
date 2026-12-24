@@ -134,9 +134,12 @@ impl LunaEngine {
                 }
                 Ok(StreamEvent::Usage(usage)) => {
                     changed = true;
-                    self.usage.prompt = self.usage.prompt.saturating_add(usage.prompt);
-                    self.usage.completion = self.usage.completion.saturating_add(usage.completion);
-                    self.usage.total = self.usage.total.saturating_add(usage.total);
+                    // Providers (Gemini, Anthropic) send cumulative per-turn
+                    // usage, so replace rather than accumulate to avoid
+                    // multiplying across chunks.
+                    self.usage.prompt = usage.prompt;
+                    self.usage.completion = usage.completion;
+                    self.usage.total = usage.total;
                 }
                 Ok(StreamEvent::DiffProposed(diff)) => {
                     changed = true;

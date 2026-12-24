@@ -14,11 +14,14 @@ const AVAILABLE: &str = "/clear · /compact · /diff · /explain · /fix · /rev
 
 /// Parse a slash command body into `(command, args)`.
 ///
-/// `input` should already have the leading `/` stripped and be trimmed.
+/// `input` may include the leading `/` and surrounding whitespace; both are
+/// stripped here. Command and args are split on any whitespace (not just `' '`)
+/// so `/diff\targ` and `/review  src` parse correctly.
 pub(crate) fn parse_command(input: &str) -> (&str, &str) {
-    match input.split_once(' ') {
+    let trimmed = input.trim_start().trim_start_matches('/').trim_start();
+    match trimmed.split_once(|c: char| c.is_whitespace()) {
         Some((cmd, args)) => (cmd, args.trim()),
-        None => (input.trim(), ""),
+        None => (trimmed, ""),
     }
 }
 
@@ -78,11 +81,12 @@ pub(crate) fn dispatch(view: &mut EditorView, cx: &mut Context<EditorView>, inpu
         }
         "review" => {
             let diff = git_diff(view);
-            let prompt = if diff.is_empty() {
+            let (redacted, _redacted_count) = meow_engine::luna::redact_secrets_tool(&diff);
+            let prompt = if redacted.is_empty() {
                 "Review the current workspace changes. There are no uncommitted changes."
                     .to_string()
             } else {
-                format!("Review these workspace changes:\n\n```diff\n{diff}\n```")
+                format!("Review these workspace changes:\n\n```diff\n{redacted}\n```")
             };
             view.luna_ui.chat_input = prompt;
             send_luna_message(view, cx);
@@ -98,14 +102,6 @@ pub(crate) fn dispatch(view: &mut EditorView, cx: &mut Context<EditorView>, inpu
                 return true;
             }
             let (redacted, _redacted_count) = meow_engine::luna::redact_secrets_tool(&diff);
-            let n_lines = redacted.lines().count();
-            let label = format!("Diff: working tree ({n_lines} lines)");
-            view.luna_ui.context.push(ContextPill {
-                path: label,
-                line_range: None,
-                kind: ContextPillKind::File,
-                pinned: false,
-            });
             let prompt = format!(
                 "Review the following working-tree git diff for bugs, edge cases, and \
                  architectural/LOC issues:\n\n```diff\n{redacted}\n```"
@@ -241,6 +237,24 @@ mod tests {
         assert_eq!(parse_command("review"), ("review", ""));
         assert_eq!(parse_command("test"), ("test", ""));
         assert_eq!(parse_command("   "), ("", ""));
+    }
+
+    #[test]
+    fn parse_command_strips_leading_slash_and_whitespace() {
+        assert_eq!(parse_command("/clear"), ("clear", ""));
+        assert_eq!(parse_command("/ clear"), ("clear", ""));
+        assert_eq!(parse_command("/diff\targ"), ("diff", "arg"));
+        assert_eq!(parse_command("/review  src"), ("review", "src"));
+        assert_eq!(parse_command("  /compact  "), ("compact", ""));
+    }
+
+    #[test]
+    fn parse_command_tab_and_multiple_spaces() {
+        assert_eq!(parse_command("/fix\tfile.rs"), ("fix", "file.rs"));
+        assert_eq!(
+            parse_command("/explain   this function"),
+            ("explain", "this function")
+        );
     }
 
     #[test]

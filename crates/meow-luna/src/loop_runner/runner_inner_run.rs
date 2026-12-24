@@ -110,6 +110,7 @@ impl crate::loop_runner::runner_inner::RunnerInner {
 
             if let Some(e) = stream_err {
                 on_event(LoopEvent::Error(e));
+                done_emitted = true;
                 break;
             }
             if cancelled {
