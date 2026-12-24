@@ -1,55 +1,52 @@
+use crate::minimap_layout::{
+    BAR_HEIGHT, MAX_MINIMAP_BARS, MINIMAP_BAR_ALPHA, MINIMAP_WIDTH, compute_stride, slot_height,
+    viewport_slider_bounds, y_to_scroll_top,
+};
 use crate::theme::Theme;
 use crate::view::EditorView;
 use gpui::{
     Background, Bounds, Context, Corners, Edges, Hsla, InteractiveElement, IntoElement,
-    MouseButton, ParentElement, Styled, div, point, px, size,
+    MouseButton, ParentElement, Rgba, Styled, div, point, px, size,
 };
+use std::cell::Cell;
+use std::rc::Rc;
 
-/// Width of the minimap strip.
-pub const MINIMAP_WIDTH: f32 = 56.0;
+/// Re-export `LineSig` so `minimap_cache` can keep importing `crate::minimap::LineSig`.
+pub(crate) use crate::minimap_layout::LineSig;
 
-/// Height of each code line bar painted on the minimap.
-const BAR_HEIGHT: f32 = 2.0;
-/// Vertical gap between adjacent line bars.
-const BAR_GAP: f32 = 1.0;
-/// Pitch from one line bar to the next (height + gap).
-const BAR_PITCH: f32 = BAR_HEIGHT + BAR_GAP;
-/// Alpha applied to minimap micro-line bars. 0.65 keeps the bars clearly
-/// visible against the editor surface in both dark and light themes.
-const MINIMAP_BAR_ALPHA: f32 = 0.65;
-/// Maximum number of bars painted on the minimap. Large files are sampled
-/// with a stride so even a 50,000-line file paints at most 250 bars (< 0.2ms).
-const MAX_MINIMAP_BARS: usize = 250;
+/// Single-entry cache of minimap line signatures, keyed by `(buffer_id,
+/// revision)`. Defined in [`crate::minimap_cache::MinimapCache`].
+pub(crate) use crate::minimap_cache::MinimapCache;
 
-/// Per-line minimap signature: ink density (0.0–1.0, fraction of non-whitespace
-/// chars) and an optional tint color derived from syntax.
-pub(crate) type LineSig = (f32, Option<u32>);
-
-/// GPU-painted minimap: slim vertical strip showing one bar per buffer line
-/// (width/opacity proportional to line ink, subtly syntax-tinted) plus a
-/// viewport slider showing the currently visible lines.
+/// GPU-painted minimap: slim vertical strip showing one indented bar per
+/// sampled buffer line (width/opacity proportional to code density, subtly
+/// syntax-tinted, with an indentation offset) plus a viewport slider showing
+/// the currently visible lines.
 ///
-/// Clicking or dragging on the minimap jumps `scroll_top` smoothly in real
-/// time.
-pub fn render_minimap(
+/// Clicking or dragging on the minimap jumps `scroll_top` in real time, using
+/// the minimap canvas's *own* painted `(origin_y, canvas_h)` — never
+/// `window.bounds().origin.y`.
+pub(crate) fn render_minimap(
     line_count: usize,
     scroll_top: usize,
     screen_rows: usize,
-    _cell_h: f32,
+    cursor_line: usize,
     line_sigs: &[LineSig],
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> impl IntoElement {
     let theme = theme.clone();
     let line_sigs_owned: Vec<LineSig> = line_sigs.to_vec();
-
-    // Compute sampling stride so we never paint more than MAX_MINIMAP_BARS.
-    let stride = if line_count > MAX_MINIMAP_BARS {
-        line_count / MAX_MINIMAP_BARS
-    } else {
-        1
-    };
+    let stride = compute_stride(line_count, MAX_MINIMAP_BARS);
     let sampled_count = line_count.div_ceil(stride);
+    // The minimap canvas's own painted (origin_y, canvas_h), written every
+    // frame by the canvas closure and read by the mouse handlers.
+    let minimap_origin = Rc::new(Cell::new((0.0f32, 0.0f32)));
+    let minimap_origin_paint = minimap_origin.clone();
+    let minimap_origin_down = minimap_origin.clone();
+    let minimap_origin_move = minimap_origin.clone();
+
+    let accent = theme.accent;
 
     div()
         .id("minimap")
@@ -60,51 +57,41 @@ pub fn render_minimap(
         .border_l_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .cursor_pointer()
+        .rounded_none()
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(
-                move |_this: &mut EditorView, event: &gpui::MouseDownEvent, window, cx| {
-                    let bounds = window.bounds();
-                    let oy = bounds.origin.y.to_f64() as f32;
+                move |_this: &mut EditorView, event: &gpui::MouseDownEvent, _window, cx| {
+                    let (origin_y, canvas_h) = minimap_origin_down.get();
                     let ey = event.position.y.to_f64() as f32;
-                    let rel = (ey - oy).max(0.0);
-                    let total_h = (sampled_count as f32) * BAR_PITCH;
-                    let new_scroll = if total_h > 0.0 {
-                        ((rel / total_h) * (sampled_count as f32)).round() as usize * stride
-                    } else {
-                        0
-                    };
+                    let rel = (ey - origin_y).max(0.0);
+                    let slot_h = slot_height(canvas_h, sampled_count);
                     _this.session.workspace.scroll_top =
-                        new_scroll.min(line_count.saturating_sub(screen_rows));
+                        y_to_scroll_top(rel, line_count, screen_rows, stride, slot_h);
                     cx.notify();
                 },
             ),
         )
         .on_mouse_move(cx.listener(
-            move |_this: &mut EditorView, event: &gpui::MouseMoveEvent, window, cx| {
-                // Only scroll when dragging with the left mouse button —
-                // hovering alone must never move the viewport.
+            move |_this: &mut EditorView, event: &gpui::MouseMoveEvent, _window, cx| {
                 if event.pressed_button != Some(MouseButton::Left) {
                     return;
                 }
-                let bounds = window.bounds();
-                let oy = bounds.origin.y.to_f64() as f32;
+                let (origin_y, canvas_h) = minimap_origin_move.get();
                 let ey = event.position.y.to_f64() as f32;
-                let rel = (ey - oy).max(0.0);
-                let total_h = (sampled_count as f32) * BAR_PITCH;
-                let new_scroll = if total_h > 0.0 {
-                    ((rel / total_h) * (sampled_count as f32)).round() as usize * stride
-                } else {
-                    0
-                };
+                let rel = (ey - origin_y).max(0.0);
+                let slot_h = slot_height(canvas_h, sampled_count);
                 _this.session.workspace.scroll_top =
-                    new_scroll.min(line_count.saturating_sub(screen_rows));
+                    y_to_scroll_top(rel, line_count, screen_rows, stride, slot_h);
                 cx.notify();
             },
         ))
         .child(
             gpui::canvas(
                 move |bounds, _window, _cx| {
+                    let origin_y = bounds.origin.y.to_f64() as f32;
+                    let h = bounds.size.height.to_f64() as f32;
+                    minimap_origin_paint.set((origin_y, h));
                     (
                         sampled_count,
                         stride,
@@ -112,7 +99,8 @@ pub fn render_minimap(
                         screen_rows,
                         theme.clone(),
                         line_sigs_owned.clone(),
-                        bounds.origin.y.to_f64() as f32,
+                        origin_y,
+                        h,
                     )
                 },
                 move |bounds,
@@ -124,47 +112,53 @@ pub fn render_minimap(
                     theme,
                     line_sigs,
                     origin_y,
+                    canvas_h,
                 ),
                       window,
                       _cx| {
-                    let h = bounds.size.height.to_f64() as f32;
+                    minimap_origin.set((origin_y, canvas_h));
                     let ox = bounds.origin.x.to_f64() as f32;
                     let full_w = bounds.size.width.to_f64() as f32;
+                    let slot_h = slot_height(canvas_h, sampled_count);
+                    // 5px side padding; bars live in the inner strip.
+                    let pad = 5.0;
+                    let usable_w = (full_w - 2.0 * pad).max(1.0);
+                    let max_w = usable_w;
 
-                    // Distribute one bar per sampled line across the FULL height of
-                    // the minimap strip. A fixed pitch only fills the top of the
-                    // strip for small files (leaving the rest blank — the "invisible
-                    // minimap" bug), so we map line index -> vertical slot
-                    // proportionally: line 0 at the top, the last line at the bottom.
-                    // Each bar is 2px tall (~3.5px pitch on a typical canvas) and
-                    // syntax-tinted at a visible alpha.
-                    let slot_h = (h / sampled_count as f32).max(2.0);
-                    let bar_h = (slot_h * 0.55).clamp(2.0, slot_h);
+                    // One indented bar per sampled line.
                     for i in 0..sampled_count {
                         let y = origin_y + (i as f32) * slot_h;
-                        if y + bar_h < origin_y || y > origin_y + h {
+                        if y + 1.0 < origin_y || y > origin_y + canvas_h {
                             continue;
                         }
-                        let (ink, tint) = line_sigs.get(i).copied().unwrap_or((1.0, None));
-                        if ink == 0.0 {
+                        let sig = line_sigs.get(i).copied().unwrap_or(LineSig {
+                            indent: 0.0,
+                            width: 0.0,
+                            tint: None,
+                        });
+                        if sig.width <= 0.0 {
                             continue;
                         }
-                        let color = tint.unwrap_or(theme.fg_muted);
+                        let color = sig.tint.unwrap_or(theme.fg_muted);
                         let c = color;
-                        let rgba = gpui::Rgba {
+                        let rgba = Rgba {
                             r: ((c >> 16) & 0xff) as f32 / 255.0,
                             g: ((c >> 8) & 0xff) as f32 / 255.0,
                             b: (c & 0xff) as f32 / 255.0,
-                            // Explicit alpha so syntax-tinted micro-bars are never
-                            // fully transparent (a 0xRRGGBB input would otherwise
-                            // leave alpha at 0x00 and paint nothing).
                             a: MINIMAP_BAR_ALPHA,
                         };
-                        let bar_w =
-                            (ink.clamp(0.0, 1.0) * (full_w - 12.0)).clamp(4.0, full_w - 12.0);
+                        let bar_x = ox + pad + sig.indent * usable_w;
+                        let mut bar_w = (sig.width * usable_w).clamp(2.0, max_w);
+                        // Never paint past the right edge of the strip.
+                        let right_limit = ox + pad + usable_w;
+                        bar_w = bar_w.min((right_limit - bar_x).max(0.0));
+                        if bar_w < 2.0 {
+                            continue;
+                        }
+                        let bar_h = (slot_h * 0.65).clamp(1.0, BAR_HEIGHT);
                         window.paint_quad(gpui::PaintQuad {
                             bounds: Bounds::new(
-                                point(px(ox + 6.0), px(y)),
+                                point(px(bar_x), px(y)),
                                 size(px(bar_w), px(bar_h)),
                             ),
                             corner_radii: Corners::default(),
@@ -175,32 +169,34 @@ pub fn render_minimap(
                         });
                     }
 
-                    // Viewport slider: crisp `theme.accent` fill at 0.14 alpha
-                    // with a 1px `theme.accent` border at 0.40 alpha on the top
-                    // and bottom edges, so the active window region is always
-                    // immediately visible on both dark and light themes — even
-                    // on short files.
+                    // Viewport slider: theme.accent fill at 0.12 alpha with a
+                    // 1px theme.accent border at 0.45 alpha on top/bottom.
                     if line_count > 0 {
-                        let view_start = (scroll_top as f32 / stride as f32) * slot_h;
-                        let view_end = ((scroll_top + screen_rows) as f32 / stride as f32) * slot_h;
-                        let view_h = (view_end - view_start).max(6.0);
-                        let c = theme.accent;
-                        let slider_fill = gpui::Rgba {
+                        let (slider_y, slider_h) = viewport_slider_bounds(
+                            line_count,
+                            scroll_top,
+                            screen_rows,
+                            stride,
+                            slot_h,
+                            canvas_h,
+                        );
+                        let c = accent;
+                        let slider_fill = Rgba {
                             r: ((c >> 16) & 0xff) as f32 / 255.0,
                             g: ((c >> 8) & 0xff) as f32 / 255.0,
                             b: (c & 0xff) as f32 / 255.0,
-                            a: 0.14,
+                            a: 0.12,
                         };
-                        let slider_border = gpui::Rgba {
+                        let slider_border = Rgba {
                             r: ((c >> 16) & 0xff) as f32 / 255.0,
                             g: ((c >> 8) & 0xff) as f32 / 255.0,
                             b: (c & 0xff) as f32 / 255.0,
-                            a: 0.40,
+                            a: 0.45,
                         };
                         window.paint_quad(gpui::PaintQuad {
                             bounds: Bounds::new(
-                                point(px(ox), px(origin_y + view_start)),
-                                size(px(MINIMAP_WIDTH), px(view_h)),
+                                point(px(ox), px(origin_y + slider_y)),
+                                size(px(MINIMAP_WIDTH), px(slider_h)),
                             ),
                             corner_radii: Corners::default(),
                             background: Background::from(slider_fill),
@@ -214,87 +210,35 @@ pub fn render_minimap(
                             border_style: gpui::BorderStyle::default(),
                         });
                     }
+
+                    // Crisp 1px horizontal theme.accent (0.85 alpha) cursor-line
+                    // tick at the cursor line's slot.
+                    if line_count > 0 {
+                        let cursor_slot = (cursor_line as f32 / stride as f32) * slot_h;
+                        let tick_y = origin_y + cursor_slot;
+                        if tick_y >= origin_y && tick_y <= origin_y + canvas_h {
+                            let c = accent;
+                            let tick = Rgba {
+                                r: ((c >> 16) & 0xff) as f32 / 255.0,
+                                g: ((c >> 8) & 0xff) as f32 / 255.0,
+                                b: (c & 0xff) as f32 / 255.0,
+                                a: 0.85,
+                            };
+                            window.paint_quad(gpui::PaintQuad {
+                                bounds: Bounds::new(
+                                    point(px(ox), px(tick_y)),
+                                    size(px(MINIMAP_WIDTH), px(1.0)),
+                                ),
+                                corner_radii: Corners::default(),
+                                background: Background::from(tick),
+                                border_widths: Edges::default(),
+                                border_color: Hsla::default(),
+                                border_style: gpui::BorderStyle::default(),
+                            });
+                        }
+                    }
                 },
             )
             .size_full(),
         )
-}
-
-/// Compute per-line ink density and optional tint color for the minimap.
-///
-/// Reads line texts from the active buffer, sampling up to `MAX_MINIMAP_BARS`
-/// lines. Ink density = fraction of non-whitespace characters on the line.
-/// Tint color comes from the first syntax highlight span on the line (if any).
-pub(crate) fn compute_line_sigs(
-    line_count: usize,
-    buffer: &meow_core::Buffer,
-    highlighter: &meow_engine::syntax::Highlighter,
-    language: meow_core::Language,
-) -> Vec<LineSig> {
-    let stride = if line_count > MAX_MINIMAP_BARS {
-        line_count / MAX_MINIMAP_BARS
-    } else {
-        1
-    };
-    let sampled_count = line_count.div_ceil(stride);
-    let mut sigs: Vec<LineSig> = Vec::with_capacity(sampled_count);
-    for i in 0..sampled_count {
-        let line_idx = i * stride;
-        let line_text = buffer.line_str(line_idx).unwrap_or_default();
-        let non_ws = line_text.chars().filter(|c| !c.is_whitespace()).count();
-        let ink = if line_text.is_empty() {
-            0.0
-        } else {
-            non_ws as f32 / line_text.chars().count() as f32
-        };
-        // Tint from the first syntax span on the line.
-        let spans = highlighter.highlight_line(language, &line_text);
-        let tint = spans
-            .first()
-            .map(|s| meow_engine::syntax::Highlighter::color_for(s.kind));
-        sigs.push((ink, tint));
-    }
-    sigs
-}
-
-/// Single-entry cache of minimap line signatures, keyed by `(buffer_id,
-/// revision)`. Defined in [`crate::minimap_cache::MinimapCache`].
-pub(crate) use crate::minimap_cache::MinimapCache;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn compute_line_sigs_non_empty_lines_have_ink() {
-        let mut buf = meow_core::Buffer::empty();
-        buf.insert_str(meow_core::Position::origin(), "fn foo() {}\n\nlet x = 1;");
-        let hi = meow_engine::syntax::Highlighter::default();
-        let sigs = compute_line_sigs(buf.line_count(), &buf, &hi, meow_core::Language::Rust);
-        assert_eq!(sigs.len(), 3, "one sig per line");
-        assert!(
-            sigs[0].0 > 0.0,
-            "line 0 (`fn foo`) should have non-zero ink"
-        );
-        assert_eq!(sigs[1].0, 0.0, "line 1 (empty) should have zero ink");
-        assert!(sigs[2].0 > 0.0, "line 2 (`let x`) should have non-zero ink");
-    }
-
-    #[test]
-    fn minimap_bar_alpha_is_visible() {
-        // Micro-line quads must carry enough alpha to be seen (>= 0.45).
-        const {
-            assert!(
-                MINIMAP_BAR_ALPHA >= 0.45,
-                "minimap bar alpha must be >= 0.45"
-            )
-        };
-    }
-
-    #[test]
-    fn minimap_bar_dimensions_are_positive() {
-        // Bar height and pitch must be strictly positive so quads have area.
-        const { assert!(BAR_HEIGHT > 0.0, "minimap bar height must be positive") };
-        const { assert!(BAR_PITCH > 0.0, "minimap bar pitch must be positive") };
-    }
 }

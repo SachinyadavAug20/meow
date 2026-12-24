@@ -97,7 +97,7 @@ impl Render for EditorView {
                 .justify_center()
                 .flex_1()
                 .min_w_0()
-                .child(main_panel_content.max_w(px(960.0)));
+                .child(main_panel_content.w_full().min_w_0().max_w(px(960.0)));
         }
 
         // Status-bar metadata: derived from the active buffer when a file is
@@ -154,6 +154,8 @@ impl Render for EditorView {
                 // Top row: rail | explorer | main panel body.
                 div()
                     .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
                     .min_h_0()
                     .flex()
                     .flex_row()

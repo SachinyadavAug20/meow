@@ -1,3 +1,9 @@
+/// Exact painted canvas hit box (origin + size + gutter), synced from the
+/// canvas paint pass every frame. Mouse hit-testing reads this instead of a
+/// stale origin (which was hardcoded to 0.0). Defined in
+/// [`crate::view_mouse_math::CanvasHitBox`] and re-exported here so
+/// `canvas`/`canvas_editor` can import it via `crate::view::CanvasHitBox`.
+pub(crate) use crate::view_mouse_math::CanvasHitBox;
 use crate::{
     activity_rail,
     canvas_cache::ShapedLineCache,
@@ -14,8 +20,11 @@ use meow_engine::{
     workspace::Workspace,
 };
 use meow_lsp::manager::LspManager;
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::rc::Rc;
+
 pub struct EditorView {
     pub(crate) session: EditorSession,
     pub(crate) theme: Theme,
@@ -29,7 +38,10 @@ pub struct EditorView {
     pub(crate) cell_h: f32,
     pub(crate) screen_rows: usize,
     pub(crate) canvas_width: f32,
-    pub(crate) canvas_origin_x: f32,
+    /// Exact painted canvas hit box (origin + size + gutter), synced from the
+    /// canvas paint pass every frame. Mouse hit-testing reads this instead of
+    /// a stale origin (which was hardcoded to 0.0).
+    pub(crate) canvas_hitbox: Rc<Cell<CanvasHitBox>>,
     pub(crate) syntax_cache: SyntaxCache,
     pub(crate) shaped_line_cache: ShapedLineCache,
     pub(crate) last_clipboard_write: Option<String>,
@@ -192,7 +204,7 @@ impl EditorView {
             cell_h: 16.0,
             screen_rows: 30,
             canvas_width: 800.0,
-            canvas_origin_x: 0.0,
+            canvas_hitbox: Rc::new(Cell::new(CanvasHitBox::default())),
             syntax_cache: SyntaxCache::new(),
             shaped_line_cache: ShapedLineCache::new(),
             last_clipboard_write: None,

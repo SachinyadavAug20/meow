@@ -48,15 +48,12 @@ impl EditorView {
         start_col: usize,
         line_text: &str,
     ) {
-        let mut texts: Vec<String> = Vec::new();
-        for buf in &self.session.workspace.buffers {
-            let t = buffer_full_text(buf);
-            if !t.is_empty() {
-                texts.push(t);
-            }
-        }
-        let primary = texts.into_iter().next().unwrap_or_default();
-        let items =
+        let Some(buf) = self.get_buffer() else {
+            self.session.completion_state.completion.dismiss();
+            return;
+        };
+        let primary = buffer_full_text(buf);
+        let items: Vec<EngineCompletionItem> =
             meow_lsp::local_complete::extract_buffer_words(&primary, anchor_line, start_col, &[])
                 .into_iter()
                 .map(|it| EngineCompletionItem {

@@ -8,7 +8,7 @@ use crate::minimap::LineSig;
 use meow_core::BufferId;
 
 #[cfg(test)]
-use crate::minimap::compute_line_sigs;
+use crate::minimap_layout::compute_line_sigs;
 
 /// Single-entry cache of minimap line signatures, keyed by `(buffer_id,
 /// revision)`.

@@ -48,7 +48,8 @@ impl EditorView {
         if let Some(buf) = self.session.workspace.active_buffer() {
             let pos = buf.cursor_position();
             self.sync_scroll(pos.line);
-            let canvas_w = window.bounds().size.width.to_f64() as f32 - self.canvas_origin_x;
+            let canvas_w =
+                window.bounds().size.width.to_f64() as f32 - self.canvas_hitbox.get().origin_x;
             self.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
         }
         cx.notify();

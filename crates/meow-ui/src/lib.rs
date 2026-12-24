@@ -38,6 +38,8 @@ pub mod minimap;
 #[cfg(feature = "gpui")]
 pub mod minimap_cache;
 #[cfg(feature = "gpui")]
+pub mod minimap_layout;
+#[cfg(feature = "gpui")]
 pub mod overlays_branches;
 #[cfg(feature = "gpui")]
 pub mod overlays_find;
@@ -119,9 +121,12 @@ pub mod view_lsp;
 #[cfg(feature = "gpui")]
 pub mod view_lsp_complete;
 #[cfg(feature = "gpui")]
+pub mod view_lsp_complete_keys;
+#[cfg(feature = "gpui")]
 pub mod view_lsp_events;
 #[cfg(feature = "gpui")]
 pub mod view_mouse;
+pub mod view_mouse_math;
 #[cfg(feature = "gpui")]
 pub mod view_nav_history;
 #[cfg(feature = "gpui")]

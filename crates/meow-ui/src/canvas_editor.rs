@@ -34,7 +34,7 @@ impl EditorCanvas {
 
     /// Paint the text area for one frame.
     #[allow(clippy::too_many_arguments)]
-    pub fn paint(
+    pub(crate) fn paint(
         &mut self,
         bounds: Bounds<Pixels>,
         window: &mut Window,
@@ -70,6 +70,7 @@ impl EditorCanvas {
         // behavior: grows as the file gets longer, never clips).
         let digits = line_count.to_string().len().max(4);
         let gutter_w = (digits as f32 + 1.0) * cell_w + 8.0;
+
         // Horizontal scroll offset (in columns). When wrapping is on the UI
         // layer keeps `scroll_left` at 0, so this term vanishes and lines wrap
         // instead of scrolling horizontally.

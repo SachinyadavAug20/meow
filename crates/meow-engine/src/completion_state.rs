@@ -125,6 +125,38 @@ mod tests {
     }
 
     #[test]
+    fn update_prefix_dismisses_on_empty_match() {
+        let mut st = CompletionState::default();
+        st.completion.open(
+            0,
+            0,
+            "fo".to_string(),
+            vec![item("foo"), item("foobar")],
+            false,
+        );
+        assert!(st.completion.is_open());
+        // A prefix matching nothing dismisses the popup (empty filter match).
+        st.completion.update_prefix("zzz".to_string());
+        assert!(
+            !st.completion.visible,
+            "popup should auto-dismiss on empty match"
+        );
+        assert!(!st.completion.is_open());
+    }
+
+    #[test]
+    fn dismiss_hides_popup_and_clears_filtered() {
+        let mut st = CompletionState::default();
+        st.completion
+            .open(0, 0, "".to_string(), vec![item("foo")], false);
+        assert!(st.completion.is_open());
+        st.completion.dismiss();
+        assert!(!st.completion.visible);
+        assert!(st.completion.filtered.is_empty());
+        assert!(!st.completion.is_open());
+    }
+
+    #[test]
     fn apply_text_edits_reverse_order() {
         let mut buf = Buffer::empty();
         buf.insert_str(Position::origin(), "abcdef");

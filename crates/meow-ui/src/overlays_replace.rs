@@ -4,7 +4,7 @@
 //! Anchored at the **top-right of the editor canvas** (just below the
 //! breadcrumb bar) so the Status Bar stays 100% unobstructed.
 
-use crate::minimap::MINIMAP_WIDTH;
+use crate::minimap_layout::MINIMAP_WIDTH;
 use crate::theme::Theme;
 use crate::tokens::*;
 use crate::view::EditorView;

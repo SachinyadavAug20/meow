@@ -2,11 +2,14 @@ use crate::canvas_editor::EditorCanvas;
 use crate::canvas_painting::measure_cell_metrics;
 use crate::canvas_row::CanvasRow;
 use crate::theme::Theme;
+use crate::view::CanvasHitBox;
 use gpui::{Font, IntoElement, ShapedLine, Styled};
 use meow_core::{Mode, Position, Selection};
 use meow_engine::lsp_state::EngineDiagnostic;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::rc::Rc;
 ///
 /// All data is owned so it can be moved into the `'static` GPU paint closures.
 pub struct CanvasProps {
@@ -35,6 +38,9 @@ pub struct CanvasProps {
     /// Active line-height multiplier — used (with `font_size`) as the single
     /// source of truth for cell metrics via `canvas_painting::measure_cell_metrics`.
     pub line_height: f32,
+    /// Exact painted canvas hit box, written by the canvas paint pass every
+    /// frame so mouse hit-testing maps to buffer coordinates.
+    pub(crate) canvas_hitbox: Rc<Cell<CanvasHitBox>>,
     /// Diagnostics for the active buffer (already filtered by path), used to
     /// paint line underlines and gutter indicators.
     pub diagnostics: Vec<EngineDiagnostic>,
@@ -69,6 +75,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
         font,
         font_size,
         line_height,
+        canvas_hitbox,
         diagnostics,
         git_changes,
         active_path,
@@ -102,6 +109,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 active_path.clone(),
                 column_ruler,
                 word_occurrences,
+                canvas_hitbox.clone(),
             )
         },
         move |bounds,
@@ -127,6 +135,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
             active_path,
             column_ruler,
             word_occurrences,
+            canvas_hitbox,
         ),
               window,
               cx| {
@@ -156,6 +165,18 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 column_ruler,
                 &word_occurrences,
             );
+            // Publish the exact painted canvas bounds so mouse hit-testing maps
+            // to buffer coordinates regardless of rail/sidebar/tab-bar/breadcrumbs
+            // offset.
+            let digits = line_count.to_string().len().max(4);
+            let gutter_w = (digits as f32 + 1.0) * cell_w + 8.0;
+            canvas_hitbox.set(CanvasHitBox {
+                origin_x: bounds.origin.x.to_f64() as f32,
+                origin_y: bounds.origin.y.to_f64() as f32,
+                width: bounds.size.width.to_f64() as f32,
+                height: bounds.size.height.to_f64() as f32,
+                gutter_w,
+            });
         },
     )
     .size_full()

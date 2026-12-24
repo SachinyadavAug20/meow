@@ -194,6 +194,11 @@ impl EditorView {
             // handling the key, so ViewportScroll math uses current rows.
             // Convert to a core key once; used both for auto-pairs and the engine.
             let core_key = key_input.to_core_key();
+            // Completion popup keys (escape / ↑↓ / C-n / C-p / Tab-Enter) are
+            // handled before VimEngine so the popup never gets stuck.
+            if crate::view_lsp_complete_keys::handle_completion_popup_keys(self, event, cx) {
+                return;
+            }
             // --- Smart auto-pairs (Insert mode, UI layer only; VimEngine untouched) ---
             let outcome =
                 if let Some(outcome) = view_pairs::handle_insert_pairs(self, core_key.clone()) {
@@ -201,6 +206,10 @@ impl EditorView {
                 } else {
                     self.session.handle_key(core_key)
                 };
+            // Leaving Insert mode must never leave a ghost completion popup.
+            if self.session.vim.mode != Mode::Insert {
+                self.session.completion_state.completion.dismiss();
+            }
             // Keep the shared dirty flag in sync for the OS window-close
             // handler (checked by `on_window_should_close`).
             self.session.dirty_flag.store(
@@ -214,56 +223,9 @@ impl EditorView {
                 self.request_signature_at_cursor(cx);
             }
             self.lsp_sync_active_document();
-            // Auto-trigger completion in Insert mode on trigger characters
-            // (`.`, `:`, `/`, `::`, `->`) or when the current identifier token
-            // reaches 2+ chars. Zero-LSP local fallback provides instant
-            // IntelliSense when no server is running.
-            if self.session.vim.mode == Mode::Insert {
-                let (should_trigger, comp_open, _start_col, _cur_col, token) = self
-                    .get_buffer()
-                    .map_or((false, false, 0, 0, String::new()), |buf| {
-                        let pos = buf.cursor_position();
-                        let line = buf.line_str(pos.line).unwrap_or_default();
-                        let comp_open = self.session.completion_state.completion.is_open();
-                        if line.is_empty() || pos.col == 0 {
-                            return (false, comp_open, 0, 0, String::new());
-                        }
-                        let last = line.chars().nth(pos.col.saturating_sub(1)).unwrap_or(' ');
-                        let trigger_char = matches!(last, '.' | ':' | '/');
-                        let trigger_seq = pos.col >= 2 && {
-                            let end = pos.col.min(line.chars().count());
-                            let suffix: String =
-                                line.chars().skip(end.saturating_sub(2)).take(2).collect();
-                            suffix == "::" || suffix == "->"
-                        };
-                        let mut start = pos.col.min(line.chars().count());
-                        while start > 0 {
-                            let c = line.chars().nth(start - 1).unwrap();
-                            if c.is_alphanumeric() || c == '_' {
-                                start -= 1;
-                            } else {
-                                break;
-                            }
-                        }
-                        let token_len = pos.col - start;
-                        let token: String = line.chars().skip(start).take(token_len).collect();
-                        (
-                            trigger_char || trigger_seq || token_len >= 2,
-                            comp_open,
-                            start,
-                            pos.col,
-                            token,
-                        )
-                    });
-                if should_trigger && !comp_open {
-                    self.request_completion_at_cursor(cx);
-                } else if comp_open {
-                    self.session
-                        .completion_state
-                        .completion
-                        .update_prefix(token);
-                }
-            }
+            // Auto-trigger / update / dismiss completion in Insert mode
+            // (handled in view_lsp_complete_keys so this file stays small).
+            crate::view_lsp_complete_keys::handle_insert_autocomplete(self, cx);
             self.lsp_dispatch_pending(cx);
             EditorView::handle_key_outcome(self, outcome, window, cx);
             view_editing::sync_cursor_view(self, window);

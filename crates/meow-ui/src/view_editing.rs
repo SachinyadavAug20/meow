@@ -8,7 +8,8 @@ pub(crate) fn sync_cursor_view(view: &mut EditorView, window: &mut Window) {
     if let Some(buf) = view.session.workspace.active_buffer() {
         let pos = buf.cursor_position();
         view.sync_scroll(pos.line);
-        let canvas_w = window.bounds().size.width.to_f64() as f32 - view.canvas_origin_x;
+        let canvas_w =
+            window.bounds().size.width.to_f64() as f32 - view.canvas_hitbox.get().origin_x;
         view.sync_horizontal_scroll(pos.line, pos.col, canvas_w);
     }
 }

@@ -1,4 +1,4 @@
-use crate::{canvas, canvas_row, canvas_text, minimap, view::EditorView};
+use crate::{canvas, canvas_row, canvas_text, minimap, minimap_layout, view::EditorView};
 use gpui::{
     Context, Div, InteractiveElement, MouseButton, ParentElement, ShapedLine, Styled, Window, div,
 };
@@ -174,36 +174,36 @@ impl EditorView {
                     .map(|p| p.to_path_buf()),
                 column_ruler: self.column_ruler,
                 word_occurrences,
+                canvas_hitbox: self.canvas_hitbox.clone(),
             }));
         editor_area = editor_area.on_mouse_down(
             MouseButton::Left,
             cx.listener(EditorView::handle_mouse_down),
         );
         if show_minimap {
-            let line_sigs: &[(f32, Option<u32>)] =
-                match self.minimap_cache.sigs_for(s.buffer_id, s.revision) {
-                    Some(sigs) => sigs,
-                    None => match self.get_buffer() {
-                        Some(buf) => {
-                            let sigs = minimap::compute_line_sigs(
-                                s.line_count,
-                                buf,
-                                &self.session.workspace.highlighter,
-                                s.language,
-                            );
-                            self.minimap_cache.set_sigs(s.buffer_id, s.revision, sigs);
-                            self.minimap_cache
-                                .sigs_for(s.buffer_id, s.revision)
-                                .unwrap_or(&[])
-                        }
-                        None => &[],
-                    },
-                };
+            let line_sigs = match self.minimap_cache.sigs_for(s.buffer_id, s.revision) {
+                Some(sigs) => sigs,
+                None => match self.get_buffer() {
+                    Some(buf) => {
+                        let sigs = minimap_layout::compute_line_sigs(
+                            s.line_count,
+                            buf,
+                            &self.session.workspace.highlighter,
+                            s.language,
+                        );
+                        self.minimap_cache.set_sigs(s.buffer_id, s.revision, sigs);
+                        self.minimap_cache
+                            .sigs_for(s.buffer_id, s.revision)
+                            .unwrap_or(&[])
+                    }
+                    None => &[],
+                },
+            };
             editor_area = editor_area.child(minimap::render_minimap(
                 s.line_count,
                 self.session.workspace.scroll_top,
                 self.screen_rows,
-                self.cell_h,
+                s.cursor_pos.line,
                 line_sigs,
                 theme,
                 cx,

@@ -1,4 +1,6 @@
-use gpui::{Context, MouseButton, Window};
+use crate::view::CanvasHitBox;
+use crate::view_mouse_math::{canvas_contains_pure, hit_test_coords_pure};
+use gpui::{Context, MouseButton, Pixels, Point, Window};
 use meow_core::Mode;
 use std::time::Duration;
 
@@ -7,6 +9,11 @@ use crate::view::EditorView;
 impl EditorView {
     /// Handle a left-mouse-down on the editor canvas: position the cursor,
     /// start a drag-selection, or select a word on double-click.
+    ///
+    /// Clicks outside the painted canvas (sidebar, tab bar, breadcrumbs, status
+    /// bar, minimap) are ignored via [`hit_test_canvas`]. Clicking on the canvas
+    /// also dismisses any open completion popup so the popup never stays stuck
+    /// open after a canvas click.
     pub(crate) fn handle_mouse_down(
         &mut self,
         event: &gpui::MouseDownEvent,
@@ -16,17 +23,13 @@ impl EditorView {
         if event.button != MouseButton::Left {
             return;
         }
-        let canvas_x = event.position.x.to_f64() as f32 - self.canvas_origin_x;
-        if canvas_x < 0.0 {
+        let pos = event.position;
+        let Some((line, col)) = self.hit_test_canvas(pos) else {
             return;
-        }
-        let canvas_y = event.position.y.to_f64() as f32 - crate::tab_bar::TAB_BAR_HEIGHT;
-        let line = (self.session.workspace.scroll_top as f32 + canvas_y / self.cell_h) as usize;
-        let col = if canvas_x <= crate::canvas_painting::LINE_NUMBER_WIDTH {
-            0
-        } else {
-            ((canvas_x - crate::canvas_painting::LINE_NUMBER_WIDTH) / self.cell_w) as usize
         };
+        // Dismiss any open completion popup on a canvas click.
+        self.session.completion_state.completion.dismiss();
+
         let Some(buf) = self.get_buffer() else {
             return;
         };
@@ -112,16 +115,9 @@ impl EditorView {
         let Some(drag_start) = self.mouse_drag_start else {
             return;
         };
-        let canvas_x = event.position.x.to_f64() as f32 - self.canvas_origin_x;
-        if canvas_x < 0.0 {
+        let pos = Point::new(event.position.x, event.position.y);
+        let Some((line, col)) = self.hit_test_canvas(pos) else {
             return;
-        }
-        let canvas_y = event.position.y.to_f64() as f32 - crate::tab_bar::TAB_BAR_HEIGHT;
-        let line = (self.session.workspace.scroll_top as f32 + canvas_y / self.cell_h) as usize;
-        let col = if canvas_x <= crate::canvas_painting::LINE_NUMBER_WIDTH {
-            0
-        } else {
-            ((canvas_x - crate::canvas_painting::LINE_NUMBER_WIDTH) / self.cell_w) as usize
         };
         let Some(buf) = self.get_buffer() else {
             return;
@@ -145,6 +141,48 @@ impl EditorView {
         if self.mouse_drag_start.is_some() {
             self.mouse_drag_start = None;
             cx.notify();
+        }
+    }
+
+    /// Shared hit-test helper: maps a screen position to `(line, col)` in buffer
+    /// coordinates, or returns `None` when the position falls outside the
+    /// painted canvas (sidebar, tab bar, breadcrumbs, status bar, minimap).
+    ///
+    /// Reads the canvas's *own* painted `(origin_x, origin_y, width, height,
+    /// gutter_w)` from `canvas_hitbox` — never `window.bounds().origin.y` and
+    /// never the stale hardcoded `canvas_origin_x` (0.0).
+    fn hit_test_canvas(&self, pos: Point<Pixels>) -> Option<(usize, usize)> {
+        let hb = self.canvas_hitbox.get();
+        let px = pos.x.to_f64() as f32;
+        let py = pos.y.to_f64() as f32;
+        if !canvas_contains_pure(hb, px, py) {
+            return None;
+        }
+        Some(self.hit_test_coords(hb, px, py))
+    }
+
+    /// Pure hit-test math: `(line, col)` for a point inside the canvas.
+    ///
+    /// Extracted as a standalone function so it can be unit-tested without a
+    /// window: [`hit_test_coords_pure`].
+    fn hit_test_coords(&self, hb: CanvasHitBox, px: f32, py: f32) -> (usize, usize) {
+        hit_test_coords_pure(
+            hb,
+            px,
+            py,
+            self.session.workspace.scroll_top,
+            self.scroll_left_effective(),
+            self.cell_w,
+            self.cell_h,
+        )
+    }
+
+    /// Effective horizontal scroll: 0 when wrapping, else `scroll_left`.
+    fn scroll_left_effective(&self) -> usize {
+        if self.session.workspace.wrap {
+            0
+        } else {
+            self.session.workspace.scroll_left
         }
     }
 }
