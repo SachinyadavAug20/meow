@@ -260,7 +260,7 @@ impl EditorView {
         let Some(key_input) = keymap::to_key_input(event) else {
             return false;
         };
-        let KeyInput::Enter = key_input.to_core_key() else {
+        let Some(KeyInput::Enter) = key_input.to_core_key() else {
             return false;
         };
         let buf = self.session.vim.command_buf.clone();

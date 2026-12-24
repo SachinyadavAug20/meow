@@ -193,19 +193,32 @@ impl EditorView {
             // Sync viewport_rows from the actual visible row count BEFORE
             // handling the key, so ViewportScroll math uses current rows.
             // Convert to a core key once; used both for auto-pairs and the engine.
-            let core_key = key_input.to_core_key();
+            // `None` means the key is not a meaningful input (e.g. unknown
+            // multi-character string) and must not insert a space.
+            let Some(core_key) = key_input.to_core_key() else {
+                cx.notify();
+                return;
+            };
             // Completion popup keys (escape / ↑↓ / C-n / C-p / Tab-Enter) are
             // handled before VimEngine so the popup never gets stuck.
             if crate::view_lsp_complete_keys::handle_completion_popup_keys(self, event, cx) {
                 return;
             }
             // --- Smart auto-pairs (Insert mode, UI layer only; VimEngine untouched) ---
+            // Capture `o` / `O` in Normal mode BEFORE the engine runs, so we can
+            // add smart indentation after the new line is opened (UI layer only;
+            // nvim-oracle engine is untouched).
+            let (is_o_below, open_target, open_text) = self.capture_open_line_context(&core_key);
             let outcome =
                 if let Some(outcome) = view_pairs::handle_insert_pairs(self, core_key.clone()) {
                     outcome
                 } else {
                     self.session.handle_key(core_key)
                 };
+            // Smart auto-indent for `o` / `O` (UI layer only).
+            if let (Some(target_line), Some(text)) = (open_target, open_text) {
+                self.apply_open_line_indent(is_o_below, target_line, &text);
+            }
             // Leaving Insert mode must never leave a ghost completion popup.
             if self.session.vim.mode != Mode::Insert {
                 self.session.completion_state.completion.dismiss();

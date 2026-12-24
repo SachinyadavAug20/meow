@@ -36,13 +36,11 @@ impl EditorView {
             }
             return true;
         }
-        // Ctrl+g -> Go to Line (opens Quick Open pre-filled with `:`).
+        // Ctrl+g -> Go to Line (opens the clean, empty Go-to-Line modal).
         // Guard against shift so Ctrl+Shift+G opens Source Control instead.
         if keystroke.key == "g" && ctrl && !keystroke.modifiers.shift {
             self.session.workspace.home_screen = false;
-            self.session.vim.mode = meow_core::Mode::FilePicker;
-            self.session.vim.command_buf = ":".to_string();
-            cx.notify();
+            self.open_goto_line(cx);
             return true;
         }
         // Ctrl+Shift+O -> Go to Symbol in File (bottom Command Sheet).

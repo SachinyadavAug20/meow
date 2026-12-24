@@ -29,6 +29,7 @@ pub mod home_screen_actions;
 pub mod icons;
 pub mod keybindings_data;
 pub mod keymap;
+pub mod keymap_input;
 #[cfg(feature = "gpui")]
 pub mod luna;
 #[cfg(feature = "gpui")]
@@ -129,6 +130,7 @@ pub mod view_mouse;
 pub mod view_mouse_math;
 #[cfg(feature = "gpui")]
 pub mod view_nav_history;
+pub mod view_open_line;
 #[cfg(feature = "gpui")]
 pub mod view_pairs;
 #[cfg(feature = "gpui")]
@@ -158,6 +160,7 @@ pub mod view_scroll;
 pub mod view_search_match;
 pub mod view_session_persist;
 pub mod view_sidebar;
+pub mod view_smart_indent;
 #[cfg(feature = "gpui")]
 pub mod view_snapshot;
 #[cfg(feature = "gpui")]

@@ -51,7 +51,7 @@ pub(crate) fn handle_palette_key(
     if !view.palette_open {
         return false;
     }
-    let key = to_key_input(event).map(|k| k.to_core_key());
+    let key = to_key_input(event).and_then(|k| k.to_core_key());
     if let Some(key) = key {
         match key {
             KeyInput::Esc | KeyInput::Ctrl('[') => {

@@ -70,7 +70,7 @@ impl EditorView {
         if !self.theme_picker_open {
             return false;
         }
-        let key = to_key_input(event).map(|k| k.to_core_key());
+        let key = to_key_input(event).and_then(|k| k.to_core_key());
         let Some(key) = key else {
             return false;
         };
