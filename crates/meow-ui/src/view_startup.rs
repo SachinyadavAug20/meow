@@ -80,5 +80,12 @@ impl EditorView {
         if should_restore_session {
             self.restore_workspace_session_if_empty(cx);
         }
+        // Cache the project-rules source so the composer badge can render
+        // without disk I/O on every frame, then start the watcher.
+        if let Some(root) = self.session.workspace.root_dir.clone() {
+            self.luna_ui.rules_source =
+                meow_engine::luna::load_project_rules(&root).map(|r| r.source_rel);
+            self.start_workspace_watcher(&root);
+        }
     }
 }

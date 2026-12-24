@@ -29,8 +29,12 @@ impl EditorView {
         }
         let pos = buf.cursor_position();
         let line_text = buf.line_str(pos.line).unwrap_or_default();
+        // Compute the true token start (start of the current word), not the
+        // cursor column (end of word). This prevents completion acceptance
+        // from appending instead of replacing the partial word.
+        let start_col = current_token_start(&line_text, pos.col);
         // Instant zero-LSP fallback from open buffers.
-        self.populate_completion_local(pos.line, pos.col, &line_text);
+        self.populate_completion_local(pos.line, start_col, &line_text);
         // LSP request (overwrites when a server is installed and returns items).
         let _ = self.lsp.request_completion(
             &path,
@@ -94,15 +98,25 @@ impl EditorView {
         let Some(buf) = self.session.workspace.active_buffer_mut() else {
             return;
         };
-        let (cur_pos, end_col) = (buf.cursor_position(), cur_col);
+        let cur_pos = buf.cursor_position();
+        let line_len = buf.line_str(cur_pos.line).map_or(0, |s| s.chars().count());
+        // Clamp: never replace backwards, and never past the line end.
+        let end_col = cur_col.min(line_len).max(start_col);
+        let insert_len = insert_text.chars().count();
         let edits = vec![TextEdit {
             start_line: cur_pos.line,
-            start_char: start_col,
+            start_char: start_col.min(line_len),
             end_line: cur_pos.line,
             end_char: end_col,
             new_text: insert_text,
         }];
         completion_state::apply_text_edits(buf, edits);
+        // Place cursor right after the inserted text.
+        let new_col = start_col + insert_len;
+        buf.set_cursor_position(meow_core::Position {
+            line: cur_pos.line,
+            col: new_col,
+        });
         self.session.completion_state.completion.dismiss();
         cx.notify();
     }
@@ -214,52 +228,12 @@ impl EditorView {
     }
     /// Apply an LSP `WorkspaceEdit` (rename result) to open buffers.
     pub(crate) fn apply_workspace_edit(&mut self, changes: HashMap<PathBuf, Vec<LspTextEdit>>) {
-        for (path, edits) in changes {
-            let Some(buf) = self
-                .session
-                .workspace
-                .buffers
-                .iter_mut()
-                .find(|b| b.path.as_ref() == Some(&path))
-            else {
-                continue;
-            };
-            let text_edits: Vec<TextEdit> = edits
-                .into_iter()
-                .map(|e| {
-                    let start = utf16_to_char_col(
-                        &buf.line_str(e.range.start.line as usize)
-                            .unwrap_or_default(),
-                        e.range.start.col,
-                    );
-                    let end = utf16_to_char_col(
-                        &buf.line_str(e.range.end.line as usize).unwrap_or_default(),
-                        e.range.end.col,
-                    );
-                    TextEdit {
-                        start_line: e.range.start.line as usize,
-                        start_char: start,
-                        end_line: e.range.end.line as usize,
-                        end_char: end,
-                        new_text: e.new_text,
-                    }
-                })
-                .collect();
-            completion_state::apply_text_edits(buf, text_edits);
-        }
+        crate::view_lsp_complete_cols::apply_workspace_edit(self, changes);
     }
 }
+
 /// Convert a UTF-16 LSP column to a Rust `char` column for the given line.
-pub(crate) fn utf16_to_char_col(line_text: &str, utf16_col: u32) -> usize {
-    let mut units = 0u32;
-    for (i, c) in line_text.chars().enumerate() {
-        if units >= utf16_col {
-            return i;
-        }
-        units += c.len_utf16() as u32;
-    }
-    line_text.chars().count()
-}
+pub(crate) use crate::view_lsp_complete_cols::utf16_to_char_col;
 /// Current identifier token under `start_col` (char column) of `line_text`.
 fn current_token(line_text: &str, start_col: usize) -> String {
     let mut col = start_col.min(line_text.chars().count());
@@ -294,4 +268,31 @@ fn current_token_start(line_text: &str, char_col: usize) -> usize {
         }
     }
     col
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn current_token_start_finds_word_start() {
+        // "using namespace st" — cursor at col 18 (end of "st"), token starts at 16.
+        assert_eq!(current_token_start("using namespace st", 18), 16);
+        // Cursor at col 16 (start of "st") → start is 16.
+        assert_eq!(current_token_start("using namespace st", 16), 16);
+        // Cursor at col 0 → start is 0.
+        assert_eq!(current_token_start("using namespace st", 0), 0);
+        // Non-identifier char before cursor → start is cursor col.
+        assert_eq!(current_token_start("using namespace ", 16), 16);
+        // Empty line → start is 0.
+        assert_eq!(current_token_start("", 0), 0);
+        // Underscore is part of identifier.
+        assert_eq!(current_token_start("foo_bar", 7), 0);
+    }
+
+    #[test]
+    fn current_token_start_clamps_to_line_length() {
+        // Cursor past end of line clamps to line length.
+        assert_eq!(current_token_start("hi", 100), 0);
+    }
 }

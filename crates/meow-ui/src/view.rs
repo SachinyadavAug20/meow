@@ -174,6 +174,8 @@ pub struct EditorView {
     pub(crate) show_word_occurrences: bool,
     /// Go-to-Line modal input: `None` when closed, `Some(text)` when open.
     pub(crate) goto_line_input: Option<String>,
+    /// Selected index in the live ex-command suggestion dropdown.
+    pub(crate) ex_suggest_idx: usize,
 }
 impl EditorView {
     pub fn new(
@@ -279,17 +281,8 @@ impl EditorView {
             outline_scroll: ScrollHandle::new(),
             show_word_occurrences: false,
             goto_line_input: None,
+            ex_suggest_idx: 0,
         };
-        // Record the workspace root in the XDG session state store.
-        if let Some(root) = view.session.workspace.root_dir.clone() {
-            view.state_store.record_workspace(root.as_path());
-            // Cache the project-rules source so the composer badge can render
-            // without disk I/O on every frame.
-            view.luna_ui.rules_source =
-                meow_engine::luna::load_project_rules(&root).map(|r| r.source_rel);
-            // Start the background workspace/git fingerprint watcher (unless MEOW_QA_ACTION is set).
-            view.start_workspace_watcher(&root);
-        }
         view.init_startup(window, cx, should_restore_session);
         view
     }

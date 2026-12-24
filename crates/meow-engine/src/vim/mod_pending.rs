@@ -1,6 +1,7 @@
 //! `pending_display` for the status bar — extracted from `vim/mod.rs`.
 
 use super::{PendingKey, VimEngine};
+use crate::which_key::which_key_for_pending;
 
 impl VimEngine {
     /// Get a short display of any pending multi-key sequence (e.g. `d`, `g`,
@@ -50,5 +51,17 @@ impl VimEngine {
             PendingKey::LeaderT => "<Space>th".into(),
         };
         Some(format!("{count}{key}"))
+    }
+
+    /// Build the which-key hint menu for the current pending state, if any.
+    pub fn which_key_menu(&self) -> Option<crate::which_key::WhichKeyMenu> {
+        let operator = self.operator.map(|op| match op {
+            super::Operator::Delete => "d",
+            super::Operator::Change => "c",
+            super::Operator::Yank => "y",
+            super::Operator::Indent => ">",
+            super::Operator::Outdent => "<",
+        });
+        which_key_for_pending(&self.pending, operator)
     }
 }

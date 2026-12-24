@@ -106,4 +106,20 @@ mod tests {
         assert_eq!(view("control").to_core_key(), None);
         assert_eq!(view("<C-x>").to_core_key(), Some(KeyInput::Ctrl('x')));
     }
+
+    #[test]
+    fn key_name_mappings_to_core_key() {
+        // Mapped key names (as produced by to_key_input) convert to exact chars.
+        assert_eq!(view(";").to_core_key(), Some(KeyInput::Char(';')));
+        assert_eq!(view(",").to_core_key(), Some(KeyInput::Char(',')));
+        assert_eq!(view(".").to_core_key(), Some(KeyInput::Char('.')));
+        assert_eq!(view("/").to_core_key(), Some(KeyInput::Char('/')));
+        assert_eq!(view("\\").to_core_key(), Some(KeyInput::Char('\\')));
+        assert_eq!(view("=").to_core_key(), Some(KeyInput::Char('=')));
+        assert_eq!(view("-").to_core_key(), Some(KeyInput::Char('-')));
+        assert_eq!(view("`").to_core_key(), Some(KeyInput::Char('`')));
+        assert_eq!(view("[").to_core_key(), Some(KeyInput::Char('[')));
+        assert_eq!(view("]").to_core_key(), Some(KeyInput::Char(']')));
+        assert_eq!(view("'").to_core_key(), Some(KeyInput::Char('\'')));
+    }
 }

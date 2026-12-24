@@ -8,8 +8,9 @@
 use crate::theme::Theme;
 use crate::view::EditorView;
 use crate::{
-    find_widget, overlays, overlays_confirm, overlays_find, overlays_goto_line, overlays_grep,
-    overlays_hover, overlays_replace, view_search_match, view_zen,
+    find_widget, overlays, overlays_confirm, overlays_ex_suggest, overlays_find,
+    overlays_goto_line, overlays_grep, overlays_hover, overlays_replace, overlays_which_key,
+    view_search_match, view_zen,
 };
 use gpui::{Context, IntoElement, ParentElement, Styled, Window, div};
 
@@ -79,6 +80,13 @@ impl EditorView {
             .child(
                 if matches!(self.session.vim.mode, meow_core::Mode::Command) {
                     overlays::render_command_bar(&self.session.vim, theme)
+                } else {
+                    div()
+                },
+            )
+            .child(
+                if matches!(self.session.vim.mode, meow_core::Mode::Command) {
+                    overlays_ex_suggest::render_ex_suggest(self, theme)
                 } else {
                     div()
                 },
@@ -252,6 +260,11 @@ impl EditorView {
                     win_w,
                     win_h,
                 },
+            ))
+            .child(overlays_which_key::render_which_key(
+                self,
+                &self.session.vim,
+                theme,
             ))
     }
 }

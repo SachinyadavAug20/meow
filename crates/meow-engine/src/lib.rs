@@ -1,6 +1,7 @@
 pub mod completion_popup;
 pub mod completion_state;
 pub mod config;
+pub mod ex_suggestions;
 pub mod explorer;
 pub mod explorer_cmd;
 pub mod explorer_tree;
@@ -41,6 +42,10 @@ pub mod state_store;
 pub mod syntax;
 pub mod todo_scanner;
 pub mod vim;
+pub mod which_key;
+pub mod which_key_leader;
+pub mod which_key_misc;
+pub mod which_key_motion;
 pub mod workspace;
 pub mod workspace_closed_tabs;
 pub mod workspace_commands;

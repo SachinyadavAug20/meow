@@ -122,6 +122,8 @@ pub mod view_lsp;
 #[cfg(feature = "gpui")]
 pub mod view_lsp_complete;
 #[cfg(feature = "gpui")]
+pub mod view_lsp_complete_cols;
+#[cfg(feature = "gpui")]
 pub mod view_lsp_complete_keys;
 #[cfg(feature = "gpui")]
 pub mod view_lsp_events;
@@ -220,6 +222,8 @@ pub mod overlays_confirm;
 #[cfg(feature = "gpui")]
 pub mod overlays_confirm_dialogs;
 #[cfg(feature = "gpui")]
+pub mod overlays_ex_suggest;
+#[cfg(feature = "gpui")]
 pub mod overlays_goto_line;
 #[cfg(feature = "gpui")]
 pub mod overlays_grep;
@@ -240,6 +244,8 @@ pub mod overlays_keybindings;
 pub mod overlays_palette;
 #[cfg(feature = "gpui")]
 pub mod overlays_replace;
+#[cfg(feature = "gpui")]
+pub mod overlays_which_key;
 pub mod picker_shell;
 pub mod runner_buttons;
 pub mod runner_panel;

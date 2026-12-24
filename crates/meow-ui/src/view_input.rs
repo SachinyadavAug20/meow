@@ -204,6 +204,32 @@ impl EditorView {
             if crate::view_lsp_complete_keys::handle_completion_popup_keys(self, event, cx) {
                 return;
             }
+            // --- Live : ex-command suggestion dropdown (UI layer only) ---
+            // Navigate the suggestion list with Up/Down/C-n/C-p, Tab to
+            // complete. Enter and Escape fall through to VimEngine but reset
+            // the suggestion index.
+            if self.session.vim.mode == Mode::Command {
+                let key_str = event.keystroke.key.as_str();
+                let ctrl = event.keystroke.modifiers.control;
+                if key_str == "down" || (ctrl && key_str == "n") {
+                    self.move_ex_suggest_idx(1);
+                    cx.notify();
+                    return;
+                }
+                if key_str == "up" || (ctrl && key_str == "p") {
+                    self.move_ex_suggest_idx(-1);
+                    cx.notify();
+                    return;
+                }
+                if key_str == "tab" {
+                    self.apply_ex_suggestion();
+                    cx.notify();
+                    return;
+                }
+                if key_str == "enter" || key_str == "escape" {
+                    self.ex_suggest_idx = 0;
+                }
+            }
             // --- Smart auto-pairs (Insert mode, UI layer only; VimEngine untouched) ---
             // Capture `o` / `O` in Normal mode BEFORE the engine runs, so we can
             // add smart indentation after the new line is opened (UI layer only;

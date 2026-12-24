@@ -242,13 +242,27 @@ pub fn to_key_input(event: &KeyDownEvent) -> Option<KeyInputView> {
         });
     }
 
-    // Fallback: use the raw key string only if it's a single printable char;
-    // otherwise return None so unknown keys (e.g. "shift", "control") never
-    // silently insert a space.
+    // Fallback: map known GPUI key names to their character, then accept
+    // any single-char key. Unknown multi-char strings (e.g. "shift",
+    // "control") return None so they never silently insert a space.
     let key = keystroke.key.clone();
+    let key = match key.as_str() {
+        "semicolon" => ";",
+        "comma" => ",",
+        "period" => ".",
+        "slash" => "/",
+        "backslash" => "\\",
+        "equal" => "=",
+        "minus" => "-",
+        "backquote" => "`",
+        "bracketleft" => "[",
+        "bracketright" => "]",
+        "quote" => "'",
+        _ => &key,
+    };
     if key.chars().count() == 1 {
         return Some(KeyInputView {
-            key,
+            key: key.to_string(),
             ctrl,
             alt,
             shift,
