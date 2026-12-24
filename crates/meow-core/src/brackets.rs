@@ -145,6 +145,33 @@ fn scan_forward(
     None
 }
 
+/// Strip a trailing `//` line comment from `line` (outside string literals),
+/// returning the line up to (but not including) the `//`.
+fn strip_line_comment(line: &str) -> &str {
+    let chars: Vec<char> = line.chars().collect();
+    let mut in_string = false;
+    let mut i = 0;
+    while i + 1 < chars.len() {
+        if chars[i] == '"' {
+            // Toggle string state; skip escaped quotes.
+            let mut backslashes = 0;
+            let mut k = i;
+            while k > 0 && chars[k - 1] == '\\' {
+                backslashes += 1;
+                k -= 1;
+            }
+            if backslashes % 2 == 0 {
+                in_string = !in_string;
+            }
+        }
+        if !in_string && chars[i] == '/' && chars[i + 1] == '/' {
+            return &line[..i];
+        }
+        i += 1;
+    }
+    line
+}
+
 /// Scan backward from a closing bracket to find its opener.
 fn scan_backward(
     lines: &[&str],
@@ -156,21 +183,19 @@ fn scan_backward(
     let mut depth: isize = 1;
     let start_line = line.saturating_sub(SCAN_WINDOW);
     for i in (start_line..=line).rev() {
-        let line_str = lines.get(i)?;
+        let line_str = strip_line_comment(lines.get(i)?);
         let chars: Vec<char> = line_str.chars().collect();
-        let end = if i == line { col } else { chars.len() };
+        let end = if i == line {
+            col.min(chars.len())
+        } else {
+            chars.len()
+        };
         let mut j = end;
         while j > 0 {
             j -= 1;
             // Skip double-quoted string literals.
             if chars[j] == '"' {
                 j = skip_string_backward(chars.as_slice(), j);
-                continue;
-            }
-            // Skip `//` line comment: the comment runs to end of line, so
-            // scanning backward we skip everything before `//` on this line.
-            if j + 1 < chars.len() && chars[j] == '/' && chars[j + 1] == '/' {
-                j = 0;
                 continue;
             }
             if chars[j] == closer {
@@ -209,11 +234,21 @@ fn skip_string(chars: &[char], j: usize) -> usize {
 
 /// Skip backward past a double-quoted string literal whose closing `"` is at
 /// index `j`. Returns the index of the opening `"`, or 0 if unterminated.
+/// Counts consecutive preceding `\` so `\"` does not terminate early.
 fn skip_string_backward(chars: &[char], j: usize) -> usize {
     let mut i = j.saturating_sub(1);
     while i > 0 {
-        if chars[i] == '\\' && i > 0 {
-            i -= 1; // skip escaped char
+        // Count consecutive backslashes before this position.
+        let mut backslashes = 0;
+        let mut k = i;
+        while k > 0 && chars[k - 1] == '\\' {
+            backslashes += 1;
+            k -= 1;
+        }
+        // Odd number of backslashes means the `"` at `j` is escaped; skip the
+        // escaped pair and keep scanning.
+        if backslashes % 2 == 1 {
+            i = k.saturating_sub(1);
             continue;
         }
         if chars[i] == '"' {

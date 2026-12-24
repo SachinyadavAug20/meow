@@ -64,13 +64,7 @@ impl EditorView {
         let win_h = win_bounds.size.height.to_f64() as f32;
         let win_w = self.canvas_width;
 
-        let has_breadcrumb = self
-            .session
-            .workspace
-            .active_buffer()
-            .and_then(|b| b.path.as_deref())
-            .is_some();
-        let breadcrumb_h = if has_breadcrumb { 24.0 } else { 0.0 };
+        let breadcrumb_h = crate::breadcrumbs_bar::breadcrumb_height(self);
         let canvas_top = crate::tokens::TAB_BAR_H + breadcrumb_h;
         let status_line_count = self.get_buffer().map(|b| b.line_count()).unwrap_or(1);
         let gutter_w = {

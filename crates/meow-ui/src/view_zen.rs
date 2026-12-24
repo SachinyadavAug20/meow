@@ -12,6 +12,7 @@ use gpui::Context;
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ZenSnapshot {
     pub sidebar_open: bool,
+    pub outline_open: bool,
     pub git_sidebar_open: bool,
     pub luna_open: bool,
     pub runner_open: bool,
@@ -47,12 +48,14 @@ impl EditorView {
     fn zen_enter(&mut self) {
         self.zen.prev = ZenSnapshot {
             sidebar_open: self.session.workspace.sidebar_open,
+            outline_open: self.session.workspace.outline_open,
             git_sidebar_open: self.git_sidebar.open,
             luna_open: self.luna_ui.luna_open,
             runner_open: self.runner.open,
             minimap_visible: self.session.workspace.minimap,
         };
         self.session.workspace.sidebar_open = false;
+        self.session.workspace.outline_open = false;
         self.git_sidebar.open = false;
         self.luna_ui.luna_open = false;
         self.runner.open = false;
@@ -63,6 +66,7 @@ impl EditorView {
     /// Exit Zen Mode: restore exact saved panel visibility.
     fn zen_exit(&mut self) {
         self.session.workspace.sidebar_open = self.zen.prev.sidebar_open;
+        self.session.workspace.outline_open = self.zen.prev.outline_open;
         self.git_sidebar.open = self.zen.prev.git_sidebar_open;
         self.luna_ui.luna_open = self.zen.prev.luna_open;
         self.runner.open = self.zen.prev.runner_open;

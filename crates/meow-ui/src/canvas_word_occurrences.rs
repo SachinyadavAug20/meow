@@ -11,7 +11,7 @@ use gpui::{Bounds, ShapedLine, Window, point, size};
 use crate::canvas_painting::paint_quad_rgba;
 use crate::canvas_row::CanvasRow;
 use crate::theme::Theme;
-use meow_core::utf8::clamp_char_boundary;
+use meow_core::{Selection, utf8::clamp_char_boundary};
 
 /// Paint a soft tint behind every visible occurrence of the cursor's word.
 ///
@@ -77,4 +77,39 @@ pub fn paint_word_occurrences(
             );
         }
     }
+}
+
+/// Paint word-under-cursor occurrence highlights only when no search pattern
+/// is active, no selection is present, and there are occurrences to paint.
+/// This keeps the call site in `canvas_editor.rs` to a single line.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_word_occurrences_if_applicable(
+    window: &mut Window,
+    visible_lines: &[CanvasRow],
+    shaped_lines: &[ShapedLine],
+    occurrences: &[(usize, usize, usize)],
+    code_x: f32,
+    cell_w: f32,
+    cell_h: f32,
+    origin_y: f32,
+    h: f32,
+    theme: &Theme,
+    search_pattern: Option<&str>,
+    selection: Selection,
+) {
+    if search_pattern.is_some() || !selection.is_empty() || occurrences.is_empty() {
+        return;
+    }
+    paint_word_occurrences(
+        window,
+        visible_lines,
+        shaped_lines,
+        occurrences,
+        code_x,
+        cell_w,
+        cell_h,
+        origin_y,
+        h,
+        theme,
+    );
 }

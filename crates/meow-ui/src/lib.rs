@@ -104,6 +104,8 @@ pub mod view_input_extra;
 #[cfg(feature = "gpui")]
 pub mod view_input_git;
 #[cfg(feature = "gpui")]
+pub mod view_input_modals;
+#[cfg(feature = "gpui")]
 pub mod view_input_nav;
 #[cfg(feature = "gpui")]
 pub mod view_input_shortcuts;

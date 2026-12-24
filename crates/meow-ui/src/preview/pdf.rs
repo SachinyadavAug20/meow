@@ -137,16 +137,16 @@ where
     btn
 }
 
-fn pdf_page(_theme: &Theme) -> Div {
+fn pdf_page(theme: &Theme) -> Div {
     if !renderer_available() {
-        return empty_state();
+        return empty_state(theme);
     }
     div()
         .h(px(300.0))
         .w(px(240.0))
-        .bg(Background::from(gpui::rgb(0x0f0f0f)))
+        .bg(gpui::rgb(theme.bg_panel))
         .border_1()
-        .border_color(gpui::rgb(0x333333))
+        .border_color(gpui::rgb(theme.border_subtle))
         .rounded_none()
         .child("PDF page rendering (requires poppler/mutool on $PATH)")
 }
@@ -165,12 +165,12 @@ fn renderer_available() -> bool {
     })
 }
 
-fn empty_state() -> Div {
+fn empty_state(theme: &Theme) -> Div {
     div()
         .h(px(200.0))
-        .bg(Background::from(gpui::rgb(0x0f0f0f)))
+        .bg(gpui::rgb(theme.bg_panel))
         .border_1()
-        .border_color(gpui::rgb(0x333333))
+        .border_color(gpui::rgb(theme.border_subtle))
         .rounded_none()
         .flex()
         .flex_col()
@@ -178,7 +178,7 @@ fn empty_state() -> Div {
         .justify_center()
         .gap(px(10.0))
         .text_xs()
-        .text_color(gpui::rgb(0xaaaaaa))
+        .text_color(gpui::rgb(theme.fg_muted))
         .child("PDF viewer")
         .child("pdftoppm (poppler) or mutool not found on $PATH")
         .child("Install: sudo pacman -S poppler   (or)   brew install poppler")

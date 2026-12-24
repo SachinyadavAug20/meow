@@ -30,7 +30,7 @@ impl EditorView {
         };
         *error = None;
         match key_str {
-            "Enter" => {
+            "enter" => {
                 let path = PathBuf::from(input.clone());
                 self.session.dialog_cancel();
                 if let Some(pending) = self.session.dialog_save_as(path) {
@@ -43,12 +43,12 @@ impl EditorView {
                 cx.notify();
                 true
             }
-            "Escape" => {
+            "escape" => {
                 self.session.dialog_cancel();
                 cx.notify();
                 true
             }
-            "Backspace" => {
+            "backspace" => {
                 if *cursor > 0 && !input.is_empty() {
                     *cursor -= 1;
                     input.remove(*cursor);

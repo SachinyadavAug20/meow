@@ -225,20 +225,20 @@ pub(crate) fn handle_runner_input(
 ) -> bool {
     let key = keystroke.key.as_str();
     match key {
-        "Enter" => {
+        "enter" => {
             let cmd = view.runner.input.trim().to_string();
             if !cmd.is_empty() {
                 run_command(view, cmd, cx);
             }
             true
         }
-        "Escape" => {
+        "escape" => {
             view.runner.open = false;
             view.runner.input.clear();
             cx.notify();
             true
         }
-        "Backspace" => {
+        "backspace" => {
             view.runner.input.pop();
             cx.notify();
             true

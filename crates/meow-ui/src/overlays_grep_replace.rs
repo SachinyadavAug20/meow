@@ -136,7 +136,7 @@ pub(crate) fn handle_replace_input(
 ) -> bool {
     let key = keystroke.key.as_str();
     match key {
-        "Enter" => {
+        "enter" => {
             if !keystroke.modifiers.shift {
                 // Commit replace if there are matches.
                 if view.grep_replace_query.trim().is_empty() {
@@ -148,13 +148,13 @@ pub(crate) fn handle_replace_input(
             }
             false
         }
-        "Escape" => {
+        "escape" => {
             view.grep_replace_query.clear();
             view.grep_replace_open = false;
             cx.notify();
             true
         }
-        "Backspace" => {
+        "backspace" => {
             view.grep_replace_query.pop();
             cx.notify();
             true

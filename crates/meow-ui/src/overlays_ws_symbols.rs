@@ -179,12 +179,12 @@ impl EditorView {
     ) -> bool {
         let key = keystroke.key.as_str();
         match key {
-            "Escape" => {
+            "escape" => {
                 self.ws_symbol_picker.open = false;
                 cx.notify();
                 true
             }
-            "Enter" => {
+            "enter" => {
                 let filtered = filter_workspace_symbols(
                     &self.ws_symbol_picker.items,
                     &self.ws_symbol_picker.query,
@@ -225,7 +225,7 @@ impl EditorView {
                 true
             }
             _ => {
-                if key == "Backspace" {
+                if key == "backspace" {
                     self.ws_symbol_picker.query.pop();
                     self.ws_symbol_picker.selected = 0;
                     cx.notify();

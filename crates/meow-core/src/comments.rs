@@ -15,10 +15,11 @@ pub fn line_comment_prefix(language: Language) -> &'static str {
     comment_prefix(language).unwrap_or("//")
 }
 
-/// Return the leading-whitespace column of `line` (number of whitespace chars
-/// before the first non-whitespace char), or `line.len()` when blank.
+/// Return the leading-whitespace byte offset of `line` (number of leading
+/// whitespace bytes before the first non-whitespace char), or `line.len()`
+/// when blank. This is a byte offset, safe for slicing `&str`.
 fn leading_ws(line: &str) -> usize {
-    line.chars().take_while(|c| c.is_whitespace()).count()
+    line.len() - line.trim_start().len()
 }
 
 /// Toggle line comments on `lines[start_line..=end_line]`.
@@ -179,5 +180,35 @@ mod tests {
         // All-blank range: nothing changes.
         let blank: Vec<String> = vec!["".to_string(), "   ".to_string()];
         assert!(toggle_lines_comment(&blank, 0, 1, Language::Rust).is_empty());
+    }
+
+    #[test]
+    fn toggle_comments_utf8_multi_byte() {
+        // "caféLatte" — multi-byte 'é' should not break comment toggling.
+        let lines: Vec<String> = vec!["caféLatte".to_string()];
+        let out = toggle_lines_comment(&lines, 0, 0, Language::Rust);
+        assert_eq!(out, vec![(0, "// caféLatte".to_string())]);
+
+        // Uncomment should restore the original.
+        let commented: Vec<String> = vec!["// caféLatte".to_string()];
+        let out = toggle_lines_comment(&commented, 0, 0, Language::Rust);
+        assert_eq!(out, vec![(0, "caféLatte".to_string())]);
+    }
+
+    #[test]
+    fn toggle_comments_utf8_leading_multi_byte() {
+        // "é_foo" — starts with multi-byte 'é'.
+        let lines: Vec<String> = vec!["é_foo".to_string()];
+        let out = toggle_lines_comment(&lines, 0, 0, Language::Rust);
+        assert_eq!(out, vec![(0, "// é_foo".to_string())]);
+    }
+
+    #[test]
+    fn toggle_comments_utf8_nbsp_indent() {
+        // "\u{00a0}let x = 1;" — NBSP is 2 bytes, counted as leading ws byte offset.
+        // `// ` is inserted after the NBSP (at byte offset 2).
+        let lines: Vec<String> = vec!["\u{00a0}let x = 1;".to_string()];
+        let out = toggle_lines_comment(&lines, 0, 0, Language::Rust);
+        assert_eq!(out, vec![(0, "\u{a0}// let x = 1;".to_string())]);
     }
 }

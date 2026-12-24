@@ -118,7 +118,7 @@ pub fn convert_indentation(text: &str, target: IndentStyle) -> String {
     for line in text.split('\n') {
         let trimmed = line.trim_start();
         let leading = &line[..line.len() - trimmed.len()];
-        let n = target.width() as usize;
+        let n = (target.width() as usize).max(1);
         let total_columns: usize = leading.chars().map(|c| if c == '\t' { n } else { 1 }).sum();
         let new_leading = match target {
             IndentStyle::Spaces(_) => " ".repeat(total_columns),

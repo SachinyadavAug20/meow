@@ -63,6 +63,11 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) -> bool {
         let ctrl = keystroke.modifiers.control;
+        // Bare F11 -> toggle Zen Mode (not gated on Ctrl).
+        if keystroke.key == "f11" {
+            self.toggle_zen_mode(cx);
+            return true;
+        }
         if ctrl {
             match keystroke.key.as_str() {
                 "w" => {
@@ -142,11 +147,6 @@ impl EditorView {
                 "t" if keystroke.modifiers.shift => {
                     // Ctrl+Shift+T -> reopen closed tab.
                     self.reopen_closed_tab(cx);
-                    return true;
-                }
-                "f11" => {
-                    // F11 -> toggle Zen Mode.
-                    self.toggle_zen_mode(cx);
                     return true;
                 }
                 "/" => {

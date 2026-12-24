@@ -184,12 +184,12 @@ impl EditorView {
     ) -> bool {
         let key = keystroke.key.as_str();
         match key {
-            "Escape" => {
+            "escape" => {
                 self.recent_picker.open = false;
                 cx.notify();
                 true
             }
-            "Enter" => {
+            "enter" => {
                 let q = self.recent_picker.query.to_lowercase();
                 let matches: Vec<usize> = self
                     .recent_picker
@@ -210,7 +210,20 @@ impl EditorView {
                 true
             }
             "up" | "down" => {
-                let n = self.recent_picker.workspaces.len();
+                let q = self.recent_picker.query.to_lowercase();
+                let matches: Vec<usize> = self
+                    .recent_picker
+                    .workspaces
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, w)| {
+                        q.is_empty()
+                            || w.name.to_lowercase().contains(&q)
+                            || w.path.to_string_lossy().to_lowercase().contains(&q)
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                let n = matches.len();
                 if n == 0 {
                     return true;
                 }
@@ -228,7 +241,7 @@ impl EditorView {
                 true
             }
             _ => {
-                if key == "Backspace" {
+                if key == "backspace" {
                     self.recent_picker.query.pop();
                     self.recent_picker.selected = 0;
                     cx.notify();

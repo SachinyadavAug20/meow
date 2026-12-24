@@ -1,3 +1,4 @@
+use crate::theme::Theme;
 use gpui::{Styled, Svg, px};
 
 /// Folder icon geometry — sleek modern minimal rounded folder outline
@@ -163,9 +164,15 @@ pub fn folder_svg_path(is_open: bool) -> &'static str {
 
 /// Render a folder icon: closed or open variant, tinted by semantic color.
 /// When `selected` is true (Mint pill row), the icon overrides to dark ink
-/// `#10131B` for crisp contrast.
-pub fn render_folder_icon(path: &'static str, size_px: f32, color: u32, selected: bool) -> Svg {
-    let color = if selected { 0x10131B } else { color };
+/// (`theme.accent_fg()`) for crisp contrast.
+pub fn render_folder_icon(
+    path: &'static str,
+    size_px: f32,
+    color: u32,
+    selected: bool,
+    theme: &Theme,
+) -> Svg {
+    let color = if selected { theme.accent_fg() } else { color };
     gpui::svg()
         .path(path)
         .w(px(size_px))

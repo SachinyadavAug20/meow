@@ -14,15 +14,8 @@ use meow_core::indent_detection::IndentStyle;
 /// Detect the dominant line ending in `text`: `"CRLF"` if `\r\n` dominates,
 /// otherwise `"LF"`.
 pub(crate) fn detect_line_ending(text: &str) -> &'static str {
-    let mut crlf = 0usize;
-    let mut lf = 0usize;
-    for line in text.lines() {
-        if line.ends_with('\r') {
-            crlf += 1;
-        } else if line.ends_with('\n') || !line.is_empty() {
-            lf += 1;
-        }
-    }
+    let crlf = text.matches("\r\n").count();
+    let lf = text.matches('\n').count().saturating_sub(crlf);
     if crlf > lf { "CRLF" } else { "LF" }
 }
 
@@ -94,4 +87,32 @@ pub(crate) fn status_indent_cell(
                 mut_cx.notify();
             }),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detect_crlf() {
+        assert_eq!(detect_line_ending("line1\r\nline2\r\n"), "CRLF");
+        assert_eq!(detect_line_ending("a\r\nb\r\nc\r\n"), "CRLF");
+    }
+
+    #[test]
+    fn detect_lf() {
+        assert_eq!(detect_line_ending("line1\nline2\n"), "LF");
+        assert_eq!(detect_line_ending("a\nb\nc\n"), "LF");
+    }
+
+    #[test]
+    fn detect_empty() {
+        assert_eq!(detect_line_ending(""), "LF");
+    }
+
+    #[test]
+    fn detect_mixed_crlf_dominant() {
+        // More CRLF than lone LF -> CRLF
+        assert_eq!(detect_line_ending("a\r\nb\r\nc\n"), "CRLF");
+    }
 }

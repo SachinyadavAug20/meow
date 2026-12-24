@@ -19,40 +19,24 @@ use std::path::PathBuf;
 pub struct EditorView {
     pub(crate) session: EditorSession,
     pub(crate) theme: Theme,
-    /// Theme engine driving the active theme, live preview, and overrides.
     pub(crate) theme_engine: ThemeEngine,
     pub focus_handle: FocusHandle,
     pub(crate) focused: bool,
-    /// Save hygiene: trim trailing whitespace on manual save when true.
     pub(crate) trim_trailing_whitespace: bool,
-    /// Background workspace/git fingerprint watcher (started on startup).
     pub(crate) workspace_watcher: Option<meow_engine::WorkspaceWatcher>,
-    /// Watcher event channel, polled each render frame.
     pub(crate) watcher_rx: Option<std::sync::mpsc::Receiver<meow_engine::WatchEvent>>,
     pub(crate) cell_w: f32,
     pub(crate) cell_h: f32,
     pub(crate) screen_rows: usize,
     pub(crate) canvas_width: f32,
     pub(crate) canvas_origin_x: f32,
-    /// Multi-buffer syntax highlight cache; only visible lines are tokenized,
-    /// each buffer's cache persists across renders so tab switches are cheap.
     pub(crate) syntax_cache: SyntaxCache,
-    /// Shaped-line cache to avoid re-shaping unchanged visible lines.
     pub(crate) shaped_line_cache: ShapedLineCache,
-    /// Last text written to the OS clipboard.
     pub(crate) last_clipboard_write: Option<String>,
-    /// Single-entry cache of minimap line signatures.
     pub(crate) minimap_cache: MinimapCache,
-    /// Cache of `(cell_w, cell_h)` from `measure_cell_metrics`, keyed by
-    /// `(font_size_bits, code_font, line_height_bits)`.
-    #[expect(
-        clippy::type_complexity,
-        reason = "inline cache key/value tuple; kept inline to stay under the 300 LOC cap"
-    )]
+    #[expect(clippy::type_complexity)]
     pub(crate) cell_metrics_cache: Option<((u32, String, u32), (f32, f32))>,
-    /// Monotonic generation counter for live-grep searches.
     pub(crate) grep_generation: u64,
-    /// Dynamic line-height multiplier (default 1.5, clamped 1.1..=2.2).
     pub(crate) line_height: f32,
     /// Theme picker modal state.
     pub(crate) theme_picker_open: bool,
@@ -173,7 +157,9 @@ pub struct EditorView {
     /// Luna composer prompt history for Up/Down navigation.
     pub(crate) prompt_history: meow_core::prompt_history::PromptHistory,
     pub(crate) outline_filter: String,
+    pub(crate) outline_filter_focused: bool,
     pub(crate) outline_scroll: ScrollHandle,
+    pub(crate) show_word_occurrences: bool,
     /// Go-to-Line modal input: `None` when closed, `Some(text)` when open.
     pub(crate) goto_line_input: Option<String>,
 }
@@ -277,7 +263,9 @@ impl EditorView {
             column_ruler: None,
             prompt_history: meow_core::prompt_history::PromptHistory::default(),
             outline_filter: String::new(),
+            outline_filter_focused: false,
             outline_scroll: ScrollHandle::new(),
+            show_word_occurrences: false,
             goto_line_input: None,
         };
         // Record the workspace root in the XDG session state store.

@@ -12,7 +12,28 @@ use gpui::{
 };
 
 /// Height of the breadcrumbs bar (22px, per the sharp grid).
-pub(crate) const BREADCRUNBS_BAR_H: f32 = 22.0;
+pub(crate) const BREADCRUMBS_BAR_H: f32 = 22.0;
+
+/// Compute the breadcrumbs bar height respecting Zen Mode, home screen,
+/// `show_breadcrumbs`, and whether a file path is available.
+pub(crate) fn breadcrumb_height(view: &EditorView) -> f32 {
+    if view_zen::zen_active(view) {
+        return 0.0;
+    }
+    if view.session.workspace.home_screen {
+        return 0.0;
+    }
+    if !view.show_breadcrumbs {
+        return 0.0;
+    }
+    let has_path = view
+        .session
+        .workspace
+        .active_buffer()
+        .and_then(|b| b.path.as_deref())
+        .is_some();
+    if has_path { BREADCRUMBS_BAR_H } else { 0.0 }
+}
 
 /// Render the breadcrumbs bar beneath the tab bar.
 ///
@@ -51,7 +72,7 @@ pub(crate) fn render_breadcrumbs_bar(
     let symbol = meow_core::breadcrumbs::find_enclosing_symbol(&text, language, cursor_line);
 
     let mut bar = div()
-        .h(px(BREADCRUNBS_BAR_H))
+        .h(px(BREADCRUMBS_BAR_H))
         .bg(Background::from(gpui::rgb(theme.bg_editor)))
         .border_b_1()
         .border_color(gpui::rgb(theme.border_subtle))

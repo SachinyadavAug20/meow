@@ -32,6 +32,10 @@ pub fn parse_branch_list(output: &str) -> Vec<GitBranchEntry> {
         if name.is_empty() {
             continue;
         }
+        // Skip detached HEAD entries like "(HEAD detached at abc123)".
+        if name.starts_with("(HEAD detached") {
+            continue;
+        }
         let entry = GitBranchEntry {
             name: name.to_string(),
             is_current: head.trim() == "*",

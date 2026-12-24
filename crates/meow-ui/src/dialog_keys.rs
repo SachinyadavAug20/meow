@@ -19,7 +19,7 @@ impl EditorView {
         let keystroke = &key.keystroke;
         let ch = keystroke.key.as_str();
         let ctrl = keystroke.modifiers.control;
-        if keystroke.key == "Enter" {
+        if keystroke.key == "enter" {
             if let Some(
                 meow_engine::session_dialog::ConfirmDialog::UnsavedSingle { .. }
                 | meow_engine::session_dialog::ConfirmDialog::UnsavedMulti { .. },
@@ -35,7 +35,7 @@ impl EditorView {
             cx.notify();
             return true;
         }
-        if keystroke.key == "Escape" {
+        if keystroke.key == "escape" {
             self.session.dialog_cancel();
             cx.notify();
             return true;

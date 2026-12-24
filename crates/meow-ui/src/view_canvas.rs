@@ -2,6 +2,7 @@ use crate::{canvas, canvas_row, canvas_text, minimap, view::EditorView};
 use gpui::{
     Context, Div, InteractiveElement, MouseButton, ParentElement, ShapedLine, Styled, Window, div,
 };
+use meow_core::word_occurrences::{find_visible_occurrences, word_at_cursor};
 use meow_core::{TokenKind, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
 use std::collections::HashSet;
@@ -67,6 +68,18 @@ impl EditorView {
             max_cols,
             scroll_left,
         );
+
+        // Word-under-cursor occurrence highlights: only when enabled, no
+        // search pattern is active, and no selection is present.
+        let word_occurrences: Vec<(usize, usize, usize)> = if self.show_word_occurrences
+            && self.find_replace.query.is_empty()
+            && self.session.selection.is_empty()
+        {
+            compute_word_occurrences(self)
+        } else {
+            Vec::new()
+        };
+
         let font = gpui::font(theme.code_font.clone());
         let mut shaped_lines: Vec<ShapedLine> = Vec::with_capacity(visual_rows.len());
         for row in visual_rows.iter() {
@@ -160,6 +173,7 @@ impl EditorView {
                     .and_then(|buf| buf.path.as_deref())
                     .map(|p| p.to_path_buf()),
                 column_ruler: self.column_ruler,
+                word_occurrences,
             }));
         editor_area = editor_area.on_mouse_down(
             MouseButton::Left,
@@ -197,4 +211,26 @@ impl EditorView {
         }
         editor_area
     }
+}
+
+/// Compute visible whole-word occurrences of the cursor's word for occurrence
+/// highlighting. Returns empty when no buffer, no cursor word, or the word is
+/// too short.
+fn compute_word_occurrences(view: &EditorView) -> Vec<(usize, usize, usize)> {
+    let Some(buf) = view.session.workspace.active_buffer() else {
+        return Vec::new();
+    };
+    let cursor = buf.cursor_position();
+    let line_text = buf.line_str(cursor.line).unwrap_or_default();
+    let word = match word_at_cursor(&line_text, cursor.col) {
+        Some((w, _, _)) => w,
+        None => return Vec::new(),
+    };
+    // Scan all buffer lines for whole-word matches of the cursor's word,
+    // capped at 200. `paint_word_occurrences` intersects with visible rows.
+    let line_texts: Vec<String> = (0..buf.line_count())
+        .filter_map(|l| buf.line_str(l))
+        .collect();
+    let line_refs: Vec<&str> = line_texts.iter().map(|s| s.as_str()).collect();
+    find_visible_occurrences(&line_refs, word, 200)
 }

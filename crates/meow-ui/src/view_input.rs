@@ -15,7 +15,12 @@ impl EditorView {
             self.focused = true;
         }
         // --- F1: searchable keybindings reference sheet ---
-        if event.keystroke.key.as_str() == "f1" {
+        // Guard: do not open the keybindings sheet while a text-input modal
+        // (runner, palette, save-as, confirm dialog, etc.) is active.
+        if event.keystroke.key.as_str() == "f1"
+            && !crate::view_inline_edit::is_text_input_modal_open(self)
+            && !self.session.is_dialog_open()
+        {
             crate::overlays_keybindings::open_keybindings_sheet(self, cx);
             return;
         }
@@ -53,19 +58,50 @@ impl EditorView {
             return;
         }
         // --- Go-to-Symbol sheet input (Ctrl+Shift+O) ---
-        if self.symbol_picker.open && self.handle_symbol_sheet_key(&event.keystroke, cx) {
+        if self.symbol_picker.open {
+            self.handle_symbol_sheet_key(&event.keystroke, cx);
             return;
         }
         // --- Workspace-Wide Symbol Search sheet input (Ctrl+T) ---
-        if self.ws_symbol_picker.open && self.handle_ws_symbol_picker_key(&event.keystroke, cx) {
+        if self.ws_symbol_picker.open {
+            self.handle_ws_symbol_picker_key(&event.keystroke, cx);
             return;
         }
         // --- Git Branch Switcher sheet input (Ctrl+Shift+B) ---
-        if self.branch_picker.open && self.handle_branch_picker_key(&event.keystroke, cx) {
+        if self.branch_picker.open {
+            self.handle_branch_picker_key(&event.keystroke, cx);
             return;
         }
         // --- Snippet picker input ---
-        if self.snippet_picker.open && self.handle_snippet_picker_key(&event.keystroke, cx) {
+        if self.snippet_picker.open {
+            self.handle_snippet_picker_key(&event.keystroke, cx);
+            return;
+        }
+        // --- Recent Workspaces switcher input (Ctrl+Shift+R) ---
+        if self.recent_picker.open {
+            self.handle_recent_picker_key(&event.keystroke, cx);
+            return;
+        }
+        // --- Outline sidebar filter input (when filter header is focused) ---
+        if self.outline_filter_focused {
+            let key = event.keystroke.key.as_str();
+            if key == "escape" {
+                self.outline_filter_focused = false;
+                self.outline_filter.clear();
+                cx.notify();
+                return;
+            }
+            if key == "backspace" {
+                self.outline_filter.pop();
+                cx.notify();
+                return;
+            }
+            if key.len() == 1 && !key.starts_with(char::is_control) {
+                self.outline_filter.push_str(key);
+                cx.notify();
+                return;
+            }
+            // Consume all other keys while filter is focused.
             return;
         }
         if self.goto_line_input.is_some() {
@@ -133,11 +169,11 @@ impl EditorView {
             // the key so no newline is inserted).
             if self.session.completion_state.rename.visible {
                 match event.keystroke.key.as_str() {
-                    "Enter" => {
+                    "enter" => {
                         self.confirm_rename(cx, self.session.completion_state.rename.input.clone());
                         return;
                     }
-                    "Escape" => {
+                    "escape" => {
                         self.session.completion_state.rename.dismiss();
                         return;
                     }
@@ -239,48 +275,6 @@ impl EditorView {
             }
         }
         cx.notify();
-    }
-
-    /// Handle text-input modal (theme picker, palette, file picker, live grep,
-    /// explorer prompt, find & replace) key input. Returns `true` if consumed.
-    fn handle_text_input_modal(
-        &mut self,
-        event: &gpui::KeyDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        if crate::view_inline_edit::is_text_input_modal_open(self) {
-            if self.theme_picker_open {
-                if self.handle_theme_picker_key(event, window, cx) {
-                    return true;
-                }
-            } else if self.palette_open {
-                if crate::view_palette::handle_palette_key(self, event, cx) {
-                    window.focus(&self.focus_handle);
-                    return true;
-                }
-            } else if matches!(self.session.vim.mode, Mode::FilePicker) {
-                if self.handle_file_picker_nav(&event.keystroke, cx) {
-                    return true;
-                }
-            } else if matches!(self.session.vim.mode, Mode::LiveGrep) {
-                self.handle_live_grep_key(&event.keystroke, window, cx);
-                return true;
-            } else if matches!(self.session.vim.mode, Mode::Command | Mode::Search { .. }) {
-                // Command bar and search widget fall through to Vim engine.
-            } else if self
-                .session
-                .explorer
-                .as_ref()
-                .is_some_and(|e| e.prompt.is_some())
-            {
-                self.handle_explorer_prompt_key(event, cx);
-                return false;
-            } else if self.find_replace_open && self.handle_find_replace_key(event, cx) {
-                return true;
-            }
-        }
-        false
     }
 }
 

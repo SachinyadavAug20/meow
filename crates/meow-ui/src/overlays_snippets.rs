@@ -140,6 +140,7 @@ impl EditorView {
                                 buf.set_cursor_position(buf.char_to_pos(end));
                                 buf.commit_transaction();
                             }
+                            this.snippet_picker.open = false;
                             mut_cx.notify();
                         }),
                     )
@@ -172,9 +173,8 @@ impl EditorView {
             ));
 
         modal_sheet(cx, card, theme, |this, cx| {
-            // Close is handled by the caller via state
-            let _ = this;
-            let _ = cx;
+            this.snippet_picker.open = false;
+            cx.notify();
         })
     }
 
@@ -186,12 +186,12 @@ impl EditorView {
     ) -> bool {
         let key = keystroke.key.as_str();
         match key {
-            "Escape" => {
+            "escape" => {
                 self.snippet_picker.open = false;
                 cx.notify();
                 true
             }
-            "Enter" => {
+            "enter" => {
                 let q = self.snippet_picker.query.to_lowercase();
                 let matches: Vec<usize> = self
                     .snippet_picker
@@ -238,7 +238,20 @@ impl EditorView {
                 true
             }
             "up" | "down" => {
-                let n = self.snippet_picker.snippets.len();
+                let q = self.snippet_picker.query.to_lowercase();
+                let matches: Vec<usize> = self
+                    .snippet_picker
+                    .snippets
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, s)| {
+                        q.is_empty()
+                            || s.prefix.to_lowercase().contains(&q)
+                            || s.label.to_lowercase().contains(&q)
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                let n = matches.len();
                 if n == 0 {
                     return true;
                 }
@@ -257,7 +270,7 @@ impl EditorView {
                 true
             }
             _ => {
-                if key == "Backspace" {
+                if key == "backspace" {
                     self.snippet_picker.query.pop();
                     self.snippet_picker.selected = 0;
                     cx.notify();

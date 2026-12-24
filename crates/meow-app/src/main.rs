@@ -52,10 +52,10 @@ fn main() -> Result<()> {
         let path = &ft.path;
         if path.is_file() {
             let (line, col) = match (ft.line, ft.col) {
-                (Some(line), Some(col)) => {
-                    // Convert 1-based line/col from CLI to 0-based.
+                (Some(line), col_opt) => {
+                    // Convert 1-based line from CLI to 0-based; col defaults to 0.
                     let line0 = line.saturating_sub(1);
-                    let col0 = col.saturating_sub(1);
+                    let col0 = col_opt.map_or(0, |c| c.saturating_sub(1));
                     workspace.open_file_replacing_scratch(path);
                     if let Some(buf) = workspace.active_buffer_mut() {
                         buf.set_cursor_position(Position {

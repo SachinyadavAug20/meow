@@ -207,6 +207,8 @@ fn indent_level(line: &str) -> usize {
 }
 
 /// Markdown heading level (1-6), or 0 if not a heading.
+///
+/// Requires whitespace after the `#` run (`# foo` is a heading; `#foo` is not).
 fn heading_level(line: &str) -> usize {
     let trimmed = line.trim_start();
     let mut level = 0;
@@ -218,9 +220,9 @@ fn heading_level(line: &str) -> usize {
         }
     }
     if level > 0 && level <= 6 {
-        // Must be followed by a space to be a real heading.
-        let rest = trimmed[level..].trim_start();
-        if !rest.is_empty() {
+        // Must be followed by whitespace to be a real heading.
+        let rest = &trimmed[level..];
+        if rest.chars().next().is_some_and(|c| c.is_whitespace()) {
             return level;
         }
     }
@@ -263,6 +265,9 @@ fn is_block_opener(kind: SymbolKind) -> bool {
 ///
 /// Appends a `// … truncated` marker when the block exceeds `max_lines`.
 pub fn extract_symbol_slice(text: &str, sym: &EnclosingSymbol, max_lines: usize) -> String {
+    if max_lines == 0 {
+        return String::new();
+    }
     let lines: Vec<&str> = text.split('\n').collect();
     let start = sym.start_line;
     let total = sym.end_line.saturating_sub(start) + 1;

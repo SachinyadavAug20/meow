@@ -217,16 +217,36 @@ fn extract_python(line: &str, line_idx: usize) -> Option<DocumentSymbol> {
 
 /// Strip leading modifiers (`pub`, `pub(crate)`, `async`, `unsafe`, `static`,
 /// `extern`, `virtual`, `export`, `default`) so the keyword is at the front.
+///
+/// `pub(in crate::foo)` is handled by scanning to the matching `)` and
+/// advancing past it, so the `)` does not leak into the symbol name.
 pub(crate) fn strip_prefixes(s: &str) -> &str {
     let mut s = s;
     loop {
         let trimmed = s.trim_start();
+        if let Some(rest) = trimmed.strip_prefix("pub ") {
+            s = rest;
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("pub(crate) ") {
+            s = rest;
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("pub(super) ") {
+            s = rest;
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("pub(in ") {
+            // Find the matching closing paren and advance past it.
+            if let Some(paren_end) = rest.find(')') {
+                s = &rest[paren_end + 1..];
+            } else {
+                s = rest;
+            }
+            continue;
+        }
         if let Some(rest) = trimmed
-            .strip_prefix("pub ")
-            .or_else(|| trimmed.strip_prefix("pub(crate) "))
-            .or_else(|| trimmed.strip_prefix("pub(super) "))
-            .or_else(|| trimmed.strip_prefix("pub(in "))
-            .or_else(|| trimmed.strip_prefix("async "))
+            .strip_prefix("async ")
             .or_else(|| trimmed.strip_prefix("unsafe "))
             .or_else(|| trimmed.strip_prefix("extern "))
             .or_else(|| trimmed.strip_prefix("static "))

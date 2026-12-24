@@ -62,6 +62,9 @@ pub fn move_lines_down(
 /// Returns `(updated_lines, new_start, new_end)` where the new range covers
 /// the duplicated block: `new_start = end + 1`, `new_end = end + 1 + (end - start)`.
 pub fn duplicate_lines(lines: &[String], start: usize, end: usize) -> (Vec<String>, usize, usize) {
+    if lines.is_empty() || start > end || end >= lines.len() {
+        return (lines.to_vec(), start, end);
+    }
     let mut out: Vec<String> = lines.to_vec();
     let block: Vec<String> = lines[start..=end].to_vec();
     let insert_at = end + 1;
@@ -76,6 +79,9 @@ pub fn duplicate_lines(lines: &[String], start: usize, end: usize) -> (Vec<Strin
 ///
 /// Returns a new `Vec<String>` with the range sorted in place.
 pub fn sort_lines(lines: &[String], start: usize, end: usize) -> Vec<String> {
+    if lines.is_empty() || start > end || end >= lines.len() {
+        return lines.to_vec();
+    }
     let mut out: Vec<String> = lines.to_vec();
     out[start..=end].sort();
     out

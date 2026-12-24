@@ -11,6 +11,7 @@ use crate::view::EditorView;
 /// A single quick-action row: keycap badge + SVG icon + label, clickable.
 pub(super) fn quick_action_row<F>(
     cx: &mut gpui::Context<EditorView>,
+    theme: &Theme,
     id: &'static str,
     key: &str,
     icon: impl gpui::IntoElement,
@@ -24,11 +25,11 @@ where
     let key_div = div()
         .px(px(5.0))
         .py(px(1.5))
-        .bg(gpui::Background::from(gpui::rgb(0x24283b)))
+        .bg(gpui::rgb(theme.bg_elevated))
         .border_1()
-        .border_color(gpui::rgb(0x3a3f55))
+        .border_color(gpui::rgb(theme.border_subtle))
         .text_size(px(11.0))
-        .text_color(gpui::rgb(0x7aa2f7))
+        .text_color(gpui::rgb(theme.accent))
         .font_weight(FontWeight::BOLD)
         .rounded_none()
         .child(key.to_string());
@@ -39,12 +40,12 @@ where
         .gap(px(10.0))
         .px(px(16.0))
         .py(px(8.0))
-        .bg(gpui::Background::from(gpui::rgb(0x1a1b26)))
+        .bg(gpui::rgb(theme.bg_panel))
         .border_1()
-        .border_color(gpui::rgb(0x292e42))
+        .border_color(gpui::rgb(theme.border_subtle))
         .rounded_none()
         .cursor_pointer()
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(0x24283b))))
+        .hover(|s| s.bg(gpui::rgb(theme.bg_elevated)))
         .child(key_div)
         .child(icon)
         .child(
@@ -55,13 +56,13 @@ where
                 .child(
                     div()
                         .text_size(px(13.0))
-                        .text_color(gpui::rgb(0xc0caf5))
+                        .text_color(gpui::rgb(theme.fg_primary))
                         .child(label.to_string()),
                 )
                 .child(
                     div()
                         .text_size(px(10.0))
-                        .text_color(gpui::rgb(0x565f89))
+                        .text_color(gpui::rgb(theme.fg_secondary))
                         .child(desc.to_string()),
                 ),
         )
@@ -115,6 +116,7 @@ pub(super) fn mru_column(
             let path_clone = path.clone();
             mru_row(
                 cx,
+                theme,
                 ("mru-column", i),
                 &keycap,
                 render_file_icon(path.to_str().unwrap_or("file"), ICON_MD, false, theme),
@@ -131,6 +133,7 @@ pub(super) fn mru_column(
 /// A single MRU file row.
 pub(super) fn mru_row<F>(
     cx: &mut gpui::Context<EditorView>,
+    theme: &Theme,
     id: (&'static str, usize),
     keycap: &str,
     icon: impl gpui::IntoElement,
@@ -144,11 +147,11 @@ where
     let key_div = div()
         .px(px(4.0))
         .py(px(1.0))
-        .bg(gpui::Background::from(gpui::rgb(0x24283b)))
+        .bg(gpui::rgb(theme.bg_elevated))
         .border_1()
-        .border_color(gpui::rgb(0x3a3f55))
+        .border_color(gpui::rgb(theme.border_subtle))
         .text_size(px(10.0))
-        .text_color(gpui::rgb(0x7aa2f7))
+        .text_color(gpui::rgb(theme.accent))
         .font_weight(FontWeight::BOLD)
         .rounded_none()
         .child(keycap.to_string());
@@ -159,25 +162,25 @@ where
         .gap(px(8.0))
         .px(px(12.0))
         .py(px(6.0))
-        .bg(gpui::Background::from(gpui::rgb(0x1a1b26)))
+        .bg(gpui::rgb(theme.bg_panel))
         .border_1()
-        .border_color(gpui::rgb(0x292e42))
+        .border_color(gpui::rgb(theme.border_subtle))
         .rounded_none()
         .cursor_pointer()
-        .hover(|s| s.bg(gpui::Background::from(gpui::rgb(0x24283b))))
+        .hover(|s| s.bg(gpui::rgb(theme.bg_elevated)))
         .child(key_div)
         .child(icon)
         .child(
             div()
                 .text_size(px(12.0))
-                .text_color(gpui::rgb(0xc0caf5))
+                .text_color(gpui::rgb(theme.fg_primary))
                 .child(label.to_string()),
         )
         .child(
             div()
                 .flex_1()
                 .text_size(px(10.0))
-                .text_color(gpui::rgb(0x565f89))
+                .text_color(gpui::rgb(theme.fg_secondary))
                 .child(rel.to_string()),
         )
         .id(id);

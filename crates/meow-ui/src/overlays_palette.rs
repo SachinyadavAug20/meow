@@ -267,7 +267,7 @@ fn shortcut_chips(theme: &Theme, shortcut: &str, is_sel: bool) -> Vec<Div> {
                 .text_color(gpui::rgb(if is_active {
                     theme.fg_primary
                 } else {
-                    0x9BA5B8
+                    theme.fg_muted
                 }))
                 .child(key.to_string())
         })

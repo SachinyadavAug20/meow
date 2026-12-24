@@ -78,8 +78,9 @@ pub fn render_status_bar(
         }
     }
 
-    // Separator hairline between mode and git branch.
-    if git_branch.is_some() {
+    // Separator hairline between mode and git branch. Skip when a status
+    // message already emitted one (avoids a double separator).
+    if git_branch.is_some() && status_message.is_none() {
         left = left.child(separator(theme));
     }
 

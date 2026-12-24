@@ -3,6 +3,7 @@ use crate::{
     activity_rail, canvas_painting, luna, outline_panel, overlays_git_hunk, overlays_keybindings,
     status_bar, tab_bar, view::EditorView, view_layout, view_scroll, view_status_meta, view_zen,
 };
+use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
     Styled, Window, div, px,
@@ -45,13 +46,7 @@ impl Render for EditorView {
         let win_h = win_bounds.size.height.to_f64() as f32;
         let win_w = win_bounds.size.width.to_f64() as f32;
         self.canvas_width = win_w;
-        let has_breadcrumb = self
-            .session
-            .workspace
-            .active_buffer()
-            .and_then(|b| b.path.as_deref())
-            .is_some();
-        let breadcrumb_h = if has_breadcrumb { 24.0 } else { 0.0 };
+        let breadcrumb_h = crate::breadcrumbs_bar::breadcrumb_height(self);
         let chrome_h: f32 = tab_bar::TAB_BAR_HEIGHT + breadcrumb_h + status_bar::STATUS_BAR_HEIGHT;
         // Single source of truth for (cell_w, cell_h): measure from active
         // font size + line height, cached by (font_size_bits, code_font,
@@ -246,42 +241,45 @@ impl Render for EditorView {
             )
             // Status Bar row: continuous from x = 44 (right of Activity Rail) to
             // x = window_width, directly below the Explorer + Editor + Dock.
-            .child(
-                div()
-                    .h(px(status_bar::STATUS_BAR_HEIGHT))
-                    .flex()
-                    .flex_row()
-                    .min_h_0()
-                    // Empty spacer aligned with the Activity Rail width so the
-                    // status bar content starts at x = 44 and runs flush to the
-                    // right window edge.
-                    .child(div().w(px(crate::tokens::RAIL_W)).flex_shrink_0())
-                    .child(
-                        // Status bar content spanning x = 44..W.
-                        status_bar::render_status_bar(
-                            &mode_label,
-                            mode_color,
-                            self.session.workspace.git_branch.as_deref(),
-                            self.session.workspace.wrap,
-                            &status_filename,
-                            status_dirty,
-                            status_line,
-                            status_col,
-                            status_line_count,
-                            status_language,
-                            status_preview_meta.as_deref(),
-                            status_errors,
-                            status_warnings,
-                            status_server.as_deref(),
-                            self.session.workspace.status_message.as_deref(),
-                            line_ending,
-                            self.indent_style,
-                            &theme,
-                            cx,
-                        )
-                        .flex_1(),
-                    ),
-            )
+            // Hidden in Zen Mode (including its 44px RAIL_W spacer).
+            .when(!view_zen::zen_active(self), |this| {
+                this.child(
+                    div()
+                        .h(px(status_bar::STATUS_BAR_HEIGHT))
+                        .flex()
+                        .flex_row()
+                        .min_h_0()
+                        // Empty spacer aligned with the Activity Rail width so the
+                        // status bar content starts at x = 44 and runs flush to the
+                        // right window edge.
+                        .child(div().w(px(crate::tokens::RAIL_W)).flex_shrink_0())
+                        .child(
+                            // Status bar content spanning x = 44..W.
+                            status_bar::render_status_bar(
+                                &mode_label,
+                                mode_color,
+                                self.session.workspace.git_branch.as_deref(),
+                                self.session.workspace.wrap,
+                                &status_filename,
+                                status_dirty,
+                                status_line,
+                                status_col,
+                                status_line_count,
+                                status_language,
+                                status_preview_meta.as_deref(),
+                                status_errors,
+                                status_warnings,
+                                status_server.as_deref(),
+                                self.session.workspace.status_message.as_deref(),
+                                line_ending,
+                                self.indent_style,
+                                &theme,
+                                cx,
+                            )
+                            .flex_1(),
+                        ),
+                )
+            })
             // Transient overlays: command bar, search, find, file picker, live
             // grep, theme picker, command palette, toasts, confirm dialogs,
             // hover card.

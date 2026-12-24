@@ -37,7 +37,8 @@ impl EditorView {
             return true;
         }
         // Ctrl+g -> Go to Line (opens Quick Open pre-filled with `:`).
-        if keystroke.key == "g" && ctrl {
+        // Guard against shift so Ctrl+Shift+G opens Source Control instead.
+        if keystroke.key == "g" && ctrl && !keystroke.modifiers.shift {
             self.session.workspace.home_screen = false;
             self.session.vim.mode = meow_core::Mode::FilePicker;
             self.session.vim.command_buf = ":".to_string();
@@ -139,6 +140,11 @@ impl EditorView {
         // Alt+G -> open the Go-to-Line / Column modal.
         if keystroke.modifiers.alt && keystroke.key == "g" {
             self.open_goto_line(cx);
+            return true;
+        }
+        // Alt+O -> toggle the Outline sidebar panel.
+        if keystroke.modifiers.alt && !keystroke.modifiers.control && keystroke.key == "o" {
+            self.toggle_outline(cx);
             return true;
         }
         false

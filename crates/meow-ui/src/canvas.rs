@@ -44,6 +44,10 @@ pub struct CanvasProps {
     pub active_path: Option<PathBuf>,
     /// Column ruler position (None / 80 / 100 / 120), cycled with Alt+R.
     pub column_ruler: Option<usize>,
+    /// Visible whole-word occurrences of the cursor's word, as
+    /// `(logical_line, start_char, end_char)` in absolute char columns.
+    /// Empty when word occurrence highlighting is off.
+    pub word_occurrences: Vec<(usize, usize, usize)>,
 }
 
 /// Build the editor canvas element from the given props.
@@ -69,6 +73,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
         git_changes,
         active_path,
         column_ruler,
+        word_occurrences,
     } = props;
 
     gpui::canvas(
@@ -96,6 +101,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 git_changes.clone(),
                 active_path.clone(),
                 column_ruler,
+                word_occurrences,
             )
         },
         move |bounds,
@@ -120,6 +126,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
             git_changes,
             active_path,
             column_ruler,
+            word_occurrences,
         ),
               window,
               cx| {
@@ -147,6 +154,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 &git_changes,
                 active_path.as_deref(),
                 column_ruler,
+                &word_occurrences,
             );
         },
     )

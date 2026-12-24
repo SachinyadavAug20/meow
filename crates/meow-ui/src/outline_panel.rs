@@ -7,14 +7,14 @@
 use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Context, Div, InteractiveElement, MouseButton, ParentElement,
-    StatefulInteractiveElement, Styled, div, px,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
 use meow_core::breadcrumbs::find_enclosing_symbol;
 use meow_core::symbols::extract_symbols;
 use meow_engine::workspace::Workspace;
 
 use crate::theme::Theme;
-use crate::tokens::{SPACE_SM, TEXT_CHROME};
+use crate::tokens::{SIDEBAR_W, SPACE_SM, TEXT_CHROME};
 use crate::view::EditorView;
 
 /// Height of one outline row.
@@ -47,22 +47,11 @@ pub(crate) fn render_outline_panel(
         .filter(|s| query.is_empty() || s.name.to_lowercase().contains(&query))
         .collect();
 
-    if filtered.is_empty() {
-        return render_empty_outline(
-            theme,
-            if query.is_empty() {
-                "No symbols in current file"
-            } else {
-                "No matching symbols"
-            },
-        );
-    }
-
     let enclosing_name = enclosing.map(|e| e.name);
     let theme_clone = theme.clone();
 
     div()
-        .w_full()
+        .w(px(SIDEBAR_W))
         .h_full()
         .flex_shrink_0()
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
@@ -73,26 +62,53 @@ pub(crate) fn render_outline_panel(
         .flex()
         .flex_col()
         .min_h_0()
-        .child(render_outline_header(cx, theme, &view.outline_filter))
+        .child(render_outline_header(
+            cx,
+            theme,
+            &view.outline_filter,
+            view.outline_filter_focused,
+        ))
         .child(
             div()
                 .id("outline-list")
-                .w_full()
+                .w(px(SIDEBAR_W))
                 .flex_shrink_0()
                 .min_h_0()
                 .flex()
                 .flex_col()
                 .overflow_y_scroll()
                 .track_scroll(&view.outline_scroll)
-                .children(filtered.into_iter().map(|sym| {
-                    let active = enclosing_name.as_ref() == Some(&sym.name);
-                    render_outline_row(cx, &theme_clone, &sym, active, OUTLINE_ROW_H)
-                })),
+                .when(filtered.is_empty(), |this| {
+                    this.child(render_empty_outline(
+                        theme,
+                        if query.is_empty() {
+                            "No symbols in current file"
+                        } else {
+                            "No matching symbols"
+                        },
+                    ))
+                })
+                .when(!filtered.is_empty(), |this| {
+                    this.children(filtered.into_iter().map(|sym| {
+                        let active = enclosing_name.as_ref() == Some(&sym.name);
+                        render_outline_row(cx, &theme_clone, &sym, active, OUTLINE_ROW_H)
+                    }))
+                }),
         )
 }
 
 /// Outline header: compact inline filter input showing the active filter.
-fn render_outline_header(_cx: &mut Context<EditorView>, theme: &Theme, filter: &str) -> Div {
+fn render_outline_header(
+    cx: &mut Context<EditorView>,
+    theme: &Theme,
+    filter: &str,
+    focused: bool,
+) -> Div {
+    let border_color = if focused {
+        theme.accent
+    } else {
+        theme.border_subtle
+    };
     div()
         .h(px(OUTLINE_HEADER_H))
         .w_full()
@@ -102,7 +118,16 @@ fn render_outline_header(_cx: &mut Context<EditorView>, theme: &Theme, filter: &
         .px(px(SPACE_SM))
         .bg(Background::from(gpui::rgb(theme.bg_elevated)))
         .border_b_1()
-        .border_color(gpui::rgb(theme.border_subtle))
+        .border_color(gpui::rgb(border_color))
+        .cursor_pointer()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, mut_cx| {
+                mut_cx.stop_propagation();
+                this.outline_filter_focused = true;
+                mut_cx.notify();
+            }),
+        )
         .child(
             div()
                 .text_size(px(TEXT_CHROME))
@@ -190,7 +215,7 @@ fn render_outline_row(
                 .w(px(30.0))
                 .flex_shrink_0()
                 .flex()
-                .items_end()
+                .justify_end()
                 .text_size(px(TEXT_CHROME))
                 .text_color(gpui::rgb(theme.fg_muted))
                 .child(line_label),
@@ -198,8 +223,8 @@ fn render_outline_row(
 
     row.on_mouse_down(
         MouseButton::Left,
-        cx.listener(move |this, _, _, mut_cx| {
-            this.outline_goto_line(target_line, mut_cx);
+        cx.listener(move |this, _, window, mut_cx| {
+            this.outline_goto_line(target_line, window, mut_cx);
         }),
     )
 }
@@ -207,7 +232,12 @@ fn render_outline_row(
 impl EditorView {
     /// Jump to the outline symbol's line: push a jump entry, move the cursor,
     /// scroll the line into view, focus the editor, and stay in Normal mode.
-    pub(crate) fn outline_goto_line(&mut self, line: usize, cx: &mut Context<Self>) {
+    pub(crate) fn outline_goto_line(
+        &mut self,
+        line: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(buf) = self.session.workspace.active_buffer()
             && let Some(path) = buf.path.clone()
         {
@@ -223,6 +253,7 @@ impl EditorView {
             self.session.workspace.scroll_top = target.saturating_sub(3);
         }
         self.session.vim.mode = meow_core::Mode::Normal;
+        window.focus(&self.focus_handle);
         cx.notify();
     }
 }

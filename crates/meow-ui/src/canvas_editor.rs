@@ -18,13 +18,11 @@ use crate::canvas_painting::{LEFT_PAD, TOP_PAD, paint_column_ruler, paint_quad};
 use crate::canvas_row::CanvasRow;
 use crate::canvas_search::paint_search_highlights;
 use crate::canvas_selection::paint_selection;
+use crate::canvas_word_occurrences::paint_word_occurrences_if_applicable;
 use crate::theme::Theme;
 
 /// Paint the text area for one frame.
-///
-/// `visible_lines` is now a list of visual rows (`CanvasRow`): one entry per
-/// screen row. When soft wrapping is on, a logical line expands into multiple
-/// visual rows; when off there is exactly one row per logical line.
+/// `visible_lines` is one entry per screen row (visual row).
 #[derive(Clone)]
 pub struct EditorCanvas {
     pub theme: Theme,
@@ -60,6 +58,7 @@ impl EditorCanvas {
         git_changes: &HashMap<PathBuf, HashMap<usize, GitLineChange>>,
         active_path: Option<&Path>,
         column_ruler: Option<usize>,
+        word_occurrences: &[(usize, usize, usize)],
     ) {
         let origin_x = bounds.origin.x.to_f64() as f32;
         let origin_y = bounds.origin.y.to_f64() as f32;
@@ -100,14 +99,11 @@ impl EditorCanvas {
             theme.border,
         );
 
-        // Find the visual row that contains the cursor (for the cursorline
-        // highlight, cursor paint, and bracket highlight).
+        // Cursor row (for cursorline, cursor paint, brackets).
         let cursor_row_idx = find_cursor_row_idx(visible_lines, cursor_pos);
         let cursor_row = cursor_row_idx.map(|i| &visible_lines[i]);
 
-        // Active line highlight: background tint across the code width plus a
-        // 2px accent bar on the gutter's left edge. Painted even on blank
-        // lines so the cursor line is always visible.
+        // Active line highlight: tint + 2px accent bar on gutter.
         paint_active_line_highlight(
             window,
             cursor_row_idx,
@@ -158,6 +154,22 @@ impl EditorCanvas {
                 theme,
             );
         }
+
+        // Word-under-cursor occurrence highlights (no search pattern, no selection).
+        paint_word_occurrences_if_applicable(
+            window,
+            visible_lines,
+            shaped_lines,
+            word_occurrences,
+            code_x,
+            cell_w,
+            cell_h,
+            origin_y,
+            h,
+            theme,
+            search_pattern,
+            selection,
+        );
 
         // Matching bracket highlight.
         paint_matching_brackets(
@@ -236,8 +248,7 @@ impl EditorCanvas {
             theme,
         );
 
-        // Diagnostic underlines + gutter indicator for any visible row that
-        // intersects a diagnostic for the active buffer.
+        // Diagnostic underlines + gutter indicators.
         paint_diagnostic_underlines(
             window,
             visible_lines,

@@ -33,34 +33,48 @@ pub fn word_at_cursor(line: &str, col: usize) -> Option<(&str, usize, usize)> {
 
     // Find the start of the identifier run that covers or precedes `col`.
     // Scan left from `col` to find the run start.
-    let mut start = col;
-    while start > 0 && is_id(chars[start - 1]) {
-        start -= 1;
+    let mut start_char = col;
+    while start_char > 0 && is_id(chars[start_char - 1]) {
+        start_char -= 1;
     }
     // Find the end of the run.
-    let mut end = start;
-    while end < n && is_id(chars[end]) {
-        end += 1;
+    let mut end_char = start_char;
+    while end_char < n && is_id(chars[end_char]) {
+        end_char += 1;
     }
 
-    // If there's no identifier run touching col (start == end == col and col
-    // is on a non-id char, or col==n with preceding non-id), return None.
-    if start == end {
-        // No identifier run at all at this position. Check if col points at
-        // an id char (start would have expanded). If start==end==col and
-        // col<n and is_id(chars[col]) — impossible since we expanded right.
+    // If there's no identifier run touching col, return None.
+    if start_char == end_char {
         return None;
     }
 
-    let word = &line[start..end];
-    // Ignore 1-character tokens and digit-only tokens.
-    if word.len() < 2 {
+    // Map char indices to byte offsets for safe slicing on multi-byte text.
+    let mut byte_start = 0;
+    let mut byte_end = 0;
+    for (i, (bi, _)) in line.char_indices().enumerate() {
+        if i == start_char {
+            byte_start = bi;
+        }
+        if i == end_char {
+            byte_end = bi;
+            break;
+        }
+    }
+    // If end_char == n, byte_end is the line length.
+    if byte_end == 0 {
+        byte_end = line.len();
+    }
+
+    let word = &line[byte_start..byte_end];
+    // Ignore 1-character tokens and digit-only tokens (check char count).
+    if word.chars().count() < 2 {
         return None;
     }
     if word.chars().all(|c| c.is_ascii_digit()) {
         return None;
     }
-    Some((word, start, end))
+    // Return true char columns.
+    Some((word, start_char, end_char))
 }
 
 /// Scan the visible viewport slice `lines` for exact whole-word matches of
@@ -82,6 +96,7 @@ pub fn find_visible_occurrences(
     if word.is_empty() || max_matches == 0 {
         return Vec::new();
     }
+    let word_char_count = word.chars().count();
     let mut out: Vec<(usize, usize, usize)> = Vec::new();
     for (rel_idx, line) in lines.iter().enumerate() {
         if out.len() >= max_matches {
@@ -89,20 +104,23 @@ pub fn find_visible_occurrences(
         }
         let mut search_from = 0;
         while out.len() < max_matches {
-            let Some(mut start) = line[search_from..].find(word) else {
+            let Some(byte_start) = line[search_from..].find(word) else {
                 break;
             };
-            start += search_from;
-            let end = start + word.len();
+            let byte_start = byte_start + search_from;
+            let byte_end = byte_start + word.len();
             // Whole-word boundary: char before start and char after end must
             // not be identifier characters.
             let left_ok =
-                start == 0 || !is_id_char(line.chars().nth(start.saturating_sub(1)).unwrap());
-            let right_ok = end >= line.len() || !is_id_char(line.chars().nth(end).unwrap());
+                byte_start == 0 || !is_id_char(line[..byte_start].chars().next_back().unwrap());
+            let right_ok =
+                byte_end >= line.len() || !is_id_char(line[byte_end..].chars().next().unwrap());
             if left_ok && right_ok {
-                out.push((rel_idx, start, end));
+                // Return true char columns.
+                let start_char = line[..byte_start].chars().count();
+                out.push((rel_idx, start_char, start_char + word_char_count));
             }
-            search_from = end;
+            search_from = byte_end;
         }
     }
     out
@@ -239,5 +257,42 @@ mod tests {
         let occ = find_visible_occurrences(&lines, "foo", 200);
         let expected: Vec<(usize, usize, usize)> = vec![(0, 0, 3), (1, 4, 7), (2, 0, 3)];
         assert_eq!(occ, expected);
+    }
+
+    #[test]
+    fn word_at_cursor_utf8_multi_byte() {
+        // "caféLatte" — multi-byte 'é' (2 bytes in UTF-8).
+        let (w, s, e) = word_at_cursor("caféLatte", 5).expect("should find caféLatte");
+        assert_eq!(w, "caféLatte");
+        assert_eq!((s, e), (0, 9)); // 9 char columns
+        // Byte offsets differ from char offsets due to multi-byte 'é'.
+        assert!(s < e);
+    }
+
+    #[test]
+    fn word_at_cursor_utf8_leading_multi_byte() {
+        // "é_foo" — starts with multi-byte 'é'.
+        let (w, s, e) = word_at_cursor("é_foo", 2).expect("should find é_foo");
+        assert_eq!(w, "é_foo");
+        assert_eq!((s, e), (0, 5)); // 5 char columns
+    }
+
+    #[test]
+    fn find_visible_occurrences_utf8() {
+        let lines = ["caféLatte au lait", "caféLatte", "caféLatte1"];
+        let occ = find_visible_occurrences(&lines, "caféLatte", 200);
+        // Line 0: "caféLatte" at col 0 (bounded by start and space).
+        // Line 1: "caféLatte" at col 0 (EOL boundary).
+        // Line 2: "caféLatte1" — right boundary '1' is id char → no match.
+        let expected: Vec<(usize, usize, usize)> = vec![(0, 0, 9), (1, 0, 9)];
+        assert_eq!(occ, expected);
+    }
+
+    #[test]
+    fn word_at_cursor_utf8_nbsp() {
+        // "\u{00a0}let x = 1;" — NBSP is whitespace, not an id char.
+        let (w, s, e) = word_at_cursor("\u{00a0}let x = 1;", 2).expect("should find let");
+        assert_eq!(w, "let");
+        assert_eq!((s, e), (1, 4)); // after NBSP (1 byte), "let" is chars 1-4
     }
 }

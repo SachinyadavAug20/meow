@@ -164,12 +164,12 @@ impl EditorView {
         let key = keystroke.key.as_str();
         let ctrl = keystroke.modifiers.control;
         match key {
-            "Escape" => {
+            "escape" => {
                 self.symbol_picker.open = false;
                 cx.notify();
                 true
             }
-            "Enter" => {
+            "enter" => {
                 let visible = filter_visible(&self.symbol_picker.query, &self.symbol_picker.items);
                 if let Some(&item_idx) = visible.get(self.symbol_picker.selected) {
                     let line = self.symbol_picker.items[item_idx].line;

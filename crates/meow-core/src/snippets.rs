@@ -97,21 +97,20 @@ pub fn builtin_snippets_for(language: Language) -> Vec<CodeSnippet> {
                 prefix: "def".to_string(),
                 label: "Function".to_string(),
                 language: "Python".to_string(),
-                body: "def ${1:name}(${2:args}):\n    ${3:# body}\n}".to_string(),
+                body: "def ${1:name}(${2:args}):\n    ${3:# body}".to_string(),
             },
             CodeSnippet {
                 prefix: "cls".to_string(),
                 label: "Class".to_string(),
                 language: "Python".to_string(),
-                body:
-                    "class ${1:Name}:\n    def __init__(self, ${2:args}):\n        ${3:# body}\n}"
-                        .to_string(),
+                body: "class ${1:Name}:\n    def __init__(self, ${2:args}):\n        ${3:# body}"
+                    .to_string(),
             },
             CodeSnippet {
                 prefix: "main".to_string(),
                 label: "Main guard".to_string(),
                 language: "Python".to_string(),
-                body: "if __name__ == \"__main__\":\n    ${1:# body}\n}".to_string(),
+                body: "if __name__ == \"__main__\":\n    ${1:# body}".to_string(),
             },
         ],
         Language::Go => vec![
@@ -119,19 +118,20 @@ pub fn builtin_snippets_for(language: Language) -> Vec<CodeSnippet> {
                 prefix: "func".to_string(),
                 label: "Function".to_string(),
                 language: "Go".to_string(),
-                body: "func ${1:name}(${2:args}) ${3:ReturnType} {\n    ${4:# body}\n}".to_string(),
+                body: "func ${1:name}(${2:args}) ${3:ReturnType} {\n    ${4:// body}\n}"
+                    .to_string(),
             },
             CodeSnippet {
                 prefix: "iferr".to_string(),
                 label: "If err != nil".to_string(),
                 language: "Go".to_string(),
-                body: "if ${1:err} != nil {\n    ${2:# handle}\n}".to_string(),
+                body: "if ${1:err} != nil {\n    ${2:// handle}\n}".to_string(),
             },
             CodeSnippet {
                 prefix: "test".to_string(),
                 label: "Test function".to_string(),
                 language: "Go".to_string(),
-                body: "func Test${1:Name}(t *testing.T) {\n    ${2:# body}\n}".to_string(),
+                body: "func Test${1:Name}(t *testing.T) {\n    ${2:// body}\n}".to_string(),
             },
         ],
         _ => Vec::new(),
@@ -232,14 +232,14 @@ mod tests {
 
     #[test]
     fn load_workspace_snippets_missing_file() {
-        let dir = std::env::temp_dir().join(format!("meow-snippets-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join("meow-snippets-test-missing");
         let snippets = load_workspace_snippets(&dir);
         assert!(snippets.is_empty());
     }
 
     #[test]
     fn load_workspace_snippets_corrupt_json() {
-        let dir = std::env::temp_dir().join(format!("meow-snippets-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join("meow-snippets-test-corrupt");
         std::fs::create_dir_all(dir.join(".meow")).unwrap();
         std::fs::write(dir.join(".meow/snippets.json"), "{not valid json").unwrap();
         let snippets = load_workspace_snippets(&dir);

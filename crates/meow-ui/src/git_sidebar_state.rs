@@ -173,7 +173,7 @@ impl EditorView {
     ) -> bool {
         let key = keystroke.key.as_str();
         match key {
-            "Enter" => {
+            "enter" => {
                 if !keystroke.modifiers.shift {
                     // Shift+Enter = newline; Enter alone commits.
                     self.git_commit_local(cx);
@@ -181,12 +181,12 @@ impl EditorView {
                 }
                 false
             }
-            "Escape" => {
+            "escape" => {
                 self.git_sidebar.commit_input.clear();
                 cx.notify();
                 true
             }
-            "Backspace" => {
+            "backspace" => {
                 self.git_sidebar.commit_input.pop();
                 cx.notify();
                 true

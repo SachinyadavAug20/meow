@@ -112,7 +112,7 @@ fn modal_card(theme: &Theme, content: Div) -> Div {
                 .bg(Background::from(gpui::rgb(theme.bg_panel)))
                 .text_size(px(TEXT_CHROME))
                 .text_color(gpui::rgb(theme.fg_muted))
-                .child("↑↓ navigate · ↵ jump · Esc close"),
+                .child("↵ jump · Esc close"),
         )
 }
 
@@ -143,7 +143,7 @@ impl EditorView {
                 self.goto_line_apply(cx);
                 true
             }
-            "esc" => {
+            "escape" => {
                 self.close_goto_line(cx);
                 true
             }

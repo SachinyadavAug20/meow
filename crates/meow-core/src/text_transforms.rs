@@ -84,7 +84,7 @@ fn split_camel_boundaries(s: &str) -> Vec<String> {
 
     let mut words: Vec<String> = Vec::new();
     for win in boundaries.windows(2) {
-        words.push(s[win[0]..win[1]].to_string());
+        words.push(chars[win[0]..win[1]].iter().collect::<String>());
     }
     words
 }
@@ -272,5 +272,27 @@ mod tests {
     #[test]
     fn transform_empty() {
         assert_eq!(transform_case("", CaseTransform::Snake), "");
+    }
+
+    #[test]
+    fn split_identifier_utf8_multi_byte() {
+        // "caféLatte" — 'é' is lowercase, 'L' is uppercase → camelCase boundary splits.
+        assert_eq!(split_identifier_words("caféLatte"), vec!["café", "Latte"]);
+        // "é_foo" — underscore is a delimiter → splits into ["é", "foo"].
+        assert_eq!(split_identifier_words("é_foo"), vec!["é", "foo"]);
+    }
+
+    #[test]
+    fn transform_utf8_multi_byte() {
+        // "caféLatte" → snake_case stays intact.
+        assert_eq!(
+            transform_case("caféLatte", CaseTransform::Snake),
+            "café_latte"
+        );
+        // "caféLatte" → camelCase.
+        assert_eq!(
+            transform_case("café_latte", CaseTransform::Camel),
+            "caféLatte"
+        );
     }
 }

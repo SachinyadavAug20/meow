@@ -29,6 +29,10 @@ pub(crate) fn handle_view_command(view: &mut EditorView, cx: &mut Context<Editor
         "view.toggle-outline" => {
             view.toggle_outline(cx);
         }
+        "view.toggle-word-occurrences" => {
+            view.show_word_occurrences = !view.show_word_occurrences;
+            cx.notify();
+        }
         _ => {}
     }
 }
@@ -54,6 +58,9 @@ pub(crate) fn handle_help_command(view: &mut EditorView, cx: &mut Context<Editor
     match id {
         "help.tutor" => {
             view.open_tutor_buffer(cx);
+        }
+        "help.keyboard-shortcuts" => {
+            crate::overlays_keybindings::open_keybindings_sheet(view, cx);
         }
         "help.quick-reference" => {
             let ws = &mut view.session.workspace;

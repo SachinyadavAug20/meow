@@ -165,7 +165,7 @@ impl EditorView {
             ))
             .child(if let Some(msg) = &self.branch_picker.status {
                 div()
-                    .h_full()
+                    .h(px(24.0))
                     .px(px(SPACE_MD))
                     .flex()
                     .items_center()
@@ -190,12 +190,12 @@ impl EditorView {
     ) -> bool {
         let key = keystroke.key.as_str();
         match key {
-            "Escape" => {
+            "escape" => {
                 self.branch_picker.open = false;
                 cx.notify();
                 true
             }
-            "Enter" => {
+            "enter" => {
                 let q = self.branch_picker.query.to_lowercase();
                 let matches: Vec<usize> = self
                     .branch_picker
@@ -230,7 +230,20 @@ impl EditorView {
                 true
             }
             "up" | "down" => {
-                let n = self.branch_picker.branches.len();
+                let q = self.branch_picker.query.to_lowercase();
+                let matches: Vec<usize> = self
+                    .branch_picker
+                    .branches
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, b)| {
+                        q.is_empty()
+                            || b.name.to_lowercase().contains(&q)
+                            || (b.is_current && q.contains("current"))
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                let n = matches.len();
                 if n == 0 {
                     return true;
                 }
@@ -248,7 +261,7 @@ impl EditorView {
                 true
             }
             _ => {
-                if key == "Backspace" {
+                if key == "backspace" {
                     self.branch_picker.query.pop();
                     self.branch_picker.selected = 0;
                     cx.notify();
