@@ -9,6 +9,9 @@ impl EditorView {
     /// Switch to buffer tab at `idx` (0-based, clamped).
     pub(crate) fn switch_buffer(&mut self, idx: usize, cx: &mut Context<Self>) {
         if idx < self.session.workspace.buffers.len() {
+            // Clear any stale status message (e.g. "Reloaded X from disk")
+            // before switching so it doesn't carry over to the new tab.
+            self.session.workspace.status_message = None;
             self.session.workspace.switch_buffer(idx);
             self.reveal_active_file_if_explorer();
             self.sync_preview_state(cx);
@@ -18,6 +21,9 @@ impl EditorView {
                 cx.notify();
             }
         }
+        // Dismiss any open explorer prompt so Ctrl+W / Ctrl+T can't leak
+        // into it after switching tabs.
+        self.dismiss_explorer_prompt(cx);
         self.persist_workspace_session();
     }
 
@@ -121,6 +127,8 @@ impl EditorView {
 
     /// Create a new scratch buffer and enter Insert mode.
     pub(crate) fn new_scratch(&mut self, cx: &mut Context<Self>) {
+        // Clear any stale status message when creating a scratch buffer.
+        self.session.workspace.status_message = None;
         self.session.workspace.home_screen = false;
         self.session
             .workspace
@@ -128,6 +136,9 @@ impl EditorView {
             .push(meow_core::Buffer::empty());
         self.session.workspace.active_buffer = self.session.workspace.buffers.len() - 1;
         self.session.vim.mode = Mode::Insert;
+        // Dismiss any open explorer prompt so Ctrl+W closes the scratch tab,
+        // not the prompt.
+        self.dismiss_explorer_prompt(cx);
         self.sync_preview_state(cx);
         cx.notify();
     }
@@ -162,6 +173,8 @@ impl EditorView {
             return;
         }
         if self.session.workspace.close_buffer_at(idx) {
+            // Clear stale status message when switching to a surviving buffer.
+            self.session.workspace.status_message = None;
             self.reveal_active_file_if_explorer();
             self.sync_preview_state(cx);
             cx.notify();

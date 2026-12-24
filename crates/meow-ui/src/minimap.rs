@@ -134,12 +134,15 @@ pub(crate) fn render_minimap(
                         let sig = line_sigs.get(i).copied().unwrap_or(LineSig {
                             indent: 0.0,
                             width: 0.0,
-                            tint: None,
+                            tint_kind: None,
                         });
                         if sig.width <= 0.0 {
                             continue;
                         }
-                        let color = sig.tint.unwrap_or(theme.fg_muted);
+                        let color = sig
+                            .tint_kind
+                            .map(|k| theme.syntax_color(k))
+                            .unwrap_or(theme.fg_muted);
                         let c = color;
                         let rgba = Rgba {
                             r: ((c >> 16) & 0xff) as f32 / 255.0,

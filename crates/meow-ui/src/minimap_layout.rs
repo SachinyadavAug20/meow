@@ -1,7 +1,7 @@
 //! Pure minimap geometry: line signatures, stride/slot math, and viewport
 //! slider bounds. Zero `gpui` — easily unit-tested.
 
-use meow_core::Language;
+use meow_core::{Language, TokenKind};
 use meow_engine::syntax::Highlighter;
 
 /// Per-line minimap signature.
@@ -12,8 +12,10 @@ pub(crate) struct LineSig {
     pub indent: f32,
     /// 0.0 for blank lines, else (trimmed visual columns / 80).clamp(0.025, 1.0).
     pub width: f32,
-    /// Optional syntax tint color (`0xRRGGBB`).
-    pub tint: Option<u32>,
+    /// Optional syntax tint token kind, resolved to a theme color at paint
+    /// time so the minimap follows the active theme without cache
+    /// invalidation on theme change.
+    pub tint_kind: Option<TokenKind>,
 }
 
 /// Width of the minimap strip in px.
@@ -70,11 +72,11 @@ pub(crate) fn compute_line_sigs(
             (visual_cols(trimmed) / COLS_NORM).clamp(WIDTH_MIN, 1.0)
         };
         let spans = highlighter.highlight_line(language, &line_text);
-        let tint = spans.first().map(|s| Highlighter::color_for(s.kind));
+        let tint_kind = spans.first().map(|s| s.kind);
         sigs.push(LineSig {
             indent,
             width,
-            tint,
+            tint_kind,
         });
     }
     sigs

@@ -254,6 +254,8 @@ pub mod runner_todo_scan;
 pub mod save_as_input;
 pub mod sidebar;
 #[cfg(feature = "gpui")]
+pub mod sidebar_prompt;
+#[cfg(feature = "gpui")]
 pub mod sidebar_row_geom;
 #[cfg(feature = "gpui")]
 pub mod sidebar_rows;

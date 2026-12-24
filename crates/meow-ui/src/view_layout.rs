@@ -45,6 +45,7 @@ pub fn explorer_panel(
     git_status: &meow_engine::git_status::GitStatus,
     theme: &Theme,
     scroll_handle: &UniformListScrollHandle,
+    hovered_sidebar_btn: Option<&'static str>,
     cx: &mut Context<EditorView>,
 ) -> Div {
     div()
@@ -70,6 +71,7 @@ pub fn explorer_panel(
             git_status,
             theme,
             scroll_handle,
+            hovered_sidebar_btn,
             cx,
         ))
 }

@@ -195,6 +195,7 @@ impl Render for EditorView {
                             &self.git_status,
                             &theme,
                             &self.explorer_scroll_handle,
+                            self.hovered_sidebar_btn,
                             cx,
                         )
                     } else {
@@ -282,9 +283,7 @@ impl Render for EditorView {
                         ),
                 )
             })
-            // Transient overlays: command bar, search, find, file picker, live
-            // grep, theme picker, command palette, toasts, confirm dialogs,
-            // hover card.
+            // Transient overlays: command bar, search, find, picker, grep, palette, toasts, dialogs, hover card.
             .child(self.render_overlays(window, cx, &theme))
             // Git hunk popover (`gp`) — floats above everything.
             .child(overlays_git_hunk::render_git_hunk_popover(

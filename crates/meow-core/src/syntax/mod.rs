@@ -6,7 +6,11 @@ pub mod diff;
 pub mod docker_makefile;
 pub mod elixir_haskell_r_julia_specs;
 pub mod generic;
+pub mod generic_ops;
 pub mod go;
+
+#[cfg(test)]
+mod generic_tests;
 pub mod json;
 pub mod kotlin_swift_zig_specs;
 pub mod lang_specs;

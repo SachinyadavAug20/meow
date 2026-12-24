@@ -16,8 +16,8 @@ pub const GUTTER_FONT_SIZE: f32 = 12.5;
 /// Top padding so the first line isn't jammed against the tab bar.
 pub const TOP_PAD: f32 = 8.0;
 /// Left padding before column 0 (i.e. right padding of the gutter) so text
-/// never touches the gutter edge — 14px of air between gutter and code.
-pub const LEFT_PAD: f32 = 14.0;
+/// never touches the gutter edge — 8px of air between gutter and code.
+pub const LEFT_PAD: f32 = 8.0;
 
 /// Paint a filled quad.
 pub fn paint_quad(window: &mut Window, bounds: Bounds<Pixels>, color: u32) {

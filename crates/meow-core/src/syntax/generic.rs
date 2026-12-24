@@ -6,6 +6,7 @@
 
 use super::{HighlightSpan, LangSpec, TokenKind, is_ident_cont, is_ident_start, push};
 use crate::Language;
+use crate::syntax::generic_ops::{byte_end_of, is_kw, operator_len, try_preprocessor};
 use crate::syntax::lang_specs::lang_spec;
 
 /// Tokenize a single line using a `LangSpec`.
@@ -15,27 +16,17 @@ pub fn highlight_with_spec(line: &str, spec: LangSpec) -> Vec<HighlightSpan> {
     let n = chars.len();
     let bytes_len = line.len();
 
-    fn byte_end_of(chars: &[(usize, char)], j: usize, bytes_len: usize) -> usize {
-        if j >= chars.len() {
-            bytes_len
-        } else {
-            chars[j].0
-        }
-    }
-
-    fn is_kw(word: &str, spec: LangSpec) -> bool {
-        if spec.case_insensitive_keywords {
-            spec.keywords.iter().any(|kw| kw.eq_ignore_ascii_case(word))
-        } else {
-            spec.keywords.contains(&word)
-        }
-    }
-
     let mut idx = 0;
     while idx < n {
         let prev_idx = idx;
         let (i, ch) = chars[idx];
         'scan: {
+            // --- Preprocessor directive at line start (#include, #define, etc.) ---
+            if let Some(new_idx) = try_preprocessor(line, &chars, idx, n, bytes_len, &mut spans) {
+                idx = new_idx;
+                break 'scan;
+            }
+
             // --- Block comment: /* ... */ ---
             if let Some((start, end)) = spec.block_comment
                 && line[i..].starts_with(start)
@@ -170,7 +161,7 @@ pub fn highlight_with_spec(line: &str, spec: LangSpec) -> Vec<HighlightSpan> {
                 break 'scan;
             }
 
-            // --- Identifiers / keywords / types / functions / attributes ---
+            // --- Identifiers / keywords / types / functions / namespaces ---
             if is_ident_start(ch) || ch == '$' || ch == '@' || ch == '#' {
                 let start = i;
                 let mut j = idx + 1;
@@ -188,6 +179,42 @@ pub fn highlight_with_spec(line: &str, spec: LangSpec) -> Vec<HighlightSpan> {
                     break 'scan;
                 }
 
+                // Namespace qualifier: ident::ident (e.g. `std::cout`)
+                // First ident → Type/Property, `::` → Operator, next ident → Property.
+                if j + 1 < n && chars[j].1 == ':' && chars[j + 1].1 == ':' {
+                    let first_kind = if spec.types.contains(&word) {
+                        TokenKind::Type
+                    } else {
+                        TokenKind::Property
+                    };
+                    push(&mut spans, start, end, first_kind);
+                    // Emit `::` as Operator.
+                    push(
+                        &mut spans,
+                        chars[j].0,
+                        byte_end_of(&chars, j + 2, bytes_len),
+                        TokenKind::Operator,
+                    );
+                    idx = j + 2;
+                    // Scan the next identifier as Property (if any).
+                    if idx < n
+                        && (is_ident_cont(chars[idx].1)
+                            || chars[idx].1 == '$'
+                            || chars[idx].1 == '_')
+                    {
+                        while idx < n
+                            && (is_ident_cont(chars[idx].1)
+                                || chars[idx].1 == '$'
+                                || chars[idx].1 == '_')
+                        {
+                            idx += 1;
+                        }
+                        let prop_end = byte_end_of(&chars, idx, bytes_len);
+                        push(&mut spans, chars[j + 2].0, prop_end, TokenKind::Property);
+                    }
+                    break 'scan;
+                }
+
                 // Function call: ident(
                 if j < n && chars[j].1 == '(' {
                     if is_kw(word, spec) {
@@ -201,11 +228,13 @@ pub fn highlight_with_spec(line: &str, spec: LangSpec) -> Vec<HighlightSpan> {
                     break 'scan;
                 }
 
-                // Keyword / type / plain
-                if is_kw(word, spec) {
-                    push(&mut spans, start, end, TokenKind::Keyword);
-                } else if spec.types.contains(&word) {
+                // Keyword / type / plain — types take priority so primitive
+                // types (which are also keywords, e.g. `int`, `char`) highlight
+                // as Type rather than Keyword.
+                if spec.types.contains(&word) {
                     push(&mut spans, start, end, TokenKind::Type);
+                } else if is_kw(word, spec) {
+                    push(&mut spans, start, end, TokenKind::Keyword);
                 } else if word
                     .chars()
                     .next()
@@ -220,7 +249,16 @@ pub fn highlight_with_spec(line: &str, spec: LangSpec) -> Vec<HighlightSpan> {
                 break 'scan;
             }
 
-            // --- Operators / punctuation ---
+            // --- Multi-char operators / punctuation ---
+            if let Some(op_chars) = operator_len(&chars, idx) {
+                let op_byte_end =
+                    chars[idx + op_chars - 1].0 + chars[idx + op_chars - 1].1.len_utf8();
+                push(&mut spans, i, op_byte_end, TokenKind::Operator);
+                idx += op_chars;
+                break 'scan;
+            }
+
+            // --- Single-char punctuation ---
             push(&mut spans, i, i + ch.len_utf8(), TokenKind::Punctuation);
             idx += 1;
         }

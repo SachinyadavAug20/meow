@@ -114,6 +114,9 @@ impl EditorView {
     pub(crate) fn explorer_new_file(&mut self, cx: &mut Context<Self>) {
         if let Some(e) = &mut self.session.explorer {
             e.start_prompt(ExplorerAction::Create);
+            self.session
+                .workspace
+                .set_status("New file — Enter to create, Esc to cancel");
             cx.notify();
         }
     }
@@ -123,6 +126,15 @@ impl EditorView {
         if let Some(e) = &mut self.session.explorer {
             e.expanded.clear();
             e.refresh();
+            self.session.workspace.set_status("Explorer collapsed");
+            cx.notify();
+        }
+    }
+
+    /// Dismiss any open explorer inline-prompt (new file / rename / delete).
+    pub(crate) fn dismiss_explorer_prompt(&mut self, cx: &mut Context<Self>) {
+        if let Some(e) = &mut self.session.explorer {
+            e.prompt = None;
             cx.notify();
         }
     }

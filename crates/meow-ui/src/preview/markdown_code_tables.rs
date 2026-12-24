@@ -42,7 +42,7 @@ pub(crate) fn highlight_code(
                     div()
                         .text_size(px(12.0))
                         .font_family(theme.code_font.clone())
-                        .text_color(gpui::rgb(Highlighter::color_for(span.kind)))
+                        .text_color(gpui::rgb(theme.syntax_color(span.kind)))
                         .when(span.kind == TokenKind::Comment, |this| this.italic())
                         .child(line[start..end].to_string()),
                 );

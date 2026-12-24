@@ -146,14 +146,25 @@ pub fn render_tab(
     // fixed 18×18 slot so opening/saving a dirty file NEVER shifts tab widths
     // or causes neighboring tabs to jump horizontally.
     let right_slot = if dirty {
+        // Dirty tabs: show a sharp 6×6 dirty dot at rest. The whole 18×18 slot
+        // is a clickable close button that triggers ConfirmDialog
+        // UnsavedSingle (Save / Don't Save / Cancel). On hover the slot lights
+        // up so the × affordance is discoverable without layout shift.
         div()
-            .id(("tab-dirty", idx))
+            .id(("tab-close", idx))
             .w(px(TAB_CLOSE_SIZE))
             .h(px(TAB_CLOSE_SIZE))
             .flex()
             .items_center()
             .justify_center()
+            .cursor_pointer()
+            .rounded_none()
             .flex_shrink_0()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.close_buffer_at(idx, cx);
+                cx.stop_propagation();
+            }))
+            .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
             .child(
                 div()
                     .w(px(6.0))
@@ -235,6 +246,9 @@ pub fn render_tab_bar(
                 if matches!(this.session.vim.mode, Mode::FileExplorer) {
                     let _ = this.session.handle_key(KeyInput::Esc);
                 }
+                // Dismiss any open explorer prompt so Ctrl+W / Ctrl+T can't
+                // leak into it after a tab click.
+                this.dismiss_explorer_prompt(cx);
             }));
 
         // Middle-click on the tab: close THAT tab (not the active one),

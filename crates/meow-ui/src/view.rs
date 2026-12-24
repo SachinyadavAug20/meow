@@ -120,6 +120,9 @@ pub struct EditorView {
     /// Which activity-rail button is currently hovered, used to show its
     /// tooltip pill outside the 44px rail (never permanently visible).
     pub(crate) hovered_rail: Option<activity_rail::RailDest>,
+    /// Which explorer sidebar header button is currently hovered, used to show
+    /// its tooltip pill (never permanently visible).
+    pub(crate) hovered_sidebar_btn: Option<&'static str>,
     pub(crate) luna: LunaEngine,
     /// Consolidated Luna dock UI state.
     pub(crate) luna_ui: LunaUiState,
@@ -250,6 +253,7 @@ impl EditorView {
             image_dimensions_cache: HashMap::new(),
             image_dimensions_pending: HashSet::new(),
             hovered_rail: None,
+            hovered_sidebar_btn: None,
             luna: LunaEngine::new(),
             luna_ui: LunaUiState::new(),
             luna_coordinator: MultiAgentCoordinator::new(),

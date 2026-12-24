@@ -15,7 +15,6 @@ use crate::session::EditorSession;
 use crate::session::SessionOutcome;
 use crate::session_dialog::{PendingAction, btn};
 use meow_core::{BufferId, Mode};
-use std::path::PathBuf;
 
 /// Outcome of resolving a quit / close request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -270,29 +269,16 @@ impl EditorSession {
                 Ok(new_buf) => {
                     if let Some(cur) = self.workspace.active_buffer_mut() {
                         *cur = new_buf;
+                        // Reloading from disk clears the dirty state so the tab
+                        // stops showing the amber dirty dot.
+                        cur.dirty = false;
+                        cur.saved_revision = cur.revision;
                     }
                 }
                 Err(e) => self
                     .workspace
                     .set_status(format!("Failed to reload {}: {e}", path.display())),
             }
-        }
-    }
-
-    /// Execute a `:w <path>` / `:saveas <path>` command.
-    pub(crate) fn execute_write_to_path(&mut self, path: PathBuf, _outcome: &mut SessionOutcome) {
-        let Some(buf) = self.workspace.active_buffer_mut() else {
-            return;
-        };
-        match buf.save_as(path.clone()) {
-            Ok(()) => {
-                self.workspace
-                    .set_status(format!("Wrote {}", path.display()));
-                self.workspace.build_file_tree();
-            }
-            Err(e) => self
-                .workspace
-                .set_status(format!("Failed to write {}: {e}", path.display())),
         }
     }
 }

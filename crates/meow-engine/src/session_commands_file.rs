@@ -5,6 +5,7 @@
 use crate::config::is_meow_config_path;
 use crate::session::EditorSession;
 use crate::session::SessionOutcome;
+use std::path::PathBuf;
 
 impl EditorSession {
     /// Handle `SaveBuffer` — save the active buffer to disk.
@@ -49,6 +50,23 @@ impl EditorSession {
                 }
             }
             Err(e) => self.workspace.set_status(format!("Save failed: {e}")),
+        }
+    }
+
+    /// Execute `:w <path>` / `:saveas <path>` — write the active buffer to a path.
+    pub(crate) fn execute_write_to_path(&mut self, path: PathBuf, _outcome: &mut SessionOutcome) {
+        let Some(buf) = self.workspace.active_buffer_mut() else {
+            return;
+        };
+        match buf.save_as(path.clone()) {
+            Ok(()) => {
+                self.workspace
+                    .set_status(format!("Wrote {}", path.display()));
+                self.workspace.build_file_tree();
+            }
+            Err(e) => self
+                .workspace
+                .set_status(format!("Failed to write {}: {e}", path.display())),
         }
     }
 }

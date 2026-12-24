@@ -39,8 +39,11 @@ impl EditorView {
                 .as_ref()
                 .is_some_and(|e| e.prompt.is_some())
             {
-                self.handle_explorer_prompt_key(event, cx);
-                return true;
+                // Ctrl/Alt chords are not consumed by the prompt (they pass
+                // through to global chords, e.g. Ctrl+W closes a scratch tab).
+                if self.handle_explorer_prompt_key(event, cx) {
+                    return true;
+                }
             } else if self.find_replace_open && self.handle_find_replace_key(event, cx) {
                 return true;
             }

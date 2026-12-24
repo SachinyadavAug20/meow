@@ -47,6 +47,10 @@ impl EditorSession {
                 Ok(new_buf) => {
                     if let Some(cur) = self.workspace.active_buffer_mut() {
                         *cur = new_buf;
+                        // Reloading clean content from disk clears the dirty
+                        // state so the tab stops showing the amber dirty dot.
+                        cur.dirty = false;
+                        cur.saved_revision = cur.revision;
                         cur.set_disk_mtime(new_mtime.unwrap_or(std::time::SystemTime::now()));
                         cur.set_disk_len(new_len);
                     }
@@ -72,5 +76,38 @@ impl EditorSession {
                 });
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::workspace::Workspace;
+
+    #[test]
+    fn clean_reload_clears_dirty_dot() {
+        // A clean buffer backed by a real file. Modify the file on disk, then
+        // run the external-change check: it should auto-reload and clear dirty.
+        let f1 = std::env::temp_dir().join(format!("meow_reload_dirty_{}", std::process::id()));
+        std::fs::write(&f1, "original").unwrap();
+
+        let mut ws = Workspace::new();
+        let buf = meow_core::Buffer::from_file(&f1).unwrap();
+        assert!(!buf.dirty);
+        ws.buffers.push(buf);
+        let mut session = EditorSession::new(ws);
+
+        // Modify the file on disk (simulating an external change).
+        std::fs::write(&f1, "modified on disk").unwrap();
+
+        let result = session.check_active_buffer_external_changes();
+        assert!(result, "should process external changes");
+
+        // The buffer should have been reloaded from disk and no longer be dirty.
+        let cur = session.workspace.active_buffer().unwrap();
+        assert!(!cur.dirty, "reloaded buffer should not be dirty");
+        assert_eq!(cur.saved_revision, cur.revision);
+
+        let _ = std::fs::remove_file(&f1);
     }
 }

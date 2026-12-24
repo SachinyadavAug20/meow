@@ -53,6 +53,9 @@ impl EditorView {
         self.session.vim.mode = Mode::Normal;
         self.last_click_time = Some(now);
         self.last_click_pos = Some(pos);
+        // Dismiss any open explorer prompt on canvas click so Ctrl+W / Ctrl+T
+        // can't leak into it.
+        self.dismiss_explorer_prompt(cx);
         cx.notify();
     }
 
