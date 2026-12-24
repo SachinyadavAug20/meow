@@ -12,9 +12,14 @@ use crate::{activity_rail, breadcrumbs_bar, home_screen, sidebar, theme::Theme, 
 pub fn rail_active(
     mode: &Mode,
     sidebar_open: bool,
+    outline_open: bool,
     is_tutor_buffer: bool,
     git_sidebar_open: bool,
 ) -> Option<activity_rail::RailDest> {
+    // Outline takes priority for the rail highlight when its panel is open.
+    if outline_open {
+        return Some(activity_rail::RailDest::Outline);
+    }
     // Explorer is active when the sidebar is open OR we're in FileExplorer mode.
     if sidebar_open || matches!(mode, Mode::FileExplorer) {
         return Some(activity_rail::RailDest::Explorer);

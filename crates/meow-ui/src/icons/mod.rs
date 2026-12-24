@@ -149,8 +149,8 @@ pub fn rgba(color: u32) -> Rgba {
 
 pub use chrome::{
     book_open_icon, cat_paw_icon, close_icon, code_icon, collapse_all_icon, file_search_icon,
-    git_branch_icon, moon_icon, plus_icon, power_icon, preview_icon, refresh_icon, search_icon,
-    settings_icon, split_icon, sun_icon,
+    git_branch_icon, moon_icon, outline_icon, plus_icon, power_icon, preview_icon, refresh_icon,
+    search_icon, settings_icon, split_icon, sun_icon,
 };
 pub use chrome::{chevron_down as chevron_down_icon, chevron_right as chevron_right_icon};
 pub use chrome::{chevron_down, chevron_right, chevron_up as chevron_up_icon, chevron_up};

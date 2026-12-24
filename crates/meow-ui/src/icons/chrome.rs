@@ -31,6 +31,10 @@ pub fn close_icon(size_px: f32) -> Svg {
     chrome_svg("icons/close.svg", size_px, CHROME_DEFAULT_COLOR)
 }
 
+pub fn outline_icon(size_px: f32, color: u32) -> Svg {
+    chrome_svg("icons/outline.svg", size_px, color)
+}
+
 pub fn plus_icon(size_px: f32) -> Svg {
     chrome_svg("icons/plus.svg", size_px, CHROME_DEFAULT_COLOR)
 }

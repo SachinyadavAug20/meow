@@ -57,6 +57,12 @@ pub const NAV_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         Some("Ctrl+Shift+O"),
     ),
     (
+        "view.goto-line",
+        "Go: Go to Line... (Alt+G)",
+        "Navigation",
+        Some("Alt+G"),
+    ),
+    (
         "view.toggle-vertical-split",
         "View: Toggle Vertical Split (Ctrl\\)",
         "View",

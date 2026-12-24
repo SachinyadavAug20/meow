@@ -136,6 +136,11 @@ impl EditorView {
             cx.notify();
             return true;
         }
+        // Alt+G -> open the Go-to-Line / Column modal.
+        if keystroke.modifiers.alt && keystroke.key == "g" {
+            self.open_goto_line(cx);
+            return true;
+        }
         false
     }
 

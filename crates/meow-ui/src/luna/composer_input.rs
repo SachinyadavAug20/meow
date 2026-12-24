@@ -52,9 +52,9 @@ pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<Ed
         format!("{context_blocks}\n\n---\n\n{text}")
     };
 
-    // Clear the context pills so they don't stay stuck above the composer on
-    // subsequent turns.
-    view.luna_ui.context = std::mem::take(&mut view.luna_ui.context);
+    // Clear only unpinned context pills so they don't stay stuck above the
+    // composer on subsequent turns; pinned pills survive across turns.
+    view.luna_ui.context.retain(|p| p.pinned);
 
     // Build multimodal parts: text first, then each attached image as
     // `ContentPart::ImageBase64`. Non-fatal image errors surface as a status

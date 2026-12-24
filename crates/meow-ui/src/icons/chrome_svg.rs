@@ -92,6 +92,10 @@ pub const CHEVRON_RIGHT_SVG: &str = chrome_wrap!("<path d=\"M9 18l6-6-6-6\"/>");
 pub const CHEVRON_DOWN_SVG: &str = chrome_wrap!("<path d=\"M18 9l-6 6-6-6\"/>");
 pub const CHEVRON_UP_SVG: &str = chrome_wrap!("<path d=\"M6 18l6-6 6 6\"/>");
 pub const CLOSE_SVG: &str = chrome_wrap!("<path d=\"M6 6l12 12\"/><path d=\"M18 6l-12 12\"/>");
+/// Simple list / outline icon: three horizontal lines.
+pub const OUTLINE_SVG: &str = chrome_wrap!(
+    "<path d=\"M3 6h18M3 12h18M3 18h18\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/>"
+);
 pub const PLUS_SVG: &str = chrome_wrap!("<path d=\"M12 5v14M5 12h14\"/>");
 pub const SEARCH_SVG: &str =
     chrome_wrap!("<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>");

@@ -8,7 +8,6 @@ use crate::luna::composer_context::reload_buffer_at;
 use crate::runner_state::BottomDrawerTab;
 use crate::view::EditorView;
 use gpui::Context;
-use meow_core::indent_detection::IndentStyle;
 
 /// Execute the palette command with the given `id`, closing the palette first.
 pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<EditorView>) {
@@ -156,6 +155,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
                 "view.toggle-column-ruler",
             );
         }
+        "view.toggle-word-occurrences" | "view.toggle-outline" => {
+            crate::view_palette_actions_view::handle_view_command(view, cx, id);
+        }
         "config.open-global" => {
             crate::view_palette_actions_view::handle_config_command(view, cx, "config.open-global");
         }
@@ -222,21 +224,18 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "edit.toggle-line-comment" => {
             crate::view_comments::toggle_line_comment(view, cx);
         }
-        "edit.sort-lines" => {
-            view.sort_selection_lines(cx);
-        }
-        "edit.insert-snippet" => {
-            view.open_snippet_picker(cx);
-        }
-        "edit.convert-indent-spaces-4"
+        "edit.sort-lines"
+        | "edit.insert-snippet"
+        | "edit.convert-indent-spaces-4"
         | "edit.convert-indent-spaces-2"
-        | "edit.convert-indent-tabs" => {
-            let target = match id {
-                "edit.convert-indent-spaces-4" => IndentStyle::Spaces(4),
-                "edit.convert-indent-spaces-2" => IndentStyle::Spaces(2),
-                _ => IndentStyle::Tabs(4),
-            };
-            crate::view_indent_commands::convert_indentation_command(view, target, cx);
+        | "edit.convert-indent-tabs"
+        | "edit.transform-snake"
+        | "edit.transform-camel"
+        | "edit.transform-pascal"
+        | "edit.transform-upper-case"
+        | "edit.transform-kebab"
+        | "edit.deduplicate-lines" => {
+            crate::view_palette_transforms::handle_edit_command(view, id, cx);
         }
         "symbols.go-to-symbol" => {
             view.symbol_picker.open = true;
@@ -256,6 +255,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         }
         "symbols.go-to-symbol-workspace" => {
             view.open_ws_symbol_picker(cx);
+        }
+        "view.goto-line" => {
+            view.open_goto_line(cx);
         }
         "view.toggle-vertical-split" => {
             let current_idx = view.session.workspace.active_buffer;

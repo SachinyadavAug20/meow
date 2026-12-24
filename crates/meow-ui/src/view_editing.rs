@@ -97,8 +97,13 @@ impl EditorView {
         }
 
         // Alt+Up / Alt+Down -> move line up/down (delegated to view_line_ops).
+        // Alt+O -> toggle the Outline sidebar panel.
         if keystroke.modifiers.alt && !ctrl {
             match keystroke.key.as_str() {
+                "o" => {
+                    self.toggle_outline(cx);
+                    return true;
+                }
                 "up" => {
                     self.move_selection_up(cx);
                     return true;

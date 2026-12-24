@@ -9,15 +9,13 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let keystroke = &event.keystroke;
-        let key_str = keystroke.key.as_str();
         // --- Step 1: Establish focus first so keys are NEVER lost ---
         if !self.focused {
             window.focus(&self.focus_handle);
             self.focused = true;
         }
         // --- F1: searchable keybindings reference sheet ---
-        if key_str == "f1" {
+        if event.keystroke.key.as_str() == "f1" {
             crate::overlays_keybindings::open_keybindings_sheet(self, cx);
             return;
         }
@@ -28,7 +26,7 @@ impl EditorView {
             return;
         }
         // --- Step 1b: Ctrl+K inline quick-edit bar (toggle) ---
-        if crate::view_inline_edit::maybe_toggle_inline_edit(self, cx, keystroke) {
+        if crate::view_inline_edit::maybe_toggle_inline_edit(self, cx, &event.keystroke) {
             return;
         }
         // While the inline edit bar is open, intercept all keys: Escape closes,
@@ -55,28 +53,32 @@ impl EditorView {
             return;
         }
         // --- Go-to-Symbol sheet input (Ctrl+Shift+O) ---
-        if self.symbol_picker.open && self.handle_symbol_sheet_key(keystroke, cx) {
+        if self.symbol_picker.open && self.handle_symbol_sheet_key(&event.keystroke, cx) {
             return;
         }
         // --- Workspace-Wide Symbol Search sheet input (Ctrl+T) ---
-        if self.ws_symbol_picker.open && self.handle_ws_symbol_picker_key(keystroke, cx) {
+        if self.ws_symbol_picker.open && self.handle_ws_symbol_picker_key(&event.keystroke, cx) {
             return;
         }
         // --- Git Branch Switcher sheet input (Ctrl+Shift+B) ---
-        if self.branch_picker.open && self.handle_branch_picker_key(keystroke, cx) {
+        if self.branch_picker.open && self.handle_branch_picker_key(&event.keystroke, cx) {
             return;
         }
         // --- Snippet picker input ---
-        if self.snippet_picker.open && self.handle_snippet_picker_key(keystroke, cx) {
+        if self.snippet_picker.open && self.handle_snippet_picker_key(&event.keystroke, cx) {
+            return;
+        }
+        if self.goto_line_input.is_some() {
+            self.handle_goto_line_key(&event.keystroke, cx);
             return;
         }
         // --- Step 2: Global chords (Ctrl/Alt modifiers only) ---
         if !crate::view_inline_edit::is_text_input_modal_open(self) {
-            if self.handle_global_chords(keystroke, window, cx) {
+            if self.handle_global_chords(&event.keystroke, window, cx) {
                 return;
             }
         } else {
-            if self.handle_text_input_modal(event, window, cx, keystroke) {
+            if self.handle_text_input_modal(event, window, cx) {
                 return;
             }
         }
@@ -86,7 +88,7 @@ impl EditorView {
         }
         // Editing keys (Ctrl+Z/C/X/A/D, Alt+Up/Down, Shift+Alt+Down).
         if !crate::view_inline_edit::is_text_input_modal_open(self)
-            && self.handle_editing_keys(keystroke, cx)
+            && self.handle_editing_keys(&event.keystroke, cx)
         {
             return;
         }
@@ -97,13 +99,13 @@ impl EditorView {
                 .as_ref()
                 .is_none_or(|e| e.prompt.is_none())
         {
-            self.handle_explorer_key(keystroke, cx);
+            self.handle_explorer_key(&event.keystroke, cx);
             return;
         }
         if self.session.workspace.home_screen
             && !matches!(self.session.vim.mode, Mode::Command | Mode::Search { .. })
         {
-            self.handle_home_key(keystroke, window, cx);
+            self.handle_home_key(&event.keystroke, window, cx);
             window.focus(&self.focus_handle);
             return;
         }
@@ -112,16 +114,16 @@ impl EditorView {
             return;
         }
         // --- Custom keymaps (.meow/keymaps.toml) ---
-        if self.handle_custom_keymaps(keystroke, cx) {
+        if self.handle_custom_keymaps(&event.keystroke, cx) {
             return;
         }
         // --- Normal-mode overlay keys (preview, clipboard, git hunk) ---
-        if self.handle_normal_mode_overlay_keys(keystroke, window, cx) {
+        if self.handle_normal_mode_overlay_keys(&event.keystroke, window, cx) {
             return;
         }
         // --- Marks: `m<char>` sets a path-keyed mark, `'<char>` / `` `<char> `` jumps ---
         if self.session.vim.mode == Mode::Normal
-            && crate::view_nav_history::handle_mark_key(self, key_str, cx)
+            && crate::view_nav_history::handle_mark_key(self, event.keystroke.key.as_str(), cx)
         {
             return;
         }
@@ -130,7 +132,7 @@ impl EditorView {
             // Rename dialog: confirm on Enter, dismiss on Esc (before vim sees
             // the key so no newline is inserted).
             if self.session.completion_state.rename.visible {
-                match key_str {
+                match event.keystroke.key.as_str() {
                     "Enter" => {
                         self.confirm_rename(cx, self.session.completion_state.rename.input.clone());
                         return;
@@ -148,13 +150,12 @@ impl EditorView {
             if matches!(
                 self.session.dialog_state.dialog,
                 Some(meow_engine::session_dialog::ConfirmDialog::SaveAs { .. })
-            ) && self.handle_save_as_input(key_str, cx)
+            ) && self.handle_save_as_input(event.keystroke.key.as_str(), cx)
             {
                 return;
             }
             // Sync viewport_rows from the actual visible row count BEFORE
             // handling the key, so ViewportScroll math uses current rows.
-            self.session.workspace.viewport_rows = self.screen_rows.max(1);
             // Convert to a core key once; used both for auto-pairs and the engine.
             let core_key = key_input.to_core_key();
             // --- Smart auto-pairs (Insert mode, UI layer only; VimEngine untouched) ---
@@ -171,11 +172,11 @@ impl EditorView {
                 std::sync::atomic::Ordering::Relaxed,
             );
             // Signature help on '(' / ',' in Insert mode (char already inserted).
-            if self.session.vim.mode == Mode::Insert && matches!(key_str, "(" | ",") {
+            if self.session.vim.mode == Mode::Insert
+                && matches!(event.keystroke.key.as_str(), "(" | ",")
+            {
                 self.request_signature_at_cursor(cx);
             }
-            // Keep LSP documents in sync and dispatch pending LSP actions
-            // (`gd`, `K`, `]d`, `[d`) set by the engine.
             self.lsp_sync_active_document();
             // Auto-trigger completion in Insert mode on trigger characters
             // (`.`, `:`, `/`, `::`, `->`) or when the current identifier token
@@ -247,7 +248,6 @@ impl EditorView {
         event: &gpui::KeyDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
-        keystroke: &gpui::Keystroke,
     ) -> bool {
         if crate::view_inline_edit::is_text_input_modal_open(self) {
             if self.theme_picker_open {
@@ -260,11 +260,11 @@ impl EditorView {
                     return true;
                 }
             } else if matches!(self.session.vim.mode, Mode::FilePicker) {
-                if self.handle_file_picker_nav(keystroke, cx) {
+                if self.handle_file_picker_nav(&event.keystroke, cx) {
                     return true;
                 }
             } else if matches!(self.session.vim.mode, Mode::LiveGrep) {
-                self.handle_live_grep_key(keystroke, window, cx);
+                self.handle_live_grep_key(&event.keystroke, window, cx);
                 return true;
             } else if matches!(self.session.vim.mode, Mode::Command | Mode::Search { .. }) {
                 // Command bar and search widget fall through to Vim engine.

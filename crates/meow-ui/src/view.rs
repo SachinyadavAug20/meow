@@ -172,6 +172,10 @@ pub struct EditorView {
     pub(crate) column_ruler: Option<usize>,
     /// Luna composer prompt history for Up/Down navigation.
     pub(crate) prompt_history: meow_core::prompt_history::PromptHistory,
+    pub(crate) outline_filter: String,
+    pub(crate) outline_scroll: ScrollHandle,
+    /// Go-to-Line modal input: `None` when closed, `Some(text)` when open.
+    pub(crate) goto_line_input: Option<String>,
 }
 impl EditorView {
     pub fn new(
@@ -272,6 +276,9 @@ impl EditorView {
             indent_style: meow_core::indent_detection::IndentStyle::default(),
             column_ruler: None,
             prompt_history: meow_core::prompt_history::PromptHistory::default(),
+            outline_filter: String::new(),
+            outline_scroll: ScrollHandle::new(),
+            goto_line_input: None,
         };
         // Record the workspace root in the XDG session state store.
         if let Some(root) = view.session.workspace.root_dir.clone() {

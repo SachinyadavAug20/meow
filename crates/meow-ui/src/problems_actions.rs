@@ -41,6 +41,7 @@ impl EditorView {
             path: path_str.clone(),
             line_range: Some((line + 1, line + 1)),
             kind: meow_core::luna::ContextPillKind::Diag,
+            pinned: false,
         };
         // Sel pill: injects ±15 lines around the diagnostic.
         let sel_pill = ContextPill {
@@ -50,6 +51,7 @@ impl EditorView {
                 line + DIAG_SEL_RADIUS + 1,
             )),
             kind: meow_core::luna::ContextPillKind::Sel,
+            pinned: false,
         };
         self.luna_ui.context = vec![diag_pill, sel_pill];
 

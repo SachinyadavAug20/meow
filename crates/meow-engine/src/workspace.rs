@@ -34,6 +34,7 @@ pub struct Workspace {
     pub active_buffer: usize,
     pub file_tree: Vec<FileEntry>,
     pub sidebar_open: bool,
+    pub outline_open: bool,
     pub show_relative_numbers: bool,
     pub scroll_top: usize,
     pub scroll_left: usize,
@@ -77,6 +78,12 @@ pub struct Workspace {
     /// background thread once the workspace root is known; empty until ready.
     pub index: WorkspaceIndex,
 }
+impl Default for Workspace {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Workspace {
     pub fn new() -> Self {
         Self {
@@ -85,6 +92,7 @@ impl Workspace {
             active_buffer: 0,
             file_tree: Vec::new(),
             sidebar_open: false,
+            outline_open: false,
             show_relative_numbers: true,
             scroll_top: 0,
             scroll_left: 0,
@@ -250,8 +258,7 @@ impl Workspace {
     pub fn set_status(&mut self, msg: impl Into<String>) {
         self.status_message = Some(msg.into());
     }
-    /// Clamp the active buffer's cursor to normal-mode column bounds
-    /// (`col <= line_len - 1`), called when leaving Insert/Replace mode.
+    /// Clamp the active buffer's cursor to normal-mode column bounds (`col <= line_len - 1`), called when leaving Insert/Replace mode.
     pub fn clamp_cursor_to_normal(&mut self) {
         if let Some(buf) = self.active_buffer_mut() {
             let pos = buf.cursor_position();
@@ -275,8 +282,7 @@ impl Workspace {
             });
         }
     }
-    /// Reopen the most recently closed file tab, restoring its cursor
-    /// position. Returns `true` if a tab was reopened.
+    /// Reopen the most recently closed file tab, restoring its cursor position. Returns `true` if a tab was reopened.
     /// Build the file tree from the root directory.
     pub fn build_file_tree(&mut self) {
         let (file_tree, index) = crate::workspace_tree::build_file_tree(self.root_dir.as_deref());
@@ -290,10 +296,5 @@ impl Workspace {
             .map(|b| b.language)
             .unwrap_or(Language::PlainText);
         self.highlighter.highlight_line(lang, line)
-    }
-}
-impl Default for Workspace {
-    fn default() -> Self {
-        Self::new()
     }
 }

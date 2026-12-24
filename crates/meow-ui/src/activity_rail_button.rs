@@ -124,6 +124,9 @@ pub fn rail_button(
                     this.refresh_git_snapshot(cx);
                 }
             }
+            crate::activity_rail::RailDest::Outline => {
+                this.toggle_outline(cx);
+            }
         }
         cx.notify();
     };

@@ -186,6 +186,7 @@ fn context_micro_button(
                             path: sym.name,
                             line_range: Some((sym.start_line, sym.end_line)),
                             kind: ContextPillKind::Sym,
+                            pinned: false,
                         });
                         mut_cx.notify();
                     } else {
@@ -203,6 +204,7 @@ fn context_micro_button(
                     path: path.to_string_lossy().to_string(),
                     line_range: None,
                     kind,
+                    pinned: false,
                 });
                 mut_cx.notify();
             }),
@@ -211,7 +213,10 @@ fn context_micro_button(
     btn
 }
 
-/// Context pills above the input, each with a remove button.
+/// Context pills above the input, each with a remove button. Clicking a pill
+/// body toggles its `pinned` state (pinned pills survive `send_luna_message`);
+/// clicking `×` removes it. Pinned pills show a `theme.accent` 1px border and
+/// a subtle pin glyph.
 fn render_context_pills(
     view: &EditorView,
     cx: &mut gpui::Context<EditorView>,
@@ -222,6 +227,8 @@ fn render_context_pills(
     }
     div().flex().flex_wrap().gap(px(SPACE_XS)).children(
         view.luna_ui.context.iter().enumerate().map(|(i, pill)| {
+            let pinned = pill.pinned;
+            let label = pill_label_relative(view, pill);
             div()
                 .flex()
                 .items_center()
@@ -229,12 +236,34 @@ fn render_context_pills(
                 .px(px(SPACE_XS))
                 .py(px(SPACE_XS))
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
-                .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
+                .border(if pinned { px(1.0) } else { px(0.0) })
+                .border_color(if pinned {
+                    gpui::rgb(theme.accent)
+                } else {
+                    gpui::rgb(theme.border_subtle)
+                })
                 .rounded_none()
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(theme.fg_secondary))
-                .child(pill_label_relative(view, pill))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, mut_cx| {
+                        this.luna_ui.context[i].pinned = !this.luna_ui.context[i].pinned;
+                        mut_cx.notify();
+                    }),
+                )
+                .child(label)
+                .child(if pinned {
+                    div()
+                        .w(px(10.0))
+                        .h(px(10.0))
+                        .flex_shrink_0()
+                        .text_size(px(9.0))
+                        .text_color(gpui::rgb(theme.accent))
+                        .child("●")
+                } else {
+                    div()
+                })
                 .child(
                     div()
                         .w(px(16.0))

@@ -151,5 +151,6 @@ fn inline_edit_context_pill(view: &EditorView) -> ContextPill {
         path,
         line_range,
         kind: ContextPillKind::Sel,
+        pinned: false,
     }
 }

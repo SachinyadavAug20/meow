@@ -94,6 +94,42 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         None,
     ),
     (
+        "edit.transform-snake",
+        "Edit: Transform to snake_case",
+        "Edit",
+        None,
+    ),
+    (
+        "edit.transform-camel",
+        "Edit: Transform to camelCase",
+        "Edit",
+        None,
+    ),
+    (
+        "edit.transform-pascal",
+        "Edit: Transform to PascalCase",
+        "Edit",
+        None,
+    ),
+    (
+        "edit.transform-upper-case",
+        "Edit: Transform to UPPER_CASE",
+        "Edit",
+        None,
+    ),
+    (
+        "edit.transform-kebab",
+        "Edit: Transform to kebab-case",
+        "Edit",
+        None,
+    ),
+    (
+        "edit.deduplicate-lines",
+        "Edit: Deduplicate Lines",
+        "Edit",
+        None,
+    ),
+    (
         "view.toggle-zen",
         "View: Toggle Zen Mode (F11)",
         "View",
@@ -108,6 +144,18 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
     (
         "view.toggle-breadcrumbs",
         "View: Toggle Breadcrumbs",
+        "View",
+        None,
+    ),
+    (
+        "view.toggle-word-occurrences",
+        "View: Toggle Word Occurrence Highlights",
+        "View",
+        None,
+    ),
+    (
+        "view.toggle-outline",
+        "View: Toggle Outline Panel (Alt+O)",
         "View",
         None,
     ),

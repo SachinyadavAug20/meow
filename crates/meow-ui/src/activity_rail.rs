@@ -4,8 +4,8 @@
 
 use crate::activity_rail_button::rail_button;
 use crate::icons::{
-    book_open_icon, file_search_icon, git_branch_icon, render_folder_icon, search_icon,
-    settings_icon,
+    book_open_icon, file_search_icon, git_branch_icon, outline_icon, render_folder_icon,
+    search_icon, settings_icon,
 };
 use crate::theme::Theme;
 use crate::tokens::{ACCENT_STRIPE, ICON_MD, ICON_RAIL};
@@ -29,6 +29,7 @@ const RAIL_SETTINGS_H: f32 = crate::tokens::STATUS_BAR_H;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RailDest {
     Explorer,
+    Outline,
     LiveGrep,
     FileFinder,
     Tutor,
@@ -118,6 +119,16 @@ pub fn render_activity_rail(
                     |color| git_branch_icon(ICON_RAIL, color),
                     active == Some(RailDest::Git),
                     hovered_rail == Some(RailDest::Git),
+                ))
+                .child(rail_button(
+                    cx,
+                    theme,
+                    "rail-btn-outline",
+                    RailDest::Outline,
+                    "Outline",
+                    |color| outline_icon(ICON_RAIL, color),
+                    active == Some(RailDest::Outline),
+                    hovered_rail == Some(RailDest::Outline),
                 )),
         )
         .child(render_rail_spacer())

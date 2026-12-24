@@ -111,6 +111,7 @@ fn confirm_mention(view: &mut EditorView, cx: &mut Context<EditorView>) -> bool 
             path: path.to_string_lossy().to_string(),
             line_range: None,
             kind: ContextPillKind::File,
+            pinned: false,
         });
     }
 

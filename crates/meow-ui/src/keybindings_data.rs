@@ -24,6 +24,7 @@ pub(crate) const KEYBINDINGS: &[Keybind] = &[
     ("Navigation", "Alt+1..9", "Switch to tab 1..9"),
     ("Navigation", "gd", "Go to Definition"),
     ("Navigation", "Ctrl+O / Ctrl+I", "Jump list back / forward"),
+    ("Navigation", "Alt+G", "Go to Line / Column modal"),
     ("Navigation", "m<a-z> / '<a-z>", "Set / jump to buffer mark"),
     ("Navigation", "gb / gp", "Git blame line / preview hunk"),
     // --- Editing ---
@@ -92,6 +93,7 @@ pub(crate) const KEYBINDINGS: &[Keybind] = &[
     ("Panels", "Ctrl+`", "Toggle Command Runner drawer"),
     ("Panels", "Ctrl+Shift+M", "Toggle Problems panel"),
     ("Panels", "Ctrl+F", "Toggle Explorer sidebar"),
+    ("Panels", "Alt+O", "Toggle Outline sidebar panel"),
     ("Panels", "Ctrl+\\", "Toggle vertical split"),
     ("Panels", "F11", "Toggle Zen Mode (distraction-free)"),
     ("Panels", "F1", "This keybindings sheet"),

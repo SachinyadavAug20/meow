@@ -8,8 +8,8 @@
 use crate::theme::Theme;
 use crate::view::EditorView;
 use crate::{
-    find_widget, overlays, overlays_confirm, overlays_find, overlays_grep, overlays_hover,
-    overlays_replace, view_search_match, view_zen,
+    find_widget, overlays, overlays_confirm, overlays_find, overlays_goto_line, overlays_grep,
+    overlays_hover, overlays_replace, view_search_match, view_zen,
 };
 use gpui::{Context, IntoElement, ParentElement, Styled, Window, div};
 
@@ -209,6 +209,11 @@ impl EditorView {
                     self.snippet_picker.selected,
                     &self.snippet_picker.scroll,
                 )
+            } else {
+                div()
+            })
+            .child(if self.goto_line_input.is_some() {
+                overlays_goto_line::render_goto_line_modal(self, cx, theme)
             } else {
                 div()
             })

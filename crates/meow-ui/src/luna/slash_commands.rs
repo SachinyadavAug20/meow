@@ -2,6 +2,7 @@
 //! `/test`) dispatched at the top of [`crate::luna::composer_input::send_luna_message`].
 
 use crate::luna::composer_input::send_luna_message;
+use crate::luna::git_diff::{git_diff, git_working_tree_diff};
 use crate::view::EditorView;
 use gpui::Context;
 use meow_core::breadcrumbs;
@@ -9,10 +10,7 @@ use meow_core::luna::{ContextPill, ContextPillKind};
 use meow_engine::luna::{load_custom_commands, render_custom_command};
 
 /// Available commands, shown for unknown input.
-const AVAILABLE: &str = "/clear · /compact · /explain · /fix · /review · /test";
-
-/// Max bytes of `git diff` to attach to `/review`.
-const DIFF_MAX_BYTES: usize = 6_000;
+const AVAILABLE: &str = "/clear · /compact · /diff · /explain · /fix · /review · /test";
 
 /// Parse a slash command body into `(command, args)`.
 ///
@@ -90,6 +88,32 @@ pub(crate) fn dispatch(view: &mut EditorView, cx: &mut Context<EditorView>, inpu
             send_luna_message(view, cx);
             true
         }
+        "diff" => {
+            let diff = git_working_tree_diff(view);
+            if diff.trim().is_empty() {
+                view.session
+                    .workspace
+                    .set_status("No working-tree git diff to review".to_string());
+                cx.notify();
+                return true;
+            }
+            let (redacted, _redacted_count) = meow_engine::luna::redact_secrets_tool(&diff);
+            let n_lines = redacted.lines().count();
+            let label = format!("Diff: working tree ({n_lines} lines)");
+            view.luna_ui.context.push(ContextPill {
+                path: label,
+                line_range: None,
+                kind: ContextPillKind::File,
+                pinned: false,
+            });
+            let prompt = format!(
+                "Review the following working-tree git diff for bugs, edge cases, and \
+                 architectural/LOC issues:\n\n```diff\n{redacted}\n```"
+            );
+            view.luna_ui.chat_input = prompt;
+            send_luna_message(view, cx);
+            true
+        }
         "test" => {
             view.runner.open = true;
             view.runner.tab = crate::runner_state::BottomDrawerTab::Runner;
@@ -158,12 +182,14 @@ fn attach_fix_pills(view: &mut EditorView) {
         path: String::new(),
         line_range: None,
         kind: ContextPillKind::Sel,
+        pinned: false,
     });
     if let Some(path) = active_path {
         view.luna_ui.context.push(ContextPill {
             path: path.to_string_lossy().to_string(),
             line_range: None,
             kind: ContextPillKind::Diag,
+            pinned: false,
         });
     }
 }
@@ -179,6 +205,7 @@ fn attach_explain_pill(view: &mut EditorView) {
             path: String::new(),
             line_range: None,
             kind: ContextPillKind::Sel,
+            pinned: false,
         });
         return;
     }
@@ -196,36 +223,9 @@ fn attach_explain_pill(view: &mut EditorView) {
             path: sym.name,
             line_range: Some((sym.start_line, sym.end_line)),
             kind: ContextPillKind::Sym,
+            pinned: false,
         });
     }
-}
-
-/// Capture `git diff --cached` (falling back to unstaged `git diff`), truncated.
-fn git_diff(view: &EditorView) -> String {
-    let Some(root) = view.session.workspace.root_dir.as_deref() else {
-        return String::new();
-    };
-    let output = |args: &[&str]| {
-        std::process::Command::new("git")
-            .args(args)
-            .current_dir(root)
-            .output()
-            .ok()
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-            .unwrap_or_default()
-    };
-    let mut diff = output(&["diff", "--cached"]);
-    if diff.trim().is_empty() {
-        diff = output(&["diff"]);
-    }
-    if diff.len() > DIFF_MAX_BYTES {
-        diff.truncate(DIFF_MAX_BYTES);
-        while !diff.is_char_boundary(diff.len()) {
-            diff.pop();
-        }
-        diff.push_str("\n…[truncated]…");
-    }
-    diff
 }
 
 #[cfg(test)]

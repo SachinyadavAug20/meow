@@ -94,6 +94,10 @@ pub struct ContextPill {
     pub line_range: Option<(usize, usize)>,
     /// What the pill references: the whole file, a selection, or diagnostics.
     pub kind: ContextPillKind,
+    /// When `true`, the pill survives `send_luna_message()` context-clearing
+    /// and stays attached across turns.
+    #[serde(default)]
+    pub pinned: bool,
 }
 
 impl ContextPill {
@@ -102,6 +106,7 @@ impl ContextPill {
             path: path.into(),
             line_range: None,
             kind: ContextPillKind::File,
+            pinned: false,
         }
     }
 
@@ -156,7 +161,52 @@ mod tests {
             path: "src/main.rs".into(),
             line_range: Some((10, 20)),
             kind: ContextPillKind::File,
+            pinned: false,
         };
         assert_eq!(pill.label(), "src/main.rs#10–20");
+    }
+
+    #[test]
+    fn context_pill_pinned_defaults_to_false() {
+        let pill = ContextPill::new("src/main.rs");
+        assert!(!pill.pinned);
+    }
+
+    #[test]
+    fn context_pill_pinned_can_be_set_true() {
+        let mut pill = ContextPill::new("src/main.rs");
+        pill.pinned = true;
+        assert!(pill.pinned);
+    }
+
+    #[test]
+    fn context_pill_retain_keeps_pinned_clears_unpinned() {
+        // Simulates `send_luna_message()` context-clearing: retain only pinned
+        // pills, drop the unpinned ones.
+        let mut context: Vec<ContextPill> = vec![
+            ContextPill {
+                path: "src/a.rs".into(),
+                line_range: None,
+                kind: ContextPillKind::File,
+                pinned: true,
+            },
+            ContextPill {
+                path: "src/b.rs".into(),
+                line_range: None,
+                kind: ContextPillKind::File,
+                pinned: false,
+            },
+            ContextPill {
+                path: "src/c.rs".into(),
+                line_range: None,
+                kind: ContextPillKind::File,
+                pinned: true,
+            },
+        ];
+        context.retain(|p| p.pinned);
+        assert_eq!(context.len(), 2);
+        assert!(context.iter().all(|p| p.pinned));
+        let paths: Vec<&str> = context.iter().map(|p| p.path.as_str()).collect();
+        assert_eq!(paths, vec!["src/a.rs", "src/c.rs"]);
     }
 }

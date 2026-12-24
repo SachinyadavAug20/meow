@@ -26,6 +26,9 @@ pub(crate) fn handle_view_command(view: &mut EditorView, cx: &mut Context<Editor
             };
             cx.notify();
         }
+        "view.toggle-outline" => {
+            view.toggle_outline(cx);
+        }
         _ => {}
     }
 }

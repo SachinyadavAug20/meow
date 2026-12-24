@@ -9,6 +9,20 @@ use meow_engine::explorer::FileExplorer;
 use crate::view::EditorView;
 
 impl EditorView {
+    /// Toggle the Outline sidebar panel (Alt+O). When opened it replaces the
+    /// explorer in the sidebar slot; when closed the sidebar closes.
+    pub(crate) fn toggle_outline(&mut self, cx: &mut Context<Self>) {
+        let next = !self.session.workspace.outline_open;
+        self.session.workspace.outline_open = next;
+        self.session.workspace.sidebar_open = next;
+        if next {
+            self.session.vim.mode = Mode::Normal;
+        }
+        cx.notify();
+    }
+}
+
+impl EditorView {
     /// Toggle the explorer sidebar.
     ///
     /// Intuitive 3-state behavior:

@@ -1,7 +1,7 @@
 use crate::view_lsp::language_id_string;
 use crate::{
-    activity_rail, canvas_painting, luna, overlays_git_hunk, overlays_keybindings, status_bar,
-    tab_bar, view::EditorView, view_layout, view_scroll, view_status_meta, view_zen,
+    activity_rail, canvas_painting, luna, outline_panel, overlays_git_hunk, overlays_keybindings,
+    status_bar, tab_bar, view::EditorView, view_layout, view_scroll, view_status_meta, view_zen,
 };
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -169,6 +169,7 @@ impl Render for EditorView {
                             view_layout::rail_active(
                                 &self.session.vim.mode,
                                 self.session.workspace.sidebar_open,
+                                self.session.workspace.outline_open,
                                 self.get_buffer()
                                     .map(|b| b.title() == "Tutor")
                                     .unwrap_or(false),
@@ -181,20 +182,27 @@ impl Render for EditorView {
                             cx,
                         )
                     })
-                    .child(
-                        if view_zen::zen_active(self) || !self.session.workspace.sidebar_open {
-                            div()
-                        } else {
-                            view_layout::explorer_panel(
-                                &self.session.workspace,
-                                self.session.explorer.as_ref(),
-                                &self.git_status,
-                                &theme,
-                                &self.explorer_scroll_handle,
-                                cx,
-                            )
-                        },
-                    )
+                    .child(if view_zen::zen_active(self) {
+                        div()
+                    } else if self.session.workspace.outline_open {
+                        outline_panel::render_outline_panel(
+                            &self.session.workspace,
+                            self,
+                            &theme,
+                            cx,
+                        )
+                    } else if self.session.workspace.sidebar_open {
+                        view_layout::explorer_panel(
+                            &self.session.workspace,
+                            self.session.explorer.as_ref(),
+                            &self.git_status,
+                            &theme,
+                            &self.explorer_scroll_handle,
+                            cx,
+                        )
+                    } else {
+                        div()
+                    })
                     .child(if view_zen::zen_active(self) || !self.git_sidebar.open {
                         div()
                     } else {

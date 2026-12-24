@@ -248,6 +248,7 @@ fn solve_button(
                     path: abs.to_string_lossy().to_string(),
                     line_range: Some((start, end)),
                     kind: ContextPillKind::Sel,
+                    pinned: false,
                 });
                 // Open Luna in Controlled mode and compose the resolve prompt.
                 this.luna.luna_mode = LunaMode::Controlled;
