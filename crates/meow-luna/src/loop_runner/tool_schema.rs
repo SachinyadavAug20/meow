@@ -76,17 +76,21 @@ pub fn tool_schemas(fmt: ToolSchemaFormat) -> Vec<serde_json::Value> {
         ToolSchema {
             name: "propose_file_edit",
             description: concat!(
-                "Propose a file edit (full replacement of the target ",
-                "file's contents). Produces a unified diff for user approval; ",
-                "the file is NOT written until the user accepts."
+                "Propose a file edit. Either replace the whole file with ",
+                "new_content, or do a targeted search-and-replace with ",
+                "old_str/new_str (exactly one match required). Produces a ",
+                "unified diff for user approval; the file is NOT written until ",
+                "the user accepts."
             ),
             parameters: json!({
                 "type": "object",
                 "properties": {
                     "path": { "type": "string", "description": "Workspace-relative path of the file to edit." },
-                    "new_content": { "type": "string", "description": "Complete new file content (full replacement)." }
+                    "new_content": { "type": "string", "description": "Complete new file content (full replacement; used for new files)." },
+                    "old_str": { "type": "string", "description": "Exact single substring to replace (search-and-replace mode)." },
+                    "new_str": { "type": "string", "description": "Replacement text for old_str." }
                 },
-                "required": ["path", "new_content"]
+                "required": ["path"]
             }),
         },
         ToolSchema {

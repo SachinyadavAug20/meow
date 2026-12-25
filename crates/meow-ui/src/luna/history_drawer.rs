@@ -4,7 +4,10 @@
 //! session to resume its chat, or delete it with the row's `×` button. Sharp
 //! `0px` grid throughout.
 
-use gpui::{Div, InteractiveElement, MouseButton, ParentElement, SharedString, Styled, div, px};
+use gpui::{
+    Div, InteractiveElement, MouseButton, ParentElement, SharedString, StatefulInteractiveElement,
+    Styled, div, px,
+};
 
 use crate::{icons::close_icon, theme::Theme, tokens::*, view::EditorView};
 use meow_engine::luna::LunaSession;
@@ -78,7 +81,8 @@ pub(crate) fn render_history_drawer(
             div()
                 .flex_1()
                 .min_h_0()
-                .overflow_hidden()
+                .id(("session-list", 0usize))
+                .overflow_y_scroll()
                 .child(if sessions.is_empty() {
                     render_empty_state(theme)
                 } else {
@@ -163,6 +167,7 @@ fn render_session_list(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
+                                mut_cx.stop_propagation();
                                 let _ = this.luna.delete_saved_session(&id);
                                 this.luna_ui.saved_sessions = this.luna.list_saved_sessions();
                                 mut_cx.notify();
@@ -172,14 +177,20 @@ fn render_session_list(
         }))
 }
 
-/// One-line truncated session title for display.
+/// One-line truncated session title for display (UTF-8 safe; never panics on
+/// multibyte titles).
 fn session_title(session: &LunaSession) -> String {
     let title = session.title.trim();
-    if title.len() > 40 {
-        format!("{}&hellip;", &title[..37])
-    } else if title.is_empty() {
-        "Untitled session".to_string()
-    } else {
-        title.to_string()
+    if title.is_empty() {
+        return "Untitled session".to_string();
     }
+    if title.len() > 40 {
+        let cut = title
+            .char_indices()
+            .nth(37)
+            .map(|(i, _)| i)
+            .unwrap_or(title.len());
+        return format!("{}\u{2026}", &title[..cut]);
+    }
+    title.to_string()
 }

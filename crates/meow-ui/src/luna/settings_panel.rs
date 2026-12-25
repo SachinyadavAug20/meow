@@ -4,6 +4,7 @@
 //! (model, base URL, API key env var) and persists to `~/.config/meow/luna.toml`.
 //! Sharp `0px` architectural grid everywhere (`rounded_none`).
 
+use gpui::prelude::FluentBuilder;
 use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
 use crate::{
@@ -24,6 +25,7 @@ pub(crate) fn render_settings_panel(
     }
 
     let _profile = view.luna.config.profile().cloned().unwrap_or_default();
+    let settings_status = view.luna_ui.settings_status.as_deref();
 
     div()
         .flex()
@@ -78,7 +80,7 @@ pub(crate) fn render_settings_panel(
             view,
             "Model",
             &view.luna_ui.settings_model,
-            None,
+            Some("e.g. gpt-4o-mini"),
             0,
             view.luna_ui.settings_focus == 0,
         ))
@@ -88,7 +90,7 @@ pub(crate) fn render_settings_panel(
             view,
             "Base URL",
             &view.luna_ui.settings_base_url,
-            None,
+            Some("e.g. https://api.openai.com/v1"),
             1,
             view.luna_ui.settings_focus == 1,
         ))
@@ -98,7 +100,7 @@ pub(crate) fn render_settings_panel(
             view,
             "API Key Env Var",
             &view.luna_ui.settings_api_key_env,
-            None,
+            Some("e.g. OPENAI_API_KEY"),
             2,
             view.luna_ui.settings_focus == 2,
         ))
@@ -153,10 +155,13 @@ pub(crate) fn render_settings_panel(
                                 config.set_profile("default".to_string(), profile);
                                 if let Err(e) = config.save() {
                                     this.luna.error = Some(format!("failed to save: {e}"));
+                                    this.luna_ui
+                                        .settings_status
+                                        .replace(format!("Save failed: {e}"));
                                 } else {
                                     // Hot-reload: rebuild the engine's profile.
                                     this.luna.config = config;
-                                    this.luna_ui.settings_open = false;
+                                    this.luna_ui.settings_status.replace("Saved".to_string());
                                 }
                                 mut_cx.notify();
                             }),
@@ -186,11 +191,31 @@ pub(crate) fn render_settings_panel(
                         ),
                 ),
         )
+        // Inline "Saved" / error feedback shown after a save attempt.
+        .when(settings_status.is_some(), |this| {
+            let status = settings_status.unwrap_or("");
+            this.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(SPACE_XS))
+                    .px(px(SPACE_SM))
+                    .py(px(SPACE_XS))
+                    .text_size(px(TEXT_MICRO))
+                    .text_color(if status == "Saved" {
+                        gpui::rgb(theme.fg_primary)
+                    } else {
+                        gpui::rgb(theme.error)
+                    })
+                    .child(status.to_string()),
+            )
+        })
 }
 
 /// One settings field: label + value display.
 /// `focus_index` maps to `luna_ui.settings_focus`; `is_focused` shows an active
-/// border. Clicking the field sets focus.
+/// border. Clicking the field sets focus. When `value` is empty and the field
+/// is not focused, `placeholder` is shown in muted text.
 #[allow(clippy::too_many_arguments)]
 fn render_settings_field(
     cx: &mut gpui::Context<EditorView>,
@@ -198,11 +223,11 @@ fn render_settings_field(
     _view: &EditorView,
     label: &'static str,
     value: &str,
-    _placeholder: Option<&'static str>,
+    placeholder: Option<&'static str>,
     focus_index: usize,
     is_focused: bool,
 ) -> Div {
-    let _ = (label, value, focus_index);
+    let _ = (label, focus_index);
     let border_color = if is_focused {
         theme.accent
     } else {
@@ -213,6 +238,7 @@ fn render_settings_field(
     } else {
         gpui::Background::from(gpui::rgb(theme.bg_panel))
     };
+    let show_placeholder = value.is_empty() && !is_focused;
     div()
         .flex()
         .flex_col()
@@ -241,8 +267,16 @@ fn render_settings_field(
                 .border_1()
                 .border_color(gpui::rgb(border_color))
                 .text_size(px(11.0))
-                .text_color(gpui::rgb(theme.foreground))
-                .child(value.to_string())
+                .text_color(if show_placeholder {
+                    gpui::rgb(theme.fg_muted)
+                } else {
+                    gpui::rgb(theme.foreground)
+                })
+                .child(if show_placeholder {
+                    placeholder.unwrap_or("").to_string()
+                } else {
+                    value.to_string()
+                })
                 .child(div().flex_1())
                 .on_mouse_down(
                     MouseButton::Left,

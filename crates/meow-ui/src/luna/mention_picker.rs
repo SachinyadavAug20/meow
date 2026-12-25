@@ -59,10 +59,13 @@ pub(crate) fn handle_mention_input(
         return confirm_mention(view, cx);
     }
 
-    // Printable character: append to the query and re-filter.
-    if key_str.len() == 1 {
-        let ch = key_str.chars().next().unwrap();
-        view.luna_ui.mention_query.as_mut().unwrap().push(ch);
+    // Printable character: append to the query and re-filter (prefer
+    // `key_char`, which is reliable on Wayland/Linux).
+    if let Some(ch) = keystroke.key_char.as_deref()
+        && let Some(c) = ch.chars().next()
+        && !c.is_control()
+    {
+        view.luna_ui.mention_query.as_mut().unwrap().push(c);
         view.luna_ui.mention_selected = 0;
         cx.notify();
         return true;
@@ -193,7 +196,7 @@ pub(crate) fn render_mention_picker(
     div()
         .absolute()
         .left(px(SPACE_MD))
-        .top(px(SPACE_MD))
+        .bottom(px(SPACE_2XL))
         .w(px(420.0))
         .max_w(px(420.0))
         .max_h(px(200.0))

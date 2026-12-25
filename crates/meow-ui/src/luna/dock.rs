@@ -5,7 +5,10 @@
 //! Off-white `#F1F4F8` foreground, Slate `#929BAA` muted, 1px `border_subtle`,
 //! zero-radius panels, 4px spacing grid.
 
-use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
+use gpui::{
+    Div, InteractiveElement, MouseButton, ParentElement, StatefulInteractiveElement, Styled, div,
+    px,
+};
 
 use crate::{
     luna::{
@@ -89,40 +92,52 @@ pub(crate) fn render_luna_dock(
         // Tab content + composer: fills remaining height. When the history
         // drawer is open it replaces the tab content.
         .child(if view.luna_ui.history_open {
-            render_history_drawer(view, cx, theme)
-        } else {
             div()
-                .flex_1()
-                .min_h_0()
-                .flex()
-                .flex_col()
-                .child(match view.luna_ui.tab {
-                    LunaTab::Chat => div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_h_0()
-                        .child(render_luna_questions(view, cx, theme))
-                        .child(render_luna_stream(
-                            view,
-                            cx,
-                            theme,
-                            streaming,
-                            is_configured,
-                            view.luna.control.phase,
-                        ))
-                        // Dismissible error banner: API failures (401, 429,
-                        // 400, network) surface here with Retry / Settings / ×.
-                        .child(crate::luna::dock_error_banner::render_luna_error_banner(
-                            view, cx, theme,
-                        ))
-                        .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
-                    LunaTab::Plan => render_luna_plan(view, cx, theme),
-                    LunaTab::Agents => render_luna_agents(view, cx, theme),
-                    LunaTab::Skills => render_skills_panel(view, cx, theme),
-                    LunaTab::Human => render_human_panel(view, cx, theme),
-                    LunaTab::Media => render_media_panel(view, cx, theme),
-                })
+                .id(("history-drawer-wrapper", 0usize))
+                .child(render_history_drawer(view, cx, theme))
+        } else {
+            match view.luna_ui.tab {
+                // Chat keeps its own scroll container (`#luna-chat-scroll`) so
+                // the smart auto-scroll / pinned-to-bottom tracking works.
+                LunaTab::Chat => div()
+                    .id(("luna-chat-wrapper", 0usize))
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .child(render_luna_questions(view, cx, theme))
+                    .child(render_luna_stream(
+                        view,
+                        cx,
+                        theme,
+                        streaming,
+                        is_configured,
+                        view.luna.control.phase,
+                    ))
+                    // Dismissible error banner: API failures (401, 429,
+                    // 400, network) surface here with Retry / Settings / ×.
+                    .child(crate::luna::dock_error_banner::render_luna_error_banner(
+                        view, cx, theme,
+                    ))
+                    .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
+                // All other tabs scroll independently so tall content never
+                // overflows the dock.
+                _ => div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .id(("luna-tab-scroll", 0usize))
+                    .overflow_y_scroll()
+                    .child(match view.luna_ui.tab {
+                        LunaTab::Plan => render_luna_plan(view, cx, theme),
+                        LunaTab::Agents => render_luna_agents(view, cx, theme),
+                        LunaTab::Skills => render_skills_panel(view, cx, theme),
+                        LunaTab::Human => render_human_panel(view, cx, theme),
+                        LunaTab::Media => render_media_panel(view, cx, theme),
+                        LunaTab::Chat => div(), // unreachable; Chat handled above
+                    }),
+            }
         })
         .child(render_modified_session_files(cx, view, theme))
         .child(render_settings_panel(view, cx, theme))

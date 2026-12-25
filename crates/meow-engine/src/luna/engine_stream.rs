@@ -39,6 +39,8 @@ pub enum StreamEvent {
 #[derive(Debug, Clone)]
 pub struct ToolTraceEntry {
     pub tool: String,
+    /// Raw arguments JSON (stored so an expanded trace can re-show them).
+    pub arguments: String,
     pub summary: String,
     pub ok: bool,
     pub output_preview: String,
@@ -116,6 +118,7 @@ impl LunaEngine {
                     let summary = extract_tool_summary(&arguments);
                     self.tool_traces.push(ToolTraceEntry {
                         tool: name.clone(),
+                        arguments: arguments.clone(),
                         summary,
                         ok: true,
                         output_preview: String::new(),
@@ -141,6 +144,7 @@ impl LunaEngine {
                     if !matched {
                         self.tool_traces.push(ToolTraceEntry {
                             tool,
+                            arguments: String::new(),
                             summary: "result".to_string(),
                             ok,
                             output_preview: truncate(&result, 240),

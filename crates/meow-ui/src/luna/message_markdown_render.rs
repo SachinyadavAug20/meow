@@ -10,27 +10,34 @@ use meow_core::MarkdownSpan;
 use super::message_markdown::ChatBlock;
 
 /// Render a `ChatBlock` into a styled, standalone block div.
+///
+/// `msg_idx` is the message's position in the session history and `index` is
+/// the block's position within that message. The composite seed
+/// (`msg_idx * 100_000 + index`) makes every `InteractiveText`/element ID
+/// unique across messages so line 0 of different messages never collide.
 pub(crate) fn render_block(
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
     block: &ChatBlock,
+    msg_idx: usize,
     index: usize,
 ) -> Div {
+    let seed = msg_idx.saturating_mul(100_000).saturating_add(index);
     match block {
-        ChatBlock::Heading { level, spans } => render_heading(theme, spans, *level, index),
-        ChatBlock::Paragraph { spans } => render_paragraph(theme, spans, index),
+        ChatBlock::Heading { level, spans } => render_heading(theme, spans, *level, seed),
+        ChatBlock::Paragraph { spans } => render_paragraph(theme, spans, seed),
         ChatBlock::CodeBlock { lang, code } => {
-            crate::luna::message_markdown_code::render_code_block(cx, theme, lang, code, index)
+            crate::luna::message_markdown_code::render_code_block(cx, theme, lang, code, seed)
         }
-        ChatBlock::Blockquote { blocks } => render_blockquote(cx, theme, blocks, index),
+        ChatBlock::Blockquote { blocks } => render_blockquote(cx, theme, blocks, msg_idx, seed),
         ChatBlock::List { ordered, items } => {
-            crate::luna::message_markdown_lists::render_list(theme, *ordered, items, index)
+            crate::luna::message_markdown_lists::render_list(theme, *ordered, items, seed)
         }
         ChatBlock::Table { headers, rows } => {
-            crate::luna::message_markdown_tables::render_table(theme, headers, rows, index)
+            crate::luna::message_markdown_tables::render_table(theme, headers, rows, seed)
         }
-        ChatBlock::Image { alt, src } => render_image(theme, alt, src, index),
-        ChatBlock::ThematicBreak => render_thematic_break(theme, index),
+        ChatBlock::Image { alt, src } => render_image(theme, alt, src, seed),
+        ChatBlock::ThematicBreak => render_thematic_break(theme, seed),
     }
 }
 
@@ -80,12 +87,13 @@ fn render_blockquote(
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
     blocks: &[ChatBlock],
+    msg_idx: usize,
     index: usize,
 ) -> Div {
     let inner: Vec<Div> = blocks
         .iter()
         .enumerate()
-        .map(|(i, b)| render_block(cx, theme, b, index.wrapping_add(i)))
+        .map(|(i, b)| render_block(cx, theme, b, msg_idx, index.wrapping_add(i)))
         .collect();
     if inner.is_empty() {
         return div();

@@ -154,7 +154,7 @@ fn do_paste(buf: &mut String, clipboard_text: Option<String>, multiline: bool) -
 }
 
 /// Cut `text` to at most `max_bytes` bytes on a UTF-8 character boundary.
-fn cap_utf8_bytes(text: &str, max_bytes: usize) -> &str {
+pub(crate) fn cap_utf8_bytes(text: &str, max_bytes: usize) -> &str {
     if text.len() <= max_bytes {
         return text;
     }
@@ -169,6 +169,27 @@ fn cap_utf8_bytes(text: &str, max_bytes: usize) -> &str {
         cut = i + b;
     }
     &text[..cut]
+}
+
+/// Replace `\r\n`, `\r`, and `\n` with single spaces so pasted multi-line text
+/// stays on one line in a single-line field.
+pub(crate) fn collapse_newlines(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            // `\r\n` collapses to a single space; lone `\r`/`\n` to a space.
+            '\r' => {
+                out.push(' ');
+                if chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+            }
+            '\n' => out.push(' '),
+            _ => out.push(ch),
+        }
+    }
+    out
 }
 
 /// Delete the word behind the cursor (end of `buf`), stripping trailing

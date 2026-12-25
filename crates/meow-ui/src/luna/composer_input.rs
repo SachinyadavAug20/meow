@@ -13,6 +13,7 @@ use crate::{
         CONTEXT_PILL_MAX_BYTES, drain_and_reload_modified_files, resolve_context_pill,
     },
     luna::input_editing::{FieldKeyResult, apply_field_key, read_clipboard_string},
+    luna::input_editing_cursor::{apply_cursor_key, clamp_cursor},
     luna::mention_picker::{handle_mention_input, try_activate_mention},
     view::EditorView,
 };
@@ -27,6 +28,8 @@ pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<Ed
     if text.trim().is_empty() {
         return;
     }
+    // The input was consumed, so reset the cursor to the start.
+    view.luna_ui.composer_cursor = 0;
     // Record the submitted prompt in history (dedupes consecutive repeats).
     view.prompt_history.push(text.clone());
     view.prompt_history.reset_navigation();
@@ -192,12 +195,16 @@ pub(crate) fn handle_luna_settings_input(
 
 /// Route keyboard input to the Luna composer chat buffer.
 ///
-/// Printable characters append to `chat_input`; Enter sends the message;
-/// Escape clears it; Ctrl+C copies it. When the message is non-empty and the
-/// loop is not already streaming, pressing Enter starts a new turn.
+/// Printable characters are inserted at `composer_cursor` (not just appended);
+/// Enter sends the message; Escape clears it; Ctrl+C copies it. When the
+/// message is non-empty and the loop is not already streaming, pressing Enter
+/// starts a new turn.
 ///
 /// While the `@`-mention picker is active, its keys take priority so the user
 /// can navigate and confirm file suggestions before they reach the input.
+///
+/// The system clipboard is read ONLY on paste (Ctrl+V / Cmd+V) — never on
+/// every keystroke.
 pub(crate) fn handle_luna_input(
     view: &mut EditorView,
     event: &KeyDownEvent,
@@ -218,15 +225,27 @@ pub(crate) fn handle_luna_input(
         return;
     }
 
-    let clipboard = read_clipboard_string(cx);
+    // Read the system clipboard ONLY on paste (Ctrl+V / Cmd+V), never on
+    // every keystroke.
+    let clipboard = if is_paste_key(keystroke) {
+        read_clipboard_string(cx)
+    } else {
+        None
+    };
+
     let mut buf = std::mem::take(&mut view.luna_ui.chat_input);
-    match apply_field_key(&mut buf, event, clipboard, true) {
+    let mut cursor = view.luna_ui.composer_cursor;
+    match apply_cursor_key(&mut buf, &mut cursor, event, clipboard, true) {
         FieldKeyResult::Escape => {
             buf.clear();
+            cursor = 0;
         }
         FieldKeyResult::Submit => {}
         FieldKeyResult::Changed | FieldKeyResult::Ignored => {}
     }
+    // Clamp the cursor to the (possibly shortened) buffer.
+    view.luna_ui.composer_cursor = clamp_cursor(&buf, cursor);
+    view.luna_ui.chat_input = buf.clone();
 
     // Activate the `@`-mention picker when `@` ends the input (at start or
     // after whitespace).
@@ -234,29 +253,39 @@ pub(crate) fn handle_luna_input(
         && !keystroke.modifiers.shift
         && !keystroke.modifiers.alt
         && view.luna_ui.mention_query.is_none()
+        && try_activate_mention(view, cx, true)
     {
-        view.luna_ui.chat_input = buf.clone();
-        if try_activate_mention(view, cx, true) {
-            cx.notify();
-            return;
-        }
+        cx.notify();
+        return;
     }
 
     // Enter: send the message (Shift+Enter inserts a newline via
-    // apply_field_key with multiline=true). While streaming, Enter does
+    // apply_cursor_key with multiline=true). While streaming, Enter does
     // nothing so the user cannot double-submit an in-flight turn.
     if key == "enter" && !keystroke.modifiers.shift {
-        if !view.luna.streaming && !buf.trim().is_empty() {
-            // Restore input then send, since send_luna_message takes it.
-            view.luna_ui.chat_input = buf;
+        if !view.luna.streaming && !view.luna_ui.chat_input.trim().is_empty() {
             send_luna_message(view, cx);
         } else {
-            view.luna_ui.chat_input = buf;
             cx.notify();
         }
         return;
     }
 
-    view.luna_ui.chat_input = buf;
     cx.notify();
+}
+
+/// True only for the paste chord (Ctrl+V / Cmd+V), mirroring
+/// [`apply_cursor_key`](crate::luna::input_editing_cursor::apply_cursor_key).
+fn is_paste_key(keystroke: &gpui::Keystroke) -> bool {
+    let key = keystroke.key.as_str();
+    let ctrl =
+        keystroke.modifiers.control && !keystroke.modifiers.platform && !keystroke.modifiers.alt;
+    let platform =
+        keystroke.modifiers.platform && !keystroke.modifiers.control && !keystroke.modifiers.alt;
+    let is_v = key.eq_ignore_ascii_case("v")
+        || keystroke
+            .key_char
+            .as_deref()
+            .is_some_and(|c| c.eq_ignore_ascii_case("v"));
+    (ctrl || platform) && !keystroke.modifiers.alt && is_v
 }

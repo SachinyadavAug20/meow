@@ -93,8 +93,15 @@ pub(super) fn execute_tool(inner: &RunnerInner, tc: &ToolCall) -> ExecutorResult
                 }
                 PolicyDecision::Allow => {}
             }
-            let outcome: VerificationOutcome =
-                run_verification(&inner.executor, cmd.to_string(), None, inner.cancel.clone())?;
+            // Honor the model-supplied timeout (clamped 1..=300 inside
+            // run_verification); default 120s when omitted.
+            let timeout_secs = args.get("timeout_secs").and_then(|v| v.as_u64());
+            let outcome: VerificationOutcome = run_verification(
+                &inner.executor,
+                cmd.to_string(),
+                timeout_secs,
+                inner.cancel.clone(),
+            )?;
             Ok(ToolExecResult::Done(format!(
                 "exit={:?} passed={} stdout={} stderr={}",
                 outcome.exit_code, outcome.passed, outcome.stdout, outcome.stderr

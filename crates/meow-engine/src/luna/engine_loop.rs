@@ -9,7 +9,7 @@ use meow_luna::event::WakeCallback;
 use meow_luna::loop_runner::{AgentLoopRunner, LoopEvent};
 use meow_luna::project_rules::load_project_rules;
 use meow_luna::provider::LlmProvider;
-use meow_luna::types::CancelToken;
+use meow_luna::types::{CancelToken, Role};
 use std::sync::mpsc;
 
 use crate::luna::engine::{LunaEngine, StreamEvent};
@@ -85,6 +85,25 @@ impl LunaEngine {
                 system_prompt,
             )];
         messages.extend(self.session.messages.clone());
+
+        // Trim the oldest conversation turns so long chats never silently hit
+        // a 400 context-length error. Keep the system message; reserve room
+        // for the model's reply (max_tokens) plus a small allowance.
+        let budget = LunaEngine::context_budget_tokens(&model);
+        let reserve = max_tokens.saturating_add(512);
+        let limit = budget.saturating_sub(reserve);
+        let mut total: u32 = messages
+            .iter()
+            .map(|m| m.text_concat().len() as u32 / 4)
+            .sum();
+        while total > limit && messages.len() > 1 {
+            if let Some(idx) = messages.iter().position(|m| m.role != Role::System) {
+                let removed = messages.remove(idx);
+                total = total.saturating_sub(removed.text_concat().len() as u32 / 4);
+            } else {
+                break;
+            }
+        }
 
         let req = meow_luna::types::ChatRequest {
             messages,

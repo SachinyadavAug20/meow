@@ -106,7 +106,16 @@ fn render_snap_button(cx: &mut gpui::Context<EditorView>, theme: &Theme, recordi
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
-                if let Ok(asset) = capture_screenshot(std::path::Path::new("."), "snap") {
+                // Guard: don't snap while a recording is in flight.
+                if recording {
+                    mut_cx.notify();
+                    return;
+                }
+                let Some(root) = this.session.workspace.root_dir.as_deref() else {
+                    mut_cx.notify();
+                    return;
+                };
+                if let Ok(asset) = capture_screenshot(root, "snap") {
                     this.luna_ui.media_captures.push(asset);
                 }
                 mut_cx.notify();
@@ -152,13 +161,18 @@ fn render_record_button(cx: &mut gpui::Context<EditorView>, theme: &Theme, recor
                     }
                     this.luna_ui.media_recording = None;
                     this.luna_ui.media_recording_start = None;
-                } else if let Ok(session) = start_recording(
-                    std::path::Path::new("."),
-                    &format!("rec-{}", this.luna_ui.media_captures.len()),
-                ) {
-                    this.luna_ui.media_session = Some(session);
-                    this.luna_ui.media_recording = Some("recording".to_string());
-                    this.luna_ui.media_recording_start = Some(Instant::now());
+                } else {
+                    let Some(root) = this.session.workspace.root_dir.as_deref() else {
+                        mut_cx.notify();
+                        return;
+                    };
+                    if let Ok(session) =
+                        start_recording(root, &format!("rec-{}", this.luna_ui.media_captures.len()))
+                    {
+                        this.luna_ui.media_session = Some(session);
+                        this.luna_ui.media_recording = Some("recording".to_string());
+                        this.luna_ui.media_recording_start = Some(Instant::now());
+                    }
                 }
                 mut_cx.notify();
             }),

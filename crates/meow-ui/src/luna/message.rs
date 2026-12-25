@@ -16,6 +16,7 @@
 //! content. The full context content is preserved in the message sent to the
 //! LLM.
 
+use crate::luna::composer_retry::retry_last_turn;
 use crate::luna::message_markdown::parse_chat_blocks;
 use crate::luna::message_markdown_render::render_block;
 use crate::luna::message_thinking::render_thinking_block;
@@ -30,6 +31,8 @@ use meow_engine::luna::{ChatMessage, Role};
 /// tracking expanded/collapsed thinking state).
 /// `is_streaming` is true when this is the last assistant message and a
 /// generation is currently in flight (a blinking caret is appended).
+/// `is_last` is true when this is the final message in the session (the Retry
+/// action is offered on the latest assistant reply).
 pub(crate) fn render_luna_message(
     view: &EditorView,
     cx: &mut gpui::Context<EditorView>,
@@ -37,6 +40,7 @@ pub(crate) fn render_luna_message(
     message: &ChatMessage,
     message_index: usize,
     is_streaming: bool,
+    is_last: bool,
 ) -> Div {
     let is_user = message.role == Role::User;
     let expanded = view.luna_ui.expanded_thinking.contains(&message_index);
@@ -118,6 +122,32 @@ pub(crate) fn render_luna_message(
                 )
                 .child("Copy"),
         );
+        // Retry: regenerate the latest assistant reply in one click.
+        if is_last {
+            header = header.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(SPACE_XS))
+                    .px(px(SPACE_XS))
+                    .py(px(0.0))
+                    .h(px(18.0))
+                    .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+                    .border_1()
+                    .border_color(gpui::rgb(theme.border_subtle))
+                    .rounded_none()
+                    .text_size(px(TEXT_MICRO))
+                    .text_color(gpui::rgb(theme.accent_fg()))
+                    .cursor_pointer()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, mut_cx| {
+                            retry_last_turn(this, mut_cx);
+                        }),
+                    )
+                    .child("Retry"),
+            );
+        }
     }
     bubble = bubble.child(header);
 
@@ -140,7 +170,7 @@ pub(crate) fn render_luna_message(
 
     let blocks = parse_chat_blocks(&body);
     for (block_idx, block) in blocks.iter().enumerate() {
-        bubble = bubble.child(render_block(cx, theme, block, block_idx));
+        bubble = bubble.child(render_block(cx, theme, block, message_index, block_idx));
     }
 
     // Streaming indicator while generation is in flight.

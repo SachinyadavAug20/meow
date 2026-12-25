@@ -54,6 +54,8 @@ pub struct LunaUiState {
     pub settings_model: String,
     pub settings_base_url: String,
     pub settings_api_key_env: String,
+    /// Transient inline feedback shown after Save ("Saved" or an error message).
+    pub settings_status: Option<String>,
     /// Current active tab inside the Luna dock.
     pub tab: LunaTab,
     /// User-supplied answers keyed by clarifying-question id.
@@ -72,6 +74,10 @@ pub struct LunaUiState {
     pub proxy_input: String,
     /// Current Luna composer input text.
     pub chat_input: String,
+    /// UTF-8 char-boundary cursor index into `chat_input`, clamped to
+    /// `chat_input.chars().count()`. The composer caret paints at this split
+    /// point instead of always at the end of the text.
+    pub composer_cursor: usize,
     /// Whether the composer has keyboard focus (click-to-focus on Wayland).
     pub composer_focused: bool,
     /// Whether the blinking composer caret is currently painted on.
@@ -118,6 +124,9 @@ pub struct LunaUiState {
     /// Indices of assistant messages whose thinking block is expanded.
     /// Collapsed by default so the clean Markdown answer stays front and center.
     pub expanded_thinking: HashSet<usize>,
+    /// Indices of tool-call trace rows expanded to show their arguments +
+    /// output summary (compact monospace preview).
+    pub expanded_traces: HashSet<usize>,
     /// Which Luna input field currently owns the keyboard, if any.
     pub focused_luna_field: Option<LunaInputField>,
     /// Path to the human-voice.md vault (persisted across sessions).
@@ -154,6 +163,7 @@ impl LunaUiState {
             settings_model: String::new(),
             settings_base_url: String::new(),
             settings_api_key_env: String::new(),
+            settings_status: None,
             tab: LunaTab::Chat,
             answers: HashMap::new(),
             custom_qid: None,
@@ -163,6 +173,7 @@ impl LunaUiState {
             compiled_prompt: None,
             proxy_input: String::new(),
             chat_input: String::new(),
+            composer_cursor: 0,
             composer_focused: false,
             composer_blink_on: true,
             composer_blink_gen: 0,
@@ -183,6 +194,7 @@ impl LunaUiState {
             chat_scroll: ScrollHandle::new(),
             chat_pinned_to_bottom: true,
             expanded_thinking: HashSet::new(),
+            expanded_traces: HashSet::new(),
             focused_luna_field: None,
             human_vault_path: None,
             rag_indexing: false,

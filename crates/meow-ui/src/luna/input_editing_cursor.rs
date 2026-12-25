@@ -8,8 +8,8 @@
 
 use gpui::KeyDownEvent;
 
-use crate::luna::input_editing::{cap_utf8_bytes, collapse_newlines};
 use crate::luna::input_editing::FieldKeyResult;
+use crate::luna::input_editing::{cap_utf8_bytes, collapse_newlines};
 
 /// Apply a key event to a mutable text buffer with an explicit cursor position
 /// (char index). This is used by the Luna composer so the caret can be placed
@@ -248,3 +248,41 @@ pub(crate) fn clamp_cursor(buf: &str, cursor: usize) -> usize {
     cursor.min(buf.chars().count())
 }
 
+/// Move the cursor to the start of the previous word (Ctrl+Left).
+pub(crate) fn jump_word_left(buf: &str, cursor: usize) -> usize {
+    if cursor == 0 {
+        return 0;
+    }
+    let chars: Vec<char> = buf.chars().collect();
+    let mut i = cursor;
+    while i > 0 && chars[i - 1].is_whitespace() {
+        i -= 1;
+    }
+    if i == 0 {
+        return 0;
+    }
+    while i > 0 && !chars[i - 1].is_whitespace() {
+        i -= 1;
+    }
+    cursor_byte_offset(buf, i)
+}
+
+/// Move the cursor to the start of the next word (Ctrl+Right).
+pub(crate) fn jump_word_right(buf: &str, cursor: usize) -> usize {
+    let chars: Vec<char> = buf.chars().collect();
+    let len = chars.len();
+    if cursor >= len {
+        return len;
+    }
+    let mut i = cursor;
+    while i < len && chars[i].is_whitespace() {
+        i += 1;
+    }
+    if i >= len {
+        return len;
+    }
+    while i < len && !chars[i].is_whitespace() {
+        i += 1;
+    }
+    cursor_byte_offset(buf, i)
+}

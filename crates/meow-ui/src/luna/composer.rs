@@ -3,8 +3,12 @@
 //! All `0px` corners (`rounded_none`). Input handling and wake-driven
 //! streaming live in `composer_input.rs`.
 
-use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
+use gpui::{
+    Div, InteractiveElement, MouseButton, ParentElement, StatefulInteractiveElement, Styled, div,
+    px,
+};
 
+use crate::luna::composer_input_render::render_composer_input;
 use crate::luna::composer_send_stop::render_send_stop_button;
 use crate::{theme::Theme, tokens::*, view::EditorView};
 use meow_core::breadcrumbs;
@@ -43,7 +47,8 @@ pub(crate) fn render_luna_composer(
                 .flex_col()
                 .gap(px(SPACE_XS))
                 .min_h(px(60.0))
-                .max_h(px(180.0))
+                .max_h(px(160.0))
+                .overflow_y_scroll()
                 .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                 .border_1()
                 .border_color(if focused {
@@ -87,79 +92,6 @@ pub(crate) fn render_luna_composer(
                             "Enter send · Shift+Enter newline · Esc close"
                         }),
                 ),
-        )
-}
-
-/// Render the composer input text with an optional blinking caret.
-///
-/// When empty AND focused: shows a blinking 2px×14px caret to the left of the
-/// muted placeholder so the insertion point is unmistakable even before the
-/// first character is typed.
-/// When non-empty: shows the text plus a blinking caret after the last
-/// character on the final line (invisible placeholder when blink is off so
-/// layout never jitters).
-fn render_composer_input(view: &EditorView, focused: bool, blink_on: bool, theme: &Theme) -> Div {
-    let is_luna_focused = focused;
-    if view.luna_ui.chat_input.is_empty() {
-        return div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(2.0))
-            .child(if is_luna_focused {
-                // Blinking caret before the placeholder when empty + focused.
-                div()
-                    .w(px(2.0))
-                    .h(px(14.0))
-                    .flex_shrink_0()
-                    .rounded_none()
-                    .bg(if blink_on {
-                        gpui::Background::from(gpui::rgb(theme.accent))
-                    } else {
-                        gpui::Background::from(gpui::rgb(theme.bg_panel))
-                    })
-            } else {
-                div()
-            })
-            .child(
-                div()
-                    .text_color(gpui::rgb(theme.fg_muted))
-                    .child("Ask luna about your code…"),
-            );
-    }
-    // Non-empty: show text lines, with a blinking caret after the last char.
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(2.0))
-        .children(
-            view.luna_ui
-                .chat_input
-                .lines()
-                .enumerate()
-                .map(|(i, line)| {
-                    let is_last = i == view.luna_ui.chat_input.lines().count() - 1;
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .child(div().child(line.to_string()))
-                        .child(if is_last && is_luna_focused {
-                            // Blinking caret after the last character.
-                            div()
-                                .w(px(2.0))
-                                .h(px(14.0))
-                                .flex_shrink_0()
-                                .rounded_none()
-                                .bg(if blink_on {
-                                    gpui::Background::from(gpui::rgb(theme.accent))
-                                } else {
-                                    gpui::Background::from(gpui::rgb(theme.bg_panel))
-                                })
-                        } else {
-                            div()
-                        })
-                }),
         )
 }
 

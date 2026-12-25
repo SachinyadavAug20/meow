@@ -11,7 +11,8 @@ use crate::theme::Theme;
 use crate::tokens::*;
 use crate::view::EditorView;
 use gpui::{
-    Div, FontWeight, InteractiveElement, MouseButton, ParentElement, SharedString, Styled, div, px,
+    Div, FontWeight, InteractiveElement, MouseButton, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, div, px,
 };
 use meow_engine::luna::{DiffResponse, PendingDiff};
 
@@ -90,7 +91,9 @@ pub fn render_pending_diff_card(
                 .flex()
                 .flex_col()
                 .min_h_0()
-                .overflow_hidden()
+                .max_h(px(280.0))
+                .id(("diff-scroll", 0usize))
+                .overflow_y_scroll()
                 .children(render_diff_lines(diff, theme)),
         )
         // Action bar
@@ -160,7 +163,8 @@ pub fn render_pending_diff_card(
                         .flex()
                         .items_center()
                         .justify_center()
-                        .w(px(80.0))
+                        .px(px(8.0))
+                        .whitespace_nowrap()
                         .h(px(26.0))
                         .bg(gpui::Background::from(gpui::rgb(theme.bg_hover)))
                         .border_1()
