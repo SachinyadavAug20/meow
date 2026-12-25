@@ -40,7 +40,18 @@ pub(crate) fn perform_handshake(
     initialized: Arc<std::sync::atomic::AtomicBool>,
     pending_map: Arc<Mutex<HashMap<u64, (PendingKind, PathBuf)>>>,
     transport_sender: mpsc::Sender<serde_json::Value>,
+    wake: Option<crate::manager::WakeCallback>,
 ) -> Result<(), LspError> {
+    // Send an `LspEvent` and invoke the wake callback so the UI redraws.
+    let send_event = |event_tx: &mpsc::Sender<LspEvent>,
+                      event: LspEvent,
+                      wake: &Option<crate::manager::WakeCallback>| {
+        let _ = event_tx.send(event);
+        if let Some(cb) = wake {
+            cb();
+        }
+    };
+
     let id: u64 = 1;
     let params = serde_json::json!({
         "processId": null,
@@ -91,26 +102,60 @@ pub(crate) fn perform_handshake(
     }
     let resp = resp.unwrap();
 
-    // Parse capabilities.
+    // Parse capabilities. Look both at top-level caps (LSP 3.x style) and
+    // under `capabilities.textDocument` (older style). Top-level wins.
     let caps = resp.get("result").and_then(|r| r.get("capabilities"));
     let mut c = ServerCapabilities::default();
+
+    // Top-level (LSP 3.x style): hoverProvider, definitionProvider, etc.
+    if let Some(hover) = caps.and_then(|c| c.get("hoverProvider")) {
+        c.hover_provider = hover.is_object() || hover.as_bool().unwrap_or(false);
+    }
+    if let Some(def) = caps.and_then(|c| c.get("definitionProvider")) {
+        c.definition_provider = def.is_object() || def.as_bool().unwrap_or(false);
+    }
+    if let Some(comp) = caps.and_then(|c| c.get("completionProvider")) {
+        c.completion_provider = comp.is_object() || comp.as_bool().unwrap_or(false);
+        if let Some(items) = comp.get("triggerCharacters").and_then(|v| v.as_array()) {
+            c.trigger_characters = items
+                .iter()
+                .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                .collect();
+        }
+    }
+    if let Some(fmt) = caps.and_then(|c| c.get("documentFormattingProvider")) {
+        c.formatting_provider = fmt.is_object() || fmt.as_bool().unwrap_or(false);
+    }
+    if let Some(sig) = caps.and_then(|c| c.get("signatureHelpProvider")) {
+        c.signature_help_provider = sig.is_object() || sig.as_bool().unwrap_or(false);
+    }
+    if let Some(ren) = caps.and_then(|c| c.get("renameProvider")) {
+        c.rename_provider = ren.is_object() || ren.as_bool().unwrap_or(false);
+    }
+    if let Some(tds) = caps.and_then(|c| c.get("textDocumentSync")) {
+        c.text_document_sync = tds.as_u64().unwrap_or(0) as u8;
+    }
+
+    // Older style: under capabilities.textDocument (overridden by top-level).
     if let Some(td) = caps.and_then(|c| c.get("textDocument")) {
-        if let Some(hover) = td.get("hover") {
+        if !c.hover_provider
+            && let Some(hover) = td.get("hover")
+        {
             c.hover_provider = hover.is_object() || hover.as_bool().unwrap_or(false);
         }
-        if let Some(def) = td.get("definition") {
+        if !c.definition_provider
+            && let Some(def) = td.get("definition")
+        {
             c.definition_provider = def.is_object() || def.as_bool().unwrap_or(false);
         }
-        if let Some(comp) = td.get("completion") {
+        if !c.completion_provider
+            && let Some(comp) = td.get("completion")
+        {
             c.completion_provider = comp.is_object() || comp.as_bool().unwrap_or(false);
-            if let Some(items) = comp.get("triggerCharacters").and_then(|v| v.as_array()) {
-                c.trigger_characters = items
-                    .iter()
-                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                    .collect();
-            }
         }
-        if let Some(fmt) = td.get("documentFormatting") {
+        if !c.formatting_provider
+            && let Some(fmt) = td.get("documentFormatting")
+        {
             c.formatting_provider = fmt.is_object() || fmt.as_bool().unwrap_or(false);
         }
     }
@@ -125,9 +170,10 @@ pub(crate) fn perform_handshake(
     sender
         .send(initialized_msg)
         .map_err(|_| LspError::TransportClosed)?;
-    initialized.store(true, Ordering::Relaxed);
 
-    // Flush any notifications queued before `initialized`, in order.
+    // Flush any notifications queued before `initialized`, in order, BEFORE
+    // marking initialized = true. This ensures the server never receives
+    // didOpen/didChange before initialized (an LSP protocol violation).
     let queued = std::mem::take(
         &mut *pending_notifications
             .lock()
@@ -137,17 +183,25 @@ pub(crate) fn perform_handshake(
         let _ = sender.send(msg);
     }
 
-    let _ = event_tx.send(LspEvent::ServerReady {
-        language,
-        server_name: binary_name,
-    });
+    // Publish initialized with Release ordering so the flush above is visible
+    // to any reader that acquires with Acquire.
+    initialized.store(true, Ordering::Release);
+
+    send_event(
+        &event_tx,
+        LspEvent::ServerReady {
+            language,
+            server_name: binary_name,
+        },
+        &wake,
+    );
 
     // After the handshake, forward all remaining incoming messages as
     // [`LspEvent`]s on `event_tx`. This runs until the server closes the
     // transport, ensuring no message is ever lost.
     while let Ok(value) = incoming.recv() {
         if let Some(event) = dispatch_raw(&pending_map, &transport_sender, value) {
-            let _ = event_tx.send(event);
+            send_event(&event_tx, event, &wake);
         }
     }
     Ok(())

@@ -35,6 +35,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "file.open-file" => {
             view.open_file_picker(cx);
         }
+        "file.open-folder" => {
+            view.open_folder_dialog(cx);
+        }
         "markdown.toggle-preview" => {
             view.cycle_preview_mode(cx);
         }

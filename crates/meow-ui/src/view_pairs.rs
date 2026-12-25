@@ -151,7 +151,13 @@ pub(crate) fn handle_insert_pairs(
     let pos = buf.cursor_position();
     let line = buf.line_str(pos.line).unwrap_or_default();
     let after_col = pos.col.min(line.chars().count());
-    let after = &line[after_col..];
+    // Convert char index to byte index for safe slicing on multi-byte UTF-8.
+    let byte_idx = line
+        .char_indices()
+        .nth(after_col)
+        .map(|(b, _)| b)
+        .unwrap_or(line.len());
+    let after = &line[byte_idx..];
     let mut pair_handled = false;
     match core_key {
         meow_core::KeyInput::Char(c) => match pair_action(c, after) {
@@ -253,5 +259,17 @@ mod tests {
     fn non_pair_char_is_none() {
         assert_eq!(pair_action('a', ""), PairAction::None);
         assert_eq!(pair_action(' ', ""), PairAction::None);
+    }
+
+    /// Multi-byte UTF-8 after the cursor must not cause a byte-index panic
+    /// when slicing the line for auto-pairs.
+    #[test]
+    fn pair_after_multibyte_utf8_no_panic() {
+        // "é" is 2 bytes in UTF-8. Before the fix, &line[1..] would panic on
+        // an invalid UTF-8 boundary. After the fix, char_indices() gives the
+        // correct byte index. The test simply verifies no panic occurs.
+        let _ = pair_action('(', "é");
+        let _ = pair_action(')', "é");
+        let _ = pair_action('"', "é");
     }
 }

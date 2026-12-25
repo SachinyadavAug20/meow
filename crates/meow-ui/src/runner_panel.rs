@@ -155,6 +155,14 @@ impl EditorView {
                     .bg(Background::from(gpui::rgb(theme.bg_panel)))
                     .border_t_1()
                     .border_color(gpui::rgb(theme.border_strong))
+                    .cursor_pointer()
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(move |view, _event, _window, mut_cx| {
+                            mut_cx.stop_propagation();
+                            view.runner.focused_input = true;
+                        }),
+                    )
                     .child(
                         div()
                             .text_size(px(TEXT_CHROME))

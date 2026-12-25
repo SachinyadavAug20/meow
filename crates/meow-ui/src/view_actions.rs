@@ -6,73 +6,6 @@ use meow_engine::config::resolve_keymaps;
 use meow_engine::grep::LiveGrep;
 use std::path::PathBuf;
 impl EditorView {
-    /// Switch to buffer tab at `idx` (0-based, clamped).
-    pub(crate) fn switch_buffer(&mut self, idx: usize, cx: &mut Context<Self>) {
-        if idx < self.session.workspace.buffers.len() {
-            // Clear any stale status message (e.g. "Reloaded X from disk")
-            // before switching so it doesn't carry over to the new tab.
-            self.session.workspace.status_message = None;
-            self.session.workspace.switch_buffer(idx);
-            self.reveal_active_file_if_explorer();
-            self.sync_preview_state(cx);
-            self.lsp_open_active_document();
-            // External disk-change detection on tab switch.
-            if self.session.check_active_buffer_external_changes() {
-                cx.notify();
-            }
-        }
-        // Dismiss any open explorer prompt so Ctrl+W / Ctrl+T can't leak
-        // into it after switching tabs.
-        self.dismiss_explorer_prompt(cx);
-        self.persist_workspace_session();
-    }
-
-    /// Close the active buffer tab, respecting the dirty-buffer guard.
-    pub(crate) fn close_buffer(&mut self, cx: &mut Context<Self>) {
-        let len = self.session.workspace.buffers.len();
-        if len == 0 {
-            return;
-        }
-        // Check dirty guard → open ConfirmDialog instead of just refusing.
-        if let Some(buf) = self.session.workspace.active_buffer()
-            && buf.dirty
-        {
-            let id = buf.id;
-            let filename = buf.title().to_string();
-            let rel_path = buf.path.as_ref().and_then(|p| {
-                p.file_name()
-                    .and_then(|n| n.to_str())
-                    .map(|s| s.to_string())
-            });
-            self.session.dialog_state.dialog =
-                Some(meow_engine::session_dialog::ConfirmDialog::UnsavedSingle {
-                    buffer_id: id,
-                    filename,
-                    rel_path,
-                    pending: meow_engine::session_dialog::PendingAction::CloseTab(id),
-                    focused_btn: meow_engine::session_dialog::btn::SAVE,
-                });
-            cx.notify();
-            return;
-        }
-        // Capture the closing buffer's identity before it is removed.
-        let closing = self
-            .session
-            .workspace
-            .active_buffer()
-            .map(|buf| (buf.path.clone(), buf.language));
-        self.session.workspace.close_active_buffer();
-        // Dismiss any completion popup that belonged to the closing buffer so
-        // it never shows stale content for a different buffer.
-        self.session.completion_state.completion.dismiss();
-        if let Some((Some(path), language)) = closing {
-            self.lsp_close_document_for_path(&path, language);
-        }
-        self.sync_preview_state(cx);
-        cx.notify();
-        self.persist_workspace_session();
-    }
-
     /// Open `path` in a new buffer tab (smart scratch replacement).
     pub(crate) fn open_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let _idx = self.session.workspace.open_file_replacing_scratch(&path);
@@ -187,13 +120,6 @@ impl EditorView {
         }
     }
 
-    /// Open the fuzzy file picker.
-    pub(crate) fn open_file_picker(&mut self, cx: &mut Context<Self>) {
-        self.session.workspace.home_screen = false;
-        self.session.vim.mode = Mode::FilePicker;
-        cx.notify();
-    }
-
     /// Open the live grep modal.
     ///
     /// Initializes the grep state and kicks off the filesystem search off the
@@ -270,6 +196,32 @@ impl EditorView {
         let keymap_config = resolve_keymaps(&root);
         self.custom_keymaps = keymap_config.keymaps;
         cx.notify();
+    }
+
+    /// Close every overlay/picker modal cleanly: palette, theme picker,
+    /// symbol pickers, recent picker, branch picker, snippet picker,
+    /// find/replace, keybindings, goto line, inline edit, file picker,
+    /// live grep, command/search modes. Called at the top of every open_*
+    /// method and Activity Rail click handler to enforce modal mutual
+    /// exclusion.
+    #[allow(dead_code)]
+    pub(crate) fn close_all_modals(&mut self) {
+        self.palette_open = false;
+        self.theme_picker_open = false;
+        self.keybindings_open = false;
+        self.find_replace_open = false;
+        self.luna_ui.inline_edit_open = false;
+        self.goto_line_input = None;
+        self.session.vim.mode = meow_core::Mode::Normal;
+        if let Some(e) = self.session.explorer.as_mut() {
+            e.prompt = None;
+        }
+        self.symbol_picker.open = false;
+        self.ws_symbol_picker.open = false;
+        self.branch_picker.open = false;
+        self.snippet_picker.open = false;
+        self.recent_picker.open = false;
+        self.session.grep = None;
     }
 }
 

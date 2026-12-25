@@ -18,6 +18,12 @@ pub fn status_bar_metadata(
     window: &mut Window,
     _theme: &Theme,
 ) -> (String, bool, usize, usize, usize, Language, Option<String>) {
+    // On the Home Screen there is no real buffer — hide all phantom scratch
+    // buffer metadata (Ln 1, Col 1 | UTF-8 | LF | ...) so the status bar is
+    // clean instead of showing bogus values.
+    if view.session.workspace.home_screen {
+        return (String::new(), false, 0, 0, 0, Language::PlainText, None);
+    }
     if let Some(s) = view.snapshot(window) {
         let path = view
             .session

@@ -60,7 +60,10 @@ pub fn render_status_bar(
     left = left.child(status_mode_cell(mode_label, mode_color, theme));
 
     // Status message cell: transient blame / hunk messages.
-    if let Some(msg) = status_message {
+    // Suppressed on the Home Screen (filename empty) to avoid phantom messages.
+    if let Some(msg) = status_message
+        && !filename.is_empty()
+    {
         left = left.child(
             div()
                 .h_full()

@@ -222,8 +222,10 @@ impl FileExplorer {
                 if name.is_empty() {
                     return None;
                 }
-                // Reject path traversal (`..` segments) and NUL bytes.
-                if name.contains("..") || name.contains('\0') {
+                // Reject path traversal (`..` segments), NUL bytes, and
+                // absolute paths (leading `/`) so a new folder is always
+                // created inside the selected parent, never at filesystem root.
+                if name.contains("..") || name.contains('\0') || name.starts_with('/') {
                     return None;
                 }
                 let new_is_dir = name.ends_with('/');

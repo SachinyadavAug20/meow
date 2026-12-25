@@ -18,6 +18,10 @@ use meow_engine::luna::LunaMode;
 pub(crate) fn is_text_input_modal_open(view: &EditorView) -> bool {
     view.theme_picker_open
         || view.palette_open
+        || view.keybindings_open
+        || view.find_replace_open
+        || view.luna_ui.inline_edit_open
+        || view.goto_line_input.is_some()
         || view.session.vim.mode == Mode::FilePicker
         || view.session.vim.mode == Mode::LiveGrep
         || matches!(view.session.vim.mode, Mode::Command)
@@ -27,7 +31,11 @@ pub(crate) fn is_text_input_modal_open(view: &EditorView) -> bool {
             .explorer
             .as_ref()
             .is_some_and(|e| e.prompt.is_some())
-        || view.find_replace_open
+        || view.symbol_picker.open
+        || view.ws_symbol_picker.open
+        || view.branch_picker.open
+        || view.snippet_picker.open
+        || view.recent_picker.open
 }
 
 /// Handle a `Ctrl+K` press: toggle the inline quick-edit bar open/closed and

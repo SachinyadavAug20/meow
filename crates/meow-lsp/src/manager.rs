@@ -225,7 +225,7 @@ impl LspManager {
             return None;
         }
 
-        match LspClient::connect(language_id, &root, self.event_tx.clone()) {
+        match LspClient::connect(language_id, &root, self.event_tx.clone(), self.wake.clone()) {
             Ok(client) => Some(client),
             Err(crate::client::LspError::BinaryNotFound { language, binary }) => {
                 self.unavailable.insert(key.clone());

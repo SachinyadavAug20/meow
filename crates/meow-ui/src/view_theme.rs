@@ -43,7 +43,19 @@ impl EditorView {
 
     /// Move the picker selection by `delta` (clamped) and preview.
     pub(crate) fn theme_picker_move(&mut self, delta: isize, cx: &mut Context<Self>) {
-        let n = self.theme_engine.available.len();
+        // Compute the filtered theme count so movement stays within the
+        // visible (filtered) rows, not the full unfiltered list.
+        let q = self.theme_picker_filter.to_lowercase();
+        let n = self
+            .theme_engine
+            .available
+            .iter()
+            .filter(|t| {
+                q.is_empty()
+                    || t.name.to_lowercase().contains(&q)
+                    || t.id.to_lowercase().contains(&q)
+            })
+            .count();
         if n == 0 {
             return;
         }
@@ -85,11 +97,11 @@ impl EditorView {
                 window.focus(&self.focus_handle);
                 true
             }
-            KeyInput::Char('j') | KeyInput::Down => {
+            KeyInput::Down => {
                 self.theme_picker_move(1, cx);
                 true
             }
-            KeyInput::Char('k') | KeyInput::Up => {
+            KeyInput::Up => {
                 self.theme_picker_move(-1, cx);
                 true
             }

@@ -213,6 +213,7 @@ impl Workspace {
             self.buffers.push(Buffer::empty());
             self.active_buffer = 0;
             self.home_screen = true;
+            self.status_message = None;
             self.scroll_top = 0;
             self.scroll_left = 0;
             self.buffer_scroll.clear();

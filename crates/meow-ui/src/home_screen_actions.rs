@@ -43,11 +43,31 @@ pub(crate) fn open_folder_button(theme: &Theme, cx: &mut Context<EditorView>) ->
         )
         .child("Open Folder");
 
-    let handler = move |this: &mut EditorView,
+    let handler = move |_this: &mut EditorView,
                         _event: &gpui::MouseDownEvent,
                         _window: &mut Window,
                         cx: &mut Context<EditorView>| {
-        this.open_file_picker(cx);
+        let options = gpui::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: None,
+        };
+        let receiver = cx.prompt_for_paths(options);
+        let _weak = cx.weak_entity();
+        cx.spawn(async move |_this, cx| {
+            if let Ok(Ok(Some(paths))) = receiver.await
+                && let Some(path) = paths.into_iter().next()
+                && let Some(view) = _this.upgrade()
+            {
+                view.update(cx, |view, cx| {
+                    view.apply_workspace_root(&path, cx);
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
         cx.notify();
     };
     btn.interactivity()

@@ -245,3 +245,80 @@ fn dirty_cleared_on_undo_to_saved_state() {
     assert!(!buf.dirty);
     assert_eq!(buf.line_str(0).as_deref(), Some(""));
 }
+
+/// `Buffer::from_file` must populate `disk_mtime` and `disk_len` from the
+/// already-computed `std::fs::metadata` so `disk_changed()` returns `false`
+/// immediately after opening a UTF-8 file (no spurious "Reloaded from disk").
+#[test]
+fn from_file_populates_disk_mtime_and_disk_len() {
+    let path = tmp_path("disk_meta", "txt");
+    std::fs::write(&path, b"hello world\n").expect("write utf-8 file");
+    let buf = Buffer::from_file(&path).expect("read utf-8 file");
+    let _ = std::fs::remove_file(&path);
+    assert!(
+        buf.disk_mtime.is_some(),
+        "disk_mtime must be Some after from_file"
+    );
+    assert!(
+        buf.disk_len.is_some(),
+        "disk_len must be Some after from_file"
+    );
+    assert_eq!(
+        buf.disk_len,
+        Some(12),
+        "disk_len must equal file byte length"
+    );
+    assert!(
+        !buf.disk_changed(),
+        "disk_changed must be false right after open"
+    );
+}
+
+/// `Buffer::from_file` must populate `disk_mtime`/`disk_len` on the
+/// non-UTF-8 demotion path too.
+#[test]
+fn from_file_non_utf8_populates_disk_meta() {
+    let path = tmp_path("disk_meta_nonutf8", "txt");
+    std::fs::write(&path, b"\xFF\xFE invalid").expect("write non-utf8 file");
+    let buf = Buffer::from_file(&path).expect("read non-utf8 file");
+    let _ = std::fs::remove_file(&path);
+    assert!(
+        buf.disk_mtime.is_some(),
+        "disk_mtime must be Some on demote path"
+    );
+    assert!(
+        buf.disk_len.is_some(),
+        "disk_len must be Some on demote path"
+    );
+    assert!(
+        !buf.disk_changed(),
+        "disk_changed must be false right after open"
+    );
+}
+
+/// `trim_trailing_whitespace` must be undoable: one `undo()` restores the
+/// original text, cursor, revision, and `dirty` flag consistency.
+#[test]
+fn trim_trailing_whitespace_is_undoable() {
+    use meow_core::Position;
+    let mut buf = Buffer::empty();
+    buf.insert_str(Position::origin(), "hello   \nworld  \n");
+    buf.begin_transaction();
+    buf.trim_trailing_whitespace();
+    buf.commit_transaction();
+    assert_eq!(buf.line_str(0).as_deref(), Some("hello"));
+    assert_eq!(buf.line_str(1).as_deref(), Some("world"));
+    assert!(buf.dirty);
+
+    buf.undo();
+    assert_eq!(buf.line_str(0).as_deref(), Some("hello   "));
+    assert_eq!(buf.line_str(1).as_deref(), Some("world  "));
+    // Still dirty: the buffer was dirty before the trim (from insert_str),
+    // and undo only reverts the trim, not the original insert.
+    assert!(buf.dirty);
+
+    buf.redo();
+    assert_eq!(buf.line_str(0).as_deref(), Some("hello"));
+    assert_eq!(buf.line_str(1).as_deref(), Some("world"));
+    assert!(buf.dirty);
+}

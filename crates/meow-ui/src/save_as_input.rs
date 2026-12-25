@@ -32,7 +32,8 @@ impl EditorView {
         match key_str {
             "enter" => {
                 let path = PathBuf::from(input.clone());
-                self.session.dialog_cancel();
+                // dialog_save_as consumes the dialog with .take() — do NOT
+                // call dialog_cancel() first or the dialog is already gone.
                 if let Some(pending) = self.session.dialog_save_as(path) {
                     let mut outcome = SessionOutcome::default();
                     self.session.execute_pending(pending, &mut outcome);
@@ -51,12 +52,15 @@ impl EditorView {
             "backspace" => {
                 if *cursor > 0 && !input.is_empty() {
                     *cursor -= 1;
-                    input.remove(*cursor);
+                    // cursor is a char index; convert to byte index for remove().
+                    if let Some(byte_idx) = input.char_indices().nth(*cursor).map(|(b, _)| b) {
+                        input.remove(byte_idx);
+                    }
                 }
                 cx.notify();
                 true
             }
-            "Delete" => {
+            "delete" => {
                 let char_count = input.chars().count();
                 if *cursor < char_count {
                     let byte_pos = input
@@ -69,22 +73,22 @@ impl EditorView {
                 cx.notify();
                 true
             }
-            "Left" => {
+            "left" => {
                 *cursor = cursor.saturating_sub(1);
                 cx.notify();
                 true
             }
-            "Right" => {
+            "right" => {
                 *cursor = (*cursor + 1).min(input.chars().count());
                 cx.notify();
                 true
             }
-            "Home" => {
+            "home" => {
                 *cursor = 0;
                 cx.notify();
                 true
             }
-            "End" => {
+            "end" => {
                 *cursor = input.chars().count();
                 cx.notify();
                 true

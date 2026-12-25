@@ -180,13 +180,10 @@ impl EditorView {
                 self.explorer_new_file(cx);
             }
             "A" => {
-                // New folder: start a create prompt pre-suffixed with `/` so
-                // `prompt_confirm` creates a directory.
+                // New folder: create a directory inside the selected parent
+                // folder (never at filesystem root /).
                 if let Some(e) = &mut self.session.explorer {
                     e.start_prompt(meow_engine::explorer::ExplorerAction::Create);
-                    if let Some(p) = e.prompt.as_mut() {
-                        p.buf.push('/');
-                    }
                     cx.notify();
                 }
             }

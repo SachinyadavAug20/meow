@@ -32,6 +32,8 @@ pub(crate) struct RunnerState {
     pub(crate) tab: BottomDrawerTab,
     /// Current command line input.
     pub(crate) input: String,
+    /// Whether the command input has focus (can type into it).
+    pub(crate) focused_input: bool,
     /// Whether a command is currently executing.
     pub(crate) running: bool,
     /// Ring-capped output lines (max 400).
@@ -61,6 +63,7 @@ impl RunnerState {
             open: false,
             tab: BottomDrawerTab::default(),
             input: String::new(),
+            focused_input: false,
             running: false,
             output_lines: Vec::new(),
             exit_code: None,
@@ -217,7 +220,6 @@ pub(crate) fn run_command(view: &mut EditorView, cmd: String, cx: &mut Context<E
 
 /// Handle keyboard input for the runner command input while the drawer is
 /// open: Enter runs, Backspace deletes, printable chars type, Esc closes.
-#[allow(dead_code)]
 pub(crate) fn handle_runner_input(
     view: &mut EditorView,
     keystroke: &gpui::Keystroke,

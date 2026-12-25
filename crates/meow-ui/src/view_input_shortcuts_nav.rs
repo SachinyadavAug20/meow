@@ -120,6 +120,7 @@ impl EditorView {
                     // Ctrl+S -> save.
                     if let Some(buf) = self.session.workspace.active_buffer() {
                         if buf.path.is_none() {
+                            // Untitled scratch buffer: open SaveAs dialog.
                             self.session.dialog_state.dialog =
                                 Some(meow_engine::session_dialog::ConfirmDialog::SaveAs {
                                     buffer_id: buf.id,
@@ -137,10 +138,24 @@ impl EditorView {
                             {
                                 buf.trim_trailing_whitespace();
                             }
-                            let _ = buf.save();
+                            match buf.save() {
+                                Ok(()) => {
+                                    // Post-save hooks.
+                                    self.session.workspace.set_status("Saved".to_string());
+                                    self.session.workspace.build_file_tree();
+                                    self.refresh_git_status(cx);
+                                    self.lsp_save_active_document();
+                                    self.persist_workspace_session();
+                                }
+                                Err(e) => {
+                                    self.session
+                                        .workspace
+                                        .set_status(format!("Save failed: {e}"));
+                                    // Keep dirty = true (buf.save() doesn't
+                                    // clear dirty on error).
+                                }
+                            }
                         }
-                        self.session.workspace.set_status("Saved".to_string());
-                        self.session.workspace.build_file_tree();
                     }
                     return true;
                 }

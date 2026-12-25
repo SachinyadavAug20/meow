@@ -112,7 +112,7 @@ impl EditorView {
                 },
             )
             .child(if self.find_replace_open {
-                overlays_replace::render_find_replace_bar(self, theme)
+                overlays_replace::render_find_replace_bar(self, cx, theme)
             } else {
                 div()
             })

@@ -149,3 +149,67 @@ fn match_span_positions() {
     assert_eq!(state.matches[1].start, Position::new(0, 8));
     assert_eq!(state.matches[1].end, Position::new(0, 11));
 }
+
+/// Case-insensitive literal search must not panic on Unicode characters whose
+/// lowercase form has a different byte length (İ, ß, Σ). The key regression
+/// guard is that `find_all` completes without a byte-offset slicing panic.
+#[test]
+fn case_insensitive_unicode_no_panic() {
+    // "İ" (U+0130) lowercases to "i̇" (i + combining dot above, 2 bytes).
+    // "ß" (U+00DF) lowercases to "ß" (itself, 2 bytes).
+    // "Σ" (U+03A3) lowercases to "σ" or "ς" (2 bytes).
+    let buf = test_buffer("İNDİAN\nMAßE\nΣUM");
+    let mut state = FindReplaceState {
+        query: "i".into(),
+        case_sensitive: false,
+        ..Default::default()
+    };
+    // Must not panic on multi-byte UTF-8 with case-insensitive matching.
+    let _count = state.find_all(&buf);
+    // Also test a plain ASCII query for a positive match.
+    let mut state2 = FindReplaceState {
+        query: "E".into(),
+        case_sensitive: false,
+        ..Default::default()
+    };
+    assert_eq!(state2.find_all(&buf), 1);
+}
+
+/// EOL boundary: a match ending at end of line must use inclusive end
+/// conversion so replace_current doesn't clip the last character.
+#[test]
+fn replace_current_eol_boundary() {
+    let mut buf = test_buffer("hello\nworld");
+    let mut state = FindReplaceState {
+        query: "hello".into(),
+        replacement: "hi".into(),
+        ..Default::default()
+    };
+    state.find_all(&buf);
+    assert_eq!(state.match_count(), 1);
+    // "hello" ends at col 5 which is line_len (EOL). pos_to_char_inclusive
+    // must be used so the end isn't clamped to col 4.
+    let replaced = state.replace_current(&mut buf);
+    assert_eq!(replaced, Some("hello".into()));
+    assert_eq!(buf.line_str(0).as_deref(), Some("hi"));
+}
+
+/// Multi-byte UTF-8 in the middle of text must not cause byte-offset panics.
+#[test]
+fn find_replace_multibyte_utf8() {
+    let buf = test_buffer("café\nnaïve\nrésumé");
+    let mut state = FindReplaceState {
+        query: "é".into(),
+        case_sensitive: false,
+        ..Default::default()
+    };
+    let count = state.find_all(&buf);
+    assert_eq!(count, 3);
+    assert_eq!(state.matches[0].text, "é");
+    assert_eq!(state.matches[1].text, "é");
+    assert_eq!(state.matches[2].text, "é");
+    // Columns should be char positions, not byte offsets.
+    // "café" = c(0) a(1) f(2) é(3), so col 3.
+    assert_eq!(state.matches[0].start, Position::new(0, 3));
+    assert_eq!(state.matches[0].end, Position::new(0, 4));
+}

@@ -118,7 +118,22 @@ impl EditorView {
                 return;
             }
         }
-        // --- Step 2b: Confirmation dialogs ---
+        // --- Step 2b: SaveAs text input ---
+        if matches!(
+            self.session.dialog_state.dialog,
+            Some(meow_engine::session_dialog::ConfirmDialog::SaveAs { .. })
+        ) && self.handle_save_as_input(event.keystroke.key.as_str(), cx)
+        {
+            return;
+        }
+        // --- Step 2c: Command Runner input (when runner input is focused) ---
+        if self.runner.open
+            && self.runner.focused_input
+            && crate::runner_state::handle_runner_input(self, &event.keystroke, cx)
+        {
+            return;
+        }
+        // --- Step 2d: Confirmation dialogs ---
         if self.session.is_dialog_open() && self.handle_confirm_dialog_key(event, cx) {
             return;
         }
@@ -180,16 +195,6 @@ impl EditorView {
                     _ => {}
                 }
             }
-            // SaveAs text input: route keys to edit the input path before vim
-            // sees them (printable chars, Backspace, Delete, Left/Right,
-            // Home/End, Enter, Esc).
-            if matches!(
-                self.session.dialog_state.dialog,
-                Some(meow_engine::session_dialog::ConfirmDialog::SaveAs { .. })
-            ) && self.handle_save_as_input(event.keystroke.key.as_str(), cx)
-            {
-                return;
-            }
             // Sync viewport_rows from the actual visible row count BEFORE
             // handling the key, so ViewportScroll math uses current rows.
             // Convert to a core key once; used both for auto-pairs and the engine.
@@ -235,6 +240,12 @@ impl EditorView {
             // add smart indentation after the new line is opened (UI layer only;
             // nvim-oracle engine is untouched).
             let (is_o_below, open_target, open_text) = self.capture_open_line_context(&core_key);
+            let prev_line_count = self
+                .session
+                .workspace
+                .active_buffer()
+                .map(|b| b.line_count())
+                .unwrap_or(0);
             let outcome =
                 if let Some(outcome) = view_pairs::handle_insert_pairs(self, core_key.clone()) {
                     outcome
@@ -242,8 +253,17 @@ impl EditorView {
                     self.session.handle_key(core_key)
                 };
             // Smart auto-indent for `o` / `O` (UI layer only).
-            if let (Some(target_line), Some(text)) = (open_target, open_text) {
-                self.apply_open_line_indent(is_o_below, target_line, &text);
+            // Only apply when the engine actually transitioned to Insert mode
+            // and a new line was added (line count increased).
+            if self.session.vim.mode == Mode::Insert
+                && let (Some(target_line), Some(text)) = (open_target, open_text)
+            {
+                let buf = self.session.workspace.active_buffer();
+                if let Some(b) = buf
+                    && b.line_count() > prev_line_count
+                {
+                    self.apply_open_line_indent(is_o_below, target_line, &text);
+                }
             }
             // Leaving Insert mode must never leave a ghost completion popup.
             if self.session.vim.mode != Mode::Insert {

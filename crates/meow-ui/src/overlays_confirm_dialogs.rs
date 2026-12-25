@@ -124,8 +124,17 @@ pub(crate) fn render_unsaved_multi(
         .interactivity()
         .on_click(cx.listener(move |view, _event, _window, _cx| {
             if let Some(pending) = view.session.dialog_dont_save() {
+                let switch_root = match &pending {
+                    meow_engine::session_dialog::PendingAction::SwitchWorkspace { root } => {
+                        Some(root.clone())
+                    }
+                    _ => None,
+                };
                 let mut outcome = SessionOutcome::default();
                 view.session.execute_pending(pending, &mut outcome);
+                if let Some(root) = switch_root {
+                    view.apply_workspace_root(&root, _cx);
+                }
                 if outcome.quit {
                     _cx.quit();
                 }
@@ -136,8 +145,17 @@ pub(crate) fn render_unsaved_multi(
         .interactivity()
         .on_click(cx.listener(move |view, _event, _window, _cx| {
             if let Some(pending) = view.session.dialog_save() {
+                let switch_root = match &pending {
+                    meow_engine::session_dialog::PendingAction::SwitchWorkspace { root } => {
+                        Some(root.clone())
+                    }
+                    _ => None,
+                };
                 let mut outcome = SessionOutcome::default();
                 view.session.execute_pending(pending, &mut outcome);
+                if let Some(root) = switch_root {
+                    view.apply_workspace_root(&root, _cx);
+                }
                 if outcome.quit {
                     _cx.quit();
                 }
@@ -271,7 +289,8 @@ pub(crate) fn render_save_as(
             });
             if let Some(path_str) = input {
                 let path = std::path::PathBuf::from(path_str);
-                view.session.dialog_cancel();
+                // dialog_save_as consumes the dialog with .take() — do NOT
+                // call dialog_cancel() first or the dialog is already gone.
                 if let Some(pending) = view.session.dialog_save_as(path) {
                     view.session
                         .execute_pending(pending, &mut SessionOutcome::default());

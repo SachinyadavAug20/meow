@@ -72,6 +72,8 @@ pub mod view_actions;
 #[cfg(feature = "gpui")]
 pub mod view_actions_extra;
 #[cfg(feature = "gpui")]
+pub mod view_buffer_actions;
+#[cfg(feature = "gpui")]
 pub mod view_canvas;
 pub mod view_commands;
 #[cfg(feature = "gpui")]
@@ -171,9 +173,12 @@ pub mod view_startup;
 pub mod view_status_meta;
 #[cfg(feature = "gpui")]
 pub mod view_tab_lifecycle;
-#[cfg(feature = "gpui")]
 pub mod view_theme;
 pub mod view_watcher;
+#[cfg(feature = "gpui")]
+pub mod view_workspace_actions;
+#[cfg(feature = "gpui")]
+pub mod view_workspace_switch;
 #[cfg(feature = "gpui")]
 pub mod view_zen;
 
@@ -210,6 +215,8 @@ pub mod canvas_text;
 pub mod canvas_word_occurrences;
 #[cfg(feature = "gpui")]
 pub mod dialog_keys;
+#[cfg(feature = "gpui")]
+pub mod find_replace_buttons;
 #[cfg(feature = "gpui")]
 pub mod modal_row;
 pub mod modal_shell;

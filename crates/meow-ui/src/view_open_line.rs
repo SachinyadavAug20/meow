@@ -5,6 +5,7 @@
 
 use crate::view::EditorView;
 use meow_core::{KeyInput, Mode, Position};
+use meow_engine::vim::PendingKey;
 
 impl EditorView {
     /// Detect `o` / `O` pressed in Normal mode *before* the engine runs, and
@@ -19,6 +20,12 @@ impl EditorView {
         &self,
         core_key: &KeyInput,
     ) -> (bool, Option<usize>, Option<String>) {
+        // Only capture o/O when no operator/pending key is in flight, so
+        // things like `d o` (delete then open) or `g o` don't trigger smart
+        // indent on the wrong line or corrupt the buffer.
+        if self.session.vim.pending != PendingKey::None {
+            return (false, None, None);
+        }
         if self.session.vim.mode != Mode::Normal {
             return (false, None, None);
         }

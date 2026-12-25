@@ -23,7 +23,13 @@ impl Buffer {
         let current = self.rope.to_string();
         let trimmed = trim_trailing_spaces_preserving_newlines(&current);
         if trimmed != current {
-            self.rope = ropey::Rope::from(trimmed.as_str());
+            self.begin_transaction();
+            // Replace the entire content via replace_range so the edit is
+            // recorded atomically and can be undone in one step.
+            let total = self.rope.len_chars();
+            self.replace_range(0, total, &trimmed);
+            self.commit_transaction();
+            // Mark dirty via the revision/saved_revision mechanism.
             self.dirty = true;
         }
     }

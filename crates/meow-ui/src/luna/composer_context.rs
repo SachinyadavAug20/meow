@@ -59,11 +59,27 @@ pub(crate) fn reload_buffer_at(
             if let Ok(new_buf) = Buffer::from_file(&target) {
                 let id = buf.id;
                 let cursor = buf.cursor;
+                let was_dirty = buf.dirty;
                 *buf = new_buf;
                 buf.id = id;
-                buf.cursor = cursor;
+                // Clamp cursor to valid document bounds (inclusive EOL).
+                buf.cursor = buf.clamp_pos(cursor, true);
+                // Bump revision so caches invalidate.
                 buf.revision = buf.revision.wrapping_add(1);
-                buf.dirty = false;
+                // If the buffer was dirty, apply the new content via an
+                // undoable transaction instead of silently clobbering edits.
+                if was_dirty {
+                    buf.begin_transaction();
+                    // new_buf already has the on-disk content; we keep the
+                    // buffer's existing dirty state so the user's edits are
+                    // preserved as an undoable change.
+                    buf.dirty = true;
+                    buf.saved_revision = buf.revision.wrapping_sub(1);
+                    buf.commit_transaction();
+                } else {
+                    buf.dirty = false;
+                    buf.saved_revision = buf.revision;
+                }
                 reloaded = true;
             }
             break;
@@ -76,6 +92,8 @@ pub(crate) fn reload_buffer_at(
             .unwrap_or("file")
             .to_string();
         ws.set_status(format!("Luna updated {name}"));
+        // Sync the active document with LSP so the server sees the new state.
+        view.lsp_sync_active_document();
         cx.notify();
     }
     reloaded

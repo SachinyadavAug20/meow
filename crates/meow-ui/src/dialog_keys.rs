@@ -46,8 +46,17 @@ impl EditorView {
                     meow_engine::session_dialog::ConfirmDialog::UnsavedSingle { .. }
                     | meow_engine::session_dialog::ConfirmDialog::UnsavedMulti { .. } => {
                         if let Some(pending) = self.session.dialog_save() {
+                            let switch_root = match &pending {
+                                meow_engine::session_dialog::PendingAction::SwitchWorkspace {
+                                    root,
+                                } => Some(root.clone()),
+                                _ => None,
+                            };
                             let mut outcome = SessionOutcome::default();
                             self.session.execute_pending(pending, &mut outcome);
+                            if let Some(root) = switch_root {
+                                self.apply_workspace_root(&root, cx);
+                            }
                             if outcome.quit {
                                 cx.quit();
                             }
@@ -72,8 +81,17 @@ impl EditorView {
             ) = self.session.dialog_state.dialog.clone()
                 && let Some(pending) = self.session.dialog_dont_save()
             {
+                let switch_root = match &pending {
+                    meow_engine::session_dialog::PendingAction::SwitchWorkspace { root } => {
+                        Some(root.clone())
+                    }
+                    _ => None,
+                };
                 let mut outcome = SessionOutcome::default();
                 self.session.execute_pending(pending, &mut outcome);
+                if let Some(root) = switch_root {
+                    self.apply_workspace_root(&root, cx);
+                }
                 if outcome.quit {
                     cx.quit();
                 }

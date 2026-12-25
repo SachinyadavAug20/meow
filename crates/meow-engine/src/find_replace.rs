@@ -9,7 +9,7 @@
 //! Pure `std` + `regex`: zero `gpui`, `tokio`, `rmpv`, `nvim`.
 
 use meow_core::{Buffer, Position};
-use regex::Regex;
+use regex::RegexBuilder;
 
 /// A single match span within the buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,7 +87,10 @@ impl FindReplaceState {
                 None => continue,
             };
             let matches_on_line = self.find_in_line(&line);
-            for (col_start, col_end, text) in matches_on_line {
+            for (byte_start, byte_end, text) in matches_on_line {
+                // Convert byte offsets to char columns for Position.
+                let col_start = line[..byte_start].chars().count();
+                let col_end = line[..byte_end].chars().count();
                 self.matches.push(MatchSpan {
                     start: Position::new(line_idx, col_start),
                     end: Position::new(line_idx, col_end),
@@ -103,11 +106,17 @@ impl FindReplaceState {
     }
 
     /// Find all matches within a single line.
+    ///
+    /// Returns byte offsets (start, end) and matched text. Byte offsets are
+    /// converted to char columns by callers via `line[..b].chars().count()`.
     fn find_in_line(&self, line: &str) -> Vec<(usize, usize, String)> {
         let mut out = Vec::new();
 
         if self.use_regex {
-            match Regex::new(&self.query) {
+            match RegexBuilder::new(&self.query)
+                .case_insensitive(!self.case_sensitive)
+                .build()
+            {
                 Ok(re) => {
                     for mat in re.find_iter(line) {
                         out.push((mat.start(), mat.end(), mat.as_str().to_string()));
@@ -116,23 +125,20 @@ impl FindReplaceState {
                 Err(_) => return out,
             }
         } else {
-            let search = if self.case_sensitive {
-                self.query.as_str()
-            } else {
-                &self.query.to_lowercase()
-            };
-            let haystack = if self.case_sensitive {
-                line.to_string()
-            } else {
-                line.to_lowercase()
-            };
-            let mut search_from = 0usize;
-            while let Some(found) = haystack[search_from..].find(search) {
-                let abs_start = search_from + found;
-                let abs_end = abs_start + self.query.len();
-                let matched_text = line[abs_start..abs_end].to_string();
-                out.push((abs_start, abs_end, matched_text));
-                search_from = abs_end;
+            // Use regex with escaped query for literal search, supporting
+            // case-insensitive matching without to_lowercase() byte-length
+            // changes that would panic on Unicode (İ, ß, Σ, etc.).
+            let pattern = regex::escape(&self.query);
+            match RegexBuilder::new(&pattern)
+                .case_insensitive(!self.case_sensitive)
+                .build()
+            {
+                Ok(re) => {
+                    for mat in re.find_iter(line) {
+                        out.push((mat.start(), mat.end(), mat.as_str().to_string()));
+                    }
+                }
+                Err(_) => return out,
             }
         }
 
@@ -181,21 +187,19 @@ impl FindReplaceState {
         };
 
         let char_start = buffer.pos_to_char(span.start);
-        let char_end = buffer.pos_to_char(span.end);
+        let char_end = buffer.pos_to_char_inclusive(span.end);
         buffer.replace_range(char_start, char_end, &self.replacement);
 
         // Re-find and reposition the active index.
-        let prev_count = self.matches.len();
+        let prev_active = self.active_index;
         self.find_all(buffer);
         if self.matches.is_empty() {
             self.active_index = None;
         } else {
             // Try to keep the active index near where it was.
-            let target = self.active_index.unwrap_or(0).min(self.matches.len() - 1);
+            let target = prev_active.unwrap_or(0).min(self.matches.len() - 1);
             self.active_index = Some(target);
         }
-
-        let _ = prev_count;
         Some(span.text)
     }
 

@@ -27,12 +27,12 @@ pub fn render_confirm_dialog(
             rel_path,
             pending,
             focused_btn,
-        }) => render_unsaved_single(filename, rel_path, *pending, *focused_btn, theme, cx),
+        }) => render_unsaved_single(filename, rel_path, pending.clone(), *focused_btn, theme, cx),
         Some(ConfirmDialog::UnsavedMulti {
             buffers,
             pending,
             focused_btn,
-        }) => render_unsaved_multi(buffers, *pending, *focused_btn, theme, cx),
+        }) => render_unsaved_multi(buffers, pending.clone(), *focused_btn, theme, cx),
         Some(ConfirmDialog::ExternalConflict {
             buffer_id: _,
             filename,

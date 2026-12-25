@@ -3,6 +3,7 @@
 //! Writes replaced content atomically (temp file + rename in the same
 //! directory). Pure `std`.
 
+use regex::RegexBuilder;
 use std::path::{Path, PathBuf};
 
 /// Apply the workspace replace: for every file containing `needle`, write the
@@ -23,7 +24,7 @@ pub fn apply_workspace_replace(
         return Ok((0, Vec::new()));
     }
 
-    let needle_lc = if case_sensitive {
+    let _needle_lc = if case_sensitive {
         None
     } else {
         Some(needle.to_lowercase())
@@ -48,18 +49,13 @@ pub fn apply_workspace_replace(
         let replaced = if case_sensitive {
             text.replace(needle, replacement)
         } else {
-            replace_case_insensitive(
-                &text,
-                needle,
-                needle_lc.as_deref().unwrap_or(needle),
-                replacement,
-            )
+            replace_case_insensitive(&text, needle, needle, replacement)
         };
         if replaced == text {
             continue; // no actual change
         }
 
-        let count = count_occurrences(&text, needle, needle_lc.as_deref(), case_sensitive);
+        let count = count_occurrences(&text, needle, None, case_sensitive);
         let dir = path.parent().unwrap_or(std::path::Path::new(""));
         let temp_name = format!(
             ".meow-replace-{}-{}",
@@ -103,44 +99,42 @@ pub fn apply_workspace_replace(
     Ok((total_replacements, modified_paths))
 }
 
-/// Case-insensitive literal replace: find `needle` (lowercased) in lowercased
-/// text, splice the original-case match out and insert `replacement`.
+/// Case-insensitive literal replace: find `needle` using case-insensitive
+/// regex (escaped) so Unicode characters like İ/ß/Σ never cause byte-offset
+/// panics from `to_lowercase()` byte-length changes.
 fn replace_case_insensitive(
     text: &str,
     needle: &str,
-    needle_lc: &str,
+    _needle_lc: &str,
     replacement: &str,
 ) -> String {
-    let mut out = String::with_capacity(text.len());
-    let text_lc = text.to_lowercase();
-    let mut start = 0usize;
-    while let Some(pos) = text_lc[start..].find(needle_lc) {
-        let abs = start + pos;
-        out.push_str(&text[start..abs]);
-        out.push_str(replacement);
-        start = abs + needle.len();
+    let pattern = regex::escape(needle);
+    match RegexBuilder::new(&pattern).case_insensitive(true).build() {
+        Ok(re) => re.replace_all(text, replacement).to_string(),
+        Err(_) => text.to_string(),
     }
-    out.push_str(&text[start..]);
-    out
+}
+
+/// Case-insensitive occurrence count using regex (no `to_lowercase()` panics).
+fn count_occurrences_ci(text: &str, needle: &str) -> usize {
+    let pattern = regex::escape(needle);
+    match RegexBuilder::new(&pattern).case_insensitive(true).build() {
+        Ok(re) => re.find_iter(text).count(),
+        Err(_) => 0,
+    }
 }
 
 fn count_occurrences(
     text: &str,
     needle: &str,
-    needle_lc: Option<&str>,
+    _needle_lc: Option<&str>,
     case_sensitive: bool,
 ) -> usize {
-    let mut count = 0usize;
-    for line in text.split('\n') {
-        if case_sensitive {
-            count += line.match_indices(needle).count();
-        } else {
-            let line_lc = line.to_lowercase();
-            let nl = needle_lc.unwrap_or(needle);
-            count += line_lc.match_indices(nl).count();
-        }
+    if case_sensitive {
+        text.match_indices(needle).count()
+    } else {
+        count_occurrences_ci(text, needle)
     }
-    count
 }
 
 #[cfg(test)]

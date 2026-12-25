@@ -35,6 +35,7 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         None,
     ),
     ("file.open-file", "File: Open File", "File", Some("Ctrl+P")),
+    ("file.open-folder", "File: Open Folder", "File", None),
     (
         "search.live-grep",
         "Search: Live Grep",

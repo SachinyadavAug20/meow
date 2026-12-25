@@ -134,6 +134,8 @@ pub struct EditorView {
     pub(crate) doc_versions: HashMap<PathBuf, i32>,
     /// Find & Replace (Ctrl+H) overlay state.
     pub(crate) find_replace_open: bool,
+    /// Whether the Find or Replace input has focus in the Find & Replace bar.
+    pub(crate) find_replace_focus: bool, // false = Find, true = Replace
     /// Find & Replace state machine (query, replacement, matches, active index).
     pub(crate) find_replace: meow_engine::find_replace::FindReplaceState,
     /// Vertical split-pane state (Ctrl+\): secondary pane beside the primary canvas.
@@ -260,6 +262,7 @@ impl EditorView {
             lsp: LspManager::new(None),
             doc_versions: HashMap::new(),
             find_replace_open: false,
+            find_replace_focus: false,
             find_replace: meow_engine::find_replace::FindReplaceState::new(),
             split: crate::split_state::SplitState::new(),
             grep_replace_open: false,

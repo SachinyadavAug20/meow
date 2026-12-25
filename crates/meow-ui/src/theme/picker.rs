@@ -1,8 +1,6 @@
 use crate::icons::search_icon;
 use crate::modal_row::modal_row;
-use crate::modal_shell::{
-    close_modal, modal_list, query_text_div, result_count_badge, search_header,
-};
+use crate::modal_shell::{modal_list, query_text_div, result_count_badge, search_header};
 use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::ThemeEngine;
 use crate::tokens::{PICKER_LIST_H, SPACE_LG, SPACE_MD, SPACE_XS, TEXT_MICRO};
@@ -40,13 +38,8 @@ pub fn render_theme_picker(
             q.is_empty() || t.name.to_lowercase().contains(&q) || t.id.to_lowercase().contains(&q)
         })
         .collect();
-    // `theme_picker_selected` indexes the UNFILTERED theme list; map it onto
-    // the filtered rows so the highlight sits on the right row (0 when the
-    // selected theme is filtered out).
-    let sel = matches
-        .iter()
-        .position(|(idx, _)| *idx == selected)
-        .unwrap_or(0);
+    // `selected` indexes the FILTERED theme list; clamp to valid range.
+    let sel = selected.min(matches.len().saturating_sub(1));
 
     let rows = matches.iter().map(|&(i, def)| {
         let is_sel = i == sel;
@@ -226,6 +219,6 @@ pub fn render_theme_picker(
         );
 
     modal_sheet(cx, card, theme, |this, cx| {
-        close_modal(this, cx);
+        this.theme_picker_cancel(cx);
     })
 }

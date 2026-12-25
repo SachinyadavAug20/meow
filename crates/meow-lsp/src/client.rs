@@ -45,6 +45,9 @@ pub struct ServerCapabilities {
     pub definition_provider: bool,
     pub completion_provider: bool,
     pub formatting_provider: bool,
+    pub signature_help_provider: bool,
+    pub rename_provider: bool,
+    pub text_document_sync: u8,
 }
 
 /// A single language-server session.
@@ -88,6 +91,7 @@ impl LspClient {
         language: &str,
         root: &Path,
         event_tx: mpsc::Sender<LspEvent>,
+        wake: Option<crate::manager::WakeCallback>,
     ) -> Result<Self, LspError> {
         let spec = spec_for_language(language).ok_or(LspError::UnknownLanguage)?;
         let binary = find_binary_in_path(spec.binary)
@@ -164,6 +168,7 @@ impl LspClient {
         let hs_initialized = Arc::clone(&client.initialized);
         let hs_pending_map = Arc::clone(&client.pending);
         let hs_transport_sender = client.transport.sender.clone();
+        let hs_wake = wake.clone();
         thread::spawn(move || {
             let _ = client_handshake::perform_handshake(
                 hs_sender,
@@ -177,6 +182,7 @@ impl LspClient {
                 hs_initialized,
                 hs_pending_map,
                 hs_transport_sender,
+                hs_wake,
             );
         });
 

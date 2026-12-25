@@ -4,7 +4,7 @@ use crate::session::{EditorSession, SessionOutcome};
 use meow_core::BufferId;
 use std::path::PathBuf;
 /// The action pending while a dialog is open. Executed or discarded after button pick.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PendingAction {
     /// Close only this buffer tab.
     CloseTab(BufferId),
@@ -12,6 +12,8 @@ pub enum PendingAction {
     CloseOtherTabs(BufferId),
     /// Quit the application.
     QuitApp,
+    /// Switch the workspace root to the given path (after dirty-buffer check).
+    SwitchWorkspace { root: PathBuf },
 }
 /// One open confirmation dialog. UI renders this; EditorSession methods drive it.
 #[derive(Debug, Clone)]
@@ -166,6 +168,10 @@ impl EditorSession {
             }
             PendingAction::QuitApp => {
                 outcome.quit = true;
+            }
+            PendingAction::SwitchWorkspace { .. } => {
+                // Handled by the UI layer (EditorView::apply_workspace_root)
+                // after the dialog is dismissed.
             }
         }
     }

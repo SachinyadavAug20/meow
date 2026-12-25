@@ -6,7 +6,7 @@
 
 use crate::modal_row::modal_row;
 use crate::modal_shell::{
-    close_modal, leading_icon, modal_list, query_text_div, result_count_badge, search_header,
+    leading_icon, modal_list, query_text_div, result_count_badge, search_header,
 };
 use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::Theme;
@@ -119,7 +119,8 @@ pub(crate) fn render_symbol_sheet(
         ));
 
     modal_sheet(cx, card, theme, |this, cx| {
-        close_modal(this, cx);
+        this.symbol_picker.open = false;
+        cx.notify();
     })
 }
 

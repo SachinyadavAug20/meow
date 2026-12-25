@@ -94,8 +94,8 @@ impl EditorView {
         let rel = self.workspace_relative_path(root_dir, path);
         let message = {
             let m = diag.message.trim();
-            if m.len() > 160 {
-                format!("{}…", &m[..160])
+            if m.chars().count() > 160 {
+                format!("{}…", m.chars().take(160).collect::<String>())
             } else {
                 m.to_string()
             }

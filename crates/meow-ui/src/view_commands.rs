@@ -3,6 +3,7 @@
 use gpui::{Context, Keystroke};
 use meow_core::Mode;
 use meow_engine::session::SessionOutcome;
+use meow_engine::session_dialog::ConfirmDialog;
 
 use crate::view::EditorView;
 
@@ -27,7 +28,36 @@ impl EditorView {
     pub(crate) fn execute_custom_command(&mut self, command: &str, cx: &mut Context<Self>) {
         match command {
             "w" => {
-                self.close_buffer(cx);
+                // w (save): save the active buffer, opening SaveAs for untitled
+                // scratch buffers. Matches the command's docstring.
+                if let Some(buf) = self.session.workspace.active_buffer() {
+                    if buf.path.is_none() {
+                        self.session.dialog_state.dialog = Some(ConfirmDialog::SaveAs {
+                            buffer_id: buf.id,
+                            input: String::new(),
+                            cursor: 0,
+                            error: None,
+                            after_save: None,
+                        });
+                        cx.notify();
+                    } else if let Some(buf) = self.session.workspace.active_buffer_mut() {
+                        match buf.save() {
+                            Ok(()) => {
+                                self.session.workspace.set_status("Saved".to_string());
+                                self.session.workspace.build_file_tree();
+                                self.refresh_git_status(cx);
+                                self.lsp_save_active_document();
+                                self.persist_workspace_session();
+                            }
+                            Err(e) => {
+                                self.session
+                                    .workspace
+                                    .set_status(format!("Save failed: {e}"));
+                            }
+                        }
+                    }
+                }
+                cx.notify();
             }
             "file.save-as" => {
                 if let Some(buf) = self.session.workspace.active_buffer() {
