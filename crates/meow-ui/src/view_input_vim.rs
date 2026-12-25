@@ -1,0 +1,145 @@
+//! VimEngine key handling for `EditorView::handle_key_down`, split out of
+//! `view_input.rs` to stay under the 300 LOC cap.
+
+use crate::view::EditorView;
+use crate::view_editing;
+use crate::view_pairs;
+use gpui::{Context, KeyDownEvent, Window};
+use meow_core::Mode;
+
+/// Handle VimEngine key processing (Normal / Insert / Visual / VisualLine /
+/// Replace). Called from `EditorView::handle_key_down` after all UI-layer
+/// overlays and modal inputs have been processed.
+pub(crate) fn handle_vim_engine_key(
+    view: &mut EditorView,
+    event: &KeyDownEvent,
+    window: &mut Window,
+    cx: &mut Context<EditorView>,
+) {
+    if let Some(key_input) = crate::keymap::to_key_input(event) {
+        // Rename dialog: confirm on Enter, dismiss on Esc (before vim sees
+        // the key so no newline is inserted).
+        if view.session.completion_state.rename.visible {
+            match event.keystroke.key.as_str() {
+                "enter" => {
+                    view.confirm_rename(cx, view.session.completion_state.rename.input.clone());
+                    return;
+                }
+                "escape" => {
+                    view.session.completion_state.rename.dismiss();
+                    return;
+                }
+                _ => {}
+            }
+        }
+        // SaveAs text input: route keys to edit the input path before vim
+        // sees them (printable chars, Backspace, Delete, Left/Right,
+        // Home/End, Enter, Esc).
+        if matches!(
+            view.session.dialog_state.dialog,
+            Some(meow_engine::session_dialog::ConfirmDialog::SaveAs { .. })
+        ) && view.handle_save_as_input(event.keystroke.key.as_str(), cx)
+        {
+            return;
+        }
+        // Sync viewport_rows from the actual visible row count BEFORE
+        // handling the key, so ViewportScroll math uses current rows.
+        // Convert to a core key once; used both for auto-pairs and the engine.
+        // `None` means the key is not a meaningful input (e.g. unknown
+        // multi-character string) and must not insert a space.
+        let Some(core_key) = key_input.to_core_key() else {
+            cx.notify();
+            return;
+        };
+        // Completion popup keys (escape / ↑↓ / C-n / C-p / Tab-Enter) are
+        // handled before VimEngine so the popup never gets stuck.
+        if crate::view_lsp_complete_keys::handle_completion_popup_keys(view, event, cx) {
+            return;
+        }
+        // --- Live : ex-command suggestion dropdown (UI layer only) ---
+        // Navigate the suggestion list with Up/Down/C-n/C-p, Tab to
+        // complete. Enter and Escape fall through to VimEngine but reset
+        // the suggestion index.
+        if view.session.vim.mode == Mode::Command {
+            let key_str = event.keystroke.key.as_str();
+            let ctrl = event.keystroke.modifiers.control;
+            if key_str == "down" || (ctrl && key_str == "n") {
+                view.move_ex_suggest_idx(1);
+                cx.notify();
+                return;
+            }
+            if key_str == "up" || (ctrl && key_str == "p") {
+                view.move_ex_suggest_idx(-1);
+                cx.notify();
+                return;
+            }
+            if key_str == "tab" {
+                view.apply_ex_suggestion();
+                cx.notify();
+                return;
+            }
+            if key_str == "enter" || key_str == "escape" {
+                view.ex_suggest_idx = 0;
+            }
+        }
+        // --- Smart auto-pairs (Insert mode, UI layer only; VimEngine untouched) ---
+        // Capture `o` / `O` in Normal mode BEFORE the engine runs, so we can
+        // add smart indentation after the new line is opened (UI layer only;
+        // nvim-oracle engine is untouched).
+        let (is_o_below, open_target, open_text) = view.capture_open_line_context(&core_key);
+        let prev_line_count = view
+            .session
+            .workspace
+            .active_buffer()
+            .map(|b| b.line_count())
+            .unwrap_or(0);
+        let outcome = if let Some(outcome) = view_pairs::handle_insert_pairs(view, core_key.clone())
+        {
+            outcome
+        } else {
+            view.session.handle_key(core_key)
+        };
+        // Smart auto-indent for `o` / `O` (UI layer only).
+        // Only apply when the engine actually transitioned to Insert mode
+        // and a new line was added (line count increased).
+        if view.session.vim.mode == Mode::Insert
+            && let (Some(target_line), Some(text)) = (open_target, open_text)
+        {
+            let buf = view.session.workspace.active_buffer();
+            if let Some(b) = buf
+                && b.line_count() > prev_line_count
+            {
+                view.apply_open_line_indent(is_o_below, target_line, &text);
+            }
+        }
+        // Leaving Insert mode must never leave a ghost completion popup.
+        if view.session.vim.mode != Mode::Insert {
+            view.session.completion_state.completion.dismiss();
+        }
+        // Keep the shared dirty flag in sync for the OS window-close
+        // handler (checked by `on_window_should_close`).
+        view.session.dirty_flag.store(
+            view.session.workspace.buffers.iter().any(|b| b.dirty),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        // Signature help on '(' / ',' in Insert mode (char already inserted).
+        if view.session.vim.mode == Mode::Insert
+            && matches!(event.keystroke.key.as_str(), "(" | ",")
+        {
+            view.request_signature_at_cursor(cx);
+        }
+        view.lsp_sync_active_document();
+        // Auto-trigger / update / dismiss completion in Insert mode
+        // (handled in view_lsp_complete_keys so this file stays small).
+        crate::view_lsp_complete_keys::handle_insert_autocomplete(view, cx);
+        view.lsp_dispatch_pending(cx);
+        EditorView::handle_key_outcome(view, outcome, window, cx);
+        view_editing::sync_cursor_view(view, window);
+        // --- Viewport scroll sync (Phase 3) ---
+        if view.session.workspace.take_viewport_scroll_dirty() {
+            view.session.workspace.scroll_top = view.session.workspace.viewport_top;
+        } else {
+            view.session.workspace.viewport_top = view.session.workspace.scroll_top;
+        }
+    }
+}

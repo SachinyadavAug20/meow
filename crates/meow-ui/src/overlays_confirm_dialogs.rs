@@ -8,7 +8,7 @@ use crate::view::EditorView;
 use gpui::{Background, Div, InteractiveElement, ParentElement, Styled, div, px};
 use meow_engine::session::SessionOutcome;
 
-fn dialog_header(title: &str, theme: &Theme) -> Div {
+pub(crate) fn dialog_header(title: &str, theme: &Theme) -> Div {
     div().flex().items_center().gap(px(8.0)).child(
         div()
             .text_size(px(16.0))
@@ -54,30 +54,33 @@ pub(crate) fn render_unsaved_single(
     cancel_btn
         .interactivity()
         .on_click(cx.listener(move |view, _event, _window, cx| {
+            cx.stop_propagation();
             view.session.dialog_cancel();
             cx.notify();
         }));
     let mut dont_save_btn = secondary_btn(theme, "Don't Save", "d");
     dont_save_btn
         .interactivity()
-        .on_click(cx.listener(move |view, _event, _window, _cx| {
+        .on_click(cx.listener(move |view, _event, _window, mut_cx| {
+            mut_cx.stop_propagation();
             if let Some(pending) = view.session.dialog_dont_save() {
                 let mut outcome = SessionOutcome::default();
                 view.session.execute_pending(pending, &mut outcome);
                 if outcome.quit {
-                    _cx.quit();
+                    mut_cx.quit();
                 }
             }
         }));
     let mut save_btn = primary_btn(theme, "Save", "Enter");
     save_btn
         .interactivity()
-        .on_click(cx.listener(move |view, _event, _window, _cx| {
+        .on_click(cx.listener(move |view, _event, _window, mut_cx| {
+            mut_cx.stop_propagation();
             if let Some(pending) = view.session.dialog_save() {
                 let mut outcome = SessionOutcome::default();
                 view.session.execute_pending(pending, &mut outcome);
                 if outcome.quit {
-                    _cx.quit();
+                    mut_cx.quit();
                 }
             }
         }));
@@ -116,13 +119,15 @@ pub(crate) fn render_unsaved_multi(
     cancel_btn
         .interactivity()
         .on_click(cx.listener(move |view, _event, _window, cx| {
+            cx.stop_propagation();
             view.session.dialog_cancel();
             cx.notify();
         }));
     let mut dont_save_btn = secondary_btn(theme, "Discard All", "d");
     dont_save_btn
         .interactivity()
-        .on_click(cx.listener(move |view, _event, _window, _cx| {
+        .on_click(cx.listener(move |view, _event, _window, mut_cx| {
+            mut_cx.stop_propagation();
             if let Some(pending) = view.session.dialog_dont_save() {
                 let switch_root = match &pending {
                     meow_engine::session_dialog::PendingAction::SwitchWorkspace { root } => {
@@ -133,17 +138,18 @@ pub(crate) fn render_unsaved_multi(
                 let mut outcome = SessionOutcome::default();
                 view.session.execute_pending(pending, &mut outcome);
                 if let Some(root) = switch_root {
-                    view.apply_workspace_root(&root, _cx);
+                    view.apply_workspace_root(&root, mut_cx);
                 }
                 if outcome.quit {
-                    _cx.quit();
+                    mut_cx.quit();
                 }
             }
         }));
     let mut save_btn = primary_btn(theme, "Save All & Quit", "Enter");
     save_btn
         .interactivity()
-        .on_click(cx.listener(move |view, _event, _window, _cx| {
+        .on_click(cx.listener(move |view, _event, _window, mut_cx| {
+            mut_cx.stop_propagation();
             if let Some(pending) = view.session.dialog_save() {
                 let switch_root = match &pending {
                     meow_engine::session_dialog::PendingAction::SwitchWorkspace { root } => {
@@ -154,10 +160,10 @@ pub(crate) fn render_unsaved_multi(
                 let mut outcome = SessionOutcome::default();
                 view.session.execute_pending(pending, &mut outcome);
                 if let Some(root) = switch_root {
-                    view.apply_workspace_root(&root, _cx);
+                    view.apply_workspace_root(&root, mut_cx);
                 }
                 if outcome.quit {
-                    _cx.quit();
+                    mut_cx.quit();
                 }
             }
         }));
@@ -233,84 +239,6 @@ pub(crate) fn render_external_conflict(
         .child(save_as_btn)
         .child(keep_btn)
         .child(reload_btn);
-
-    modal_card_view(cx, theme, header, body_div, footer)
-}
-
-/// Save-As text input dialog.
-pub(crate) fn render_save_as(
-    _input: &str,
-    theme: &Theme,
-    cx: &mut gpui::Context<EditorView>,
-) -> Div {
-    let header = dialog_header("Save As", theme);
-    let body_div = div()
-        .px(px(SPACE_LG))
-        .py(px(16.0))
-        .flex_1()
-        .min_w_0()
-        .child(
-            div()
-                .text_size(px(14.0))
-                .text_color(gpui::rgb(theme.fg_primary))
-                .child("Save as:"),
-        )
-        .child(
-            div()
-                .mt(px(8.0))
-                .flex()
-                .items_center()
-                .bg(Background::from(gpui::rgb(theme.bg_editor)))
-                .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
-                .rounded_none()
-                .px(px(8.0))
-                .text_color(gpui::rgb(theme.fg_primary))
-                .child(_input.to_string()),
-        );
-
-    let mut cancel_btn = secondary_btn(theme, "Cancel", "Esc");
-    cancel_btn
-        .interactivity()
-        .on_click(cx.listener(move |view, _event, _window, cx| {
-            view.session.dialog_cancel();
-            cx.notify();
-        }));
-    let mut save_btn = primary_btn(theme, "Save", "Enter");
-    save_btn
-        .interactivity()
-        .on_click(cx.listener(move |view, _event, _window, cx| {
-            let input = view.session.dialog_state.dialog.clone().and_then(|d| {
-                if let meow_engine::session_dialog::ConfirmDialog::SaveAs { input, .. } = d {
-                    Some(input)
-                } else {
-                    None
-                }
-            });
-            if let Some(path_str) = input {
-                let path = std::path::PathBuf::from(path_str);
-                // dialog_save_as consumes the dialog with .take() — do NOT
-                // call dialog_cancel() first or the dialog is already gone.
-                if let Some(pending) = view.session.dialog_save_as(path) {
-                    view.session
-                        .execute_pending(pending, &mut SessionOutcome::default());
-                }
-            }
-            cx.notify();
-        }));
-
-    let footer = div()
-        .h(px(MODAL_FOOTER_H))
-        .flex()
-        .items_center()
-        .justify_end()
-        .gap(px(10.0))
-        .px(px(SPACE_LG))
-        .border_t_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .child(cancel_btn)
-        .child(save_btn);
 
     modal_card_view(cx, theme, header, body_div, footer)
 }

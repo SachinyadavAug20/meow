@@ -79,7 +79,8 @@ pub(crate) fn render_settings_panel(
             "Model",
             &view.luna_ui.settings_model,
             None,
-            SettingsField::Model,
+            0,
+            view.luna_ui.settings_focus == 0,
         ))
         .child(render_settings_field(
             cx,
@@ -88,7 +89,8 @@ pub(crate) fn render_settings_panel(
             "Base URL",
             &view.luna_ui.settings_base_url,
             None,
-            SettingsField::BaseUrl,
+            1,
+            view.luna_ui.settings_focus == 1,
         ))
         .child(render_settings_field(
             cx,
@@ -97,7 +99,8 @@ pub(crate) fn render_settings_panel(
             "API Key Env Var",
             &view.luna_ui.settings_api_key_env,
             None,
-            SettingsField::ApiKeyEnv,
+            2,
+            view.luna_ui.settings_focus == 2,
         ))
         .child(
             div()
@@ -186,16 +189,30 @@ pub(crate) fn render_settings_panel(
 }
 
 /// One settings field: label + value display.
+/// `focus_index` maps to `luna_ui.settings_focus`; `is_focused` shows an active
+/// border. Clicking the field sets focus.
+#[allow(clippy::too_many_arguments)]
 fn render_settings_field(
-    _cx: &mut gpui::Context<EditorView>,
+    cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
     _view: &EditorView,
     label: &'static str,
     value: &str,
     _placeholder: Option<&'static str>,
-    _field: SettingsField,
+    focus_index: usize,
+    is_focused: bool,
 ) -> Div {
-    let _ = (_cx, _view, label, value, _placeholder, _field);
+    let _ = (label, value, focus_index);
+    let border_color = if is_focused {
+        theme.accent
+    } else {
+        theme.border_subtle
+    };
+    let bg = if is_focused {
+        gpui::Background::from(gpui::rgb(theme.bg_hover))
+    } else {
+        gpui::Background::from(gpui::rgb(theme.bg_panel))
+    };
     div()
         .flex()
         .flex_col()
@@ -216,22 +233,23 @@ fn render_settings_field(
                 .flex()
                 .items_center()
                 .gap(px(SPACE_XS))
-                .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-                .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
+                .cursor_pointer()
                 .rounded_none()
+                .px(px(SPACE_SM))
+                .py(px(SPACE_XS))
+                .bg(bg)
+                .border_1()
+                .border_color(gpui::rgb(border_color))
                 .text_size(px(11.0))
                 .text_color(gpui::rgb(theme.foreground))
                 .child(value.to_string())
-                .child(div().flex_1()),
+                .child(div().flex_1())
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, mut_cx| {
+                        this.luna_ui.settings_focus = focus_index;
+                        mut_cx.notify();
+                    }),
+                ),
         )
-}
-
-/// Settings field identifier (used for keyboard focus routing).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SettingsField {
-    Provider,
-    Model,
-    BaseUrl,
-    ApiKeyEnv,
 }

@@ -67,6 +67,10 @@ pub fn render_status_bar(
         left = left.child(
             div()
                 .h_full()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .text_ellipsis()
                 .px(px(CELL_PAD_X))
                 .pr(px(CELL_PAD_X))
                 .flex()
@@ -117,9 +121,9 @@ pub fn render_status_bar(
         right.push(status_encoding_cell(theme));
         right.push(status_line_ending_cell(line_ending, theme));
         right.push(status_indent_cell(indent_style, cx, theme));
-        if wrap {
-            right.push(status_wrap_cell(cx, theme));
-        }
+        // Always render WRAP / NOWRAP cell — muted when wrap is off — so the
+        // toggle never disappears when turning wrap off.
+        right.push(status_wrap_cell(cx, theme, wrap));
         if errors > 0 || warnings > 0 {
             right.push(status_diagnostic_cell(errors, warnings, theme));
         }

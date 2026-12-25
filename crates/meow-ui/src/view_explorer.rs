@@ -176,8 +176,12 @@ impl EditorView {
                 }
                 cx.notify();
             }
-            "a" => {
-                self.explorer_new_file(cx);
+            "a" if keystroke.modifiers.shift => {
+                // Shift+A -> New Folder (Wayland may yield "a" + shift).
+                if let Some(e) = &mut self.session.explorer {
+                    e.start_prompt(meow_engine::explorer::ExplorerAction::Create);
+                    cx.notify();
+                }
             }
             "A" => {
                 // New folder: create a directory inside the selected parent
@@ -187,6 +191,16 @@ impl EditorView {
                     cx.notify();
                 }
             }
+            "r" if keystroke.modifiers.shift => {
+                // Shift+R -> Refresh (Wayland may yield "r" + shift).
+                if let Some(e) = &mut self.session.explorer {
+                    e.refresh();
+                    let selected = e.selected;
+                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
+                }
+                self.session.workspace.build_file_tree();
+                cx.notify();
+            }
             "r" => {
                 self.explorer_rename(cx);
             }
@@ -195,16 +209,6 @@ impl EditorView {
             }
             "y" => {
                 self.explorer_copy_path(cx);
-            }
-            "R" => {
-                // Refresh the explorer tree.
-                if let Some(e) = &mut self.session.explorer {
-                    e.refresh();
-                    let selected = e.selected;
-                    self.scroll_explorer_to(selected, ScrollStrategy::Top);
-                }
-                self.session.workspace.build_file_tree();
-                cx.notify();
             }
             "escape" | "q" => {
                 // Close the Explorer sidebar and return focus to the active

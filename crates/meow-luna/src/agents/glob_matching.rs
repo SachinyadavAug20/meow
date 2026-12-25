@@ -15,7 +15,13 @@ pub(crate) fn match_glob_str(glob: &str, s: &str) -> bool {
         if rest.is_empty() {
             return true; // `**` at end matches everything remaining
         }
-        for k in 0..=s.len() {
+        // Iterate only valid UTF-8 char boundaries so multi-byte strings
+        // (e.g. "café.rs", "→arrow.rs") never panic on byte-slice.
+        let boundaries = s
+            .char_indices()
+            .map(|(i, _)| i)
+            .chain(std::iter::once(s.len()));
+        for k in boundaries {
             if match_glob_str(rest, &s[k..]) {
                 return true;
             }
@@ -24,7 +30,11 @@ pub(crate) fn match_glob_str(glob: &str, s: &str) -> bool {
     }
     // Handle `*`: matches zero or more characters except `/`.
     if let Some(rest) = glob.strip_prefix('*') {
-        for k in 0..=s.len() {
+        let boundaries = s
+            .char_indices()
+            .map(|(i, _)| i)
+            .chain(std::iter::once(s.len()));
+        for k in boundaries {
             let seg = &s[..k];
             if seg.contains('/') {
                 break;

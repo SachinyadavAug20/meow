@@ -27,14 +27,16 @@ impl EditorView {
 
         if ctrl {
             match keystroke.key.as_str() {
+                "Z" if keystroke.modifiers.shift => {
+                    // Ctrl+Shift+Z -> redo. Match before plain "z" so that on
+                    // Wayland (where Ctrl+Shift+Z may yield "z" + shift rather
+                    // than "Z") redo still works.
+                    self.session.handle_key(KeyInput::Ctrl('r'));
+                    return true;
+                }
                 "z" => {
                     // Ctrl+Z -> undo.
                     self.session.handle_key(KeyInput::Ctrl('z'));
-                    return true;
-                }
-                "Z" if keystroke.modifiers.shift => {
-                    // Ctrl+Shift+Z -> redo.
-                    self.session.handle_key(KeyInput::Ctrl('r'));
                     return true;
                 }
                 "c" => {

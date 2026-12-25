@@ -134,7 +134,7 @@ impl EditorView {
                 self.set_font_size(self.font_size + 1.0, cx);
                 true
             }
-            "minus" => {
+            "minus" | "-" => {
                 self.set_font_size(self.font_size - 1.0, cx);
                 true
             }

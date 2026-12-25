@@ -116,7 +116,7 @@ pub(crate) fn dispatch(view: &mut EditorView, cx: &mut Context<EditorView>, inpu
             view.session
                 .workspace
                 .set_status("Running tests…".to_string());
-            crate::runner_state::run_command(view, "cargo test --lib".to_string(), cx);
+            crate::runner_commands::run_command(view, "cargo test --lib".to_string(), cx);
             true
         }
         "explain" => {

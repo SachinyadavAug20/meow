@@ -192,9 +192,11 @@ impl EditorView {
             }
             BottomDrawerTab::Problems => self.render_problems_panel(theme, cx).flex_1().min_h_0(),
             BottomDrawerTab::Todos => {
-                // Kick off a background TODO scan when the tab opens (or the
-                // user refreshes), then render the collected results.
-                if !self.runner.todos_loading && self.runner.todos.is_empty() {
+                // Kick off a background TODO scan when the tab opens, but only
+                // once per session (todos_scanned) so we never infinite-loop
+                // scanning an empty workspace.
+                if !self.runner.todos_loading && !self.runner.todos_scanned {
+                    self.runner.todos_scanned = true;
                     self.start_todo_scan(cx);
                 }
                 crate::todos_panel::render_todos_panel(self, theme, cx)

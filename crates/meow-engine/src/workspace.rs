@@ -1,6 +1,6 @@
 use crate::workspace_index::WorkspaceIndex;
 use crate::workspace_scroll::BufferScrollState;
-use meow_core::{Buffer, BufferId, Language, Position};
+use meow_core::{Buffer, BufferId, Position};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 #[derive(Debug, Clone)]
@@ -282,20 +282,5 @@ impl Workspace {
                 col: line_len.saturating_sub(1),
             });
         }
-    }
-    /// Reopen the most recently closed file tab, restoring its cursor position. Returns `true` if a tab was reopened.
-    /// Build the file tree from the root directory.
-    pub fn build_file_tree(&mut self) {
-        let (file_tree, index) = crate::workspace_tree::build_file_tree(self.root_dir.as_deref());
-        self.file_tree = file_tree;
-        self.index = index;
-    }
-    /// Get highlight spans for a line in the active buffer.
-    pub fn highlight_line(&self, line: &str) -> Vec<meow_core::HighlightSpan> {
-        let lang = self
-            .active_buffer()
-            .map(|b| b.language)
-            .unwrap_or(Language::PlainText);
-        self.highlighter.highlight_line(lang, line)
     }
 }

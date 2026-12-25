@@ -4,8 +4,9 @@
 //! Rendered as sharp 0px grid modals on top of the editor.
 
 use crate::overlays_confirm_dialogs::{
-    render_external_conflict, render_save_as, render_unsaved_multi, render_unsaved_single,
+    render_external_conflict, render_unsaved_multi, render_unsaved_single,
 };
+use crate::overlays_save_as::render_save_as;
 use crate::theme::Theme;
 use crate::tokens::*;
 use crate::view::EditorView;

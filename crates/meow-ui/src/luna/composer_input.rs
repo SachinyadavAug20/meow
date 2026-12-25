@@ -228,6 +228,20 @@ pub(crate) fn handle_luna_settings_input(
 
     let clipboard_text = read_clipboard_string(cx);
 
+    // Tab / Shift+Tab: cycle through settings fields.
+    if keystroke.key == "tab" && !keystroke.modifiers.control && !keystroke.modifiers.alt {
+        let next = if keystroke.modifiers.shift {
+            view.luna_ui.settings_focus = view.luna_ui.settings_focus.saturating_sub(1).min(2);
+            view.luna_ui.settings_focus
+        } else {
+            view.luna_ui.settings_focus = (view.luna_ui.settings_focus + 1).min(2);
+            view.luna_ui.settings_focus
+        };
+        let _ = next;
+        cx.notify();
+        return true;
+    }
+
     // Ctrl+C: copy the focused settings field.
     if is_copy_key(keystroke) {
         let text = match view.luna_ui.settings_focus {

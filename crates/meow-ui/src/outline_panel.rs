@@ -71,8 +71,7 @@ pub(crate) fn render_outline_panel(
         .child(
             div()
                 .id("outline-list")
-                .w(px(SIDEBAR_W))
-                .flex_shrink_0()
+                .flex_1()
                 .min_h_0()
                 .flex()
                 .flex_col()

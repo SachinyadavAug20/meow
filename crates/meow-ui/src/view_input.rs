@@ -1,4 +1,4 @@
-use crate::{view::EditorView, view_editing, view_pairs};
+use crate::{view::EditorView, view_input_vim};
 use gpui::{Context, KeyDownEvent, Window};
 use meow_core::Mode;
 impl EditorView {
@@ -91,6 +91,12 @@ impl EditorView {
                 cx.notify();
                 return;
             }
+            if key == "enter" {
+                // Confirm the filter and unfocus.
+                self.outline_filter_focused = false;
+                cx.notify();
+                return;
+            }
             if key == "backspace" {
                 self.outline_filter.pop();
                 cx.notify();
@@ -129,7 +135,7 @@ impl EditorView {
         // --- Step 2c: Command Runner input (when runner input is focused) ---
         if self.runner.open
             && self.runner.focused_input
-            && crate::runner_state::handle_runner_input(self, &event.keystroke, cx)
+            && crate::runner_commands::handle_runner_input(self, &event.keystroke, cx)
         {
             return;
         }
@@ -178,123 +184,7 @@ impl EditorView {
         {
             return;
         }
-        // --- Step 7: VimEngine (Normal / Insert / Visual / VisualLine / Replace) ---
-        if let Some(key_input) = crate::keymap::to_key_input(event) {
-            // Rename dialog: confirm on Enter, dismiss on Esc (before vim sees
-            // the key so no newline is inserted).
-            if self.session.completion_state.rename.visible {
-                match event.keystroke.key.as_str() {
-                    "enter" => {
-                        self.confirm_rename(cx, self.session.completion_state.rename.input.clone());
-                        return;
-                    }
-                    "escape" => {
-                        self.session.completion_state.rename.dismiss();
-                        return;
-                    }
-                    _ => {}
-                }
-            }
-            // Sync viewport_rows from the actual visible row count BEFORE
-            // handling the key, so ViewportScroll math uses current rows.
-            // Convert to a core key once; used both for auto-pairs and the engine.
-            // `None` means the key is not a meaningful input (e.g. unknown
-            // multi-character string) and must not insert a space.
-            let Some(core_key) = key_input.to_core_key() else {
-                cx.notify();
-                return;
-            };
-            // Completion popup keys (escape / ↑↓ / C-n / C-p / Tab-Enter) are
-            // handled before VimEngine so the popup never gets stuck.
-            if crate::view_lsp_complete_keys::handle_completion_popup_keys(self, event, cx) {
-                return;
-            }
-            // --- Live : ex-command suggestion dropdown (UI layer only) ---
-            // Navigate the suggestion list with Up/Down/C-n/C-p, Tab to
-            // complete. Enter and Escape fall through to VimEngine but reset
-            // the suggestion index.
-            if self.session.vim.mode == Mode::Command {
-                let key_str = event.keystroke.key.as_str();
-                let ctrl = event.keystroke.modifiers.control;
-                if key_str == "down" || (ctrl && key_str == "n") {
-                    self.move_ex_suggest_idx(1);
-                    cx.notify();
-                    return;
-                }
-                if key_str == "up" || (ctrl && key_str == "p") {
-                    self.move_ex_suggest_idx(-1);
-                    cx.notify();
-                    return;
-                }
-                if key_str == "tab" {
-                    self.apply_ex_suggestion();
-                    cx.notify();
-                    return;
-                }
-                if key_str == "enter" || key_str == "escape" {
-                    self.ex_suggest_idx = 0;
-                }
-            }
-            // --- Smart auto-pairs (Insert mode, UI layer only; VimEngine untouched) ---
-            // Capture `o` / `O` in Normal mode BEFORE the engine runs, so we can
-            // add smart indentation after the new line is opened (UI layer only;
-            // nvim-oracle engine is untouched).
-            let (is_o_below, open_target, open_text) = self.capture_open_line_context(&core_key);
-            let prev_line_count = self
-                .session
-                .workspace
-                .active_buffer()
-                .map(|b| b.line_count())
-                .unwrap_or(0);
-            let outcome =
-                if let Some(outcome) = view_pairs::handle_insert_pairs(self, core_key.clone()) {
-                    outcome
-                } else {
-                    self.session.handle_key(core_key)
-                };
-            // Smart auto-indent for `o` / `O` (UI layer only).
-            // Only apply when the engine actually transitioned to Insert mode
-            // and a new line was added (line count increased).
-            if self.session.vim.mode == Mode::Insert
-                && let (Some(target_line), Some(text)) = (open_target, open_text)
-            {
-                let buf = self.session.workspace.active_buffer();
-                if let Some(b) = buf
-                    && b.line_count() > prev_line_count
-                {
-                    self.apply_open_line_indent(is_o_below, target_line, &text);
-                }
-            }
-            // Leaving Insert mode must never leave a ghost completion popup.
-            if self.session.vim.mode != Mode::Insert {
-                self.session.completion_state.completion.dismiss();
-            }
-            // Keep the shared dirty flag in sync for the OS window-close
-            // handler (checked by `on_window_should_close`).
-            self.session.dirty_flag.store(
-                self.session.workspace.buffers.iter().any(|b| b.dirty),
-                std::sync::atomic::Ordering::Relaxed,
-            );
-            // Signature help on '(' / ',' in Insert mode (char already inserted).
-            if self.session.vim.mode == Mode::Insert
-                && matches!(event.keystroke.key.as_str(), "(" | ",")
-            {
-                self.request_signature_at_cursor(cx);
-            }
-            self.lsp_sync_active_document();
-            // Auto-trigger / update / dismiss completion in Insert mode
-            // (handled in view_lsp_complete_keys so this file stays small).
-            crate::view_lsp_complete_keys::handle_insert_autocomplete(self, cx);
-            self.lsp_dispatch_pending(cx);
-            EditorView::handle_key_outcome(self, outcome, window, cx);
-            view_editing::sync_cursor_view(self, window);
-            // --- Viewport scroll sync (Phase 3) ---
-            if self.session.workspace.take_viewport_scroll_dirty() {
-                self.session.workspace.scroll_top = self.session.workspace.viewport_top;
-            } else {
-                self.session.workspace.viewport_top = self.session.workspace.scroll_top;
-            }
-        }
+        view_input_vim::handle_vim_engine_key(self, event, window, cx);
         cx.notify();
     }
 }

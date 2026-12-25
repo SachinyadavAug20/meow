@@ -187,7 +187,8 @@ fn right_column(
         .flex_col()
         .gap(px(SPACE_MD))
         .flex_1()
-        .min_w(px(360.0))
+        .min_w_0()
+        .flex_wrap()
         .min_h_0()
         .child(
             div()

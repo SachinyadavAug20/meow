@@ -230,6 +230,15 @@ pub fn render_tab_bar(
     cx: &mut Context<EditorView>,
 ) -> Div {
     let mut container = render_tab_bar_container(theme);
+    // Scrollable tab strip: tabs flex and scroll horizontally on narrow
+    // windows; the `+` new-tab button stays pinned outside (flex_shrink_0).
+    let mut tab_strip = div()
+        .id("tab-strip")
+        .flex_1()
+        .min_w_0()
+        .overflow_x_scroll()
+        .flex()
+        .flex_row();
     for (i, b) in buffers.iter().enumerate() {
         let active = i == active_idx;
         let label = b.title().to_string();
@@ -261,8 +270,9 @@ pub fn render_tab_bar(
             }),
         );
 
-        container = container.child(tab);
+        tab_strip = tab_strip.child(tab);
     }
+    container = container.child(tab_strip);
     // Trailing `+` new-tab button following the tab sequence — exact
     // `w(px(TAB_BAR_H)).h(px(TAB_BAR_H))` = 34×34 square cell. No right
     // hairline when no content follows it.

@@ -29,6 +29,8 @@ impl EditorView {
         };
         // Dismiss any open completion popup on a canvas click.
         self.session.completion_state.completion.dismiss();
+        // Unfocus the outline filter when clicking on the canvas.
+        self.outline_filter_focused = false;
 
         let Some(buf) = self.get_buffer() else {
             return;
@@ -46,11 +48,13 @@ impl EditorView {
         if is_double_click {
             self.select_word_at(pos, cx);
             self.mouse_drag_start = None;
+            // Double-click word selection stays in Mode::Visual — do NOT reset
+            // to Normal here. Only single-click (the else branch) resets mode.
         } else {
             self.session.selection = meow_core::Selection::caret(pos);
             self.mouse_drag_start = Some(pos);
+            self.session.vim.mode = Mode::Normal;
         }
-        self.session.vim.mode = Mode::Normal;
         self.last_click_time = Some(now);
         self.last_click_pos = Some(pos);
         // Dismiss any open explorer prompt on canvas click so Ctrl+W / Ctrl+T

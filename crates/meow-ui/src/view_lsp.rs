@@ -84,18 +84,22 @@ impl EditorView {
 
     /// Notify the server that the active buffer's text changed.
     /// Call after each edit; versions are tracked per path so we only send
-    /// when the revision actually advanced.
+    /// when the revision actually advanced. Version is strictly monotonic
+    /// (never decreases on undo) so the LSP server never sees a stale version.
     pub(crate) fn lsp_sync_active_document(&mut self) {
         // Extract everything under one immutable borrow, then release it.
-        let Some((path, language_id, version)) = self.get_buffer().and_then(|buf| {
+        let Some((path, language_id, buf_revision)) = self.get_buffer().and_then(|buf| {
             let path = buf.path.clone()?;
             let language_id = language_id_string(buf.language);
             (!language_id.is_empty()).then_some((path, language_id, buf.revision as i32))
         }) else {
             return;
         };
-        let prev = self.doc_versions.insert(path.clone(), version);
-        if Some(version) == prev {
+        // Strictly monotonic: never send a version lower than the last one sent,
+        // even if Buffer::undo() decreased `buf.revision`.
+        let prev = self.doc_versions.get(&path).copied().unwrap_or(0);
+        let version = prev.max(buf_revision);
+        if version == prev {
             return; // no change since last sync
         }
         let Some(buf) = self.get_buffer() else {
@@ -104,6 +108,7 @@ impl EditorView {
         let text = buffer_full_text(buf);
         self.lsp
             .change_document(&path, &language_id, &text, version);
+        self.doc_versions.insert(path, version);
         // Edits dismiss any open hover popup.
         self.session.lsp_state.dismiss_hover();
     }

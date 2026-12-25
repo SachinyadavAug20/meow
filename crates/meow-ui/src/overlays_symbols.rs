@@ -164,6 +164,11 @@ impl EditorView {
     ) -> bool {
         let key = keystroke.key.as_str();
         let ctrl = keystroke.modifiers.control;
+        // Filtered list of visible items — navigation clamps to this, not the
+        // full unfiltered items list, so filtering then pressing ↓ never lands
+        // past the end of what's shown.
+        let visible = filter_visible(&self.symbol_picker.query, &self.symbol_picker.items);
+        let n = visible.len();
         match key {
             "escape" => {
                 self.symbol_picker.open = false;
@@ -171,15 +176,17 @@ impl EditorView {
                 true
             }
             "enter" => {
-                let visible = filter_visible(&self.symbol_picker.query, &self.symbol_picker.items);
-                if let Some(&item_idx) = visible.get(self.symbol_picker.selected) {
-                    let line = self.symbol_picker.items[item_idx].line;
-                    self.jump_to_symbol_line(line, cx);
+                if n > 0 {
+                    // Clamp selected to the filtered list length.
+                    let sel = self.symbol_picker.selected.min(n - 1);
+                    if let Some(&item_idx) = visible.get(sel) {
+                        let line = self.symbol_picker.items[item_idx].line;
+                        self.jump_to_symbol_line(line, cx);
+                    }
                 }
                 true
             }
             "up" | "down" if !ctrl => {
-                let n = self.symbol_picker.items.len();
                 if n == 0 {
                     return true;
                 }
@@ -197,7 +204,6 @@ impl EditorView {
                 true
             }
             "n" | "p" if ctrl => {
-                let n = self.symbol_picker.items.len();
                 if n == 0 {
                     return true;
                 }
@@ -215,8 +221,8 @@ impl EditorView {
                 true
             }
             _ => {
-                // Type into the filter query (printable chars / Backspace).
-                if key == "Backspace" {
+                // Type into the filter query (printable chars / backspace).
+                if key == "backspace" {
                     self.symbol_picker.query.pop();
                     self.symbol_picker.selected = 0;
                     cx.notify();

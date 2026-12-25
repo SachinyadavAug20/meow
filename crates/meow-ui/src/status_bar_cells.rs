@@ -179,7 +179,9 @@ pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, the
                 }),
         )
 }
-pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme) -> Div {
+pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme, wrap: bool) -> Div {
+    let label = if wrap { "WRAP" } else { "NOWRAP" };
+    let is_active = wrap;
     div()
         .h_full()
         .px(px(CELL_PAD_X))
@@ -190,12 +192,16 @@ pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme) -> D
         .border_color(gpui::rgb(theme.border_subtle))
         .child(
             div()
-                .text_color(gpui::rgb(theme.accent))
+                .text_color(if is_active {
+                    gpui::rgb(theme.accent)
+                } else {
+                    gpui::rgb(theme.fg_muted)
+                })
                 .text_size(px(TEXT_CHROME))
                 .font_weight(FontWeight::BOLD)
                 .cursor_pointer()
                 .hover(|s| s.text_color(gpui::rgb(theme.fg_primary)))
-                .child("WRAP")
+                .child(label)
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, _, cx| {
