@@ -8,8 +8,7 @@ use meow_engine::git_gutter::GitLineChange;
 use meow_engine::lsp_state::EngineDiagnostic;
 
 use crate::canvas_brackets::paint_matching_brackets;
-use crate::canvas_cursor::{find_cursor_row_idx, row_x_for_col};
-use crate::canvas_cursor_paint::paint_cursor;
+use crate::canvas_cursor::find_cursor_row_idx;
 use crate::canvas_diagnostics::{paint_diagnostic_underlines, paint_gutter_diagnostics};
 use crate::canvas_gutter::{
     paint_active_line_highlight, paint_git_gutter_indicators, paint_gutter_line_numbers,
@@ -59,6 +58,7 @@ impl EditorCanvas {
         active_path: Option<&Path>,
         column_ruler: Option<usize>,
         word_occurrences: &[(usize, usize, usize)],
+        editor_active: bool,
     ) {
         let origin_x = bounds.origin.x.to_f64() as f32;
         let origin_y = bounds.origin.y.to_f64() as f32;
@@ -102,7 +102,6 @@ impl EditorCanvas {
 
         // Cursor row (for cursorline, cursor paint, brackets).
         let cursor_row_idx = find_cursor_row_idx(visible_lines, cursor_pos);
-        let cursor_row = cursor_row_idx.map(|i| &visible_lines[i]);
 
         // Active line highlight: tint + 2px accent bar on gutter.
         paint_active_line_highlight(
@@ -274,27 +273,22 @@ impl EditorCanvas {
         );
 
         // Cursor.
-        if let Some(idx) = cursor_row_idx {
-            let row = &visible_lines[idx];
-            let (cursor_x, cursor_w) =
-                row_x_for_col(code_x, row, shaped_lines.get(idx), cursor_pos.col, cell_w);
-            let cursor_y = origin_y + TOP_PAD + (idx as f32) * cell_h;
-            paint_cursor(
-                window,
-                cx,
-                cursor_x,
-                cursor_y,
-                cursor_w,
-                cell_h,
-                crate::canvas_painting::FONT_SIZE,
-                vim_mode,
-                cursor_visible,
-                line_count,
-                cursor_row,
-                cursor_pos,
-                theme,
-                font,
-            );
-        }
+        crate::canvas_cursor::paint_editor_cursor(
+            window,
+            cx,
+            visible_lines,
+            shaped_lines,
+            cursor_pos,
+            cell_w,
+            cell_h,
+            code_x,
+            origin_y,
+            line_count,
+            vim_mode,
+            cursor_visible,
+            theme,
+            font,
+            editor_active,
+        );
     }
 }

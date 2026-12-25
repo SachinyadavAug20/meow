@@ -13,7 +13,7 @@ use meow_engine::luna::{LunaMode, ProviderKind};
 pub(crate) fn render_active_tools_badge(theme: &Theme, view: &EditorView) -> Div {
     let controlled = view.luna.luna_mode == LunaMode::Controlled;
     let label = if controlled {
-        "read_file · list_dir · search_workspace · propose_file_edit · run_verification"
+        "read · list · search · propose · verify"
     } else {
         "Chat only"
     };
@@ -21,6 +21,7 @@ pub(crate) fn render_active_tools_badge(theme: &Theme, view: &EditorView) -> Div
         .flex()
         .items_center()
         .gap(px(SPACE_XS))
+        .flex_shrink_0()
         .rounded_none()
         .px(px(SPACE_XS))
         .py(px(SPACE_XS))

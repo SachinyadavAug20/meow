@@ -74,6 +74,11 @@ pub struct LunaUiState {
     pub chat_input: String,
     /// Whether the composer has keyboard focus (click-to-focus on Wayland).
     pub composer_focused: bool,
+    /// Whether the blinking composer caret is currently painted on.
+    pub composer_blink_on: bool,
+    /// Generation counter for the blink timer: incremented on each
+    /// `reset_composer_blink()` so stale timer loops can self-terminate.
+    pub composer_blink_gen: u64,
     /// Active `@file` mention query, if any (None when the mention picker is closed).
     pub mention_query: Option<String>,
     /// Selected row index within the mention picker.
@@ -155,6 +160,8 @@ impl LunaUiState {
             proxy_input: String::new(),
             chat_input: String::new(),
             composer_focused: false,
+            composer_blink_on: true,
+            composer_blink_gen: 0,
             mention_query: None,
             mention_selected: 0,
             media_captures: Vec::new(),

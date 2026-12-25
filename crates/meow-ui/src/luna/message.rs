@@ -68,9 +68,14 @@ pub(crate) fn render_luna_message(
         .flex_shrink_0()
         .min_w_0()
         .max_w(if is_user {
-            gpui::px(340.0)
+            gpui::px(420.0)
         } else {
             gpui::px(9999.0)
+        })
+        .min_w(if is_user {
+            gpui::px(64.0)
+        } else {
+            gpui::px(0.0)
         });
 
     // Role label (small, muted).
@@ -123,9 +128,9 @@ pub(crate) fn render_luna_message(
         .flex_shrink_0()
         .min_w_0();
     if is_user {
-        row = row.child(div().flex_1()).child(bubble);
+        row = row.justify_end().child(bubble);
     } else {
-        row = row.child(bubble).child(div().flex_1());
+        row = row.child(bubble);
     }
     row
 }

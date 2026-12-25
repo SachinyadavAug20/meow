@@ -1,7 +1,10 @@
-use gpui::ShapedLine;
+use gpui::{App, ShapedLine, Window};
 
+use crate::canvas_cursor_paint::paint_cursor;
+use crate::canvas_painting::TOP_PAD;
 use crate::canvas_row::CanvasRow;
-use meow_core::Position;
+use crate::theme::Theme;
+use meow_core::{Mode, Position};
 
 /// Safely convert a character column index to a UTF-8 byte offset within `text`,
 /// clamped to `text.len()` so it never panics on multi-byte characters or
@@ -92,6 +95,59 @@ pub fn find_cursor_row_idx(visible_lines: &[CanvasRow], cursor_pos: Position) ->
     }
 
     last_match
+}
+
+/// Paint the editor text cursor: locate the cursor row, compute its position,
+/// and delegate to [`paint_cursor`] which handles solid vs hollow rendering
+/// based on `editor_active`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn paint_editor_cursor(
+    window: &mut Window,
+    cx: &mut App,
+    visible_lines: &[CanvasRow],
+    shaped_lines: &[ShapedLine],
+    cursor_pos: Position,
+    cell_w: f32,
+    cell_h: f32,
+    code_x: f32,
+    origin_y: f32,
+    line_count: usize,
+    vim_mode: Mode,
+    cursor_visible: bool,
+    theme: &Theme,
+    font: &gpui::Font,
+    editor_active: bool,
+) {
+    let Some(cursor_row_idx) = find_cursor_row_idx(visible_lines, cursor_pos) else {
+        return;
+    };
+    let row = &visible_lines[cursor_row_idx];
+    let (cursor_x, cursor_w) = row_x_for_col(
+        code_x,
+        row,
+        shaped_lines.get(cursor_row_idx),
+        cursor_pos.col,
+        cell_w,
+    );
+    let cursor_y = origin_y + TOP_PAD + (cursor_row_idx as f32) * cell_h;
+    let cursor_row = Some(row);
+    paint_cursor(
+        window,
+        cx,
+        cursor_x,
+        cursor_y,
+        cursor_w,
+        cell_h,
+        crate::canvas_painting::FONT_SIZE,
+        vim_mode,
+        cursor_visible,
+        line_count,
+        cursor_row,
+        cursor_pos,
+        theme,
+        font,
+        editor_active,
+    );
 }
 
 #[cfg(test)]
@@ -200,3 +256,4 @@ mod tests {
         );
     }
 }
+

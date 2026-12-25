@@ -27,6 +27,10 @@ use meow_engine::luna::HybridIndex;
 /// Toggle the Luna dock open/closed.
 pub(crate) fn toggle_luna(view: &mut EditorView) {
     view.luna_ui.luna_open = !view.luna_ui.luna_open;
+    // When opening, focus the composer so you can start typing immediately.
+    if view.luna_ui.luna_open {
+        view.luna_ui.composer_focused = true;
+    }
 }
 
 /// Render the Luna dock panel. Returns an empty div when closed.
@@ -41,11 +45,12 @@ pub(crate) fn render_luna_dock(
 
     let streaming = view.luna.streaming;
     let is_configured = view.luna.is_configured();
+    let luna_focused = view.luna_has_focus();
 
     div()
-        .w(px(420.0))
-        .h_full()
-        .flex_shrink_0()
+        .flex_1()
+        .min_w(px(360.0))
+        .child(render_luna_focus_bar(luna_focused, theme))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
@@ -54,8 +59,21 @@ pub(crate) fn render_luna_dock(
         .flex()
         .flex_col()
         .min_h_0()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, mut_cx| {
+                // Clicking anywhere in the Luna dock focuses the composer so
+                // keystrokes go into Luna, not the code editor.
+                if !this.luna_ui.composer_focused {
+                    this.luna_ui.composer_focused = true;
+                    mut_cx.notify();
+                }
+            }),
+        )
         .child(render_luna_header(cx, theme, streaming, view))
-        .child(render_luna_tab_bar(cx, theme, view))
+        .child(crate::luna::dock_tab_bar::render_luna_tab_bar(
+            cx, theme, view,
+        ))
         // Pending diff card: show whichever is active — the live loop's
         // `view.luna.pending_diff` or the standalone/QA `view.luna_ui.pending_diff`.
         .child(
@@ -110,56 +128,6 @@ pub(crate) fn render_luna_dock(
         .child(render_settings_panel(view, cx, theme))
         // `@`-file mention popup, floats above the composer input.
         .child(render_mention_picker(view, cx, theme))
-}
-
-/// Tab bar: compact `0px` buttons with an active `2px` accent bottom stripe.
-fn render_luna_tab_bar(
-    cx: &mut gpui::Context<EditorView>,
-    theme: &Theme,
-    view: &EditorView,
-) -> Div {
-    div()
-        .flex()
-        .border_b_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-        .children(LunaTab::ALL.into_iter().map(|tab| {
-            let active = view.luna_ui.tab == tab;
-            div()
-                .flex()
-                .items_center()
-                .px(px(SPACE_MD))
-                .py(px(SPACE_SM))
-                .text_size(px(12.0))
-                .font_weight(if active {
-                    gpui::FontWeight::SEMIBOLD
-                } else {
-                    gpui::FontWeight::NORMAL
-                })
-                .text_color(if active {
-                    gpui::rgb(theme.accent)
-                } else {
-                    gpui::rgb(theme.fg_secondary)
-                })
-                .child(tab.label())
-                .child(if active {
-                    // Active indicator: 2px accent bottom stripe.
-                    div()
-                        .h(px(ACCENT_STRIPE))
-                        .w_full()
-                        .bg(gpui::Background::from(gpui::rgb(theme.accent)))
-                } else {
-                    div()
-                })
-                .cursor_pointer()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, _, mut_cx| {
-                        this.luna_ui.tab = tab;
-                        mut_cx.notify();
-                    }),
-                )
-        }))
 }
 
 /// Dock footer: RAG chunk count + Re-index button + Undo Last Edit.
@@ -280,4 +248,13 @@ fn render_undo_button(
                 }
             }),
         )
+}
+
+/// 2px top focus bar for the Luna dock: accent when focused, border_subtle otherwise.
+fn render_luna_focus_bar(focused: bool, theme: &Theme) -> Div {
+    div().h(px(2.0)).flex_shrink_0().bg(if focused {
+        gpui::Background::from(gpui::rgb(theme.accent))
+    } else {
+        gpui::Background::from(gpui::rgb(theme.border_subtle))
+    })
 }

@@ -18,6 +18,7 @@ pub(crate) fn render_luna_composer(
 ) -> Div {
     let sending = view.luna.streaming;
     let focused = view.luna_ui.composer_focused;
+    let blink_on = focused && view.luna_ui.composer_blink_on;
 
     div()
         .flex()
@@ -58,25 +59,14 @@ pub(crate) fn render_luna_composer(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
-                        this.luna_ui.composer_focused = true;
+                        if !this.luna_ui.composer_focused {
+                            this.luna_ui.composer_focused = true;
+                            this.reset_composer_blink(mut_cx);
+                        }
                         mut_cx.notify();
                     }),
                 )
-                .child(if view.luna_ui.chat_input.is_empty() {
-                    div()
-                        .text_color(gpui::rgb(theme.fg_muted))
-                        .child(if focused {
-                            "| Ask luna about your code…"
-                        } else {
-                            "Ask luna about your code…"
-                        })
-                } else {
-                    div().child(if focused {
-                        format!("{} |", view.luna_ui.chat_input)
-                    } else {
-                        view.luna_ui.chat_input.clone()
-                    })
-                }),
+                .child(render_composer_input(view, focused, blink_on, theme)),
         )
         .child(
             div()
@@ -97,6 +87,79 @@ pub(crate) fn render_luna_composer(
                             "Enter send · Shift+Enter newline · Esc close"
                         }),
                 ),
+        )
+}
+
+/// Render the composer input text with an optional blinking caret.
+///
+/// When empty AND focused: shows a blinking 2px×14px caret to the left of the
+/// muted placeholder so the insertion point is unmistakable even before the
+/// first character is typed.
+/// When non-empty: shows the text plus a blinking caret after the last
+/// character on the final line (invisible placeholder when blink is off so
+/// layout never jitters).
+fn render_composer_input(view: &EditorView, focused: bool, blink_on: bool, theme: &Theme) -> Div {
+    let is_luna_focused = focused;
+    if view.luna_ui.chat_input.is_empty() {
+        return div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(2.0))
+            .child(if is_luna_focused {
+                // Blinking caret before the placeholder when empty + focused.
+                div()
+                    .w(px(2.0))
+                    .h(px(14.0))
+                    .flex_shrink_0()
+                    .rounded_none()
+                    .bg(if blink_on {
+                        gpui::Background::from(gpui::rgb(theme.accent))
+                    } else {
+                        gpui::Background::from(gpui::rgb(theme.bg_panel))
+                    })
+            } else {
+                div()
+            })
+            .child(
+                div()
+                    .text_color(gpui::rgb(theme.fg_muted))
+                    .child("Ask luna about your code…"),
+            );
+    }
+    // Non-empty: show text lines, with a blinking caret after the last char.
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(2.0))
+        .children(
+            view.luna_ui
+                .chat_input
+                .lines()
+                .enumerate()
+                .map(|(i, line)| {
+                    let is_last = i == view.luna_ui.chat_input.lines().count() - 1;
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .child(div().child(line.to_string()))
+                        .child(if is_last && is_luna_focused {
+                            // Blinking caret after the last character.
+                            div()
+                                .w(px(2.0))
+                                .h(px(14.0))
+                                .flex_shrink_0()
+                                .rounded_none()
+                                .bg(if blink_on {
+                                    gpui::Background::from(gpui::rgb(theme.accent))
+                                } else {
+                                    gpui::Background::from(gpui::rgb(theme.bg_panel))
+                                })
+                        } else {
+                            div()
+                        })
+                }),
         )
 }
 

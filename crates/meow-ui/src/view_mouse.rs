@@ -31,6 +31,11 @@ impl EditorView {
         self.session.completion_state.completion.dismiss();
         // Unfocus the outline filter when clicking on the canvas.
         self.outline_filter_focused = false;
+        // Clicking the code pane returns focus to the editor (away from Luna
+        // composer) so keystrokes go to the code editor.
+        if self.luna_ui.composer_focused {
+            self.luna_ui.composer_focused = false;
+        }
 
         let Some(buf) = self.get_buffer() else {
             return;

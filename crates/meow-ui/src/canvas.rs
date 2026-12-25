@@ -38,6 +38,10 @@ pub struct CanvasProps {
     /// Active line-height multiplier — used (with `font_size`) as the single
     /// source of truth for cell metrics via `canvas_painting::measure_cell_metrics`.
     pub line_height: f32,
+    /// `true` when the code editor owns keyboard focus (not Luna composer).
+    /// When `false`, the cursor is painted as a dimmed hollow outline so the
+    /// user knows keystrokes won't go to the editor.
+    pub editor_active: bool,
     /// Exact painted canvas hit box, written by the canvas paint pass every
     /// frame so mouse hit-testing maps to buffer coordinates.
     pub(crate) canvas_hitbox: Rc<Cell<CanvasHitBox>>,
@@ -75,6 +79,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
         font,
         font_size,
         line_height,
+        editor_active,
         canvas_hitbox,
         diagnostics,
         git_changes,
@@ -104,6 +109,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 scroll_left,
                 show_relative,
                 show_line_numbers,
+                editor_active,
                 diagnostics.clone(),
                 git_changes.clone(),
                 active_path.clone(),
@@ -130,6 +136,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
             scroll_left,
             show_relative,
             show_line_numbers,
+            editor_active,
             diagnostics,
             git_changes,
             active_path,
@@ -164,6 +171,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 active_path.as_deref(),
                 column_ruler,
                 &word_occurrences,
+                editor_active,
             );
             // Publish the exact painted canvas bounds so mouse hit-testing maps
             // to buffer coordinates regardless of rail/sidebar/tab-bar/breadcrumbs

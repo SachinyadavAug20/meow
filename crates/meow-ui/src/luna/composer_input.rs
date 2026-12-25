@@ -182,6 +182,11 @@ pub(crate) fn handle_luna_input(
         true, // multiline
     );
     let was_changed = matches!(result, FieldKeyResult::Changed);
+    // Restart the composer blink caret on every keystroke so the caret stays
+    // solid while actively typing and blinks smoothly once idle.
+    if was_changed {
+        view.reset_composer_blink(cx);
+    }
     match result {
         FieldKeyResult::Submit => {
             if !view.luna_ui.chat_input.trim().is_empty() {
@@ -189,10 +194,13 @@ pub(crate) fn handle_luna_input(
             }
         }
         FieldKeyResult::Escape => {
-            // Dismiss only the innermost active layer rather than closing the
-            // whole dock: History Drawer -> Prompt Proxy review -> Luna Dock.
-            // (Inline Edit and the custom question field are handled upstream.)
-            if view.luna_ui.history_open {
+            // When the composer has focus, Escape returns focus to the code
+            // editor instead of closing the whole dock. Otherwise dismiss only
+            // the innermost active layer: History Drawer -> Prompt Proxy -> Luna Dock.
+            if view.luna_ui.composer_focused {
+                view.luna_ui.composer_focused = false;
+                cx.notify();
+            } else if view.luna_ui.history_open {
                 view.luna_ui.history_open = false;
             } else if view.luna_ui.proxy_open {
                 view.luna_ui.proxy_open = false;

@@ -162,6 +162,7 @@ impl EditorView {
                 font,
                 font_size: self.font_size,
                 line_height: self.line_height,
+                editor_active: self.editor_has_focus(),
                 diagnostics: self
                     .get_buffer()
                     .and_then(|buf| buf.path.as_ref())

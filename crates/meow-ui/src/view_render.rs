@@ -1,6 +1,6 @@
 use crate::view_lsp::language_id_string;
 use crate::{
-    activity_rail, canvas_painting, luna, outline_panel, overlays_git_hunk, overlays_keybindings,
+    activity_rail, canvas_painting, outline_panel, overlays_git_hunk, overlays_keybindings,
     status_bar, tab_bar, view::EditorView, view_layout, view_scroll, view_status_meta, view_zen,
 };
 use gpui::prelude::FluentBuilder;
@@ -27,6 +27,13 @@ impl Render for EditorView {
         let mode_label = self.session.vim.mode_label().to_string();
         let mode_color = self.theme.mode_color(self.session.vim.mode);
         let theme = self.theme.clone();
+        // When Luna owns keyboard focus, the status bar mode pill must say
+        // LUNA (not NORMAL/INSERT) so the user knows keystrokes go into Luna.
+        let (mode_label, mode_color) = if self.luna_has_focus() {
+            ("LUNA".to_string(), theme.accent)
+        } else {
+            (mode_label, mode_color)
+        };
         // Clamp the active buffer's scroll to its bounds every frame (blank-black-canvas tab-close bug).
         self.session.workspace.clamp_scroll_for_active_buffer();
         let cursor_visible = matches!(
@@ -206,41 +213,7 @@ impl Render for EditorView {
                     } else {
                         self.render_git_sidebar(&theme, cx)
                     })
-                    .child(if self.split.enabled {
-                        // Vertical split: primary canvas (left) | 1px divider |
-                        // secondary pane (right), each flex_1 for a sharp 50/50 split.
-                        div()
-                            .flex()
-                            .flex_row()
-                            .flex_1()
-                            .min_h_0()
-                            .child(main_panel_content.flex_1().min_w_0())
-                            .child(
-                                div()
-                                    .w(px(1.0))
-                                    .flex_shrink_0()
-                                    .bg(Background::from(gpui::rgb(theme.border_subtle))),
-                            )
-                            .child(
-                                self.render_secondary_pane(
-                                    window,
-                                    cx,
-                                    &theme,
-                                    self.cell_w,
-                                    self.cell_h,
-                                    self.screen_rows,
-                                )
-                                .flex_1()
-                                .min_w_0(),
-                            )
-                    } else {
-                        main_panel_content
-                    })
-                    .child(if view_zen::zen_active(self) {
-                        div()
-                    } else {
-                        luna::render_luna_dock(self, cx, &theme)
-                    }),
+                    .child(self.render_main_panel(window, cx, &theme, main_panel_content)),
             )
             // Status Bar row: continuous from x = 44 (right of Activity Rail) to
             // x = window_width, directly below the Explorer + Editor + Dock.

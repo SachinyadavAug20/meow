@@ -238,6 +238,7 @@ pub mod view_lsp_events;
 pub mod view_lsp_overlays;
 #[cfg(feature = "gpui")]
 pub mod view_lsp_signature;
+pub mod view_luna_focus;
 #[cfg(feature = "gpui")]
 pub mod view_mouse;
 pub mod view_mouse_math;

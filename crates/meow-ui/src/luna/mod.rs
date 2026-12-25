@@ -25,6 +25,7 @@ pub mod dock_plan_nodes;
 pub mod dock_plan_status;
 pub mod dock_questions;
 pub mod dock_stream;
+pub mod dock_tab_bar;
 pub mod dock_tabs;
 pub mod dock_tokens;
 pub mod git_diff;

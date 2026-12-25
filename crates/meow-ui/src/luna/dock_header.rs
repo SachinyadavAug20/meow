@@ -66,6 +66,7 @@ pub(crate) fn render_luna_header(
                         .flex()
                         .items_center()
                         .gap(px(SPACE_XS))
+                        .flex_shrink_0()
                         .child(
                             div()
                                 .w(px(32.0))
