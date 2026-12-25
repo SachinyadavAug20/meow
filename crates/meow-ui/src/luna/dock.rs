@@ -111,6 +111,11 @@ pub(crate) fn render_luna_dock(
                             is_configured,
                             view.luna.control.phase,
                         ))
+                        // Dismissible error banner: API failures (401, 429,
+                        // 400, network) surface here with Retry / Settings / ×.
+                        .child(crate::luna::dock_error_banner::render_luna_error_banner(
+                            view, cx, theme,
+                        ))
                         .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
                     LunaTab::Plan => render_luna_plan(view, cx, theme),
                     LunaTab::Agents => render_luna_agents(view, cx, theme),

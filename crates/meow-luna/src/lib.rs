@@ -21,6 +21,8 @@ pub mod provider;
 pub mod provider_anthropic;
 pub mod provider_anthropic_tools;
 pub mod provider_bodies;
+#[cfg(test)]
+mod provider_bodies_tests;
 pub mod provider_gemini;
 pub mod provider_openai;
 pub mod provider_openai_bodies;

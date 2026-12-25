@@ -12,8 +12,8 @@ use crate::{
     luna::composer_context::{
         CONTEXT_PILL_MAX_BYTES, drain_and_reload_modified_files, resolve_context_pill,
     },
-    luna::diff_review::accept_pending_diff,
     luna::input_editing::{FieldKeyResult, apply_field_key, read_clipboard_string},
+    luna::mention_picker::{handle_mention_input, try_activate_mention},
     view::EditorView,
 };
 use meow_engine::luna::engine_provider::start_turn;
@@ -74,8 +74,10 @@ pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<Ed
     let user_msg = ChatMessage {
         role: Role::User,
         parts,
+        tool_calls: Vec::new(),
+        tool_call_id: None,
+        tool_name: None,
     };
-
     // Zero-polling wake bridge: the runtime invokes `wake` on every event;
     // the spawn task blocks on `wake_rx`, drains `poll_stream`, and notifies.
     let (wake_tx, wake_rx) = mpsc::channel::<()>();
@@ -128,168 +130,133 @@ pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<Ed
     .detach();
 }
 
-/// Route keyboard input to the Luna composer while the dock is open.
+/// Detect a copy chord: Ctrl+C or Cmd+C (platform key).
+pub(crate) fn is_copy_key(keystroke: &gpui::Keystroke) -> bool {
+    let key = keystroke.key.as_str();
+    let ctrl =
+        keystroke.modifiers.control && !keystroke.modifiers.platform && !keystroke.modifiers.alt;
+    let platform =
+        keystroke.modifiers.platform && !keystroke.modifiers.control && !keystroke.modifiers.alt;
+    (ctrl || platform) && key.eq_ignore_ascii_case("c")
+}
+
+/// Route keyboard input to the focused settings field when the settings panel
+/// is open. Returns `true` if the key was consumed by a settings field.
+pub(crate) fn handle_luna_settings_input(
+    view: &mut EditorView,
+    event: &KeyDownEvent,
+    cx: &mut gpui::Context<EditorView>,
+) -> bool {
+    let keystroke = &event.keystroke;
+    let key = keystroke.key.as_str();
+
+    // Escape: close the settings panel.
+    if key == "escape" {
+        view.luna_ui.settings_open = false;
+        cx.notify();
+        return true;
+    }
+
+    // Ctrl+C: copy the focused settings field value.
+    if is_copy_key(keystroke) {
+        let value = match view.luna_ui.settings_focus {
+            0 => &view.luna_ui.settings_model,
+            1 => &view.luna_ui.settings_base_url,
+            2 => &view.luna_ui.settings_api_key_env,
+            _ => "",
+        };
+        if !value.is_empty() {
+            cx.write_to_clipboard(ClipboardItem::new_string(value.to_string()));
+            cx.notify();
+        }
+        return true;
+    }
+
+    let clipboard = read_clipboard_string(cx);
+    let buf = match view.luna_ui.settings_focus {
+        0 => &mut view.luna_ui.settings_model,
+        1 => &mut view.luna_ui.settings_base_url,
+        2 => &mut view.luna_ui.settings_api_key_env,
+        _ => return false,
+    };
+    match apply_field_key(buf, event, clipboard, false) {
+        FieldKeyResult::Escape => {
+            view.luna_ui.settings_open = false;
+        }
+        FieldKeyResult::Submit => {}
+        FieldKeyResult::Changed | FieldKeyResult::Ignored => {}
+    }
+    cx.notify();
+    true
+}
+
+/// Route keyboard input to the Luna composer chat buffer.
+///
+/// Printable characters append to `chat_input`; Enter sends the message;
+/// Escape clears it; Ctrl+C copies it. When the message is non-empty and the
+/// loop is not already streaming, pressing Enter starts a new turn.
+///
+/// While the `@`-mention picker is active, its keys take priority so the user
+/// can navigate and confirm file suggestions before they reach the input.
 pub(crate) fn handle_luna_input(
     view: &mut EditorView,
     event: &KeyDownEvent,
     cx: &mut gpui::Context<EditorView>,
 ) {
     let keystroke = &event.keystroke;
+    let key = keystroke.key.as_str();
 
-    // Mention picker takes priority over normal input while active (checked
-    // before prompt-history navigation so @-picker Up/Down is never hijacked).
-    if view.luna_ui.mention_query.is_some()
-        && crate::luna::mention_picker::handle_mention_input(view, event, cx)
-    {
-        return;
-    }
-
-    // Up/Down navigate the composer prompt history for single-line input. The
-    // first Up preserves the in-progress draft; Down restores it past the
-    // newest entry.
-    if keystroke.key == "up" && !view.luna_ui.chat_input.contains('\n') {
-        let _ = view
-            .prompt_history
-            .navigate_up(&view.luna_ui.chat_input)
-            .map(|prev| view.luna_ui.chat_input = prev);
-        cx.notify();
-        return;
-    }
-    if keystroke.key == "down" && !view.luna_ui.chat_input.contains('\n') {
-        let _ = view.prompt_history.navigate_down().map(|next| {
-            view.luna_ui.chat_input = next;
-        });
-        cx.notify();
-        return;
-    }
-
-    // Ctrl+Enter: accept an active PendingDiff without touching the mouse.
-    if keystroke.key == "enter"
-        && keystroke.modifiers.control
-        && (view.luna.pending_diff.is_some() || view.luna_ui.pending_diff.is_some())
-    {
-        accept_pending_diff(view, cx);
-        return;
-    }
-
-    // Read the system clipboard once for paste (Ctrl+V / Cmd+V).
-    let clipboard_text = read_clipboard_string(cx);
-
-    let result = apply_field_key(
-        &mut view.luna_ui.chat_input,
-        event,
-        clipboard_text,
-        true, // multiline
-    );
-    let was_changed = matches!(result, FieldKeyResult::Changed);
-    // Restart the composer blink caret on every keystroke so the caret stays
-    // solid while actively typing and blinks smoothly once idle.
-    if was_changed {
-        view.reset_composer_blink(cx);
-    }
-    match result {
-        FieldKeyResult::Submit => {
-            if !view.luna_ui.chat_input.trim().is_empty() {
-                send_luna_message(view, cx);
-            }
-        }
-        FieldKeyResult::Escape => {
-            // When the composer has focus, Escape returns focus to the code
-            // editor instead of closing the whole dock. Otherwise dismiss only
-            // the innermost active layer: History Drawer -> Prompt Proxy -> Luna Dock.
-            if view.luna_ui.composer_focused {
-                view.luna_ui.composer_focused = false;
-                cx.notify();
-            } else if view.luna_ui.history_open {
-                view.luna_ui.history_open = false;
-            } else if view.luna_ui.proxy_open {
-                view.luna_ui.proxy_open = false;
-            } else {
-                view.luna_ui.luna_open = false;
-            }
-            cx.notify();
-        }
-        FieldKeyResult::Changed | FieldKeyResult::Ignored => cx.notify(),
-    }
-
-    // Activate the `@`-mention picker when `@` is typed at input start or
-    // after whitespace.
-    let _ = crate::luna::mention_picker::try_activate_mention(view, cx, was_changed);
-
-    // Ctrl+C: copy the focused composer text to the system clipboard.
+    // Ctrl+C: copy the current composer input.
     if is_copy_key(keystroke) && !view.luna_ui.chat_input.is_empty() {
         cx.write_to_clipboard(ClipboardItem::new_string(view.luna_ui.chat_input.clone()));
         cx.notify();
-    }
-}
-
-/// Route keyboard input to the Luna settings panel while it is open.
-pub(crate) fn handle_luna_settings_input(
-    view: &mut EditorView,
-    event: &KeyDownEvent,
-    cx: &mut gpui::Context<EditorView>,
-) -> bool {
-    if !view.luna_ui.settings_open {
-        return false;
-    }
-    let keystroke = &event.keystroke;
-
-    let clipboard_text = read_clipboard_string(cx);
-
-    // Tab / Shift+Tab: cycle through settings fields.
-    if keystroke.key == "tab" && !keystroke.modifiers.control && !keystroke.modifiers.alt {
-        let next = if keystroke.modifiers.shift {
-            view.luna_ui.settings_focus = view.luna_ui.settings_focus.saturating_sub(1).min(2);
-            view.luna_ui.settings_focus
-        } else {
-            view.luna_ui.settings_focus = (view.luna_ui.settings_focus + 1).min(2);
-            view.luna_ui.settings_focus
-        };
-        let _ = next;
-        cx.notify();
-        return true;
+        return;
     }
 
-    // Ctrl+C: copy the focused settings field.
-    if is_copy_key(keystroke) {
-        let text = match view.luna_ui.settings_focus {
-            0 => &view.luna_ui.settings_model,
-            1 => &view.luna_ui.settings_base_url,
-            2 => &view.luna_ui.settings_api_key_env,
-            _ => &String::new(),
-        };
-        if !text.is_empty() {
-            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-            cx.notify();
-            return true;
-        }
+    // While the mention picker is active, its keys take priority.
+    if view.luna_ui.mention_query.is_some() && handle_mention_input(view, event, cx) {
+        return;
     }
 
-    let field = match view.luna_ui.settings_focus {
-        0 => &mut view.luna_ui.settings_model,
-        1 => &mut view.luna_ui.settings_base_url,
-        2 => &mut view.luna_ui.settings_api_key_env,
-        _ => return false,
-    };
-    let result = apply_field_key(field, event, clipboard_text, false);
-    match result {
+    let clipboard = read_clipboard_string(cx);
+    let mut buf = std::mem::take(&mut view.luna_ui.chat_input);
+    match apply_field_key(&mut buf, event, clipboard, true) {
         FieldKeyResult::Escape => {
-            view.luna_ui.settings_open = false;
-            cx.notify();
-            true
+            buf.clear();
         }
-        FieldKeyResult::Changed | FieldKeyResult::Submit | FieldKeyResult::Ignored => {
+        FieldKeyResult::Submit => {}
+        FieldKeyResult::Changed | FieldKeyResult::Ignored => {}
+    }
+
+    // Activate the `@`-mention picker when `@` ends the input (at start or
+    // after whitespace).
+    if !keystroke.modifiers.control
+        && !keystroke.modifiers.shift
+        && !keystroke.modifiers.alt
+        && view.luna_ui.mention_query.is_none()
+    {
+        view.luna_ui.chat_input = buf.clone();
+        if try_activate_mention(view, cx, true) {
             cx.notify();
-            true
+            return;
         }
     }
-}
 
-/// `true` when the event is Ctrl+C (or Cmd+C on macOS) with no other
-/// modifiers, used to copy a focused Luna field to the system clipboard.
-pub(crate) fn is_copy_key(keystroke: &gpui::Keystroke) -> bool {
-    keystroke.key == "c"
-        && (keystroke.modifiers.control || keystroke.modifiers.platform)
-        && !keystroke.modifiers.alt
-        && !keystroke.modifiers.shift
+    // Enter: send the message (Shift+Enter inserts a newline via
+    // apply_field_key with multiline=true). While streaming, Enter does
+    // nothing so the user cannot double-submit an in-flight turn.
+    if key == "enter" && !keystroke.modifiers.shift {
+        if !view.luna.streaming && !buf.trim().is_empty() {
+            // Restore input then send, since send_luna_message takes it.
+            view.luna_ui.chat_input = buf;
+            send_luna_message(view, cx);
+        } else {
+            view.luna_ui.chat_input = buf;
+            cx.notify();
+        }
+        return;
+    }
+
+    view.luna_ui.chat_input = buf;
+    cx.notify();
 }

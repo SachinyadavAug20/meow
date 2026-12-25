@@ -64,10 +64,18 @@ impl AnthropicToolAccumulator {
     }
 
     /// Handle a `content_block_delta` event: append `partial_json` from an
-    /// `input_json_delta` to the active block's arguments.
+    /// `input_json_delta` to the active block's arguments. Only blocks that
+    /// were started via `content_block_start` are touched, so a stray delta
+    /// never creates an empty-name phantom tool call.
     pub(crate) fn content_block_delta(&mut self, index: usize, delta: &Value) {
         let dtype = delta.get("type").and_then(|v| v.as_str());
         if dtype != Some("input_json_delta") {
+            return;
+        }
+        // Never create a block here: only append to blocks that already have a
+        // `content_block_start`. This prevents phantom tool calls with empty
+        // names/arguments.
+        if !self.blocks.contains_key(&index) {
             return;
         }
         let partial = delta
@@ -75,8 +83,8 @@ impl AnthropicToolAccumulator {
             .and_then(|v| v.as_str())
             .unwrap_or("");
         self.blocks
-            .entry(index)
-            .or_default()
+            .get_mut(&index)
+            .expect("contains_key just returned true")
             .arguments
             .push_str(partial);
     }

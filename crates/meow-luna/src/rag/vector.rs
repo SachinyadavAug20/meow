@@ -2,7 +2,7 @@
 //!
 //! Pure `std` + `serde`: zero `gpui`, `tokio`, `rmpv`, `nvim`.
 
-use crate::rag::chunker::{ChunkId, stable_hash};
+use crate::rag::chunker::{ChunkId, stable_hash_bytes};
 use serde::{Deserialize, Serialize};
 
 /// A dense embedding vector for a chunk.
@@ -64,16 +64,7 @@ impl VectorStore {
             .map(|i| (i, cosine_similarity(query_vector, &self.docs[i].vector)))
             .filter(|(_, s)| *s > 0.0)
             .collect();
-        scores.sort_by(|a, b| {
-            // Descending by score.
-            if b.1 > a.1 {
-                std::cmp::Ordering::Less
-            } else if b.1 < a.1 {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
-        });
+        scores.sort_by(|a, b| b.1.total_cmp(&a.1));
         scores
             .into_iter()
             .take(top_k)
@@ -107,8 +98,9 @@ pub fn cosine_similarity(a: &[f32], b: &[f32]) -> f32 {
 pub fn embed(text: &str, dim: usize) -> Vec<f32> {
     let mut v = vec![0.0f32; dim];
     let bytes = text.as_bytes();
-    for w in bytes.windows(3.min(bytes.len())) {
-        let h = stable_hash(std::str::from_utf8(w).unwrap_or(""));
+    let win = 3.min(bytes.len());
+    for w in bytes.windows(win) {
+        let h = stable_hash_bytes(w);
         v[(h as usize) % dim] += 1.0;
     }
     // L2-normalize.

@@ -46,12 +46,17 @@ impl LunaEngine {
         let session = LunaSession {
             session_id: self.session_id.clone(),
             title,
-            created_at: timestamp_now(),
+            created_at: self.session.created_at.clone(),
             mode: mode_string(self.luna_mode),
             messages,
             control_phase: format!("{:?}", self.control.phase),
             plan_graph: None,
-            token_usage: SerializableTokenUsage::default(),
+            token_usage: SerializableTokenUsage {
+                prompt_tokens: self.usage.prompt,
+                completion_tokens: self.usage.completion,
+                total_tokens: self.usage.total,
+                cost_cents: 0.0,
+            },
             decision_log: Vec::new(),
         };
         self.session_store.save(&session).map_err(|e| e.to_string())
@@ -81,6 +86,8 @@ impl LunaEngine {
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("session {session_id} not found"))?;
         self.session_id = session.session_id.clone();
+        self.session.id = session.session_id.clone();
+        self.session.created_at = session.created_at.clone();
         self.session.messages = session
             .messages
             .into_iter()
@@ -92,6 +99,9 @@ impl LunaEngine {
                     _ => Role::Tool,
                 },
                 parts: vec![ContentPart::Text(m.content)],
+                tool_calls: Vec::new(),
+                tool_call_id: None,
+                tool_name: None,
             })
             .collect();
         self.luna_mode = match session.mode.as_str() {
@@ -177,7 +187,7 @@ fn session_title(messages: &[ChatMessage]) -> String {
         let line = text.lines().next().unwrap_or("");
         let trimmed = line.trim();
         if trimmed.len() > 48 {
-            return format!("{}&hellip;", &trimmed[..40]);
+            return char_truncate(trimmed, 40).to_string() + "\u{2026}";
         }
         return trimmed.to_string();
     }
@@ -191,11 +201,12 @@ fn mode_string(mode: LunaMode) -> String {
     }
 }
 
-fn timestamp_now() -> String {
-    std::time::SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs().to_string())
-        .unwrap_or_default()
+/// Truncate `s` to at most `max_chars` Unicode characters on a char boundary.
+fn char_truncate(s: &str, max_chars: usize) -> &str {
+    match s.char_indices().nth(max_chars) {
+        Some((i, _)) => &s[..i],
+        None => s,
+    }
 }
 
 #[cfg(test)]
@@ -208,10 +219,13 @@ mod tests {
         let messages = vec![ChatMessage {
             role: Role::User,
             parts: vec![ContentPart::Text(long.clone())],
+            tool_calls: Vec::new(),
+            tool_call_id: None,
+            tool_name: None,
         }];
         let title = session_title(&messages);
         assert!(title.len() <= 48);
-        assert!(title.ends_with("&hellip;"));
+        assert!(title.ends_with("\u{2026}"));
     }
 
     #[test]
@@ -219,6 +233,9 @@ mod tests {
         let messages = vec![ChatMessage {
             role: Role::Assistant,
             parts: vec![ContentPart::Text("hi".into())],
+            tool_calls: Vec::new(),
+            tool_call_id: None,
+            tool_name: None,
         }];
         assert_eq!(session_title(&messages), "Luna session");
     }

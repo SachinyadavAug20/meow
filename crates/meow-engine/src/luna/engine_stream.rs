@@ -167,36 +167,58 @@ impl LunaEngine {
                 Ok(StreamEvent::Done) => {
                     changed = true;
                     self.streaming = false;
+                    self.pop_trailing_empty_assistant();
                     self.rx = None;
                     self.wake_rx = None;
                     self.loop_handle = None;
                     self.loop_cancel = None;
-                    let _ = self.save_current_session();
+                    if !self.session.messages.is_empty() {
+                        let _ = self.save_current_session();
+                    }
                     break;
                 }
                 Ok(StreamEvent::Error(e)) => {
                     changed = true;
                     self.error = Some(e);
                     self.streaming = false;
+                    self.pop_trailing_empty_assistant();
                     self.rx = None;
                     self.wake_rx = None;
                     self.loop_handle = None;
                     self.loop_cancel = None;
+                    if !self.session.messages.is_empty() {
+                        let _ = self.save_current_session();
+                    }
                     break;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     changed = true;
                     self.streaming = false;
+                    self.pop_trailing_empty_assistant();
                     self.rx = None;
                     self.wake_rx = None;
                     self.loop_handle = None;
                     self.loop_cancel = None;
+                    if !self.session.messages.is_empty() {
+                        let _ = self.save_current_session();
+                    }
                     break;
                 }
             }
         }
         changed
+    }
+
+    /// Pop a trailing empty assistant placeholder so the session never stores
+    /// `[.., Assistant("")]`.
+    pub(crate) fn pop_trailing_empty_assistant(&mut self) {
+        if let Some(last) = self.session.messages.last()
+            && last.role == Role::Assistant
+            && last.text_concat().trim().is_empty()
+        {
+            self.session.messages.pop();
+        }
     }
 }
 

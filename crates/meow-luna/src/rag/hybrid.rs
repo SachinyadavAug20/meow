@@ -93,16 +93,7 @@ impl HybridIndex {
         }
 
         let mut scored: Vec<(ChunkId, f32)> = fused.into_iter().collect();
-        scored.sort_by(|a, b| {
-            // Descending by score.
-            if b.1 > a.1 {
-                std::cmp::Ordering::Less
-            } else if b.1 < a.1 {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
-        });
+        scored.sort_by(|a, b| b.1.total_cmp(&a.1));
 
         let mut out: Vec<Snippet> = Vec::new();
         let mut budget = char_budget;
@@ -114,7 +105,12 @@ impl HybridIndex {
                 Some(c) => c,
                 None => continue,
             };
-            let take = content.len().min(budget);
+            // Clamp `take` to a UTF-8 char boundary so multibyte content is
+            // never sliced mid-character.
+            let mut take = content.len().min(budget);
+            while take > 0 && !content.is_char_boundary(take) {
+                take -= 1;
+            }
             out.push(Snippet {
                 id,
                 content: content[..take].to_string(),

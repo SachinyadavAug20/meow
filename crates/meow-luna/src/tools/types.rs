@@ -3,7 +3,7 @@
 //! Error types, the workspace root guard, tool argument structs, and result
 //! types used across the tool modules.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -30,6 +30,11 @@ pub enum ExecutorError {
     NotAFile { path: String },
     /// A lock conflict on the target path.
     LockConflict { path: String, reason: String },
+    /// The target file is binary and was skipped.
+    BinaryFile { path: String },
+    /// `apply_pending_diff` detected that the file on disk changed since the
+    /// diff was proposed (dirty-file conflict).
+    EditConflict { path: String, reason: String },
     /// The watchdog rejected the proposed edit.
     WatchdogRejected { path: String, verdict: String },
     /// I/O error.
@@ -53,6 +58,12 @@ impl std::fmt::Display for ExecutorError {
             ExecutorError::NotAFile { path } => write!(f, "not a regular file: {path}"),
             ExecutorError::LockConflict { path, reason } => {
                 write!(f, "lock conflict on `{path}`: {reason}")
+            }
+            ExecutorError::BinaryFile { path } => {
+                write!(f, "binary file skipped: `{path}`")
+            }
+            ExecutorError::EditConflict { path, reason } => {
+                write!(f, "edit conflict on `{path}`: {reason}")
             }
             ExecutorError::WatchdogRejected { path, verdict } => {
                 write!(f, "watchdog rejected edit to `{path}`: {verdict}")
@@ -102,31 +113,44 @@ impl WorkspaceRoot {
 
     /// Canonicalize `path` and verify it is contained within the workspace root.
     /// Rejects `../` traversal and symlinks that resolve outside the root.
+    ///
+    /// When `path` does not yet exist (a new file), walks up to the nearest
+    /// existing ancestor, canonicalizes it, and appends the remaining
+    /// components — so creating `src/new_mod/foo.rs` works while `..` escapes
+    /// are still rejected.
     pub fn canonicalize_and_guard(&self, path: &Path) -> ExecutorResult<PathBuf> {
-        let canonical = if path.is_absolute() {
-            path.canonicalize()
+        let full = if path.is_absolute() {
+            path.to_path_buf()
         } else {
-            self.root.join(path).canonicalize()
+            self.root.join(path)
         };
-        let canonical = match canonical {
+
+        let canonical = match full.canonicalize() {
             Ok(c) => c,
             Err(_) => {
-                // Path doesn't exist yet; resolve the parent then append.
-                let parent = path.parent().unwrap_or(Path::new(""));
-                let parent_canonical = if parent.is_absolute() {
-                    parent.canonicalize()
-                } else {
-                    self.root.join(parent).canonicalize()
-                };
-                let parent_canonical = match parent_canonical {
-                    Ok(c) => c,
-                    Err(_) => {
-                        return Err(ExecutorError::NotFound {
+                // Path does not exist yet: walk up to the nearest existing
+                // ancestor, canonicalize it, and append the remaining
+                // components. `..` in the remaining components is rejected.
+                let ancestor =
+                    Self::nearest_existing_ancestor(&full, &self.root).ok_or_else(|| {
+                        ExecutorError::NotFound {
+                            path: path.to_string_lossy().to_string(),
+                        }
+                    })?;
+                let ancestor_canonical =
+                    ancestor.canonicalize().map_err(|e| ExecutorError::Io {
+                        path: path.to_string_lossy().to_string(),
+                        reason: e.to_string(),
+                    })?;
+                let rel = full.strip_prefix(&ancestor).unwrap_or(&full);
+                for comp in rel.components() {
+                    if matches!(comp, Component::ParentDir) {
+                        return Err(ExecutorError::PathEscape {
                             path: path.to_string_lossy().to_string(),
                         });
                     }
-                };
-                parent_canonical.join(path.file_name().unwrap_or_default())
+                }
+                ancestor_canonical.join(rel)
             }
         };
 
@@ -137,6 +161,26 @@ impl WorkspaceRoot {
             });
         }
         Ok(canonical)
+    }
+
+    /// Walk up from `full` to the nearest existing ancestor that is still
+    /// within `root`. Returns `None` if no such ancestor exists (the path
+    /// escapes the workspace).
+    fn nearest_existing_ancestor(full: &Path, root: &Path) -> Option<PathBuf> {
+        let mut cur = full.to_path_buf();
+        loop {
+            if cur.exists() && cur.starts_with(root) {
+                return Some(cur);
+            }
+            if !cur.starts_with(root) {
+                return None;
+            }
+            match cur.parent() {
+                Some(p) if p != cur => cur = p.to_path_buf(),
+                _ => break,
+            }
+        }
+        root.exists().then_some(root.to_path_buf())
     }
 
     /// Return a path relative to the workspace root, if possible.
@@ -191,7 +235,15 @@ pub struct SearchWorkspaceArgs {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ProposeFileEditArgs {
     pub path: PathBuf,
+    /// Full replacement content (write the whole file). Mutually exclusive
+    /// with `old_str`/`new_str`.
     pub new_content: String,
+    /// Search-and-replace mode: the exact single substring to replace.
+    /// Only one match is allowed; if zero or >1 matches are found the edit is
+    /// rejected so the model never rewrites a whole file blindly.
+    pub old_str: Option<String>,
+    /// Replacement text for `old_str`.
+    pub new_str: Option<String>,
     pub node_id: Option<String>,
 }
 

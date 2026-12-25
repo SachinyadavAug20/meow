@@ -85,6 +85,8 @@ impl crate::luna::engine::LunaEngine {
             meow_luna::tools::ProposeFileEditArgs {
                 path,
                 new_content,
+                old_str: None,
+                new_str: None,
                 node_id: Some(node.id.clone()),
             },
         )
@@ -109,6 +111,11 @@ impl crate::luna::engine::LunaEngine {
 
     /// Run a verification command on a background thread with timeout.
     pub fn run_verification(&self, cmd: String) -> ExecutorResult<VerificationOutcome> {
-        meow_luna::tools::run_verification(&self.tool_executor, cmd, None)
+        meow_luna::tools::run_verification(
+            &self.tool_executor,
+            cmd,
+            None,
+            self.loop_cancel.clone().unwrap_or_default(),
+        )
     }
 }

@@ -4,6 +4,8 @@
 //! Pure `std`: zero `gpui`, `tokio`, `rmpv`, `nvim`.
 
 pub mod diff;
+#[cfg(test)]
+mod diff_tests;
 pub mod edit_ops;
 pub mod executor;
 pub mod fs_ops;

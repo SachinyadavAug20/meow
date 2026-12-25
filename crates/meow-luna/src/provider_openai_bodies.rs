@@ -10,42 +10,86 @@ use crate::types::{ChatRequest, ContentPart, Role};
 /// `nvidia/nemotron-3.5-super-vl-120b-a12b` (and other NIM models) receive the
 /// images natively:
 /// `{ "type": "image_url", "image_url": { "url": "data:<mime>;base64,<data>" } }`.
+///
+/// Native multi-turn tool calls:
+/// * Assistant messages carrying `tool_calls` serialize native
+///   `"tool_calls": [{ "id", "type": "function", "function": {...} }]`.
+/// * `Role::Tool` messages with a `tool_call_id` serialize native
+///   `{ "role": "tool", "tool_call_id", "content" }` so OpenAI-compatible
+///   endpoints accept them without `tool_call_id required` errors.
+/// * `Role::Tool` messages without a `tool_call_id` fall back to a user-prefixed
+///   `[Tool Result]: ...` message for backwards compatibility with old saved
+///   sessions.
 pub(crate) fn openai_body(req: &ChatRequest) -> serde_json::Value {
-    let messages: Vec<serde_json::Value> =
-        req.messages
-            .iter()
-            .map(|m| {
-                let role = match m.role {
-                    // NVIDIA NIM / OpenAI reject `"role": "tool"` unless the
-                    // preceding assistant message carried native `tool_calls` with
-                    // matching ids. Since we cannot guarantee that here, serialize
-                    // tool results as user messages prefixed with [Tool Result] so
-                    // OpenAI-compatible endpoints never return HTTP 400
-                    // `tool_call_id required`.
-                    Role::Tool => "user",
-                    role => role.as_str(),
-                };
-                let content = if m.role == Role::Tool {
-                    serde_json::json!(format!("[Tool Result]: {}", m.text_concat()))
-                } else if m
-                    .parts
-                    .iter()
-                    .any(|p| matches!(p, ContentPart::ImageBase64 { .. }))
-                {
-                    serde_json::json!(m.parts.iter().map(|p| match p {
-                    ContentPart::Text(t) => serde_json::json!({ "type": "text", "text": t }),
-                    ContentPart::Thinking(t) => serde_json::json!({ "type": "text", "text": t }),
-                    ContentPart::ImageBase64 { mime, data } => serde_json::json!({
-                        "type": "image_url",
-                        "image_url": { "url": format!("data:{};base64,{}", mime, data) },
-                    }),
-                }).collect::<Vec<_>>())
-                } else {
-                    serde_json::json!(m.text_concat())
-                };
-                serde_json::json!({ "role": role, "content": content })
-            })
-            .collect();
+    let mut seen_tool_call_ids: std::collections::HashSet<String> =
+        std::collections::HashSet::new();
+    let messages: Vec<serde_json::Value> = req
+        .messages
+        .iter()
+        .map(|m| {
+            match m.role {
+                Role::Assistant if !m.tool_calls.is_empty() => {
+                    for call in &m.tool_calls {
+                        seen_tool_call_ids.insert(call.id.clone());
+                    }
+                    let tool_calls: Vec<serde_json::Value> = m
+                        .tool_calls
+                        .iter()
+                        .map(|call| {
+                            serde_json::json!({
+                                "id": call.id,
+                                "type": "function",
+                                "function": {
+                                    "name": call.name,
+                                    "arguments": call.arguments,
+                                },
+                            })
+                        })
+                        .collect();
+                    serde_json::json!({
+                        "role": "assistant",
+                        "content": m.text_concat(),
+                        "tool_calls": tool_calls,
+                    })
+                }
+                Role::Tool if m.tool_call_id.is_some() => serde_json::json!({
+                    "role": "tool",
+                    "tool_call_id": m.tool_call_id,
+                    "content": m.text_concat(),
+                }),
+                Role::Tool => serde_json::json!({
+                    "role": "user",
+                    "content": format!("[Tool Result]: {}", m.text_concat()),
+                }),
+                role => {
+                    let content = if m
+                        .parts
+                        .iter()
+                        .any(|p| matches!(p, ContentPart::ImageBase64 { .. }))
+                    {
+                        serde_json::json!(m.parts.iter().map(|p| match p {
+                            ContentPart::Text(t) => {
+                                serde_json::json!({ "type": "text", "text": t })
+                            }
+                            ContentPart::Thinking(t) => {
+                                serde_json::json!({ "type": "text", "text": t })
+                            }
+                            ContentPart::ImageBase64 { mime, data } => {
+                                serde_json::json!({
+                                    "type": "image_url",
+                                    "image_url": { "url": format!("data:{};base64,{}", mime, data) },
+                                })
+                            }
+                        }).collect::<Vec<_>>())
+                    } else {
+                        serde_json::json!(m.text_concat())
+                    };
+                    serde_json::json!({ "role": role.as_str(), "content": content })
+                }
+            }
+        })
+        .collect();
+    let _ = seen_tool_call_ids;
 
     let mut body = serde_json::json!({
         "model": req.model,
@@ -88,6 +132,9 @@ mod tests {
                         data: "iVBORw0KGgo".into(),
                     },
                 ],
+                tool_calls: Vec::new(),
+                tool_call_id: None,
+                tool_name: None,
             }],
             temperature: 0.2,
             max_tokens: 1024,

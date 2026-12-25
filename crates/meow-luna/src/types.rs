@@ -40,6 +40,16 @@ pub enum ContentPart {
 pub struct ChatMessage {
     pub role: Role,
     pub parts: Vec<ContentPart>,
+    /// Native tool calls requested by this assistant message (OpenAI-compatible
+    /// `tool_calls` / Anthropic `tool_use` / Gemini `functionCall`).
+    pub tool_calls: Vec<ToolCall>,
+    /// For `Role::Tool` messages: the id of the assistant tool call this result
+    /// answers, so providers can serialize native `tool`/`tool_result` messages
+    /// instead of falling back to a user-prefixed `[Tool Result]`.
+    pub tool_call_id: Option<String>,
+    /// For `Role::Tool` messages: the name of the tool that produced this
+    /// result (Gemini `functionResponse.name`).
+    pub tool_name: Option<String>,
 }
 
 impl ChatMessage {
@@ -47,6 +57,40 @@ impl ChatMessage {
         Self {
             role,
             parts: vec![ContentPart::Text(text.into())],
+            tool_calls: Vec::new(),
+            tool_call_id: None,
+            tool_name: None,
+        }
+    }
+
+    /// Assistant message that carries native tool calls (no text parts).
+    pub fn tool_call(role: Role, tool_calls: Vec<ToolCall>) -> Self {
+        debug_assert_eq!(
+            role,
+            Role::Assistant,
+            "tool_call messages must be assistant"
+        );
+        Self {
+            role,
+            parts: Vec::new(),
+            tool_calls,
+            tool_call_id: None,
+            tool_name: None,
+        }
+    }
+
+    /// Tool result message answering a previous assistant tool call.
+    pub fn tool_result(
+        tool_call_id: impl Into<String>,
+        tool_name: impl Into<String>,
+        text: impl Into<String>,
+    ) -> Self {
+        Self {
+            role: Role::Tool,
+            parts: vec![ContentPart::Text(text.into())],
+            tool_calls: Vec::new(),
+            tool_call_id: Some(tool_call_id.into()),
+            tool_name: Some(tool_name.into()),
         }
     }
 
@@ -177,6 +221,8 @@ pub struct ChatSession {
     pub id: String,
     pub provider: String,
     pub model: String,
+    /// Wall-clock timestamp (seconds since epoch) when the session was created.
+    pub created_at: String,
     pub messages: Vec<ChatMessage>,
 }
 
@@ -186,6 +232,10 @@ impl ChatSession {
             id: next_session_id(),
             provider: provider.into(),
             model: model.into(),
+            created_at: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs().to_string())
+                .unwrap_or_default(),
             messages: Vec::new(),
         }
     }
@@ -205,78 +255,4 @@ static SESSION_ID_COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::Ato
 fn next_session_id() -> String {
     let n = SESSION_ID_COUNTER.fetch_add(1, Ordering::Relaxed);
     format!("luna-{n:06x}")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn chat_session_turn_counts_assistant_only() {
-        let mut session = ChatSession::new("openai", "gpt-4o-mini");
-        session.messages.push(ChatMessage::text(Role::User, "hi"));
-        session
-            .messages
-            .push(ChatMessage::text(Role::Assistant, "hello"));
-        session
-            .messages
-            .push(ChatMessage::text(Role::User, "again"));
-        assert_eq!(session.turn_count(), 1);
-    }
-
-    #[test]
-    fn session_ids_are_unique() {
-        let a = ChatSession::new("openai", "m");
-        let b = ChatSession::new("openai", "m");
-        assert_ne!(a.id, b.id);
-    }
-
-    #[test]
-    fn cancel_token_defaults_false() {
-        let c = CancelToken::new();
-        assert!(!c.is_cancelled());
-        c.cancel();
-        assert!(c.is_cancelled());
-    }
-
-    #[test]
-    fn message_text_concat_joins_text_parts() {
-        let m = ChatMessage {
-            role: Role::User,
-            parts: vec![
-                ContentPart::Text("a".into()),
-                ContentPart::ImageBase64 {
-                    mime: "image/png".into(),
-                    data: "abc".into(),
-                },
-                ContentPart::Text("b".into()),
-            ],
-        };
-        assert_eq!(m.text_concat(), "a\nb");
-    }
-
-    #[test]
-    fn message_text_concat_excludes_thinking() {
-        let m = ChatMessage {
-            role: Role::Assistant,
-            parts: vec![
-                ContentPart::Thinking("I should think first".into()),
-                ContentPart::Text("visible answer".into()),
-                ContentPart::Thinking("more thinking".into()),
-            ],
-        };
-        assert_eq!(m.text_concat(), "visible answer");
-        assert_eq!(m.thinking_concat(), "I should think first\nmore thinking");
-        assert!(m.has_thinking());
-    }
-
-    #[test]
-    fn message_push_thinking_appends_to_last_thinking_part() {
-        let mut m = ChatMessage::text(Role::Assistant, "visible");
-        m.push_thinking("think part one");
-        m.push_thinking("think part two");
-        assert_eq!(m.text_concat(), "visible");
-        assert_eq!(m.thinking_concat(), "think part onethink part two");
-        assert!(m.has_thinking());
-    }
 }

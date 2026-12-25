@@ -71,6 +71,7 @@ fn make_inner(max_turns: usize, max_tokens: u32) -> RunnerInner {
         executor: crate::tools::ToolExecutor::new().expect("workspace root accessible"),
         max_turns,
         max_tokens,
+        temperature: 0.2,
         cancel: CancelToken::new(),
         diff_tx: mpsc::channel().0,
         response_rx: mpsc::channel().1,

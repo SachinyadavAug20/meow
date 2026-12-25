@@ -13,6 +13,8 @@ use meow_luna::types::{ChatMessage, Role};
 /// provider (honoring the test-only override), then route to Controlled (live
 /// loop) or DirectChat (single-turn). `start_stream` delegates here.
 pub fn start_turn(engine: &mut LunaEngine, user_msg: ChatMessage, wake: WakeCallback) {
+    // Stop any in-flight stream first so a new turn cleanly cancels it.
+    engine.stop_stream();
     engine.error = None;
     engine.streaming = true;
     engine.tool_traces.clear();
@@ -21,14 +23,6 @@ pub fn start_turn(engine: &mut LunaEngine, user_msg: ChatMessage, wake: WakeCall
     engine.loop_handle = None;
     engine.loop_cancel = None;
     engine.request_id = None;
-
-    engine.session.messages.push(user_msg);
-    // Placeholder assistant message that deltas append to.
-    engine
-        .session
-        .messages
-        .push(ChatMessage::text(Role::Assistant, String::new()));
-    engine.session_id = engine.session.id.clone();
 
     let profile = match engine.config.profile().cloned() {
         Some(p) => p,
@@ -39,6 +33,15 @@ pub fn start_turn(engine: &mut LunaEngine, user_msg: ChatMessage, wake: WakeCall
         }
     };
 
+    engine.session.provider = profile.kind.label().to_string();
+    engine.session.model = profile.model.clone();
+
+    // Validate the API key and construct the provider BEFORE pushing the user
+    // message and assistant placeholder, so a config error never leaves
+    // Validate the API key and construct the provider BEFORE pushing the user
+    // message and assistant placeholder, so a config error never leaves
+    // orphaned messages in the session. A test provider (if set) takes
+    // precedence and is used without requiring an API key.
     let provider: Box<dyn LlmProvider> = match engine.test_provider.take() {
         Some(p) => p,
         None => {
@@ -71,8 +74,19 @@ pub fn start_turn(engine: &mut LunaEngine, user_msg: ChatMessage, wake: WakeCall
         }
     };
 
+    // Now it is safe to append the user turn + assistant placeholder.
+    engine.session.messages.push(user_msg);
+    // Placeholder assistant message that deltas append to.
+    engine
+        .session
+        .messages
+        .push(ChatMessage::text(Role::Assistant, String::new()));
+    engine.session_id = engine.session.id.clone();
+
     match engine.luna_mode {
-        LunaMode::Controlled => engine.start_controlled_turn(provider, wake, profile.max_tokens),
+        LunaMode::Controlled => {
+            engine.start_controlled_turn(provider, wake, profile.max_tokens, profile.temperature)
+        }
         LunaMode::DirectChat => engine.start_direct_turn(
             provider,
             wake,
@@ -80,5 +94,25 @@ pub fn start_turn(engine: &mut LunaEngine, user_msg: ChatMessage, wake: WakeCall
             profile.temperature,
             profile.max_tokens,
         ),
+    }
+}
+
+/// Pop the last assistant message (if present) and re-run the last user turn,
+/// used by the UI's per-message Retry action.
+pub fn retry_last_turn(engine: &mut LunaEngine, wake: WakeCallback) {
+    if let Some(last) = engine.session.messages.last()
+        && last.role == Role::Assistant
+    {
+        engine.session.messages.pop();
+    }
+    let last_user = engine
+        .session
+        .messages
+        .iter()
+        .rev()
+        .find(|m| m.role == Role::User)
+        .cloned();
+    if let Some(user_msg) = last_user {
+        start_turn(engine, user_msg, wake);
     }
 }

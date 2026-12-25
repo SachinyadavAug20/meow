@@ -1,11 +1,13 @@
 //! Luna dock message stream + setup card (the `Chat` tab content).
 
 use gpui::{
-    Div, InteractiveElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div,
-    px,
+    Div, InteractiveElement, MouseButton, ParentElement, SharedString, StatefulInteractiveElement,
+    Styled, div, px,
 };
 
-use crate::{theme::Theme, tokens::*, view::EditorView};
+use crate::{
+    luna::dock_empty_state::render_empty_state, theme::Theme, tokens::*, view::EditorView,
+};
 use meow_engine::luna::{AgentPhase, Role};
 
 /// Message stream: setup card when unconfigured, otherwise the message list.
@@ -27,13 +29,30 @@ pub(crate) fn render_luna_stream(
     let messages = &view.luna.session.messages;
     let last_idx = messages.len().saturating_sub(1);
 
-    // Auto-scroll to the bottom whenever a new user message or assistant delta
-    // arrives, so the active turn is always visible.
-    if streaming {
-        view.luna_ui.chat_scroll.scroll_to_bottom();
+    // Empty-state onboarding: no messages yet and Luna is configured.
+    if messages.is_empty() {
+        return render_empty_state(cx, theme);
     }
 
-    div().flex().flex_col().flex_1().min_h_0().child(
+    // Smart auto-scroll: only scroll to the bottom when the reader is pinned
+    // to the bottom. Track the pinned state from the scroll offset so we never
+    // yank the viewport away while the user is reading earlier messages.
+    let pinned = view.luna_ui.chat_pinned_to_bottom;
+    if streaming && pinned {
+        view.luna_ui.chat_scroll.scroll_to_bottom();
+    }
+    // Reflect the latest computed pinned state so a manual scroll up detaches.
+    let offset = view.luna_ui.chat_scroll.offset();
+    let max = view.luna_ui.chat_scroll.max_offset();
+    // offset.y goes negative as we scroll down; max.height is total scrollable.
+    let at_bottom = -offset.y >= max.height - gpui::px(24.0);
+    if !streaming {
+        view.luna_ui.chat_pinned_to_bottom = at_bottom;
+    }
+
+    let detached = streaming && !pinned;
+
+    let mut stream = div().flex().flex_col().flex_1().min_h_0().relative().child(
         div()
             .id("luna-chat-scroll")
             .flex()
@@ -49,7 +68,42 @@ pub(crate) fn render_luna_stream(
             .children(render_stream_children(
                 view, cx, theme, messages, last_idx, streaming,
             )),
-    )
+    );
+    // Jump-to-latest pill: shown while detached during streaming.
+    if detached {
+        stream = stream.child(
+            div()
+                .absolute()
+                .right(px(SPACE_LG))
+                .bottom(px(SPACE_MD))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(SPACE_XS))
+                        .px(px(SPACE_SM))
+                        .py(px(0.0))
+                        .h(px(22.0))
+                        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
+                        .border_1()
+                        .border_color(gpui::rgb(theme.border_subtle))
+                        .rounded_none()
+                        .text_size(px(TEXT_MICRO))
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .cursor_pointer()
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, mut_cx| {
+                                this.luna_ui.chat_scroll.scroll_to_bottom();
+                                this.luna_ui.chat_pinned_to_bottom = true;
+                                mut_cx.notify();
+                            }),
+                        )
+                        .child("↓ Jump to latest"),
+                ),
+        );
+    }
+    stream
 }
 
 /// Build the stream's children: inline tool traces (right before the active

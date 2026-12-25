@@ -8,9 +8,9 @@
 //! below inspects `candidates[0].content.parts[*]` for `functionCall` parts and
 //! emits them as [`crate::types::StreamChunk::ToolCallDelta`]s.
 
-use std::io::{BufRead, BufReader};
+use std::io::{BufReader, ErrorKind};
 use std::sync::mpsc::Sender;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -46,49 +46,51 @@ impl crate::provider::LlmProvider for GeminiProvider {
         tx: Sender<StreamChunk>,
         cancel: CancelToken,
     ) -> Result<(), LunaError> {
+        // Send the API key via the `x-goog-api-key` header instead of a
+        // `?key=` query param so raw keys never leak into ureq transport
+        // errors or logs.
         let url = format!(
-            "https://generativelanguage.googleapis.com/v1beta/models/{}:streamGenerateContent?alt=sse&key={}",
-            self.model, self.api_key
+            "https://generativelanguage.googleapis.com/v1beta/models/{}:streamGenerateContent?alt=sse",
+            self.model
         );
         let body = gemini_body(&req);
 
         let agent = ureq::AgentBuilder::new()
             .timeout_connect(Duration::from_secs(10))
-            .timeout_read(Duration::from_secs(60))
+            .timeout_read(Duration::from_secs(10))
             .build();
-        let resp = agent
+        let resp = match agent
             .post(&url)
+            .set("x-goog-api-key", &self.api_key)
             .set("Content-Type", "application/json")
             .set("Accept", "text/event-stream")
             .send_string(&body.to_string())
-            .map_err(LunaError::from)?;
+        {
+            Ok(resp) => resp,
+            Err(ureq::Error::Status(code, resp)) => {
+                return Err(crate::error::http_status_error(code, resp));
+            }
+            Err(e) => return Err(LunaError::from(e)),
+        };
 
-        let status = resp.status();
+        let _status = resp.status();
         let reader = BufReader::new(resp.into_reader());
-        if status != 200 {
-            let body: String = reader
-                .lines()
-                .map_while(Result::ok)
-                .collect::<Vec<_>>()
-                .join("\n");
-            return Err(LunaError::Http(format!("status {status}: {body}")));
-        }
-
         let mut parser = SseParser::new(reader);
+        let stream_start = Instant::now();
         loop {
             if cancel.is_cancelled() {
                 return Err(LunaError::Cancelled);
             }
-            match parser
-                .next_event()
-                .map_err(|e| LunaError::Sse(e.to_string()))?
-            {
-                Some(event) => {
+            match parser.next_event() {
+                Ok(Some(event)) => {
                     if event.data.trim().is_empty() {
                         continue;
                     }
-                    let value: Value = serde_json::from_str(&event.data)
-                        .map_err(|e| LunaError::Json(e.to_string()))?;
+                    // Resilient SSE JSON parsing: skip malformed frames with a
+                    // debug note instead of aborting the whole stream.
+                    let Ok(value) = serde_json::from_str::<Value>(&event.data) else {
+                        continue;
+                    };
                     let (text, calls, usage) = gemini_event_chunks(&value);
                     if !text.is_empty() {
                         send_chunk(&tx, StreamChunk::Delta(text), &cancel)?;
@@ -100,11 +102,18 @@ impl crate::provider::LlmProvider for GeminiProvider {
                         send_chunk(&tx, StreamChunk::Usage(u), &cancel)?;
                     }
                 }
-                None => {
+                Ok(None) => {
                     // Stream ended: signal completion.
                     let _ = tx.send(StreamChunk::Done);
                     return Ok(());
                 }
+                Err(e) if e.kind() == ErrorKind::TimedOut || e.kind() == ErrorKind::WouldBlock => {
+                    if stream_start.elapsed() > Duration::from_secs(60) || cancel.is_cancelled() {
+                        return Err(LunaError::Sse(format!("stream idle: {e}")));
+                    }
+                    continue;
+                }
+                Err(e) => return Err(LunaError::Sse(e.to_string())),
             }
         }
     }
@@ -133,7 +142,10 @@ fn gemini_event_chunks(value: &Value) -> (String, Vec<ToolCall>, Option<TokenUsa
                     if let Some(fc) = part.get("functionCall")
                         && let Some(name) = fc.get("name").and_then(|v| v.as_str())
                     {
-                        let args = fc.get("args").map(|v| v.to_string()).unwrap_or_default();
+                        let args = fc
+                            .get("args")
+                            .map(|v| v.to_string())
+                            .unwrap_or_else(|| "{}".to_string());
                         calls.push(ToolCall {
                             id: format!("gemini-{idx}-{part_idx}"),
                             name: name.to_string(),

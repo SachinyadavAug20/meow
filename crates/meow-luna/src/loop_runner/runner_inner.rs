@@ -1,5 +1,4 @@
 //! `RunnerInner` — the background-thread execution logic for [`AgentLoopRunner`].
-//!
 //! Defines the [`RunnerInner`] struct and its helper methods. The [`run`](crate::loop_runner::runner_inner_run::RunnerInner::run)
 //! method lives in `runner_inner_run.rs` to keep each file under the 300 LOC cap.
 
@@ -16,6 +15,7 @@ pub(super) struct RunnerInner {
     pub(super) executor: ToolExecutor,
     pub(super) max_turns: usize,
     pub(super) max_tokens: u32,
+    pub(super) temperature: f32,
     pub(super) cancel: crate::types::CancelToken,
     pub(super) diff_tx: std::sync::mpsc::Sender<PendingDiff>,
     pub(super) response_rx: std::sync::mpsc::Receiver<crate::loop_runner::runner::DiffResponse>,
@@ -32,8 +32,12 @@ impl RunnerInner {
         let mut messages: Vec<ChatMessage> = vec![ChatMessage::text(
             Role::System,
             "You are a coding agent with access to workspace tools (read_file, list_dir, search_workspace, propose_file_edit, run_verification). \
-            Call them natively when the provider supports function calling; otherwise emit exactly one JSON object per line: \
-            {\"tool\": \"tool_name\", \"arguments\": { ... }}. After each tool result, continue or finish.",
+            Prefer native function calling when the provider supports it; otherwise emit exactly one JSON object per line: \
+            {\"tool\": \"tool_name\", \"arguments\": { ... }}. \
+            Read files before editing them, and use search_workspace before guessing paths. \
+            Prefer targeted propose_file_edit old_str/new_str edits over rewriting whole files. \
+            Run run_verification after code changes. Keep answers concise and grounded in observed files. \
+            After each tool result, continue or finish.",
         )];
         if let Some(rules) = load_project_rules(&self.executor.root_path()) {
             messages[0].push_text(&format!(
@@ -41,12 +45,29 @@ impl RunnerInner {
                 rules.source_rel, rules.content
             ));
         }
-        messages.extend(session.messages.clone());
+        // Trim the oldest turns so long chats never silently hit a 400
+        // context-length error. Reserve max_tokens plus a system-prompt
+        // allowance, measured as chars/4. Operate on a clone so the stored
+        // session history is never permanently trimmed.
+        let budget = context_budget_tokens(&session.model);
+        let reserve = self.max_tokens.saturating_add(512);
+        let limit = budget.saturating_sub(reserve);
+        let mut working: Vec<ChatMessage> = session.messages.clone();
+        let mut total: u32 = working
+            .iter()
+            .map(|m| estimate_tokens(&m.text_concat()))
+            .sum();
+        let idx = 0;
+        while total > limit && working.len() > 1 && idx < working.len() {
+            let removed = working.remove(idx);
+            total = total.saturating_sub(estimate_tokens(&removed.text_concat()));
+        }
+        messages.extend(working.clone());
 
         ChatRequest {
             messages,
             model: session.model.clone(),
-            temperature: 0.2,
+            temperature: self.temperature,
             max_tokens: self.max_tokens,
             tools: req_tools.to_vec(),
         }
@@ -157,5 +178,26 @@ impl RunnerInner {
                 }
             }
         }
+    }
+}
+
+/// Rough token estimate: 4 chars per token.
+fn estimate_tokens(text: &str) -> u32 {
+    text.len() as u32 / 4
+}
+
+/// Context budget (max tokens) for a model, mirrored from LunaEngine so the
+/// runner can trim history without depending on meow-engine.
+fn context_budget_tokens(model: &str) -> u32 {
+    let m = model.to_lowercase();
+    if m.contains("ollama")
+        || m.contains("llama-3")
+        || m.contains("llama-2")
+        || m.contains("phi")
+        || m.contains("gemma")
+    {
+        32_768
+    } else {
+        128_000
     }
 }

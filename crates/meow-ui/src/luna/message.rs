@@ -21,7 +21,7 @@ use crate::luna::message_markdown_render::render_block;
 use crate::luna::message_thinking::render_thinking_block;
 use crate::{theme::Theme, tokens::*, view::EditorView};
 use gpui::prelude::FluentBuilder;
-use gpui::{Div, ParentElement, Styled, div, px};
+use gpui::{ClipboardItem, Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 use meow_engine::luna::{ChatMessage, Role};
 
 /// Render one chat message as a themed bubble.
@@ -82,14 +82,44 @@ pub(crate) fn render_luna_message(
         .max_w(if is_user { px(480.0) } else { px(9999.0) })
         .min_w(if is_user { px(64.0) } else { px(0.0) });
 
-    // Role label (small, muted).
-    bubble = bubble.child(
-        div()
-            .text_size(px(10.0))
-            .text_color(gpui::rgb(theme.fg_muted))
-            .font_weight(gpui::FontWeight::SEMIBOLD)
-            .child(message.role.as_str().to_string()),
-    );
+    // Role label (small, muted), with a Copy action for assistant replies.
+    let role_label = message.role.as_str().to_string();
+    let mut header = div()
+        .flex()
+        .items_center()
+        .gap(px(SPACE_XS))
+        .text_size(px(10.0))
+        .text_color(gpui::rgb(theme.fg_muted))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .child(role_label);
+    if !is_user {
+        let copy_text = message.text_concat();
+        header = header.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(SPACE_XS))
+                .px(px(SPACE_XS))
+                .py(px(0.0))
+                .h(px(18.0))
+                .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .rounded_none()
+                .text_size(px(TEXT_MICRO))
+                .text_color(gpui::rgb(theme.accent_fg()))
+                .cursor_pointer()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |_, _, _, mut_cx| {
+                        mut_cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
+                        mut_cx.notify();
+                    }),
+                )
+                .child("Copy"),
+        );
+    }
+    bubble = bubble.child(header);
 
     // Thinking block (assistant only): collapsible 0px header above the body.
     if !is_user

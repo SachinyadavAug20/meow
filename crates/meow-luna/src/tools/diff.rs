@@ -2,6 +2,10 @@
 //!
 //! Pure `std`, zero dependencies. Produces a standard unified-diff hunk that
 //! the UI can render and the user can approve before any write to disk.
+//!
+//! The line-diff is an exact LCS (longest-common-subsequence) diff with true
+//! 1-based hunk offsets, merging adjacent hunks whose separating context run is
+//! `<= 3` lines so the output stays compact and minimal.
 
 use std::path::Path;
 
@@ -55,127 +59,212 @@ pub fn unified_diff(path: &Path, old: &str, new: &str) -> String {
     out
 }
 
-/// Line-oriented diff of two string slices using a simple recursive LCS.
-/// Returns hunks in old-file order.
+/// Kind of a single edit step recovered from the LCS backtrace.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EditKind {
+    Context, // line present in both files at the same relative position
+    Remove,  // line only in `old`
+    Add,     // line only in `new`
+}
+
+/// Line-oriented diff of two string slices using an exact LCS dynamic program.
+/// Returns hunks in old-file order with true 1-based offsets. Adjacent hunks
+/// separated by `<= 3` context lines are merged into a single hunk.
 fn diff_lines(old: &[&str], new: &[&str]) -> Vec<Hunk> {
-    let mut hunks = Vec::new();
-    diff_range(old, new, 0, 0, old.len(), new.len(), &mut hunks);
-    // Fix up hunk start/end offsets after the fact.
-    let mut old_offset = 0usize;
-    let mut new_offset = 0usize;
-    for hunk in &mut hunks {
-        hunk.old_start = old_offset + 1;
-        hunk.new_start = new_offset + 1;
-        hunk.old_lines = hunk
-            .lines
-            .iter()
-            .filter(|l| matches!(l, DiffLine::Context(_) | DiffLine::Remove(_)))
-            .count();
-        hunk.new_lines = hunk
-            .lines
-            .iter()
-            .filter(|l| matches!(l, DiffLine::Context(_) | DiffLine::Add(_)))
-            .count();
-        old_offset += hunk.old_lines;
-        new_offset += hunk.new_lines;
+    let n = old.len();
+    let m = new.len();
+
+    // LCS DP table, flat row-major: dp[(i)*(m+1) + j] = LCS length of
+    // old[..i] and new[..j].
+    let mut dp = vec![0usize; (n + 1) * (m + 1)];
+    for i in 1..=n {
+        let base_i = i * (m + 1);
+        let base_im1 = (i - 1) * (m + 1);
+        for j in 1..=m {
+            dp[base_i + j] = if old[i - 1] == new[j - 1] {
+                dp[base_im1 + (j - 1)] + 1
+            } else {
+                dp[base_im1 + j].max(dp[base_i + (j - 1)])
+            };
+        }
     }
+
+    // Backtrace the LCS into an ordered edit script (old-file order).
+    let mut edits: Vec<(EditKind, usize, usize)> = Vec::with_capacity(n + m);
+    let mut i = n;
+    let mut j = m;
+    while i > 0 || j > 0 {
+        if i > 0 && j > 0 && old[i - 1] == new[j - 1] {
+            edits.push((EditKind::Context, i - 1, j - 1));
+            i -= 1;
+            j -= 1;
+        } else if i > 0 && (j == 0 || dp[(i - 1) * (m + 1) + j] >= dp[i * (m + 1) + (j - 1)]) {
+            edits.push((EditKind::Remove, i - 1, j));
+            i -= 1;
+        } else {
+            edits.push((EditKind::Add, i, j - 1));
+            j -= 1;
+        }
+    }
+    edits.reverse();
+
+    build_hunks(old, new, &edits)
+}
+
+/// Group an ordered edit script into hunks with true 1-based offsets.
+///
+/// Each hunk opens at a change, pulls in up to 3 trailing context lines, and
+/// merges with the next change if they're separated by `<= 3` context lines.
+/// A context run longer than 3 closes the current hunk and starts a new one.
+fn build_hunks(old: &[&str], new: &[&str], edits: &[(EditKind, usize, usize)]) -> Vec<Hunk> {
+    let mut hunks: Vec<Hunk> = Vec::new();
+    let mut cur: Option<Hunk> = None;
+    // Context lines since the last change (capped at 3). Used as trailing
+    // context for the current hunk, or as leading context (sliding window of
+    // the last 3 lines) before the first hunk.
+    let mut ctx_tail: Vec<DiffLine> = Vec::new();
+    // Consecutive context lines since the last change (only gated while a
+    // hunk is open; > 3 closes the hunk).
+    let mut ctx_run: usize = 0;
+    // Number of old/new lines consumed so far (before the current edit).
+    let mut old_consumed: usize = 0;
+    let mut new_consumed: usize = 0;
+
+    for (kind, oi, ni) in edits {
+        match kind {
+            EditKind::Context => {
+                let line = DiffLine::Context(old[*oi].to_string());
+                if cur.is_some() {
+                    if ctx_run < 3 {
+                        ctx_tail.push(line);
+                        ctx_run += 1;
+                    } else {
+                        // 4th consecutive context line: close the current hunk
+                        // with its trailing context, then start a fresh context
+                        // run that may become leading context of the next hunk.
+                        flush_hunk(&mut hunks, &mut cur, &mut ctx_tail, &mut ctx_run);
+                        ctx_tail.push(line);
+                        ctx_run = 1;
+                    }
+                } else {
+                    // Leading context before any hunk: sliding window of 3.
+                    if ctx_tail.len() >= 3 {
+                        ctx_tail.remove(0);
+                    }
+                    ctx_tail.push(line);
+                }
+                old_consumed += 1;
+                new_consumed += 1;
+            }
+            EditKind::Remove => {
+                let line = DiffLine::Remove(old[*oi].to_string());
+                open_or_extend(
+                    &mut hunks,
+                    &mut cur,
+                    &mut ctx_tail,
+                    &mut ctx_run,
+                    old_consumed,
+                    new_consumed,
+                    line,
+                );
+                old_consumed += 1;
+            }
+            EditKind::Add => {
+                let line = DiffLine::Add(new[*ni].to_string());
+                open_or_extend(
+                    &mut hunks,
+                    &mut cur,
+                    &mut ctx_tail,
+                    &mut ctx_run,
+                    old_consumed,
+                    new_consumed,
+                    line,
+                );
+                new_consumed += 1;
+            }
+        }
+    }
+
+    // Flush the final hunk with up to 3 trailing context lines.
+    flush_hunk(&mut hunks, &mut cur, &mut ctx_tail, &mut ctx_run);
+
     hunks
 }
 
-fn diff_range(
-    old: &[&str],
-    new: &[&str],
-    o_start: usize,
-    n_start: usize,
-    o_len: usize,
-    n_len: usize,
-    out: &mut Vec<Hunk>,
+/// Close `cur` (if any), appending up to 3 buffered trailing-context lines,
+/// and push it onto `hunks`.
+fn flush_hunk(
+    hunks: &mut Vec<Hunk>,
+    cur: &mut Option<Hunk>,
+    ctx_tail: &mut Vec<DiffLine>,
+    ctx_run: &mut usize,
 ) {
-    if o_len == 0 && n_len == 0 {
-        return;
+    if let Some(mut h) = cur.take() {
+        for cl in ctx_tail.drain(..).take(3) {
+            h.lines.push(cl);
+        }
+        finalize_hunk(&mut h);
+        hunks.push(h);
     }
-    // Find common prefix.
-    let mut prefix = 0usize;
-    while prefix < o_len.min(n_len) && old[o_start + prefix] == new[n_start + prefix] {
-        prefix += 1;
-    }
-    // Find common suffix (non-overlapping with prefix).
-    let mut suffix = 0usize;
-    while suffix < o_len.min(n_len).saturating_sub(prefix)
-        && old[o_start + o_len - 1 - suffix] == new[n_start + n_len - 1 - suffix]
-    {
-        suffix += 1;
-    }
-
-    let mid_o = &old[o_start + prefix..o_start + o_len - suffix];
-    let mid_n = &new[n_start + prefix..n_start + n_len - suffix];
-
-    // Emit the shared prefix as context lines (merged into the surrounding
-    // hunk if there is one, else a context-only hunk).
-    let context_prefix: Vec<&str> = mid_o.iter().take(0).cloned().collect();
-    let _ = context_prefix;
-
-    if mid_o.is_empty() && mid_n.is_empty() {
-        // Pure context: nothing to emit here (context handled by callers via
-        // surrounding hunk boundaries). We emit nothing; the prefix/suffix
-        // lines are implicitly context.
-        return;
-    }
-
-    let mut hunk = Hunk::default();
-    // Leading context (up to 3 lines) before the change.
-    let lead = prefix.min(3);
-    for i in 0..lead {
-        hunk.lines
-            .push(DiffLine::Context(old[o_start + i].to_string()));
-    }
-    let _o_mid_start = o_start + lead;
-    let _n_mid_start = n_start + lead;
-    for line in mid_o {
-        hunk.lines.push(DiffLine::Remove(line.to_string()));
-    }
-    for line in mid_n {
-        hunk.lines.push(DiffLine::Add(line.to_string()));
-    }
-    // Trailing context.
-    let trail = suffix.min(3);
-    for i in 0..trail {
-        let oi = o_start + o_len - trail + i;
-        hunk.lines.push(DiffLine::Context(old[oi].to_string()));
-    }
-    out.push(hunk);
-
-    // Recurse into the remaining middle if we consumed some context lines
-    // (lead > 0 or trail > 0) and there's still content to check. Without
-    // consuming anything, we'd recurse infinitely.
-    let remaining_o = o_len.saturating_sub(lead + trail);
-    let remaining_n = n_len.saturating_sub(lead + trail);
-    if (lead > 0 || trail > 0) && (remaining_o > 0 || remaining_n > 0) {
-        diff_range(
-            old,
-            new,
-            o_start + lead,
-            n_start + lead,
-            remaining_o,
-            remaining_n,
-            out,
-        );
-    }
+    ctx_tail.clear();
+    *ctx_run = 0;
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn identical_produces_empty() {
-        assert!(unified_diff(Path::new("a.rs"), "x\n", "x\n").is_empty());
+/// Open a new hunk at `line` or extend the current one.
+///
+/// If a hunk is open, buffered context is flushed as trailing context first
+/// (merging changes separated by `<= 3` context lines into one hunk). If no
+/// hunk is open, buffered context becomes leading context.
+fn open_or_extend(
+    hunks: &mut Vec<Hunk>,
+    cur: &mut Option<Hunk>,
+    ctx_tail: &mut Vec<DiffLine>,
+    ctx_run: &mut usize,
+    old_consumed: usize,
+    new_consumed: usize,
+    line: DiffLine,
+) {
+    match cur {
+        Some(h) => {
+            // Flush buffered context as trailing context, merging into current
+            // hunk (<= 3 context lines => single hunk).
+            for cl in ctx_tail.drain(..).take(3) {
+                h.lines.push(cl);
+            }
+            h.lines.push(line);
+        }
+        None => {
+            // Leading context: prepend up to 3 buffered context lines.
+            let lead = ctx_tail.len().min(3);
+            let old_start = old_consumed.saturating_sub(lead) + 1;
+            let new_start = new_consumed.saturating_sub(lead) + 1;
+            let mut h = Hunk {
+                old_start,
+                old_lines: 0,
+                new_start,
+                new_lines: 0,
+                lines: Vec::new(),
+            };
+            for cl in ctx_tail.drain(..).take(lead) {
+                h.lines.push(cl);
+            }
+            h.lines.push(line);
+            *cur = Some(h);
+        }
     }
+    *ctx_run = 0;
+    let _ = hunks;
+}
 
-    #[test]
-    fn single_line_replace() {
-        let d = unified_diff(Path::new("a.rs"), "old\n", "new\n");
-        assert!(d.contains("-old"));
-        assert!(d.contains("+new"));
-    }
+fn finalize_hunk(h: &mut Hunk) {
+    h.old_lines = h
+        .lines
+        .iter()
+        .filter(|l| matches!(l, DiffLine::Context(_) | DiffLine::Remove(_)))
+        .count();
+    h.new_lines = h
+        .lines
+        .iter()
+        .filter(|l| matches!(l, DiffLine::Context(_) | DiffLine::Add(_)))
+        .count();
 }

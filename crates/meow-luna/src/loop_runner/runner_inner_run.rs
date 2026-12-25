@@ -25,6 +25,9 @@ impl crate::loop_runner::runner_inner::RunnerInner {
         let mut final_text = String::new();
         let mut cancelled = false;
         let mut done_emitted = false;
+        // Synthesis turn: after the loop breaker injects a note, run one final
+        // turn with no tools so the model actually emits a final answer.
+        let mut synthesis = false;
 
         // Strip a trailing empty assistant placeholder so the LLM never sees
         // [System, User, Assistant("")] which invites thinking-model loops.
@@ -47,7 +50,13 @@ impl crate::loop_runner::runner_inner::RunnerInner {
         while turns_used < self.max_turns && !self.cancel.is_cancelled() {
             turns_used += 1;
 
-            let req = self.build_request(&session, &req_tools);
+            // During synthesis the model must not call tools at all.
+            let tools = if synthesis {
+                &[] as &[serde_json::Value]
+            } else {
+                &req_tools
+            };
+            let req = self.build_request(&session, tools);
 
             // --- Stream: producer thread -> channel -> consumer loop ---
             let (stream_tx, stream_rx) = mpsc::channel::<StreamChunk>();
@@ -71,6 +80,7 @@ impl crate::loop_runner::runner_inner::RunnerInner {
             let mut tool_calls: Vec<ToolCall> = Vec::new();
             let mut stream_err: Option<String> = None;
 
+            eprintln!("[run] starting stream processing");
             for chunk in stream_rx {
                 if self.cancel.is_cancelled() {
                     cancelled = true;
@@ -112,7 +122,28 @@ impl crate::loop_runner::runner_inner::RunnerInner {
             // If the provider didn't emit ToolCallDelta chunks, parse tool
             // calls from the accumulated text (deterministic JSON format).
             if tool_calls.is_empty() && !assistant_text.is_empty() {
-                tool_calls = parse_tool_calls(&assistant_text);
+                let (parsed, errors) = parse_tool_calls(&assistant_text);
+                if !parsed.is_empty() {
+                    tool_calls = parsed;
+                    for tc in &tool_calls {
+                        on_event(LoopEvent::ToolCall {
+                            name: tc.name.clone(),
+                            arguments: tc.arguments.clone(),
+                        });
+                        wake();
+                    }
+                } else if !errors.is_empty() && !synthesis {
+                    // Malformed tool JSON: feed back a concise schema error so
+                    // the model can correct itself on the next turn.
+                    feed_tool_result(
+                        self,
+                        "schema",
+                        &errors.join("; "),
+                        &mut session,
+                        &mut on_event,
+                    );
+                    continue;
+                }
             }
 
             if let Some(e) = stream_err {
@@ -121,6 +152,21 @@ impl crate::loop_runner::runner_inner::RunnerInner {
                 break;
             }
             if cancelled {
+                break;
+            }
+
+            // Empty response from the model (nothing to do).
+            if tool_calls.is_empty() && assistant_text.is_empty() && !cancelled {
+                if synthesis {
+                    // The synthesis turn produced no text; end gracefully.
+                    on_event(LoopEvent::Done);
+                    done_emitted = true;
+                    break;
+                }
+                on_event(LoopEvent::Error(
+                    "The model returned an empty response; please retry.".to_string(),
+                ));
+                done_emitted = true;
                 break;
             }
 
@@ -142,7 +188,8 @@ impl crate::loop_runner::runner_inner::RunnerInner {
                 .messages
                 .push(ChatMessage::text(Role::Assistant, assistant_text));
 
-            // Duplicate tool-call loop breaker.
+            // Duplicate tool-call loop breaker: instead of falling silent, run
+            // one final synthesis turn with no tools so the user gets an answer.
             let all_duplicates = !tool_calls.is_empty()
                 && tool_calls
                     .iter()
@@ -155,7 +202,8 @@ impl crate::loop_runner::runner_inner::RunnerInner {
                     &mut session,
                     &mut on_event,
                 );
-                break;
+                synthesis = true;
+                continue;
             }
 
             // Execute each tool call in order.
@@ -170,6 +218,14 @@ impl crate::loop_runner::runner_inner::RunnerInner {
             if cancelled {
                 break;
             }
+        }
+
+        // Max turns reached with unresolved tool calls: report it clearly
+        // instead of silently stopping.
+        if !done_emitted && !cancelled && turns_used >= self.max_turns {
+            on_event(LoopEvent::Error(
+                "Reached the maximum number of turns without a final answer.".to_string(),
+            ));
         }
 
         // Always emit Done when the loop exits without having done so.

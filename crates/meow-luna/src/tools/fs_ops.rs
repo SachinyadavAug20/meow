@@ -1,7 +1,7 @@
 //! Filesystem listing and search operations.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::tools::types::{ExecutorError, ExecutorResult, ToolExecutor};
 
@@ -25,6 +25,7 @@ pub fn list_dir(executor: &ToolExecutor, path: PathBuf) -> ExecutorResult<Vec<St
     let ignored = load_gitignore(&gitignore);
 
     let mut entries: Vec<String> = Vec::new();
+    let mut capped = false;
     for entry in fs::read_dir(&canonical).map_err(|e| ExecutorError::Io {
         path: canonical.to_string_lossy().to_string(),
         reason: e.to_string(),
@@ -59,28 +60,39 @@ pub fn list_dir(executor: &ToolExecutor, path: PathBuf) -> ExecutorResult<Vec<St
         entries.push(format!("{marker} {name_str}"));
 
         if entries.len() >= crate::tools::types::LIST_DIR_CAP {
-            entries.push(format!(
-                "... ({} entries capped)",
-                crate::tools::types::LIST_DIR_CAP
-            ));
+            capped = true;
             break;
         }
     }
 
     entries.sort();
+    // Append the cap notice *after* sorting so it sorts to the end instead of
+    // being interleaved alphabetically with the real entries.
+    if capped {
+        entries.push(format!(
+            "... ({} entries capped)",
+            crate::tools::types::LIST_DIR_CAP
+        ));
+    }
+
     Ok(entries)
 }
 
 /// Search the workspace for `query` (literal substring match). Returns up to
 /// `SEARCH_MATCH_CAP` matches as `path:line:line_content`. Respects `.gitignore`.
+///
+/// Match paths are reported relative to the workspace root (`root`), so they
+/// can be passed directly to `read_file`.
 pub fn search_workspace(executor: &ToolExecutor, query: String) -> ExecutorResult<Vec<String>> {
     let mut matches: Vec<String> = Vec::new();
+    let root = executor.root.root.clone();
 
-    let gitignore = executor.root.root.join(".gitignore");
+    let gitignore = root.join(".gitignore");
     let ignored = load_gitignore(&gitignore);
 
     let _ = walk_dir(
-        &executor.root.root,
+        &root,
+        &root,
         &ignored,
         &query,
         &mut matches,
@@ -89,6 +101,16 @@ pub fn search_workspace(executor: &ToolExecutor, query: String) -> ExecutorResul
 
     Ok(matches)
 }
+
+/// Directories always ignored by component name, regardless of `.gitignore`.
+const DEFAULT_IGNORE_DIRS: &[&str] = &[
+    "target",
+    "node_modules",
+    ".git",
+    "dist",
+    "build",
+    "__pycache__",
+];
 
 fn load_gitignore(path: &Path) -> Vec<String> {
     let mut patterns = Vec::new();
@@ -104,19 +126,66 @@ fn load_gitignore(path: &Path) -> Vec<String> {
     patterns
 }
 
+/// Return `true` if `path` should be ignored.
+///
+/// Default build/output directories are always ignored by component name.
+/// `.gitignore` entries are matched against path components (basename match for
+/// patternless patterns, suffix/segment match for patterns containing `/`)
+/// rather than raw substring `.contains()`, which previously hid files like
+/// `layout.rs` and `router.rs` when `.gitignore` contained `out`.
 fn is_ignored(path: &Path, ignored: &[String]) -> bool {
-    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if is_default_ignored(path) {
+        return true;
+    }
+    let path_str = path.to_string_lossy();
     for pat in ignored {
         let pat = pat.trim_end_matches('/');
-        if name == pat || path.to_string_lossy().contains(pat) {
+        if pat.is_empty() {
+            continue;
+        }
+        if pattern_matches(path, &path_str, pat) {
             return true;
         }
     }
     false
 }
 
+fn is_default_ignored(path: &Path) -> bool {
+    path.components().any(|c| match c {
+        Component::Normal(name) => DEFAULT_IGNORE_DIRS
+            .iter()
+            .any(|&d| name.to_string_lossy() == d),
+        _ => false,
+    })
+}
+
+/// Match a single `.gitignore` pattern against `path`.
+///
+/// Patterns without `/` are matched against any path component (basename
+/// match). Patterns containing `/` are matched as a path suffix or segment.
+fn pattern_matches(path: &Path, path_str: &str, pat: &str) -> bool {
+    if pat.contains('/') {
+        // Path-anchored pattern: match the full path, a path suffix, or a
+        // path segment.
+        path_str == pat
+            || path_str.ends_with(pat)
+            || path_str.contains(&format!("/{pat}"))
+            || path_str.ends_with(&format!("/{pat}"))
+    } else {
+        // Basename/component match: the pattern matches a single directory or
+        // file name component anywhere in the path.
+        path.components().any(|c| match c {
+            Component::Normal(name) => name.to_string_lossy() == pat,
+            _ => false,
+        }) || path_str == pat
+            || path_str.contains(&format!("/{pat}"))
+            || path_str.ends_with(&format!("/{pat}"))
+    }
+}
+
 fn walk_dir(
     dir: &Path,
+    root: &Path,
     ignored: &[String],
     query: &str,
     matches: &mut Vec<String>,
@@ -145,7 +214,7 @@ fn walk_dir(
             Err(_) => continue,
         };
         if metadata.is_dir() {
-            if !walk_dir(&path, ignored, query, matches, cap) {
+            if !walk_dir(&path, root, ignored, query, matches, cap) {
                 return false;
             }
         } else if metadata.is_file() {
@@ -155,8 +224,10 @@ fn walk_dir(
             if let Ok(content) = fs::read_to_string(&path) {
                 for (idx, line) in content.lines().enumerate() {
                     if line.contains(query) {
+                        // Report paths relative to the workspace root so they
+                        // can be passed directly to `read_file`.
                         let rel = path
-                            .strip_prefix(dir.parent().unwrap_or(Path::new("")))
+                            .strip_prefix(root)
                             .unwrap_or(&path)
                             .to_string_lossy()
                             .to_string();

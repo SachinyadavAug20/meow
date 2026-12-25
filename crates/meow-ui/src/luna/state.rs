@@ -111,6 +111,10 @@ pub struct LunaUiState {
     /// Scroll handle for the chat message stream, so tall threads never
     /// overflow or clip the composer / Prompt Proxy bar.
     pub chat_scroll: ScrollHandle,
+    /// Whether the chat stream is pinned to the bottom (auto-scrolls on new
+    /// messages). Set to false when the user scrolls up to read earlier
+    /// messages; a "Jump to latest" pill is shown while detached.
+    pub chat_pinned_to_bottom: bool,
     /// Indices of assistant messages whose thinking block is expanded.
     /// Collapsed by default so the clean Markdown answer stays front and center.
     pub expanded_thinking: HashSet<usize>,
@@ -177,6 +181,7 @@ impl LunaUiState {
             human_voice_skill: String::new(),
             context: Vec::new(),
             chat_scroll: ScrollHandle::new(),
+            chat_pinned_to_bottom: true,
             expanded_thinking: HashSet::new(),
             focused_luna_field: None,
             human_vault_path: None,

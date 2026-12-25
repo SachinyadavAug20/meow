@@ -56,14 +56,19 @@ impl ChunkId {
     }
 }
 
-/// FNV-1a 64-bit hash: stable across runs and platforms.
-pub fn stable_hash(s: &str) -> u64 {
+/// FNV-1a 64-bit hash over raw bytes: stable across runs and platforms.
+pub fn stable_hash_bytes(bytes: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2323;
-    for b in s.bytes() {
+    for &b in bytes {
         h ^= b as u64;
         h = h.wrapping_mul(0x0000_0100_0000_01b3);
     }
     h
+}
+
+/// FNV-1a 64-bit hash of a UTF-8 string: stable across runs and platforms.
+pub fn stable_hash(s: &str) -> u64 {
+    stable_hash_bytes(s.as_bytes())
 }
 
 /// Split source lines into chunks. Each chunk starts at a line for which
@@ -79,6 +84,11 @@ fn split_on_boundaries(
         if is_boundary(line) {
             if let Some(s) = start {
                 chunks.push((s, i - 1, lines[s..i].join("\n")));
+            } else if i > 0 {
+                // First boundary: emit the preamble lines before it (imports,
+                // module docs, etc.) as a leading chunk instead of dropping
+                // them.
+                chunks.push((0, i - 1, lines[..i].join("\n")));
             }
             start = Some(i);
         }

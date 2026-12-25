@@ -107,9 +107,15 @@ impl ProviderProfile {
 
     /// Resolve the API key from `api_key_env` (or the kind default), falling
     /// back to the provider's canonical env var. Returns `None` when unset.
+    /// Ollama is allowed to run with no key (defaults to `""`).
     pub fn api_key(&self) -> Option<String> {
         let var = self.api_key_env.as_deref().unwrap_or(self.kind.env_var());
-        std::env::var(var).ok()
+        match std::env::var(var) {
+            Ok(s) if !s.trim().is_empty() => Some(s),
+            // Ollama works without an API key.
+            _ if self.kind == ProviderKind::Ollama => Some("".to_string()),
+            _ => None,
+        }
     }
 
     /// Effective base URL (defaults per kind).
@@ -211,11 +217,19 @@ impl LunaConfig {
     }
 
     fn mask_key(key: &str) -> String {
-        if key.len() <= 8 {
+        let nchars = key.chars().count();
+        if nchars <= 8 {
             return "••••".to_string();
         }
-        let start = &key[..4.min(key.len())];
-        let end = &key[key.len() - 4..];
+        let start: String = key.chars().take(4).collect();
+        let end: String = key
+            .chars()
+            .rev()
+            .take(4)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
         format!("{start}…{end}")
     }
 
@@ -225,15 +239,25 @@ impl LunaConfig {
             .get(self.active.as_deref().unwrap_or("default"))
     }
 
-    /// Save config to `~/.config/meow/luna.toml`. Creates directories as needed.
+    /// Save config to `~/.config/meow/luna.toml` atomically (unique temp file
+    /// + rename) so a crash never leaves a half-written config.
     pub fn save(&self) -> std::io::Result<()> {
         if let Some(path) = config_path() {
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
+            let Some(parent) = path.parent() else {
+                return Ok(());
+            };
+            std::fs::create_dir_all(parent)?;
             let contents =
                 toml::to_string_pretty(self).map_err(|e| std::io::Error::other(e.to_string()))?;
-            std::fs::write(&path, contents)?;
+            // Unique temp file in the same directory, then atomic rename.
+            let pid = std::process::id();
+            let n = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos();
+            let temp = parent.join(format!(".luna.toml.{pid}.{n}.tmp"));
+            std::fs::write(&temp, &contents)?;
+            std::fs::rename(&temp, &path)?;
         }
         Ok(())
     }

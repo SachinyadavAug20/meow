@@ -86,6 +86,7 @@ pub struct AgentLoopRunner {
     executor: ToolExecutor,
     max_turns: usize,
     max_tokens: u32,
+    temperature: f32,
     cancel: CancelToken,
 }
 
@@ -94,8 +95,9 @@ impl AgentLoopRunner {
     pub fn new() -> ExecutorResult<Self> {
         Ok(Self {
             executor: ToolExecutor::new()?,
-            max_turns: 8,
+            max_turns: 16,
             max_tokens: 4096,
+            temperature: 0.2,
             cancel: CancelToken::new(),
         })
     }
@@ -104,13 +106,14 @@ impl AgentLoopRunner {
     pub fn with_root(root: PathBuf) -> ExecutorResult<Self> {
         Ok(Self {
             executor: ToolExecutor::with_root(root)?,
-            max_turns: 8,
+            max_turns: 16,
             max_tokens: 4096,
+            temperature: 0.2,
             cancel: CancelToken::new(),
         })
     }
 
-    /// Set the maximum number of turns (default 8).
+    /// Set the maximum number of turns (default 16).
     pub fn with_max_turns(mut self, max_turns: usize) -> Self {
         self.max_turns = max_turns;
         self
@@ -119,6 +122,12 @@ impl AgentLoopRunner {
     /// Set the maximum tokens per LLM response (default 4096).
     pub fn with_max_tokens(mut self, max_tokens: u32) -> Self {
         self.max_tokens = max_tokens;
+        self
+    }
+
+    /// Set the sampling temperature (default 0.2).
+    pub fn with_temperature(mut self, temperature: f32) -> Self {
+        self.temperature = temperature;
         self
     }
 
@@ -151,6 +160,7 @@ impl AgentLoopRunner {
                 executor: self.executor,
                 max_turns: self.max_turns,
                 max_tokens: self.max_tokens,
+                temperature: self.temperature,
                 cancel: self.cancel,
                 diff_tx,
                 response_rx,

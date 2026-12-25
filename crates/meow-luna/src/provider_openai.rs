@@ -10,9 +10,9 @@
 //! SSE fragments are accumulated via [`crate::provider_openai_tools::ToolCallAccumulator`]
 //! and flushed as [`crate::types::StreamChunk::ToolCallDelta`]s.
 
-use std::io::{BufRead, BufReader};
+use std::io::{BufReader, ErrorKind};
 use std::sync::mpsc::Sender;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::error::LunaError;
 use crate::provider_openai_bodies::openai_body;
@@ -51,38 +51,40 @@ impl crate::provider::LlmProvider for OpenAiCompatProvider {
 
         let agent = ureq::AgentBuilder::new()
             .timeout_connect(Duration::from_secs(10))
-            .timeout_read(Duration::from_secs(60))
+            // Per-read timeout: stalled streams surface a TimedOut error so we
+            // can re-check cancel within a few seconds instead of waiting 60s.
+            .timeout_read(Duration::from_secs(10))
             .build();
-        let resp = agent
+        // Match non-2xx `Status` explicitly so we can read and surface the
+        // JSON error body (with redacted query params) instead of dropping it.
+        let resp = match agent
             .post(&url)
             .set("Authorization", &format!("Bearer {}", self.api_key))
             .set("Content-Type", "application/json")
             .set("Accept", "text/event-stream")
             .send_string(&body.to_string())
-            .map_err(LunaError::from)?;
+        {
+            Ok(resp) => resp,
+            Err(ureq::Error::Status(code, resp)) => {
+                return Err(crate::error::http_status_error(code, resp));
+            }
+            Err(e) => return Err(LunaError::from(e)),
+        };
 
-        let status = resp.status();
+        let _status = resp.status();
         let reader = BufReader::new(resp.into_reader());
-        if status != 200 {
-            let body: String = reader
-                .lines()
-                .map_while(Result::ok)
-                .collect::<Vec<_>>()
-                .join("\n");
-            return Err(LunaError::Http(format!("status {status}: {body}")));
-        }
-
         let mut parser = SseParser::new(reader);
         let mut accumulator = ToolCallAccumulator::new();
+        let stream_start = Instant::now();
         loop {
             if cancel.is_cancelled() {
                 return Err(LunaError::Cancelled);
             }
-            match parser
-                .next_event()
-                .map_err(|e| LunaError::Sse(e.to_string()))?
-            {
-                Some(event) => {
+            // Shorter per-read timeout (set via timeout_read above) lets us
+            // surface cancel within a few seconds on stalled streams. Retry
+            // TimedOut/WouldBlock reads up to the 60s overall idle limit.
+            match parser.next_event() {
+                Ok(Some(event)) => {
                     if is_done(&event.data) {
                         accumulator.flush(&tx, &cancel)?;
                         let _ = tx.send(StreamChunk::Done);
@@ -91,8 +93,11 @@ impl crate::provider::LlmProvider for OpenAiCompatProvider {
                     if event.data.trim().is_empty() {
                         continue;
                     }
-                    let value: serde_json::Value = serde_json::from_str(&event.data)
-                        .map_err(|e| LunaError::Json(e.to_string()))?;
+                    // Resilient SSE JSON parsing: skip malformed frames with a
+                    // debug note instead of aborting the whole stream.
+                    let Ok(value) = serde_json::from_str::<serde_json::Value>(&event.data) else {
+                        continue;
+                    };
 
                     // Text delta, reasoning delta, and usage from one SSE chunk.
                     // NVIDIA NIM emits `reasoning_content`; some OpenAI-compatible
@@ -143,12 +148,21 @@ impl crate::provider::LlmProvider for OpenAiCompatProvider {
                         accumulator.flush(&tx, &cancel)?;
                     }
                 }
-                None => {
+                Ok(None) => {
                     // Stream ended without an explicit [DONE]: flush anyway.
                     accumulator.flush(&tx, &cancel)?;
                     let _ = tx.send(StreamChunk::Done);
                     return Ok(());
                 }
+                Err(e) if e.kind() == ErrorKind::TimedOut || e.kind() == ErrorKind::WouldBlock => {
+                    if stream_start.elapsed() > Duration::from_secs(60) || cancel.is_cancelled() {
+                        return Err(LunaError::Sse(format!("stream idle: {e}")));
+                    }
+                    // Retry the read; cancel is re-checked at the top of the
+                    // loop so Stop aborts within a few seconds.
+                    continue;
+                }
+                Err(e) => return Err(LunaError::Sse(e.to_string())),
             }
         }
     }

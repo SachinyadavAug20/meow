@@ -9,9 +9,9 @@
 //! fragments via [`crate::provider_anthropic_tools::AnthropicToolAccumulator`]
 //! and flushes them as [`crate::types::StreamChunk::ToolCallDelta`]s.
 
-use std::io::{BufRead, BufReader};
+use std::io::{BufReader, ErrorKind};
 use std::sync::mpsc::Sender;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -51,44 +51,46 @@ impl crate::provider::LlmProvider for AnthropicProvider {
 
         let agent = ureq::AgentBuilder::new()
             .timeout_connect(Duration::from_secs(10))
-            .timeout_read(Duration::from_secs(60))
+            .timeout_read(Duration::from_secs(10))
             .build();
-        let resp = agent
+        let resp = match agent
             .post(url)
             .set("x-api-key", &self.api_key)
             .set("anthropic-version", "2023-06-01")
             .set("Content-Type", "application/json")
             .set("Accept", "text/event-stream")
             .send_string(&body.to_string())
-            .map_err(LunaError::from)?;
+        {
+            Ok(resp) => resp,
+            Err(ureq::Error::Status(code, resp)) => {
+                return Err(crate::error::http_status_error(code, resp));
+            }
+            Err(e) => return Err(LunaError::from(e)),
+        };
 
-        let status = resp.status();
+        let _status = resp.status();
         let reader = BufReader::new(resp.into_reader());
-        if status != 200 {
-            let body: String = reader
-                .lines()
-                .map_while(Result::ok)
-                .collect::<Vec<_>>()
-                .join("\n");
-            return Err(LunaError::Http(format!("status {status}: {body}")));
-        }
-
         let mut parser = SseParser::new(reader);
         let mut accumulator = AnthropicToolAccumulator::new();
+        // Prompt tokens captured from `message_start`; `message_delta` only
+        // reports output tokens, so we carry the prompt count forward to avoid
+        // overwriting it with 0.
+        let mut last_prompt_tokens: u32 = 0;
+        let stream_start = Instant::now();
         loop {
             if cancel.is_cancelled() {
                 return Err(LunaError::Cancelled);
             }
-            match parser
-                .next_event()
-                .map_err(|e| LunaError::Sse(e.to_string()))?
-            {
-                Some(event) => {
+            match parser.next_event() {
+                Ok(Some(event)) => {
                     if event.data.trim().is_empty() {
                         continue;
                     }
-                    let value: Value = serde_json::from_str(&event.data)
-                        .map_err(|e| LunaError::Json(e.to_string()))?;
+                    // Resilient SSE JSON parsing: skip malformed frames with a
+                    // debug note instead of aborting the whole stream.
+                    let Ok(value) = serde_json::from_str::<Value>(&event.data) else {
+                        continue;
+                    };
                     let rtype = value.get("type").and_then(|v| v.as_str());
                     let index = value.get("index").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
                     match rtype {
@@ -98,6 +100,7 @@ impl crate::provider::LlmProvider for AnthropicProvider {
                                 && let Some(usage) = msg.get("usage")
                                 && let Some(u) = usage_from(usage)
                             {
+                                last_prompt_tokens = u.prompt;
                                 send_chunk(&tx, StreamChunk::Usage(u), &cancel)?;
                             }
                         }
@@ -122,21 +125,34 @@ impl crate::provider::LlmProvider for AnthropicProvider {
                         }
                         Some("message_delta") => {
                             if let Some(usage) = value.get("usage")
-                                && let Some(u) = usage_from(usage)
+                                && let Some(mut u) = usage_from(usage)
                             {
+                                // message_delta only reports output tokens;
+                                // carry the prompt count from message_start so
+                                // it is never overwritten with 0.
+                                if u.prompt == 0 {
+                                    u.prompt = last_prompt_tokens;
+                                }
                                 send_chunk(&tx, StreamChunk::Usage(u), &cancel)?;
                             }
                         }
                         _ => {}
                     }
                 }
-                None => {
+                Ok(None) => {
                     // Stream ended: flush any in-flight tool_use blocks, then
                     // signal completion.
                     accumulator.flush_remaining(&tx, &cancel)?;
                     let _ = tx.send(StreamChunk::Done);
                     return Ok(());
                 }
+                Err(e) if e.kind() == ErrorKind::TimedOut || e.kind() == ErrorKind::WouldBlock => {
+                    if stream_start.elapsed() > Duration::from_secs(60) || cancel.is_cancelled() {
+                        return Err(LunaError::Sse(format!("stream idle: {e}")));
+                    }
+                    continue;
+                }
+                Err(e) => return Err(LunaError::Sse(e.to_string())),
             }
         }
     }

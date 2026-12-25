@@ -98,6 +98,28 @@ impl BM25Index {
         self.recompute_stats();
     }
 
+    /// Add or replace many documents in one pass, recomputing stats once so
+    /// workspace indexing stays linear instead of O(N^2).
+    pub fn add_all(&mut self, docs: impl IntoIterator<Item = Doc>) {
+        for doc in docs {
+            let freqs = term_freqs(&doc.tokens);
+            if let Some(pos) = self.docs.iter().position(|d| d.id == doc.id) {
+                self.doc_terms[pos] = freqs;
+                self.docs[pos] = doc;
+            } else {
+                self.doc_terms.push(freqs);
+                self.docs.push(doc);
+            }
+        }
+        self.recompute_stats();
+    }
+
+    /// Recompute derived stats after bulk mutation. Called automatically by
+    /// `add`/`add_all`; exposed for callers that mutate internals.
+    pub fn finalize(&mut self) {
+        self.recompute_stats();
+    }
+
     /// Remove a document by id.
     pub fn remove(&mut self, id: &ChunkId) {
         if let Some(pos) = self.docs.iter().position(|d| d.id == *id) {
@@ -139,16 +161,7 @@ impl BM25Index {
             .map(|i| (i, bm25_score(&qtokens, &self.doc_terms[i], self)))
             .filter(|(_, s)| *s > 0.0)
             .collect();
-        scores.sort_by(|a, b| {
-            // Descending by score.
-            if b.1 > a.1 {
-                std::cmp::Ordering::Less
-            } else if b.1 < a.1 {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
-        });
+        scores.sort_by(|a, b| b.1.total_cmp(&a.1));
         scores
             .into_iter()
             .take(top_k)

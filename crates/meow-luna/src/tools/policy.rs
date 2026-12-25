@@ -72,10 +72,41 @@ const ALLOWED_PAIRS: &[(&str, &str)] = &[
     ("git", "log"),
 ];
 
-/// Normalize whitespace: collapse runs of whitespace into a single space
-/// and trim, so `"rm  -rf /"` and `"rm\t-rf\t/"` both match deny patterns.
-fn normalize_ws(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
+/// Split a command line into arguments, honoring double-quoting so that
+/// quoted flags like `git log --format="%h %s"` stay a single argument rather
+/// than being split on the inner spaces.
+pub(crate) fn shell_split(cmd: &str) -> Vec<String> {
+    let mut parts: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut in_quotes = false;
+    let mut escaped = false;
+    for ch in cmd.chars() {
+        if escaped {
+            cur.push(ch);
+            escaped = false;
+            continue;
+        }
+        if ch == '\\' && in_quotes {
+            escaped = true;
+            continue;
+        }
+        if ch == '"' {
+            in_quotes = !in_quotes;
+            continue;
+        }
+        if !in_quotes && ch.is_whitespace() {
+            if !cur.is_empty() {
+                parts.push(cur.clone());
+                cur.clear();
+            }
+            continue;
+        }
+        cur.push(ch);
+    }
+    if !cur.is_empty() {
+        parts.push(cur);
+    }
+    parts
 }
 
 /// Validate a verification command before it is executed.
@@ -98,8 +129,10 @@ pub fn validate_verification_command(cmd: &str) -> PolicyDecision {
         }
     }
 
+    // Shell-aware splitting so quoted flags are preserved as one argument.
+    let parts = shell_split(trimmed);
     // Normalize whitespace so obfuscated spacing can't bypass deny patterns.
-    let normalized = normalize_ws(trimmed);
+    let normalized = parts.join(" ");
     let lower = normalized.to_lowercase();
 
     // Deny forbidden sub-strings (blocked even inside allowed prefixes).
@@ -124,21 +157,28 @@ pub fn validate_verification_command(cmd: &str) -> PolicyDecision {
     }
 
     // Reject explicitly blocked program/subcommand pairs.
-    let parts: Vec<&str> = lower.split_whitespace().collect();
     if parts.len() >= 2 {
-        for (prog, subcmd) in BLOCKED_PAIRS {
-            if parts[0] == *prog && parts[1..].join(" ").starts_with(subcmd) {
-                return PolicyDecision::Deny(format!("blocked command: {prog} {subcmd}"));
+        let prog = parts[0].to_lowercase();
+        let rest = parts[1..].join(" ").to_lowercase();
+        for (prog_b, subcmd_b) in BLOCKED_PAIRS {
+            if prog == *prog_b && rest.starts_with(subcmd_b) {
+                return PolicyDecision::Deny(format!("blocked command: {prog_b} {subcmd_b}"));
             }
         }
     }
 
-    // Allow only explicit (program, subcommand) pairs.
+    // Allow only explicit (program, subcommand) pairs. Subcommand matching is
+    // exact for non-empty subcommands; an empty allowed subcommand matches any
+    // subcommand (and no subcommand) for that program.
     if !parts.is_empty() {
-        let prog = parts[0];
-        let subcmd = if parts.len() >= 2 { parts[1] } else { "" };
+        let prog = parts[0].to_lowercase();
+        let subcmd = if parts.len() >= 2 {
+            parts[1].to_lowercase()
+        } else {
+            String::new()
+        };
         for (allowed_prog, allowed_subcmd) in ALLOWED_PAIRS {
-            if prog == *allowed_prog && subcmd.starts_with(*allowed_subcmd) {
+            if prog == *allowed_prog && (allowed_subcmd.is_empty() || subcmd == *allowed_subcmd) {
                 return PolicyDecision::Allow;
             }
         }

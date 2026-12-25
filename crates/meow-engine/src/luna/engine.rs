@@ -155,6 +155,13 @@ impl LunaEngine {
             }
             self.pending_diff = None;
         }
+        // Clean up stream state so a new turn can start cleanly.
+        self.streaming = false;
+        self.rx = None;
+        self.wake_rx = None;
+        self.loop_handle = None;
+        self.loop_cancel = None;
+        self.pop_trailing_empty_assistant();
     }
     /// Drain and reset the list of files modified by the live loop.
     pub fn take_modified_files(&mut self) -> Vec<PathBuf> {
