@@ -29,7 +29,16 @@ impl EditorView {
                 .flex_row()
                 .flex_1()
                 .min_h_0()
-                .child(div().child(main_panel_content).flex_1().min_w_0())
+                .h_full()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h_0()
+                        .h_full()
+                        .child(main_panel_content),
+                )
                 .child(
                     div()
                         .w(px(1.0))
@@ -51,12 +60,14 @@ impl EditorView {
                 .flex_row()
                 .flex_1()
                 .min_h_0()
+                .h_full()
                 .child(
                     div()
                         .flex()
                         .flex_col()
                         .flex_1()
                         .min_h_0()
+                        .h_full()
                         // 2px top focus bar: accent when editor has focus,
                         // subtle border_subtle otherwise.
                         .child(div().h(px(2.0)).flex_shrink_0().bg(if code_focused {
@@ -64,7 +75,7 @@ impl EditorView {
                         } else {
                             Background::from(gpui::rgb(theme.border_subtle))
                         }))
-                        .child(div().child(main_panel_content).flex_1().min_w_0()),
+                        .child(div().child(main_panel_content).flex_1().min_w_0().min_h_0()),
                 )
                 .child(
                     div()
@@ -75,10 +86,21 @@ impl EditorView {
                 .child(
                     crate::luna::render_luna_dock(self, cx, theme)
                         .flex_1()
-                        .min_w(px(360.0)),
+                        .min_w(px(360.0))
+                        .h_full(),
                 )
         } else {
-            div().child(main_panel_content)
+            // Luna is closed and split is disabled: the editor fills 100% of
+            // the available width. The wrapper must have .flex_1() so it is not
+            // squeezed to ~300px by sibling divs in the parent flex_row.
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .h_full()
+                .child(main_panel_content)
         }
     }
 }
