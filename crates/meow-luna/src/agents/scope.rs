@@ -8,6 +8,7 @@
 //!
 //! Pure `std`: zero `gpui`, `tokio`, `rmpv`, `nvim`.
 
+use crate::agents::glob_matching::match_glob_str;
 use crate::control::plan_graph::PlanNode;
 use std::path::Path;
 
@@ -185,56 +186,6 @@ fn match_glob(glob: &str, path: &Path) -> bool {
     match_glob_str(glob, &path_str)
 }
 
-fn match_glob_str(glob: &str, s: &str) -> bool {
-    if glob.is_empty() {
-        return s.is_empty();
-    }
-    // Handle `**`: matches zero or more characters (including `/`).
-    if let Some(rest) = glob.strip_prefix("**") {
-        if rest.is_empty() {
-            return true; // `**` at end matches everything remaining
-        }
-        for k in 0..=s.len() {
-            if match_glob_str(rest, &s[k..]) {
-                return true;
-            }
-        }
-        return false;
-    }
-    // Handle `*`: matches zero or more characters except `/`.
-    if let Some(rest) = glob.strip_prefix('*') {
-        for k in 0..=s.len() {
-            let seg = &s[..k];
-            if seg.contains('/') {
-                break;
-            }
-            if match_glob_str(rest, &s[k..]) {
-                return true;
-            }
-        }
-        return false;
-    }
-    // Handle `?`: matches a single character except `/`.
-    if let Some(rest) = glob.strip_prefix('?') {
-        let mut chars = s.chars();
-        match chars.next() {
-            Some(c) if c != '/' => return match_glob_str(rest, chars.as_str()),
-            _ => return false,
-        }
-    }
-    // Literal character match.
-    let (g_first, g_rest) = glob.split_at(1);
-    if g_first.is_empty() {
-        return match_glob_str(g_rest, s);
-    }
-    let (s_first, s_rest) = s.split_at(1.min(s.len()));
-    if g_first == s_first {
-        match_glob_str(g_rest, s_rest)
-    } else {
-        false
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,6 +217,19 @@ mod tests {
         let rule = DomainRule::new(AgentRole::Ui, "crates/meow-ui/**");
         assert!(rule.matches(Path::new("crates/meow-ui/src/dock.rs")));
         assert!(rule.matches(Path::new("crates/meow-ui/a/b/c.rs")));
+        assert!(!rule.matches(Path::new("crates/meow-ux/src/dock.rs")));
+        let rule2 = DomainRule::new(AgentRole::Tests, "crates/*/tests/*.rs");
+        assert!(rule2.matches(Path::new("crates/meow-luna/tests/x.rs")));
+        assert!(!rule2.matches(Path::new("crates/meow-luna/src/x.rs")));
+    }
+
+    #[test]
+    fn glob_matching_multi_byte_utf8() {
+        // Multi-byte characters in paths must not cause split_at() panics.
+        let rule = DomainRule::new(AgentRole::Ui, "crates/meow-ui/**");
+        assert!(rule.matches(Path::new("crates/meow-ui/src/café.rs")));
+        assert!(rule.matches(Path::new("crates/meow-ui/src/→arrow.rs")));
+        assert!(rule.matches(Path::new("crates/meow-ui/src/₹pee.rs")));
         assert!(!rule.matches(Path::new("crates/meow-ux/src/dock.rs")));
         let rule2 = DomainRule::new(AgentRole::Tests, "crates/*/tests/*.rs");
         assert!(rule2.matches(Path::new("crates/meow-luna/tests/x.rs")));

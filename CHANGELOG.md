@@ -41,6 +41,18 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Outline panel** (`Alt+O`), **word occurrence highlight**, **text transforms**, **Go-to-Line** (`Ctrl+G` / `Alt+G`), **Luna `/diff`**, and **+Sym context pill** organized from prior [Unreleased] entries.
 - **Security & reliability audit fixes** (V4.3A/B: UTF-8 panics, slash commands, LLM streaming SSE/token accounting, policy gates, session path traversal, secret redaction).
 
+### Fixed (V5.2)
+
+- **Panic-path hardening**: Replaced byte/char-index mismatches in `redaction_patterns.rs` (`find()` byte index used as `chars().nth()` char index) and `local_complete.rs` (char index compared to byte length and used as byte slice) — both panicked on multi-byte UTF-8 input. Added regression tests.
+- **Large-file smoothness guards**: `MAX_HIGHLIGHT_LINE_LEN = 10_000` cap in syntax highlighting (lines beyond render as plain text); `MAX_WORD_LINE_LEN = 10_000` cap in `word_at_cursor` (returns `None` beyond cap). Extracted `find_visible_occurrences` to `word_occurrence_scanner.rs` and `current_token` to `current_token.rs` to stay under LOC cap.
+- **LSP resilience**: `ServerExited` event emitted when an LSP server process dies (stdout EOF), so the UI clears stale diagnostics/completion state. Completion responses for closed/stale buffers are ignored. Completion popup dismissed on buffer close (`close_buffer` / `close_buffer_at`).
+
+### Fixed (V5.3)
+
+- **UTF-8 byte/char sweep**: `match_glob_str` (Luna agent scope + glob skill) now uses `chars()` / `len_utf8()` instead of `split_at(1)` / byte slicing, eliminating panics on multi-byte UTF-8 glob patterns and target strings (`café`, `→`, `₹`, emoji). Extracted to `glob_matching.rs` with regression tests.
+- **Atomic session writes**: Workspace session (`.meow/session.json`) and Luna sessions (`.meow/sessions/*.json`) already use temp-file + rename; corrupt/truncated JSON on startup falls back gracefully (no panic).
+- **Explorer filesystem guards**: `prompt_confirm` rejects path traversal (`..` segments) and NUL bytes (`\0`) in New file / Rename names, and rejects empty/whitespace-only names. Regression tests in `explorer_tests.rs`.
+
 ## [1.3.1] - Audit & Hardening
 
 ### Security

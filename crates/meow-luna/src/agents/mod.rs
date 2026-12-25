@@ -10,6 +10,7 @@
 
 pub mod coordinator;
 pub mod coordinator_arb;
+pub mod glob_matching;
 pub mod locks;
 pub mod scope;
 

@@ -1,3 +1,4 @@
+pub use crate::explorer_scroll::scroll_into_view;
 use crate::workspace::Workspace;
 use meow_core::EditorCommand;
 use std::collections::HashSet;
@@ -221,6 +222,10 @@ impl FileExplorer {
                 if name.is_empty() {
                     return None;
                 }
+                // Reject path traversal (`..` segments) and NUL bytes.
+                if name.contains("..") || name.contains('\0') {
+                    return None;
+                }
                 let new_is_dir = name.ends_with('/');
                 let name = name.trim_end_matches('/');
                 let new_path = parent.join(name);
@@ -240,6 +245,10 @@ impl FileExplorer {
             ExplorerAction::Rename => {
                 let name = prompt.buf.trim();
                 if name.is_empty() || name == item.name {
+                    return None;
+                }
+                // Reject path traversal (`..` segments) and NUL bytes.
+                if name.contains("..") || name.contains('\0') {
                     return None;
                 }
                 let parent = path.parent()?;
@@ -267,32 +276,4 @@ impl FileExplorer {
         self.selected = self.selected.min(self.items.len().saturating_sub(1));
         result
     }
-}
-
-/// Compute the viewport scroll offset needed to keep `selected` inside the
-/// visible window `[scroll_top, scroll_top + visible_count)`.
-///
-/// Returns the new `scroll_top`. When `selected` is already visible, the
-/// offset is unchanged. `selected` is clamped to `[0, total)`.
-///
-/// This is pure (no GPUI, no window) so it can be unit-tested deterministically.
-pub fn scroll_into_view(
-    selected: usize,
-    scroll_top: usize,
-    visible_count: usize,
-    total: usize,
-) -> usize {
-    if total == 0 || visible_count == 0 {
-        return 0;
-    }
-    let last = total.saturating_sub(1);
-    let selected = selected.min(last);
-    if selected < scroll_top {
-        return selected;
-    }
-    let bottom = scroll_top.saturating_add(visible_count);
-    if selected >= bottom {
-        return selected.saturating_sub(visible_count).saturating_add(1);
-    }
-    scroll_top
 }

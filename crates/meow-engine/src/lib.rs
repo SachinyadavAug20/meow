@@ -4,6 +4,7 @@ pub mod config;
 pub mod ex_suggestions;
 pub mod explorer;
 pub mod explorer_cmd;
+pub mod explorer_scroll;
 pub mod explorer_tree;
 pub mod external_changes;
 pub mod find_replace;

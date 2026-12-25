@@ -1,4 +1,5 @@
-use meow_engine::explorer::{FileExplorer, scroll_into_view};
+use meow_engine::explorer::{ExplorerAction, FileExplorer, scroll_into_view};
+use meow_engine::workspace::Workspace;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -118,4 +119,81 @@ fn explorer_scroll_into_view_empty_tree_stays_at_zero() {
 fn explorer_scroll_into_view_single_item_never_scrolls() {
     assert_eq!(scroll_into_view(0, 0, 5, 1), 0);
     assert_eq!(scroll_into_view(0, 100, 5, 1), 0);
+}
+
+#[test]
+fn explorer_prompt_create_rejects_path_traversal() {
+    let root = temp_dir("traversal_create");
+    write_file(&root, "existing.txt", "hello");
+
+    let mut explorer = FileExplorer::new(&root);
+    let mut ws = Workspace::new();
+    ws.root_dir = Some(root.clone());
+
+    explorer.start_prompt(ExplorerAction::Create);
+    for c in "../../etc/passwd".chars() {
+        explorer.prompt_char(c);
+    }
+    let result = explorer.prompt_confirm(&mut ws);
+    assert!(result.is_none());
+    // No file created outside the workspace (temp_dir/etc/passwd doesn't exist).
+    assert!(!std::env::temp_dir().join("etc/passwd").exists());
+}
+
+#[test]
+fn explorer_prompt_create_rejects_nul_byte() {
+    let root = temp_dir("nul_create");
+    write_file(&root, "existing.txt", "hello");
+
+    let mut explorer = FileExplorer::new(&root);
+    let mut ws = Workspace::new();
+    ws.root_dir = Some(root.clone());
+
+    explorer.start_prompt(ExplorerAction::Create);
+    for c in "bad\0name.txt".chars() {
+        explorer.prompt_char(c);
+    }
+    let result = explorer.prompt_confirm(&mut ws);
+    assert!(result.is_none());
+    assert!(!root.join("badname.txt").exists());
+    assert!(!root.join("bad\0name.txt").exists());
+}
+
+#[test]
+fn explorer_prompt_create_rejects_empty_name() {
+    let root = temp_dir("empty_create");
+    write_file(&root, "existing.txt", "hello");
+
+    let mut explorer = FileExplorer::new(&root);
+    let mut ws = Workspace::new();
+    ws.root_dir = Some(root.clone());
+
+    explorer.start_prompt(ExplorerAction::Create);
+    // Only whitespace — trim() makes it empty.
+    for c in "   ".chars() {
+        explorer.prompt_char(c);
+    }
+    let result = explorer.prompt_confirm(&mut ws);
+    assert!(result.is_none());
+}
+
+#[test]
+fn explorer_prompt_rename_rejects_path_traversal() {
+    let root = temp_dir("traversal_rename");
+    write_file(&root, "existing.txt", "hello");
+
+    let mut explorer = FileExplorer::new(&root);
+    // Select index 0 — should be the existing file or directory entry.
+    // Rename needs a selected item; the first item at index 0 depends on scan
+    // order. Just verify that a traversal name is rejected regardless.
+    let mut ws = Workspace::new();
+    ws.root_dir = Some(root.clone());
+
+    explorer.start_prompt(ExplorerAction::Rename);
+    for c in "../../outside.txt".chars() {
+        explorer.prompt_char(c);
+    }
+    let result = explorer.prompt_confirm(&mut ws);
+    assert!(result.is_none());
+    assert!(!std::env::temp_dir().join("outside.txt").exists());
 }

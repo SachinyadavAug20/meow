@@ -40,17 +40,18 @@ fn glob_match_str(glob: &str, s: &str) -> bool {
         return false;
     }
     if let Some(rest) = glob.strip_prefix('?') {
-        if let Some((_first, rest_s)) = s.split_once(|c: char| c != '/') {
-            let _ = rest_s;
-            return glob_match_str(rest, &s[1..]);
+        let mut chars = s.chars();
+        match chars.next() {
+            Some(c) if c != '/' => return glob_match_str(rest, chars.as_str()),
+            _ => return false,
         }
-        return false;
     }
-    let (g_first, g_rest) = glob.split_at(1);
-    if g_first.is_empty() {
-        return glob_match_str(g_rest, s);
-    }
-    let (s_first, s_rest) = s.split_at(1.min(s.len()));
+    // Literal character match.
+    let mut g_chars = glob.chars();
+    let g_first = g_chars.next();
+    let g_rest = g_chars.as_str();
+    let s_first = s.chars().next();
+    let s_rest = s_first.map_or("", |c| &s[c.len_utf8()..]);
     if g_first == s_first {
         glob_match_str(g_rest, s_rest)
     } else {
@@ -84,5 +85,18 @@ mod tests {
             "crates/*/tests/*.rs",
             "crates/meow-luna/src/x.rs"
         ));
+    }
+
+    #[test]
+    fn glob_matches_multi_byte_utf8() {
+        // Multi-byte characters in strings must not cause split_at() panics.
+        assert!(glob_match_str("*.rs", "café.rs"));
+        assert!(glob_match_str("*.rs", "→arrow.rs"));
+        assert!(glob_match_str("*.rs", "₹pee.rs"));
+        assert!(glob_match_str("café*", "caféLatte"));
+        assert!(!glob_match_str("café*", "coffee.rs"));
+        assert!(glob_match_str("?", "é"));
+        assert!(!glob_match_str("?", "/"));
+        assert!(!glob_match_str("ab", "a🅱"));
     }
 }
