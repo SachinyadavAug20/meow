@@ -71,16 +71,16 @@ pub(crate) fn render_luna_message(
         // Never shrink or collapse: adjacent bubbles never overlap or clip.
         .flex_shrink_0()
         .min_w_0()
-        .max_w(if is_user {
-            gpui::px(420.0)
+        // Give each bubble a concrete width so Taffy never sizes it to
+        // max-content (1 word per line). User bubbles are right-aligned cards;
+        // assistant bubbles fill the full dock width.
+        .w(if is_user {
+            gpui::relative(0.82)
         } else {
-            gpui::px(9999.0)
+            gpui::relative(1.0)
         })
-        .min_w(if is_user {
-            gpui::px(64.0)
-        } else {
-            gpui::px(0.0)
-        });
+        .max_w(if is_user { px(480.0) } else { px(9999.0) })
+        .min_w(if is_user { px(64.0) } else { px(0.0) });
 
     // Role label (small, muted).
     bubble = bubble.child(
