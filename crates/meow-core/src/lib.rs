@@ -43,6 +43,7 @@ pub mod theme_vscode;
 pub mod undo;
 pub mod utf8;
 pub mod whitespace;
+pub mod word_occurrence_scanner;
 pub mod word_occurrences;
 pub mod wrap;
 pub mod wrap_words;

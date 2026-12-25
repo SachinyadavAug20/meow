@@ -114,11 +114,23 @@ impl LspClient {
 
         let broadcaster = Broadcaster::default();
         let reader_broadcaster = broadcaster.clone();
+        // Capture for ServerExited notification when the server process exits
+        // (stdout EOF). Cloned here so the reader thread can report the exit
+        // even after `client` is moved below.
+        let exit_event_tx = event_tx.clone();
+        let exit_language = language.to_string();
         thread::spawn(move || {
             let mut reader = std::io::BufReader::new(stdout);
             while let Ok(Some(value)) = read_message(&mut reader) {
                 reader_broadcaster.send(value);
             }
+            // stdout EOF means the server process crashed or exited. Report it
+            // so the UI can clear stale diagnostics/completion state instead of
+            // showing a dead server as active.
+            let _ = exit_event_tx.send(LspEvent::ServerExited {
+                language: exit_language,
+                status: None,
+            });
         });
 
         let main_rx = broadcaster.add_receiver();

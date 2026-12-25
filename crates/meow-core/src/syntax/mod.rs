@@ -118,8 +118,17 @@ impl NativeHighlighter {
     }
 }
 
+/// Lines longer than this are rendered as plain text (no highlighting) to
+/// avoid quadratic tokenization on minified/single-line files.
+pub(crate) const MAX_HIGHLIGHT_LINE_LEN: usize = 10_000;
+
 impl SyntaxHighlighter for NativeHighlighter {
     fn highlight_line(&self, lang: Language, line: &str) -> Vec<HighlightSpan> {
+        // Fallback to plain text for extremely long lines to avoid stalling
+        // the render thread on minified or machine-generated files.
+        if line.len() > MAX_HIGHLIGHT_LINE_LEN {
+            return Vec::new();
+        }
         match lang {
             // --- Existing dedicated tokenizers ---
             Language::Rust => rust::highlight(line),

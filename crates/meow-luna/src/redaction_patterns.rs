@@ -130,7 +130,10 @@ pub(crate) fn redact_jwt_tokens(input: &str) -> (String, usize) {
     let mut remaining = input;
     while let Some(idx) = remaining.find(PREFIX) {
         if idx > 0 {
-            let prev = remaining.chars().nth(idx - 1).unwrap();
+            // `find()` returns a byte index; use char-based slicing so the
+            // preceding character is read correctly even with multi-byte UTF-8
+            // before the prefix (prevents a chars().nth() panic).
+            let prev = remaining[..idx].chars().last().unwrap_or('\0');
             if prev.is_ascii_alphanumeric() || prev == '_' || prev == '-' || prev == '.' {
                 out.push_str(&remaining[..=idx]);
                 remaining = &remaining[idx + 1..];
@@ -186,4 +189,46 @@ pub(crate) fn redact_pem_blocks(input: &str) -> (String, usize) {
     }
     out.push_str(remaining);
     (out, count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn redact_jwt_multi_byte_prefix_does_not_panic() {
+        // Multi-byte UTF-8 before `eyJ` must not cause chars().nth() to panic
+        // (find() returns a byte index, not a char index).
+        let input = "é→₹ eyJabc123def456ghi789jkl012";
+        let (out, count) = redact_jwt_tokens(input);
+        assert_eq!(count, 1);
+        assert!(!out.contains("eyJabc123def456ghi789jkl012"));
+        assert!(out.contains("é→₹ "));
+        assert!(out.contains("[REDACTED_SECRET]"));
+    }
+
+    #[test]
+    fn redact_jwt_token_is_redacted() {
+        let input = "token eyJabc123def456ghi789jkl012 end";
+        let (out, count) = redact_jwt_tokens(input);
+        assert_eq!(count, 1);
+        assert!(!out.contains("eyJabc123def456ghi789jkl012"));
+        assert!(out.contains("[REDACTED_SECRET]"));
+    }
+
+    #[test]
+    fn redact_jwt_short_token_not_redacted() {
+        let input = "token eyJshort end";
+        let (out, count) = redact_jwt_tokens(input);
+        assert_eq!(count, 0);
+        assert_eq!(out, input);
+    }
+
+    #[test]
+    fn redact_jwt_adjacent_to_word_char_not_redacted() {
+        let input = "xeyJabc123def456ghi789jkl012";
+        let (out, count) = redact_jwt_tokens(input);
+        assert_eq!(count, 0);
+        assert_eq!(out, input);
+    }
 }

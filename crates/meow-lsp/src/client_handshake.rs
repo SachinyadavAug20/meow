@@ -145,11 +145,7 @@ pub(crate) fn perform_handshake(
     // After the handshake, forward all remaining incoming messages as
     // [`LspEvent`]s on `event_tx`. This runs until the server closes the
     // transport, ensuring no message is ever lost.
-    loop {
-        let value = match incoming.recv() {
-            Ok(v) => v,
-            Err(_) => break, // channel closed
-        };
+    while let Ok(value) = incoming.recv() {
         if let Some(event) = dispatch_raw(&pending_map, &transport_sender, value) {
             let _ = event_tx.send(event);
         }

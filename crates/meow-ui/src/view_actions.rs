@@ -62,6 +62,9 @@ impl EditorView {
             .active_buffer()
             .map(|buf| (buf.path.clone(), buf.language));
         self.session.workspace.close_active_buffer();
+        // Dismiss any completion popup that belonged to the closing buffer so
+        // it never shows stale content for a different buffer.
+        self.session.completion_state.completion.dismiss();
         if let Some((Some(path), language)) = closing {
             self.lsp_close_document_for_path(&path, language);
         }
@@ -173,6 +176,8 @@ impl EditorView {
             return;
         }
         if self.session.workspace.close_buffer_at(idx) {
+            // Dismiss any completion popup that belonged to the closing buffer.
+            self.session.completion_state.completion.dismiss();
             // Clear stale status message when switching to a surviving buffer.
             self.session.workspace.status_message = None;
             self.reveal_active_file_if_explorer();

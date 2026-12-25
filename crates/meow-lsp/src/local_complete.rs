@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use crate::current_token::current_token_in_line;
+
 use crate::types::*;
 
 /// Extract ranked completion items from buffer words, skipping the token under
@@ -13,7 +15,8 @@ pub fn extract_buffer_words(
     cursor_col: usize,
     extra_texts: &[&str],
 ) -> Vec<LspCompletionItem> {
-    let prefix = current_token(text, cursor_line, cursor_col);
+    let line = text.lines().nth(cursor_line).unwrap_or_default();
+    let prefix = current_token_in_line(line, cursor_col);
     let mut freq: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut first_line: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
 
@@ -126,37 +129,6 @@ fn fuzzy_contains(haystack: &str, needle: &str) -> bool {
         }
     }
     false
-}
-
-fn current_token(text: &str, cursor_line: usize, cursor_col: usize) -> String {
-    let mut result = String::new();
-    for (line_idx, line) in text.lines().enumerate() {
-        if line_idx != cursor_line {
-            continue;
-        }
-        let char_count = line.chars().count();
-        let mut col = cursor_col.min(char_count);
-        while col > 0 {
-            let ch = line.chars().nth(col - 1).unwrap();
-            if is_id_char(ch) {
-                col -= 1;
-            } else {
-                break;
-            }
-        }
-        let mut end = col;
-        while end < line.len() {
-            let ch = line.chars().nth(end).unwrap();
-            if is_id_char(ch) {
-                end += 1;
-            } else {
-                break;
-            }
-        }
-        result = line[col..end].to_string();
-        break;
-    }
-    result
 }
 
 fn is_id_char(ch: char) -> bool {
@@ -296,5 +268,23 @@ mod tests {
         }];
         let merged = merge_or_fallback_completions(None, local, "");
         assert_eq!(merged[0].label, "local_item");
+    }
+
+    #[test]
+    fn current_token_multi_byte_does_not_panic() {
+        // Multi-byte UTF-8 text must not cause char-index/byte-index mismatch
+        // panics in current_token_in_line. Non-ASCII non-identifier chars (→,
+        // ₹) act as token boundaries.
+        let lines = ["caféLatte", "→arrow", "₹pee"];
+        // caféLatte: all identifier chars → full token regardless of cursor.
+        assert_eq!(current_token_in_line(lines[0], 4), "caféLatte");
+        assert_eq!(current_token_in_line(lines[0], 0), "caféLatte");
+        assert_eq!(current_token_in_line(lines[0], 9), "caféLatte");
+        // →arrow: → is not an identifier char, so token starts at 'a'.
+        assert_eq!(current_token_in_line(lines[1], 1), "arrow");
+        assert_eq!(current_token_in_line(lines[1], 0), "");
+        // ₹pee: ₹ is not an identifier char, so token starts at 'p'.
+        assert_eq!(current_token_in_line(lines[2], 2), "pee");
+        assert_eq!(current_token_in_line(lines[2], 0), "");
     }
 }

@@ -59,10 +59,17 @@ impl EditorView {
             }
             LspEvent::Completion {
                 request_id: _,
-                path: _,
+                path,
                 items,
                 is_incomplete: _,
             } => {
+                // Ignore completion responses for buffers that are no longer
+                // active (e.g. the user closed the tab while the request was
+                // in flight).
+                let active_path = self.get_buffer().and_then(|b| b.path.clone());
+                if active_path.as_ref() != Some(&path) {
+                    return;
+                }
                 self.populate_completion_from_lsp(items);
             }
             LspEvent::SignatureHelp {

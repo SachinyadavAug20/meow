@@ -1,9 +1,17 @@
-//! Pure-Rust word-under-cursor extraction and visible-occurrence scanning.
+//! Pure-Rust word-under-cursor extraction.
 //!
 //! Zero dependencies — no `gpui`. Used by the editor canvas to draw a subtle
 //! tint behind every visible occurrence of the word under the cursor, and by
 //! the text-transforms feature to detect the word under cursor when no
 //! selection is active.
+//!
+//! Visible-occurrence scanning lives in `word_occurrence_scanner`.
+
+/// Lines longer than this are skipped for word-under-cursor detection to
+/// avoid allocating a full char vector on minified/single-line files.
+pub(crate) const MAX_WORD_LINE_LEN: usize = 10_000;
+
+pub use crate::word_occurrence_scanner::find_visible_occurrences;
 
 /// Extract the identifier spanning `col` within `line`.
 ///
@@ -19,6 +27,11 @@
 /// `col` is a character column. When `col` sits exactly on a boundary, the
 /// word to the left (if any) wins; otherwise the word at/after `col` wins.
 pub fn word_at_cursor(line: &str, col: usize) -> Option<(&str, usize, usize)> {
+    // Skip word detection on extremely long lines to avoid allocating a full
+    // char vector and scanning on minified/single-line files.
+    if line.len() > MAX_WORD_LINE_LEN {
+        return None;
+    }
     let chars: Vec<char> = line.chars().collect();
     let n = chars.len();
     if n == 0 {
@@ -75,59 +88,6 @@ pub fn word_at_cursor(line: &str, col: usize) -> Option<(&str, usize, usize)> {
     }
     // Return true char columns.
     Some((word, start_char, end_char))
-}
-
-/// Scan the visible viewport slice `lines` for exact whole-word matches of
-/// `word`, returning `(rel_line_idx, start_char_col, end_char_col)` for each
-/// match, capped at `max_matches`.
-///
-/// A match counts only when the characters immediately before and after the
-/// match are **not** identifier characters (`is_alphanumeric` or `_`), so
-/// `foo` does not match inside `foobar`, `my_foo`, or `foo1`. Matches at the
-/// very start or end of a line automatically satisfy the boundary check.
-///
-/// `lines` is the visible viewport slice (one `&str` per logical line), and
-/// `rel_line_idx` is the index into that slice (not an absolute buffer line).
-pub fn find_visible_occurrences(
-    lines: &[&str],
-    word: &str,
-    max_matches: usize,
-) -> Vec<(usize, usize, usize)> {
-    if word.is_empty() || max_matches == 0 {
-        return Vec::new();
-    }
-    let word_char_count = word.chars().count();
-    let mut out: Vec<(usize, usize, usize)> = Vec::new();
-    for (rel_idx, line) in lines.iter().enumerate() {
-        if out.len() >= max_matches {
-            break;
-        }
-        let mut search_from = 0;
-        while out.len() < max_matches {
-            let Some(byte_start) = line[search_from..].find(word) else {
-                break;
-            };
-            let byte_start = byte_start + search_from;
-            let byte_end = byte_start + word.len();
-            // Whole-word boundary: char before start and char after end must
-            // not be identifier characters.
-            let left_ok =
-                byte_start == 0 || !is_id_char(line[..byte_start].chars().next_back().unwrap());
-            let right_ok =
-                byte_end >= line.len() || !is_id_char(line[byte_end..].chars().next().unwrap());
-            if left_ok && right_ok {
-                // Return true char columns.
-                let start_char = line[..byte_start].chars().count();
-                out.push((rel_idx, start_char, start_char + word_char_count));
-            }
-            search_from = byte_end;
-        }
-    }
-    out
-}
-
-fn is_id_char(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
 }
 
 #[cfg(test)]

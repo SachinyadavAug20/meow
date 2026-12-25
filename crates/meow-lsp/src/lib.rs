@@ -34,6 +34,7 @@ pub mod client_handshake;
 pub mod client_notifications;
 pub mod client_parsing;
 pub mod client_requests;
+pub mod current_token;
 pub mod local_complete;
 pub mod manager;
 pub mod registry;
