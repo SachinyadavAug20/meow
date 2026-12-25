@@ -225,10 +225,16 @@ python3 scripts/visual_qa.py --sync-docs
 | Global | `Ctrl+K` | Inline Quick-Edit (Ctrl+K bar) |
 | Global | `Ctrl+K T` | Theme picker |
 | Global | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Font zoom in / out / reset |
+| Global | `Ctrl+W` | Close active tab (guarded if unsaved changes) |
 | Global | `Alt+1`–`9` | Switch buffer tab 1–9 |
 | Global | `Ctrl+q` | Quit (guarded if unsaved changes) |
+| Global | `F11` | Toggle Zen Mode (hide all chrome, center canvas) |
 | Editor | `Ctrl+\` | Toggle vertical split |
+| Editor | `Ctrl+G` / `Alt+G` | Go-to-Line (clean empty modal) |
 | Editor | `Ctrl+Shift+O` | Go to Symbol in File (bottom Command Sheet) |
+| Editor | `Ctrl+Shift+B` | Git branch switcher |
+| Editor | `Alt+O` | Toggle Outline sidebar panel |
+| Editor | `Alt+R` | Cycle column ruler (None → 80 → 100 → 120 → None) |
 | Editor | `Ctrl+`` | Toggle Command Runner drawer |
 | Editor | `Ctrl+Shift+M` | Toggle Problems panel (bottom drawer) |
 | Editor | `Ctrl+Shift+H` | Search & Replace in Workspace |
@@ -237,6 +243,10 @@ python3 scripts/visual_qa.py --sync-docs
 | Editor | `Alt+Up` / `Alt+Down` | Move current line or selection up / down |
 | Editor | `Shift+Alt+Down` | Duplicate current line or range down |
 | Editor | `:sort` | Sort selected lines lexicographically |
+| Editor | `<Space>` | Leader / which-key pending-chord popup (`ff`, `fg`, `th`, `p`, `e`, …) |
+| Editor | `<Space> ff` | Fuzzy file picker |
+| Editor | `<Space> fg` | Live grep |
+| Editor | `<Space> th` | Theme picker |
 | Editor | `gd` | Go to definition (LSP) |
 | Editor | `K` | Hover (LSP) |
 | Editor | `]d` / `[d` | Next / previous diagnostic |
@@ -253,6 +263,7 @@ python3 scripts/visual_qa.py --sync-docs
 | Luna | `@file` | File mention in Luna chat (attaches bounded file context) |
 | Luna Dock | `Ctrl+Enter` | Accept & write active `PendingDiff` |
 | Luna Dock | `Esc` | Dismiss innermost layer (Inline Edit → History → Settings → Prompt Proxy → Dock) |
+| Ex | `:` / live Ex suggestions | `:<cmd>` with prefix/substring scoring, Up/Down/Tab navigation |
 | Ex | `:reloadconfig` / `:config reload` | Reload editor & Luna config live (no restart) |
 
 ---

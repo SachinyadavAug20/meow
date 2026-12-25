@@ -16,6 +16,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Luna +Sym context pill**: attaches the enclosing symbol at the cursor (name + line range + source snippet capped at 160 lines) as a `Sym` context pill. Falls back gracefully with "No enclosing symbol at cursor" status when no symbol is found.
 - **Luna `/explain` slash command**: attaches the current selection or enclosing symbol and asks Luna for a concise technical explanation.
 - **Luna composer prompt history** (`meow_core::prompt_history`): Up/Down navigate up to 50 recent non-empty prompts with consecutive deduplication, draft preservation on first Up, and draft restore when Down runs past the newest entry.
+- **Smart o / O auto-indentation** (`view_smart_indent.rs`): copies the previous line's leading whitespace and adds one indent level when the line ends with an opener (`{`, `:`, `(`, `[`), preserving 109/109 nvim_oracle parity.
+- **Go-to-Line** (`Ctrl+G` / `Alt+G`): opens a clean, empty Go-to-Line modal (`overlays_goto_line.rs`) instead of prefiling the FilePicker with `:`.
+- **Live : Ex-command suggestion engine** (`ex_suggestions.rs`, `overlays_ex_suggest.rs`): prefix/substring scoring with Up/Down/Tab navigation for live Ex commands.
+- **which-key pending-chord popup** (`which_key.rs`, `overlays_which_key.rs`): shows pending chord suggestions for `<Space>`, `g`, `gr`, `z`, `Z`, `[`, `]`, `gc`, text objects, marks, registers, and macros.
 
 ### Changed
 
@@ -23,6 +27,19 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - `view_palette_actions.rs` reduced by extracting `view_palette_actions_view.rs` (view/config/help command handlers).
 - Canvas text-row painting extracted to `canvas_painting::paint_text_rows`.
 - `brackets`, `breadcrumbs`, `indent_detection` tests moved to integration test files to keep source modules under the 300 LOC cap.
+
+### Fixed
+
+- **Global mouse click/drag offset** via the painted `CanvasHitBox` (`Rc<Cell<...>>`), plus an 8px gutter breathing gap synced with hit-testing so the Normal-mode block cursor never crowds the gutter divider.
+- **Stuck completion popup** (active buffer instead of Buffer #0, prose auto-trigger disabled) and `start_col` duplication on accept.
+- **Wayland/Hyprland punctuation key mappings** (`;`, `,`, `.`, etc.) and `<lt>` / multi-byte UTF-8 character handling (`.chars().count() == 1` instead of `.len() == 1`).
+- **Theme-unified syntax colors** across editor, minimap, and Markdown code blocks (`theme.syntax_color(kind)`); C/C++ token priority (types > keywords, `std::` qualifiers, multi-char operators, preprocessor directives).
+- **Dirty indicator cleared on clean disk reload**; stale status bar messages cleared on tab switch.
+- **Explorer New file: prompt Ctrl+W/Ctrl+T modifier hijack**: `explorer_prompt_consumes_key()` rejects Ctrl/Alt chords so they route to global chords (e.g. closing a scratch tab); prompt auto-dismisses on tab switch and canvas click; pinned placement below the PROJECT header with focus stripe, hint, and × button; `vim.mode = Mode::FileExplorer` sync when opening the prompt.
+- **Root container `.size_full().min_w_0().overflow_hidden().bg(theme.bg_editor)`** so Wayland/Hyprland tiling resizes never reveal unpainted grey margins.
+- **Hover-to-close on dirty tabs** (18×18 fixed slot, zero layout shift) and **hover tooltips + status feedback** on explorer header buttons.
+- **Outline panel** (`Alt+O`), **word occurrence highlight**, **text transforms**, **Go-to-Line** (`Ctrl+G` / `Alt+G`), **Luna `/diff`**, and **+Sym context pill** organized from prior [Unreleased] entries.
+- **Security & reliability audit fixes** (V4.3A/B: UTF-8 panics, slash commands, LLM streaming SSE/token accounting, policy gates, session path traversal, secret redaction).
 
 ## [1.3.1] - Audit & Hardening
 
