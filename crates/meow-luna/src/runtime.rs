@@ -73,6 +73,10 @@ impl LunaRuntime {
                         on_event(LunaEvent::Delta { request_id, text });
                         wake_reader();
                     }
+                    StreamChunk::ThinkingDelta(text) => {
+                        on_event(LunaEvent::ThinkingDelta { request_id, text });
+                        wake_reader();
+                    }
                     StreamChunk::Usage(u) => {
                         on_event(LunaEvent::Usage {
                             request_id,

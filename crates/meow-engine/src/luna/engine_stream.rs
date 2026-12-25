@@ -16,6 +16,8 @@ use std::path::PathBuf;
 pub enum StreamEvent {
     /// Incremental text delta from the LLM.
     Delta(String),
+    /// Incremental reasoning/thinking delta (never sent back in follow-up prompts).
+    ThinkingDelta(String),
     /// A tool call emitted by the LLM (live loop only).
     ToolCall { name: String, arguments: String },
     /// Result of a tool execution fed back to the conversation.
@@ -93,6 +95,19 @@ impl LunaEngine {
                             self.session
                                 .messages
                                 .push(ChatMessage::text(Role::Assistant, text));
+                        }
+                    }
+                }
+                Ok(StreamEvent::ThinkingDelta(text)) => {
+                    changed = true;
+                    match self.session.messages.last_mut() {
+                        Some(msg) if msg.role == Role::Assistant => {
+                            msg.push_thinking(&text);
+                        }
+                        _ => {
+                            let mut msg = ChatMessage::text(Role::Assistant, "");
+                            msg.push_thinking(&text);
+                            self.session.messages.push(msg);
                         }
                     }
                 }

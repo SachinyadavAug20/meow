@@ -34,6 +34,7 @@ pub(crate) fn openai_body(req: &ChatRequest) -> serde_json::Value {
                 {
                     serde_json::json!(m.parts.iter().map(|p| match p {
                     ContentPart::Text(t) => serde_json::json!({ "type": "text", "text": t }),
+                    ContentPart::Thinking(t) => serde_json::json!({ "type": "text", "text": t }),
                     ContentPart::ImageBase64 { mime, data } => serde_json::json!({
                         "type": "image_url",
                         "image_url": { "url": format!("data:{};base64,{}", mime, data) },

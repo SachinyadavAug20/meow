@@ -82,6 +82,13 @@ impl crate::loop_runner::runner_inner::RunnerInner {
                         on_event(LoopEvent::Delta { text: text.clone() });
                         wake();
                     }
+                    StreamChunk::ThinkingDelta(text) => {
+                        // Thinking tokens are never appended to assistant_text,
+                        // so they never pollute text-fallback tool-call parsing
+                        // or message history.
+                        on_event(LoopEvent::ThinkingDelta { text: text.clone() });
+                        wake();
+                    }
                     StreamChunk::ToolCallDelta(tc) => {
                         tool_calls.push(tc.clone());
                         on_event(LoopEvent::ToolCall {

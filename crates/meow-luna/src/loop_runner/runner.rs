@@ -17,6 +17,8 @@ use std::thread;
 pub enum LoopEvent {
     /// Incremental text delta from the LLM.
     Delta { text: String },
+    /// Incremental reasoning/thinking delta (never sent back in follow-up prompts).
+    ThinkingDelta { text: String },
     /// A tool call emitted by the LLM.
     ToolCall { name: String, arguments: String },
     /// Result of a tool execution fed back to the conversation.

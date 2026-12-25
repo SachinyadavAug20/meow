@@ -15,6 +15,11 @@ pub enum LunaEvent {
         request_id: u64,
         text: String,
     },
+    /// Incremental reasoning/thinking delta (never sent back in follow-up prompts).
+    ThinkingDelta {
+        request_id: u64,
+        text: String,
+    },
     Usage {
         request_id: u64,
         usage: TokenUsage,

@@ -31,6 +31,7 @@ impl Role {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContentPart {
     Text(String),
+    Thinking(String),
     ImageBase64 { mime: String, data: String },
 }
 
@@ -50,15 +51,37 @@ impl ChatMessage {
     }
 
     /// Concatenate all text parts into a single string (newline separated).
+    ///
+    /// Thinking parts are deliberately excluded so reasoning tokens are never
+    /// sent back in follow-up prompts or merged into the visible reply body.
     pub fn text_concat(&self) -> String {
         self.parts
             .iter()
             .filter_map(|p| match p {
                 ContentPart::Text(t) => Some(t.as_str()),
-                ContentPart::ImageBase64 { .. } => None,
+                ContentPart::Thinking(_) | ContentPart::ImageBase64 { .. } => None,
             })
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// Concatenate all thinking parts into a single string (newline separated).
+    pub fn thinking_concat(&self) -> String {
+        self.parts
+            .iter()
+            .filter_map(|p| match p {
+                ContentPart::Thinking(t) => Some(t.as_str()),
+                ContentPart::Text(_) | ContentPart::ImageBase64 { .. } => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Returns `true` if the message has any non-empty thinking content.
+    pub fn has_thinking(&self) -> bool {
+        self.parts
+            .iter()
+            .any(|p| matches!(p, ContentPart::Thinking(t) if !t.is_empty()))
     }
 
     /// Append `text` to the last text part, creating one if absent.
@@ -66,6 +89,14 @@ impl ChatMessage {
         match self.parts.last_mut() {
             Some(ContentPart::Text(t)) => t.push_str(text),
             _ => self.parts.push(ContentPart::Text(text.to_string())),
+        }
+    }
+
+    /// Append `text` to the last thinking part, creating one if absent.
+    pub fn push_thinking(&mut self, text: &str) {
+        match self.parts.last_mut() {
+            Some(ContentPart::Thinking(t)) => t.push_str(text),
+            _ => self.parts.push(ContentPart::Thinking(text.to_string())),
         }
     }
 }
@@ -91,6 +122,8 @@ pub struct TokenUsage {
 pub enum StreamChunk {
     /// Incremental text delta.
     Delta(String),
+    /// Incremental reasoning/thinking delta (never sent back in follow-up prompts).
+    ThinkingDelta(String),
     /// Incremental tool-call delta.
     ToolCallDelta(ToolCall),
     /// Final token usage.
@@ -220,5 +253,30 @@ mod tests {
             ],
         };
         assert_eq!(m.text_concat(), "a\nb");
+    }
+
+    #[test]
+    fn message_text_concat_excludes_thinking() {
+        let m = ChatMessage {
+            role: Role::Assistant,
+            parts: vec![
+                ContentPart::Thinking("I should think first".into()),
+                ContentPart::Text("visible answer".into()),
+                ContentPart::Thinking("more thinking".into()),
+            ],
+        };
+        assert_eq!(m.text_concat(), "visible answer");
+        assert_eq!(m.thinking_concat(), "I should think first\nmore thinking");
+        assert!(m.has_thinking());
+    }
+
+    #[test]
+    fn message_push_thinking_appends_to_last_thinking_part() {
+        let mut m = ChatMessage::text(Role::Assistant, "visible");
+        m.push_thinking("think part one");
+        m.push_thinking("think part two");
+        assert_eq!(m.text_concat(), "visible");
+        assert_eq!(m.thinking_concat(), "think part onethink part two");
+        assert!(m.has_thinking());
     }
 }

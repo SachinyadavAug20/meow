@@ -5,12 +5,12 @@ use gpui::{Background, Div, InteractiveElement, MouseButton, ParentElement, Styl
 
 use crate::{
     icons::{cat_paw_icon, close_icon, plus_icon, settings_icon},
+    luna::dock_header_pills::{provider_idx, render_active_tools_badge, render_mode_pill},
     luna::dock_tokens::{render_export_md_button, render_token_pill},
     theme::Theme,
     tokens::*,
     view::EditorView,
 };
-use meow_engine::luna::{LunaMode, ProviderKind};
 
 /// Header: two rows, `justify_between`, never clipped.
 ///
@@ -57,7 +57,8 @@ pub(crate) fn render_luna_header(
                                 .text_color(gpui::rgb(theme.foreground))
                                 .child("luna"),
                         )
-                        .child(render_mode_pill(cx, theme, view)),
+                        .child(render_mode_pill(cx, theme, view))
+                        .child(render_active_tools_badge(theme, view)),
                 )
                 .child(
                     // Right: icon buttons — always visible, never clipped.
@@ -209,76 +210,4 @@ pub(crate) fn render_luna_header(
                         .child(render_export_md_button(cx, theme)),
                 ),
         )
-}
-
-/// `Controlled | Chat` segmented mode pill.
-fn render_mode_pill(
-    cx: &mut gpui::Context<EditorView>,
-    theme: &Theme,
-    view: &mut EditorView,
-) -> Div {
-    let controlled = view.luna.luna_mode == LunaMode::Controlled;
-    div()
-        .flex()
-        .items_center()
-        .gap(px(SPACE_XS))
-        .cursor_pointer()
-        .rounded_none()
-        .px(px(SPACE_XS))
-        .py(px(SPACE_XS))
-        .text_size(px(TEXT_MICRO))
-        .text_color(if controlled {
-            gpui::rgb(theme.accent_fg())
-        } else {
-            gpui::rgb(theme.fg_secondary)
-        })
-        .bg(if controlled {
-            Background::from(gpui::rgb(theme.accent))
-        } else {
-            Background::from(gpui::rgb(theme.bg_panel))
-        })
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .child(if controlled {
-            "Controlled"
-        } else {
-            "Direct Chat"
-        })
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, _, _, mut_cx| {
-                let new_mode = if this.luna.luna_mode == LunaMode::Controlled {
-                    LunaMode::DirectChat
-                } else {
-                    LunaMode::Controlled
-                };
-                this.luna.set_mode(new_mode);
-                mut_cx.notify();
-            }),
-        )
-}
-
-/// Map a `ProviderKind` to the settings provider index.
-pub(crate) fn provider_idx(kind: ProviderKind) -> usize {
-    match kind {
-        ProviderKind::OpenAiCompat => 0,
-        ProviderKind::Anthropic => 1,
-        ProviderKind::Gemini => 2,
-        ProviderKind::Ollama => 3,
-        ProviderKind::Nvidia => 4,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn provider_idx_covers_all_kinds() {
-        assert_eq!(provider_idx(ProviderKind::OpenAiCompat), 0);
-        assert_eq!(provider_idx(ProviderKind::Anthropic), 1);
-        assert_eq!(provider_idx(ProviderKind::Gemini), 2);
-        assert_eq!(provider_idx(ProviderKind::Ollama), 3);
-        assert_eq!(provider_idx(ProviderKind::Nvidia), 4);
-    }
 }

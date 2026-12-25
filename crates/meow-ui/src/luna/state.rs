@@ -8,6 +8,7 @@
 //! `Watchdog`) deliberately stay on `EditorView`; they are not UI state.
 
 use gpui::ScrollHandle;
+use std::collections::HashSet;
 
 use crate::luna::dock_tabs::LunaTab;
 use meow_core::luna::ContextPill;
@@ -71,6 +72,8 @@ pub struct LunaUiState {
     pub proxy_input: String,
     /// Current Luna composer input text.
     pub chat_input: String,
+    /// Whether the composer has keyboard focus (click-to-focus on Wayland).
+    pub composer_focused: bool,
     /// Active `@file` mention query, if any (None when the mention picker is closed).
     pub mention_query: Option<String>,
     /// Selected row index within the mention picker.
@@ -103,6 +106,9 @@ pub struct LunaUiState {
     /// Scroll handle for the chat message stream, so tall threads never
     /// overflow or clip the composer / Prompt Proxy bar.
     pub chat_scroll: ScrollHandle,
+    /// Indices of assistant messages whose thinking block is expanded.
+    /// Collapsed by default so the clean Markdown answer stays front and center.
+    pub expanded_thinking: HashSet<usize>,
     /// Which Luna input field currently owns the keyboard, if any.
     pub focused_luna_field: Option<LunaInputField>,
     /// Path to the human-voice.md vault (persisted across sessions).
@@ -148,6 +154,7 @@ impl LunaUiState {
             compiled_prompt: None,
             proxy_input: String::new(),
             chat_input: String::new(),
+            composer_focused: false,
             mention_query: None,
             mention_selected: 0,
             media_captures: Vec::new(),
@@ -163,6 +170,7 @@ impl LunaUiState {
             human_voice_skill: String::new(),
             context: Vec::new(),
             chat_scroll: ScrollHandle::new(),
+            expanded_thinking: HashSet::new(),
             focused_luna_field: None,
             human_vault_path: None,
             rag_indexing: false,

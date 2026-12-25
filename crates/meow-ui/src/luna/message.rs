@@ -1,8 +1,13 @@
 //! Rendering for a single chat message bubble in the Luna dock.
 //!
-//! Assistant replies are split into blocks (paragraphs + fenced code blocks)
-//! via [`crate::luna::message_blocks`] so fenced code renders as a crisp `0px`
-//! card instead of a flat inline blob.
+//! Assistant replies are split into Markdown blocks (headings, paragraphs,
+//! fenced code blocks, tables, lists, blockquotes, thematic breaks, images)
+//! via [`crate::luna::message_markdown`] so every Markdown construct renders
+//! cleanly instead of as raw literal text.
+//!
+//! Reasoning content (`think` / `reasoning_content`) is rendered in a
+//! collapsible `0px` thinking block above the answer body, collapsed by
+//! default so it never pollutes the visible reply.
 //!
 //! User messages may contain `[context: <label>]` blocks produced by context
 //! pills. These are rendered as compact 1-line chips (fg_muted on bg_elevated,
@@ -11,31 +16,36 @@
 //! content. The full context content is preserved in the message sent to the
 //! LLM.
 
-use crate::luna::message_blocks::{
-    ChatBlock, parse_chat_blocks, render_code_block, render_paragraph,
-};
+use crate::luna::message_markdown::parse_chat_blocks;
+use crate::luna::message_markdown_render::render_block;
+use crate::luna::message_thinking::render_thinking_block;
 use crate::{theme::Theme, tokens::*, view::EditorView};
 use gpui::{Div, ParentElement, Styled, div, px};
 use meow_engine::luna::{ChatMessage, Role};
 
 /// Render one chat message as a themed bubble.
 ///
+/// `message_index` is the message's position in the session history (used for
+/// tracking expanded/collapsed thinking state).
 /// `is_streaming` is true when this is the last assistant message and a
-/// generation is currently in flight (a blinking cursor is appended).
+/// generation is currently in flight (a blinking caret is appended).
 pub(crate) fn render_luna_message(
+    view: &EditorView,
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
     message: &ChatMessage,
+    message_index: usize,
     is_streaming: bool,
 ) -> Div {
     let is_user = message.role == Role::User;
+    let expanded = view.luna_ui.expanded_thinking.contains(&message_index);
 
     let mut bubble = div()
         .flex()
         .flex_col()
         .gap(px(4.0))
-        .px(px(12.0))
-        .py(px(8.0))
+        .px(if is_user { px(10.0) } else { px(12.0) })
+        .py(if is_user { px(8.0) } else { px(10.0) })
         .text_size(px(13.0))
         .text_color(if is_user {
             gpui::rgb(theme.foreground)
@@ -54,15 +64,31 @@ pub(crate) fn render_luna_message(
             gpui::rgb(theme.border_active)
         })
         .rounded_none()
-        .max_w(gpui::relative(0.82));
+        // Never shrink or collapse: adjacent bubbles never overlap or clip.
+        .flex_shrink_0()
+        .min_w_0()
+        .max_w(if is_user {
+            gpui::px(340.0)
+        } else {
+            gpui::px(9999.0)
+        });
 
     // Role label (small, muted).
     bubble = bubble.child(
         div()
             .text_size(px(10.0))
             .text_color(gpui::rgb(theme.fg_muted))
+            .font_weight(gpui::FontWeight::SEMIBOLD)
             .child(message.role.as_str().to_string()),
     );
+
+    // Thinking block (assistant only): collapsible 0px header above the body.
+    if !is_user
+        && let Some(thinking_div) =
+            render_thinking_block(cx, theme, message, message_index, is_streaming, expanded)
+    {
+        bubble = bubble.child(thinking_div);
+    }
 
     // Content: split into context chips and regular blocks. Context chips show
     // only the pill label (not the full file content) so the user bubble stays
@@ -74,15 +100,8 @@ pub(crate) fn render_luna_message(
     }
 
     let blocks = parse_chat_blocks(&body);
-    for block in &blocks {
-        match block {
-            ChatBlock::Paragraph(text) => {
-                bubble = bubble.child(render_paragraph(text, theme));
-            }
-            ChatBlock::CodeBlock { lang, code } => {
-                bubble = bubble.child(render_code_block(cx, theme, lang, code));
-            }
-        }
+    for (block_idx, block) in blocks.iter().enumerate() {
+        bubble = bubble.child(render_block(cx, theme, block, block_idx));
     }
 
     // Streaming indicator while generation is in flight.
@@ -96,7 +115,13 @@ pub(crate) fn render_luna_message(
     }
 
     // Align: user bubbles right, luna bubbles left.
-    let mut row = div().flex().flex_row().w_full().px(px(10.0));
+    let mut row = div()
+        .flex()
+        .flex_row()
+        .w_full()
+        .px(px(10.0))
+        .flex_shrink_0()
+        .min_w_0();
     if is_user {
         row = row.child(div().flex_1()).child(bubble);
     } else {

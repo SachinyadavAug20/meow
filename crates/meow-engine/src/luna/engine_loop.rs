@@ -32,6 +32,7 @@ impl LunaEngine {
         let on_event = move |e: LoopEvent| {
             let se = match e {
                 LoopEvent::Delta { text } => StreamEvent::Delta(text),
+                LoopEvent::ThinkingDelta { text } => StreamEvent::ThinkingDelta(text),
                 LoopEvent::ToolCall { name, arguments } => {
                     StreamEvent::ToolCall { name, arguments }
                 }
@@ -95,6 +96,9 @@ impl LunaEngine {
         let on_event = move |e: meow_luna::event::LunaEvent| {
             let se = match e {
                 meow_luna::event::LunaEvent::Delta { text, .. } => StreamEvent::Delta(text),
+                meow_luna::event::LunaEvent::ThinkingDelta { text, .. } => {
+                    StreamEvent::ThinkingDelta(text)
+                }
                 meow_luna::event::LunaEvent::Usage { usage, .. } => StreamEvent::Usage(usage),
                 meow_luna::event::LunaEvent::Done { .. } => StreamEvent::Done,
                 meow_luna::event::LunaEvent::Error { error, .. } => StreamEvent::Error(error),
