@@ -9,20 +9,17 @@ use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px}
 
 use crate::{
     luna::{
-        agents_panel::render_luna_agents, composer_context::drain_and_reload_modified_files,
-        diff_review::render_pending_diff_card, dock_header::render_luna_header,
-        dock_modified::render_modified_session_files, dock_plan::render_luna_plan,
-        dock_questions::render_luna_questions, dock_stream::render_luna_stream, dock_tabs::LunaTab,
-        history_drawer::render_history_drawer, human_panel::render_human_panel,
-        media_panel::render_media_panel, mention_picker::render_mention_picker,
-        proxy_panel::render_proxy_bar, settings_panel::render_settings_panel,
+        agents_panel::render_luna_agents, diff_review::render_pending_diff_card,
+        dock_header::render_luna_header, dock_modified::render_modified_session_files,
+        dock_plan::render_luna_plan, dock_questions::render_luna_questions,
+        dock_stream::render_luna_stream, dock_tabs::LunaTab, history_drawer::render_history_drawer,
+        human_panel::render_human_panel, media_panel::render_media_panel,
+        mention_picker::render_mention_picker, settings_panel::render_settings_panel,
         skills_panel::render_skills_panel,
     },
     theme::Theme,
-    tokens::*,
     view::EditorView,
 };
-use meow_engine::luna::HybridIndex;
 
 /// Toggle the Luna dock open/closed.
 pub(crate) fn toggle_luna(view: &mut EditorView) {
@@ -70,7 +67,7 @@ pub(crate) fn render_luna_dock(
                 }
             }),
         )
-        .child(render_luna_header(cx, theme, streaming, view))
+        .child(render_luna_header(cx, theme, view))
         .child(crate::luna::dock_tab_bar::render_luna_tab_bar(
             cx, theme, view,
         ))
@@ -114,7 +111,6 @@ pub(crate) fn render_luna_dock(
                             is_configured,
                             view.luna.control.phase,
                         ))
-                        .child(render_proxy_bar(view, cx, theme))
                         .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
                     LunaTab::Plan => render_luna_plan(view, cx, theme),
                     LunaTab::Agents => render_luna_agents(view, cx, theme),
@@ -123,131 +119,10 @@ pub(crate) fn render_luna_dock(
                     LunaTab::Media => render_media_panel(view, cx, theme),
                 })
         })
-        .child(render_rag_footer(view, cx, theme))
         .child(render_modified_session_files(cx, view, theme))
         .child(render_settings_panel(view, cx, theme))
         // `@`-file mention popup, floats above the composer input.
         .child(render_mention_picker(view, cx, theme))
-}
-
-/// Dock footer: RAG chunk count + Re-index button + Undo Last Edit.
-fn render_rag_footer(
-    view: &mut EditorView,
-    cx: &mut gpui::Context<EditorView>,
-    theme: &Theme,
-) -> Div {
-    let count = view.luna_ui.rag_index.len();
-    let indexing = view.luna_ui.rag_indexing;
-    let can_undo = view.luna.can_undo_edit();
-    div()
-        .flex()
-        .items_center()
-        .gap(px(SPACE_XS))
-        .px(px(SPACE_SM))
-        .py(px(SPACE_XS))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
-        .border_t_1()
-        .border_color(gpui::rgb(theme.border_strong))
-        .rounded_none()
-        .text_size(px(10.0))
-        .text_color(gpui::rgb(theme.fg_secondary))
-        .child(if indexing {
-            "Indexing…".to_string()
-        } else {
-            format!("RAG: {count} chunks indexed")
-        })
-        .child(div().flex_1())
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(SPACE_XS))
-                .cursor_pointer()
-                .rounded_none()
-                .px(px(SPACE_XS))
-                .py(px(SPACE_XS))
-                .text_size(px(10.0))
-                .text_color(if indexing {
-                    gpui::rgb(theme.fg_muted)
-                } else {
-                    gpui::rgb(theme.fg_primary)
-                })
-                .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
-                .border_1()
-                .border_color(gpui::rgb(theme.border_strong))
-                .child(if indexing { "Indexing…" } else { "Re-index" })
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, _, mut_cx| {
-                        if this.luna_ui.rag_indexing {
-                            return;
-                        }
-                        // Clear and rebuild the local RAG index from the workspace root, off the main thread.
-                        this.luna_ui.rag_index = HybridIndex::new();
-                        this.luna_ui.rag_chunks.clear();
-                        crate::luna::rag_worker::spawn_rag_reindex(this, mut_cx);
-                    }),
-                ),
-        )
-        .child(render_undo_button(cx, view, theme, can_undo))
-}
-
-/// `Undo Edit` footer button: restores the exact pre-edit contents of the
-/// most recently applied Luna diff and reloads any open buffer.
-fn render_undo_button(
-    cx: &mut gpui::Context<EditorView>,
-    view: &mut EditorView,
-    theme: &Theme,
-    can_undo: bool,
-) -> Div {
-    if !can_undo {
-        return div();
-    }
-    let filename = view
-        .luna
-        .last_edited_filename()
-        .unwrap_or_else(|| "file".to_string());
-    div()
-        .flex()
-        .items_center()
-        .gap(px(SPACE_XS))
-        .cursor_pointer()
-        .rounded_none()
-        .px(px(SPACE_XS))
-        .py(px(SPACE_XS))
-        .text_size(px(10.0))
-        .text_color(gpui::rgb(theme.fg_primary))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_strong))
-        .child(format!("Undo Edit ({filename})"))
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, _, _, mut_cx| {
-                match this.luna.undo_last_edit() {
-                    Ok(path) => {
-                        let name = path
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .unwrap_or("file")
-                            .to_string();
-                        // Reload any open buffer for the restored file.
-                        this.luna.modified_files.push(path);
-                        drain_and_reload_modified_files(this, mut_cx);
-                        this.session
-                            .workspace
-                            .set_status(format!("Reverted {name}"));
-                        mut_cx.notify();
-                    }
-                    Err(e) => {
-                        this.session
-                            .workspace
-                            .set_status(format!("Undo failed: {e}"));
-                        mut_cx.notify();
-                    }
-                }
-            }),
-        )
 }
 
 /// 2px top focus bar for the Luna dock: accent when focused, border_subtle otherwise.

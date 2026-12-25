@@ -4,7 +4,7 @@
 //! `0px` sharp corners and `theme.*` tokens.
 
 use crate::{preview::markdown_render::render_spans, theme::Theme, tokens::*, view::EditorView};
-use gpui::{Background, Div, FontWeight, ParentElement, Styled, div, px, relative};
+use gpui::{Background, Div, FontWeight, ParentElement, Styled, div, px};
 use meow_core::MarkdownSpan;
 
 use super::message_markdown::ChatBlock;
@@ -51,21 +51,26 @@ fn render_heading(theme: &Theme, spans: &[MarkdownSpan], level: u8, index: usize
         .mb(px(6.0))
         .text_color(gpui::rgb(theme.fg_primary))
         .font_weight(FontWeight::SEMIBOLD)
+        .font_family(theme.ui_font.clone())
         .text_size(size)
         .child(render_spans(theme, spans, index))
 }
 
 /// Render a paragraph block: each line as inline markdown spans.
+///
+/// Assistant prose reads in the UI (sans) font at a comfortable size with
+/// generous line height so Markdown replies are effortless to scan.
 pub(crate) fn render_paragraph(theme: &Theme, spans: &[MarkdownSpan], index: usize) -> Div {
     div()
         .w_full()
         .min_w_0()
         .flex()
         .flex_col()
-        .gap(px(2.0))
-        .mb(px(10.0))
-        .text_size(px(13.0))
-        .line_height(relative(1.5))
+        .gap(px(SPACE_XS))
+        .mb(px(SPACE_MD))
+        .text_size(px(13.5))
+        .line_height(px(21.0))
+        .font_family(theme.ui_font.clone())
         .text_color(gpui::rgb(theme.fg_primary))
         .child(render_spans(theme, spans, index))
 }

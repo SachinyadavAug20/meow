@@ -20,6 +20,7 @@ use crate::luna::message_markdown::parse_chat_blocks;
 use crate::luna::message_markdown_render::render_block;
 use crate::luna::message_thinking::render_thinking_block;
 use crate::{theme::Theme, tokens::*, view::EditorView};
+use gpui::prelude::FluentBuilder;
 use gpui::{Div, ParentElement, Styled, div, px};
 use meow_engine::luna::{ChatMessage, Role};
 
@@ -44,24 +45,27 @@ pub(crate) fn render_luna_message(
         .flex()
         .flex_col()
         .gap(px(4.0))
-        .px(if is_user { px(10.0) } else { px(12.0) })
-        .py(if is_user { px(8.0) } else { px(10.0) })
+        .px(if is_user { px(SPACE_MD) } else { px(SPACE_LG) })
+        .py(if is_user { px(SPACE_SM) } else { px(SPACE_MD) })
         .text_size(px(13.0))
         .text_color(if is_user {
             gpui::rgb(theme.foreground)
         } else {
             gpui::rgb(theme.fg_primary)
         })
+        .font_family(if is_user {
+            theme.code_font.clone()
+        } else {
+            theme.ui_font.clone()
+        })
         .bg(if is_user {
             gpui::Background::from(gpui::rgb(theme.bg_elevated))
         } else {
             gpui::Background::from(gpui::rgb(theme.bg_panel))
         })
-        .border_1()
-        .border_color(if is_user {
-            gpui::rgb(theme.border_subtle)
-        } else {
-            gpui::rgb(theme.border_active)
+        .rounded_none()
+        .when(is_user, |this| {
+            this.border_1().border_color(gpui::rgb(theme.border_subtle))
         })
         .rounded_none()
         // Never shrink or collapse: adjacent bubbles never overlap or clip.

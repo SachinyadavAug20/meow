@@ -50,9 +50,7 @@ pub(crate) fn render_thinking_block(
         .px(px(SPACE_SM))
         .py(px(SPACE_XS))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .rounded_none()
+        // Borderless header — subtle text row, no loud box.
         .cursor_pointer()
         .text_size(px(TEXT_MICRO))
         .text_color(gpui::rgb(theme.fg_muted))

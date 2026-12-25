@@ -89,7 +89,7 @@ pub fn paint_cursor(
                             false,
                         )];
                         if let Some((text, runs)) =
-                            sanitize_for_shape(&ch.to_string(), &runs, theme.background)
+                            sanitize_for_shape(&ch.to_string(), &runs, theme.background, font)
                         {
                             let shaped = window.text_system().shape_line(
                                 text,
@@ -171,7 +171,7 @@ pub fn paint_cursor(
                         false,
                     )];
                     if let Some((text, runs)) =
-                        sanitize_for_shape(&ch.to_string(), &runs, theme.background)
+                        sanitize_for_shape(&ch.to_string(), &runs, theme.background, font)
                     {
                         let shaped =
                             window

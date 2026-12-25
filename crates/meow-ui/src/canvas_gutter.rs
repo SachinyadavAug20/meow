@@ -108,7 +108,7 @@ pub fn paint_line_number(
         false,
         weight == gpui::FontWeight::BOLD,
     )];
-    if let Some((shaped_text, runs)) = sanitize_for_shape(&text, &runs, color) {
+    if let Some((shaped_text, runs)) = sanitize_for_shape(&text, &runs, color, &font) {
         let shaped =
             window
                 .text_system()

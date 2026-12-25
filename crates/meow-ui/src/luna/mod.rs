@@ -45,7 +45,6 @@ pub mod message_markdown_render;
 pub mod message_markdown_tables;
 pub mod message_thinking;
 pub mod proxy_panel;
-pub mod proxy_panel_chips;
 pub mod rag_worker;
 pub mod reply_drafter_ui;
 pub mod settings_panel;

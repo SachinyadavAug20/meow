@@ -1,32 +1,33 @@
-//! Luna dock header: title, mode pill, model badge, token counter, New /
-//! Settings / Close icon buttons — all on the sharp `0px` grid.
+//! Luna dock header: single clean row with title, mode pill, model shortcut,
+//! and right-side action buttons — all on the sharp `0px` grid.
 
-use gpui::{Background, Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
+use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
 use crate::{
     icons::{cat_paw_icon, close_icon, plus_icon, settings_icon},
-    luna::dock_header_pills::{provider_idx, render_active_tools_badge, render_mode_pill},
-    luna::dock_tokens::{render_export_md_button, render_token_pill},
+    luna::dock_header_pills::render_mode_pill,
     theme::Theme,
     tokens::*,
     view::EditorView,
 };
 
-/// Header: two rows, `justify_between`, never clipped.
+/// Header: one calm, airy `36px` row.
 ///
-/// Row 1 (34px): Left = cat icon + `luna` + `[Controlled | Chat]` segmented
-/// pill. Right = `+` New, `⚙` Settings, `×` Close icon buttons — guaranteed
-/// 100% visible, never clipped.
-///
-/// Row 2 (26px): Left = active model badge (truncated cleanly). Right =
-/// token counter + `History` button + `Export MD` button.
+/// Left: cat icon + `luna` title + mode pill + model shortcut.
+/// Right: `+` New, `⚙` Settings, `×` Close icon buttons — guaranteed visible,
+/// never clipped (`.flex_shrink_0()`).
 pub(crate) fn render_luna_header(
     cx: &mut gpui::Context<EditorView>,
     theme: &Theme,
-    streaming: bool,
     view: &mut EditorView,
 ) -> Div {
     let profile = view.luna.config.profile().cloned().unwrap_or_default();
+    let model_short = profile
+        .model
+        .rsplit('/')
+        .next()
+        .unwrap_or(profile.model.as_str())
+        .to_string();
 
     div()
         .flex()
@@ -35,7 +36,7 @@ pub(crate) fn render_luna_header(
         .border_color(gpui::rgb(theme.border_subtle))
         .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
         .rounded_none()
-        // --- Row 1: title + mode pill | icon buttons (34px) ---------------
+        // Single row: title + mode pill + model | action buttons.
         .child(
             div()
                 .h(px(HEADER_ROW_H))
@@ -44,7 +45,7 @@ pub(crate) fn render_luna_header(
                 .justify_between()
                 .px(px(SPACE_LG))
                 .child(
-                    // Left: icon + title + mode pill.
+                    // Left: icon + title + mode pill + model shortcut.
                     div()
                         .flex()
                         .items_center()
@@ -52,13 +53,37 @@ pub(crate) fn render_luna_header(
                         .child(cat_paw_icon(16.0))
                         .child(
                             div()
-                                .text_size(px(13.0))
+                                .text_size(px(TEXT_UI))
                                 .font_weight(gpui::FontWeight::SEMIBOLD)
-                                .text_color(gpui::rgb(theme.foreground))
+                                .text_color(gpui::rgb(theme.fg_primary))
                                 .child("luna"),
                         )
                         .child(render_mode_pill(cx, theme, view))
-                        .child(render_active_tools_badge(theme, view)),
+                        .child(
+                            // Model shortcut: subtle muted pill that opens Settings.
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(SPACE_XS))
+                                .px(px(SPACE_XS))
+                                .py(px(SPACE_XS))
+                                .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
+                                .border_1()
+                                .border_color(gpui::rgb(theme.border_subtle))
+                                .rounded_none()
+                                .text_size(px(TEXT_MICRO))
+                                .text_color(gpui::rgb(theme.fg_secondary))
+                                .cursor_pointer()
+                                .child(model_short)
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, mut_cx| {
+                                        this.luna_ui.settings_open = true;
+                                        this.luna_ui.settings_focus = 0;
+                                        mut_cx.notify();
+                                    }),
+                                ),
+                        ),
                 )
                 .child(
                     // Right: icon buttons — always visible, never clipped.
@@ -105,14 +130,6 @@ pub(crate) fn render_luna_header(
                                     cx.listener(move |this, _, _, mut_cx| {
                                         this.luna_ui.settings_open = true;
                                         this.luna_ui.settings_focus = 0;
-                                        let p =
-                                            this.luna.config.profile().cloned().unwrap_or_default();
-                                        this.luna_ui.settings_provider_idx = provider_idx(p.kind);
-                                        this.luna_ui.settings_model = p.model.clone();
-                                        this.luna_ui.settings_base_url = p.base_url().to_string();
-                                        this.luna_ui.settings_api_key_env = p
-                                            .api_key_env
-                                            .unwrap_or_else(|| p.kind.env_var().to_string());
                                         mut_cx.notify();
                                     }),
                                 ),
@@ -136,79 +153,6 @@ pub(crate) fn render_luna_header(
                                     }),
                                 ),
                         ),
-                ),
-        )
-        // --- Row 2: model badge | token counter + History (26px) ----------
-        .child(
-            div()
-                .h(px(26.0))
-                .flex()
-                .items_center()
-                .justify_between()
-                .px(px(SPACE_LG))
-                .child(
-                    // Left: active model badge, truncated cleanly.
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(SPACE_XS))
-                        .min_w_0()
-                        .overflow_hidden()
-                        .px(px(SPACE_SM))
-                        .py(px(SPACE_XS))
-                        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-                        .border_1()
-                        .border_color(gpui::rgb(theme.border_subtle))
-                        .rounded_none()
-                        .text_size(px(TEXT_MICRO))
-                        .text_color(if streaming {
-                            gpui::rgb(theme.accent)
-                        } else {
-                            gpui::rgb(theme.fg_secondary)
-                        })
-                        .child(profile.model.clone()),
-                )
-                .child(
-                    // Right: token counter + History + Export MD buttons.
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(SPACE_XS))
-                        .child(render_token_pill(theme, view, &profile.model))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .px(px(8.0))
-                                .py(px(2.0))
-                                .flex_shrink_0()
-                                .bg(Background::from(gpui::rgb(theme.bg_panel)))
-                                .border_1()
-                                .border_color(if view.luna_ui.history_open {
-                                    gpui::rgb(theme.border_active)
-                                } else {
-                                    gpui::rgb(theme.border_subtle)
-                                })
-                                .rounded_none()
-                                .text_size(px(TEXT_MICRO))
-                                .text_color(gpui::rgb(theme.fg_secondary))
-                                .cursor_pointer()
-                                .child("History")
-                                .whitespace_nowrap()
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(move |this, _, _, mut_cx| {
-                                        this.luna_ui.history_open = !this.luna_ui.history_open;
-                                        if this.luna_ui.history_open {
-                                            this.luna_ui.saved_sessions =
-                                                this.luna.list_saved_sessions();
-                                        }
-                                        mut_cx.notify();
-                                    }),
-                                ),
-                        )
-                        .child(render_export_md_button(cx, theme)),
                 ),
         )
 }

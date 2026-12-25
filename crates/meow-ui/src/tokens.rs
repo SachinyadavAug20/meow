@@ -29,9 +29,9 @@ pub const ICON_LOGO: f32 = 22.0; // rail cat mark
 /// ┌──────────────────────────────────────────────────────────────────────┐
 /// │ Typography — unified type scale                                      │
 /// └──────────────────────────────────────────────────────────────────────┘
-pub const TEXT_MICRO: f32 = 10.0; // badges, compact keycaps, git status letter
-pub const TEXT_CHROME: f32 = 11.0; // status bar, breadcrumb, modal footer, section headers
-pub const TEXT_UI: f32 = 12.0; // tabs, explorer rows, home card rows, modal rows, buttons
+pub const TEXT_MICRO: f32 = 11.0; // badges, compact keycaps, git status letter
+pub const TEXT_CHROME: f32 = 12.0; // status bar, breadcrumb, modal footer, section headers
+pub const TEXT_UI: f32 = 13.0; // tabs, explorer rows, home card rows, modal rows, buttons
 
 /// ┌──────────────────────────────────────────────────────────────────────┐
 /// │ Sidebar geometry — layout math and truncation must never diverge     │

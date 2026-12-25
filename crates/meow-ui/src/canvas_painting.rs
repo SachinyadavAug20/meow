@@ -164,7 +164,7 @@ pub fn paint_row_owned(
 
     let row_text: String = line_text.chars().skip(scroll_left).collect();
 
-    if let Some((text, runs)) = sanitize_for_shape(&row_text, &runs, theme.foreground) {
+    if let Some((text, runs)) = sanitize_for_shape(&row_text, &runs, theme.foreground, font) {
         let shaped = window
             .text_system()
             .shape_line(text, gpui::px(FONT_SIZE), &runs, None);

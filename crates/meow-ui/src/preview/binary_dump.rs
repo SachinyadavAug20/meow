@@ -74,7 +74,7 @@ pub(crate) fn binary_header(theme: &Theme) -> gpui::Div {
             .w(px(26.0))
             .flex_shrink_0()
             .text_xs()
-            .font_family("monospace".to_string())
+            .font_family(theme.code_font.clone())
             .text_color(gpui::rgb(theme.fg_muted))
             .child(byte.to_string())
     };
@@ -162,7 +162,7 @@ fn hex_row(bytes: &[u8], offset: usize, theme: &Theme) -> gpui::Div {
         .flex_row()
         .items_start()
         .text_xs()
-        .font_family("monospace".to_string())
+        .font_family(theme.code_font.clone())
         .whitespace_nowrap();
 
     row = row.child(
