@@ -27,9 +27,6 @@ pub mod toml;
 pub mod ts_js;
 pub mod yaml_env;
 
-#[cfg(test)]
-mod markdown_spec;
-
 use crate::Language;
 
 /// Configuration for one language family used by `generic::highlight`.
@@ -168,3 +165,6 @@ pub(crate) fn is_ident_start(ch: char) -> bool {
 pub(crate) fn is_ident_cont(ch: char) -> bool {
     ch.is_alphanumeric() || ch == '_'
 }
+
+#[cfg(test)]
+mod markdown_spec;
