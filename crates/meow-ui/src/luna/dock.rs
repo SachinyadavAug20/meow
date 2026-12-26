@@ -119,6 +119,10 @@ pub(crate) fn render_luna_dock(
                     .child(crate::luna::dock_error_banner::render_luna_error_banner(
                         view, cx, theme,
                     ))
+                    // `@`-file mention picker: renders as a flex child directly
+                    // above the composer card (never overlapping the composer
+                    // or Send button). Empty when closed.
+                    .child(render_mention_picker(view, cx, theme))
                     .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
                 // All other tabs scroll independently so tall content never
                 // overflows the dock.
@@ -141,8 +145,6 @@ pub(crate) fn render_luna_dock(
         })
         .child(render_modified_session_files(cx, view, theme))
         .child(render_settings_panel(view, cx, theme))
-        // `@`-file mention popup, floats above the composer input.
-        .child(render_mention_picker(view, cx, theme))
 }
 
 /// 2px top focus bar for the Luna dock: accent when focused, border_subtle otherwise.

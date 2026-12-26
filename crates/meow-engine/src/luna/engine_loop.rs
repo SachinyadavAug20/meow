@@ -25,6 +25,7 @@ impl LunaEngine {
         wake: WakeCallback,
         max_tokens: u32,
         temperature: f32,
+        active_skills_section: String,
     ) {
         let root = self.tool_executor.root_path();
         let session = self.session.clone();
@@ -50,7 +51,8 @@ impl LunaEngine {
             .expect("workspace root accessible")
             .with_max_tokens(max_tokens)
             .with_temperature(temperature)
-            .with_cancel(loop_cancel.clone());
+            .with_cancel(loop_cancel.clone())
+            .with_active_skills(active_skills_section);
         let handle = runner.spawn(provider, session, Box::new(on_event), wake);
         self.loop_handle = Some(handle);
         self.loop_cancel = Some(loop_cancel);
@@ -67,6 +69,7 @@ impl LunaEngine {
         model: String,
         temperature: f32,
         max_tokens: u32,
+        active_skills_section: String,
     ) {
         // Auto-load workspace project rules (.meow/rules.md, else AGENTS.md)
         // and prepend a system message so Luna obeys workspace conventions in
@@ -77,6 +80,10 @@ impl LunaEngine {
                 "\n\n## Project Rules ({})\n{}",
                 rules.source_rel, rules.content
             ));
+        }
+        // Append enabled skills (bounded to ~4KB) so they power the assistant.
+        if !active_skills_section.is_empty() {
+            system_prompt.push_str(&format!("\n\n{}", active_skills_section));
         }
 
         let mut messages: Vec<meow_luna::types::ChatMessage> =

@@ -45,6 +45,7 @@ pub(crate) fn render_send_stop_button(
         btn = btn.cursor_pointer().on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
+                mut_cx.stop_propagation();
                 this.luna.stop_stream();
                 mut_cx.notify();
             }),
@@ -53,6 +54,7 @@ pub(crate) fn render_send_stop_button(
         btn = btn.cursor_pointer().on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
+                mut_cx.stop_propagation();
                 if !this.luna_ui.chat_input.trim().is_empty() {
                     crate::luna::composer_input::send_luna_message(this, mut_cx);
                 }

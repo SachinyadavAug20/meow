@@ -84,15 +84,20 @@ pub fn start_turn(engine: &mut LunaEngine, user_msg: ChatMessage, wake: WakeCall
     engine.session_id = engine.session.id.clone();
 
     match engine.luna_mode {
-        LunaMode::Controlled => {
-            engine.start_controlled_turn(provider, wake, profile.max_tokens, profile.temperature)
-        }
+        LunaMode::Controlled => engine.start_controlled_turn(
+            provider,
+            wake,
+            profile.max_tokens,
+            profile.temperature,
+            engine.active_skills_section.clone(),
+        ),
         LunaMode::DirectChat => engine.start_direct_turn(
             provider,
             wake,
             profile.model.clone(),
             profile.temperature,
             profile.max_tokens,
+            engine.active_skills_section.clone(),
         ),
     }
 }

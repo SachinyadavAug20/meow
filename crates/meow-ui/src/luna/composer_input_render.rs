@@ -112,11 +112,11 @@ fn render_input_line(
     row
 }
 
-/// Blinking 2px × 14px caret in `theme.accent`.
+/// Blinking 2px × 16px caret in `theme.accent`.
 fn render_caret(blink_on: bool, theme: &Theme) -> Div {
     div()
         .w(px(2.0))
-        .h(px(14.0))
+        .h(px(16.0))
         .flex_shrink_0()
         .rounded_none()
         .bg(if blink_on {

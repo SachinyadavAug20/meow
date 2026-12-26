@@ -73,6 +73,7 @@ fn make_inner(max_turns: usize, max_tokens: u32) -> RunnerInner {
         max_tokens,
         temperature: 0.2,
         cancel: CancelToken::new(),
+        active_skills: String::new(),
         diff_tx: mpsc::channel().0,
         response_rx: mpsc::channel().1,
     }

@@ -63,9 +63,10 @@ pub(crate) fn render_luna_composer(
                 .py(px(SPACE_SM))
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(move |this, _, _, mut_cx| {
+                    cx.listener(move |this, _, window, mut_cx| {
                         if !this.luna_ui.composer_focused {
                             this.luna_ui.composer_focused = true;
+                            window.focus(&this.focus_handle);
                             this.reset_composer_blink(mut_cx);
                         }
                         mut_cx.notify();
@@ -86,10 +87,12 @@ pub(crate) fn render_luna_composer(
                         .items_center()
                         .text_size(px(11.0))
                         .text_color(gpui::rgb(theme.fg_muted))
+                        .flex_shrink_0()
+                        .overflow_hidden()
                         .child(if sending {
                             "Stop generation"
                         } else {
-                            "Enter send · Shift+Enter newline · Esc close"
+                            "Enter ↵ · Esc close"
                         }),
                 ),
         )

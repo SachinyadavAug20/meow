@@ -54,6 +54,7 @@ pub use meow_luna::session_store::LunaSession;
 pub use meow_luna::skills::schema::{SkillManifest, SkillMatch, SkillSource};
 pub use meow_luna::skills::{
     CatalogEntry, Marketplace, MarketplaceError, MarketplaceSearch, SkillRegistry,
+    active_skills_section,
 };
 pub use meow_luna::tools::{
     ExecutorError, ExecutorResult, ListDirArgs, PendingDiff, ProposeFileEditArgs, ReadFileArgs,

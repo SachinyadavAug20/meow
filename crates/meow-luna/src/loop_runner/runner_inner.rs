@@ -19,6 +19,8 @@ pub(super) struct RunnerInner {
     pub(super) cancel: crate::types::CancelToken,
     pub(super) diff_tx: std::sync::mpsc::Sender<PendingDiff>,
     pub(super) response_rx: std::sync::mpsc::Receiver<crate::loop_runner::runner::DiffResponse>,
+    /// Active skills system-prompt section (bounded to ~4KB).
+    pub(super) active_skills: String,
 }
 
 impl RunnerInner {
@@ -44,6 +46,10 @@ impl RunnerInner {
                 "\n\n## Project Rules ({})\n{}",
                 rules.source_rel, rules.content
             ));
+        }
+        // Append enabled skills (bounded to ~4KB) so they power the assistant.
+        if !self.active_skills.is_empty() {
+            messages[0].push_text(&format!("\n\n{}", self.active_skills));
         }
         // Trim the oldest turns so long chats never silently hit a 400
         // context-length error. Reserve max_tokens plus a system-prompt

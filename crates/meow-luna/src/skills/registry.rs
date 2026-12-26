@@ -1,8 +1,9 @@
 //! Skill registry: auto-discovery and deterministic matching.
 //!
-//! Discovers skills from `.agents/skills/` (workspace) and
-//! `~/.config/meow/skills/` (user). Matches skills to a prompt + active files
-//! using explicit tag / glob / keyword scoring — no LLM guessing required.
+//! Discovers skills from `.agents/skills/` (workspace), `.meow/skills/`
+//! (project-local user skills), and `~/.config/meow/skills/` (user).
+//! Matches skills to a prompt + active files using explicit tag / glob /
+//! keyword scoring — no LLM guessing required.
 
 use crate::skills::schema::{SkillManifest, SkillMatch, SkillSource};
 use std::collections::HashMap;
@@ -12,6 +13,13 @@ use std::path::PathBuf;
 fn workspace_skills_dir() -> Option<PathBuf> {
     std::env::current_dir().ok().map(|mut p| {
         p.push(".agents/skills");
+        p
+    })
+}
+/// Project-local user skills directory: `.meow/skills/` inside the cwd.
+fn project_skills_dir() -> Option<PathBuf> {
+    std::env::current_dir().ok().map(|mut p| {
+        p.push(".meow/skills");
         p
     })
 }
@@ -38,9 +46,13 @@ impl SkillRegistry {
     /// Build a registry by scanning workspace + user skills dirs.
     pub fn new() -> Self {
         let mut skills = HashMap::new();
-        for dir in [workspace_skills_dir(), user_skills_dir()]
-            .into_iter()
-            .flatten()
+        for dir in [
+            workspace_skills_dir(),
+            project_skills_dir(),
+            user_skills_dir(),
+        ]
+        .into_iter()
+        .flatten()
         {
             if let Ok(entries) = std::fs::read_dir(&dir) {
                 for entry in entries.flatten() {
@@ -65,6 +77,13 @@ impl SkillRegistry {
         Self { skills }
     }
 
+    /// Load persisted enabled/disabled state and apply it to discovered skills.
+    /// Called after `new()` so on-disk preferences survive registry rebuilds.
+    pub fn with_loaded_state(mut self) -> Self {
+        self.load_state();
+        self
+    }
+
     /// All enabled skills.
     pub fn enabled(&self) -> Vec<&SkillManifest> {
         self.skills.values().filter(|s| s.enabled).collect()
@@ -75,11 +94,56 @@ impl SkillRegistry {
         self.skills.values().collect()
     }
 
-    /// Enable / disable a skill by name.
+    /// Enable / disable a skill by name. Persists the change to disk.
     pub fn set_enabled(&mut self, name: &str, enabled: bool) {
         if let Some(m) = self.skills.get_mut(name) {
             m.enabled = enabled;
+            self.save_state();
         }
+    }
+
+    /// Path to the skills state file: `.meow/skills_state.json`.
+    pub fn skills_state_path() -> Option<PathBuf> {
+        std::env::current_dir().ok().map(|mut p| {
+            p.push(".meow/skills_state.json");
+            p
+        })
+    }
+
+    /// Persist enabled/disabled state to `.meow/skills_state.json`.
+    pub fn save_state(&self) {
+        let Some(path) = Self::skills_state_path() else {
+            return;
+        };
+        let state: Vec<(String, bool)> = self
+            .skills
+            .iter()
+            .map(|(name, m)| (name.clone(), m.enabled))
+            .collect();
+        if let Ok(json) = serde_json::to_string(&state) {
+            let _ = std::fs::create_dir_all(path.parent().unwrap());
+            let _ = std::fs::write(&path, json);
+        }
+    }
+
+    /// Load enabled/disabled state from `.meow/skills_state.json` and apply
+    /// it to the discovered skills. Returns `true` if state was loaded.
+    pub fn load_state(&mut self) -> bool {
+        let Some(path) = Self::skills_state_path() else {
+            return false;
+        };
+        let Ok(raw) = std::fs::read_to_string(&path) else {
+            return false;
+        };
+        let Ok(state): Result<Vec<(String, bool)>, _> = serde_json::from_str(&raw) else {
+            return false;
+        };
+        for (name, enabled) in state {
+            if let Some(m) = self.skills.get_mut(&name) {
+                m.enabled = enabled;
+            }
+        }
+        true
     }
 
     /// Match skills against a prompt + active file paths, scored deterministically.

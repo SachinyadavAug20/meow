@@ -44,6 +44,7 @@ pub(crate) fn render_mode_pill(
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
+                mut_cx.stop_propagation();
                 let new_mode = if this.luna.luna_mode == LunaMode::Controlled {
                     LunaMode::DirectChat
                 } else {

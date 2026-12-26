@@ -66,6 +66,8 @@ pub struct LunaUiState {
     pub max_parallel: AgentId,
     /// Skill registry for BYOK skill discovery and matching.
     pub skills: SkillRegistry,
+    /// Live search query for the Skills tab marketplace / installed list.
+    pub skills_search: String,
     /// Whether the Prompt Proxy review panel is open.
     pub proxy_open: bool,
     /// Compiled prompt awaiting user review before sending to main agent.
@@ -127,6 +129,9 @@ pub struct LunaUiState {
     /// Indices of tool-call trace rows expanded to show their arguments +
     /// output summary (compact monospace preview).
     pub expanded_traces: HashSet<usize>,
+    /// Whether the inline OpenCode-style tool-trace summary (shown right above
+    /// the active assistant turn) is expanded to reveal individual rows.
+    pub traces_expanded: bool,
     /// Which Luna input field currently owns the keyboard, if any.
     pub focused_luna_field: Option<LunaInputField>,
     /// Path to the human-voice.md vault (persisted across sessions).
@@ -168,7 +173,8 @@ impl LunaUiState {
             answers: HashMap::new(),
             custom_qid: None,
             max_parallel: 2,
-            skills: SkillRegistry::default(),
+            skills: SkillRegistry::new().with_loaded_state(),
+            skills_search: String::new(),
             proxy_open: false,
             compiled_prompt: None,
             proxy_input: String::new(),
@@ -195,6 +201,7 @@ impl LunaUiState {
             chat_pinned_to_bottom: true,
             expanded_thinking: HashSet::new(),
             expanded_traces: HashSet::new(),
+            traces_expanded: false,
             focused_luna_field: None,
             human_vault_path: None,
             rag_indexing: false,

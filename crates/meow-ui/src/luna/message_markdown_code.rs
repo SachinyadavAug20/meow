@@ -90,7 +90,8 @@ pub(crate) fn render_code_block(
         // Body: syntax highlighted line-by-line with horizontal scroll.
         .child(
             div()
-                .id(("code-scroll", index))
+                .id(("luna-code", index))
+                .overflow_x_scroll()
                 .flex()
                 .flex_col()
                 .gap(px(0.0))
@@ -99,7 +100,6 @@ pub(crate) fn render_code_block(
                 .bg(gpui::Background::from(gpui::rgb(theme.background)))
                 .font_family(theme.code_font.clone())
                 .text_size(px(11.0))
-                .overflow_x_scroll()
                 .w_full()
                 .min_w_0()
                 .children(render_code_lines(&code, language, &highlighter, theme)),

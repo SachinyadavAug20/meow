@@ -78,6 +78,7 @@ pub(crate) fn render_luna_header(
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(move |this, _, _, mut_cx| {
+                                        mut_cx.stop_propagation();
                                         this.luna_ui.settings_open = true;
                                         this.luna_ui.settings_focus = 0;
                                         mut_cx.notify();
@@ -107,6 +108,7 @@ pub(crate) fn render_luna_header(
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(move |this, _, _, mut_cx| {
+                                        mut_cx.stop_propagation();
                                         this.luna.start_new_session();
                                         this.luna_ui.history_open = false;
                                         this.luna_ui.chat_input.clear();
@@ -128,6 +130,7 @@ pub(crate) fn render_luna_header(
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(move |this, _, _, mut_cx| {
+                                        mut_cx.stop_propagation();
                                         this.luna_ui.settings_open = true;
                                         this.luna_ui.settings_focus = 0;
                                         mut_cx.notify();
@@ -148,6 +151,7 @@ pub(crate) fn render_luna_header(
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(|this, _, _, cx| {
+                                        cx.stop_propagation();
                                         this.luna_ui.luna_open = false;
                                         cx.notify();
                                     }),

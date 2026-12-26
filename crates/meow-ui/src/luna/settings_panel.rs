@@ -67,6 +67,7 @@ pub(crate) fn render_settings_panel(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
+                                mut_cx.stop_propagation();
                                 this.luna_ui.settings_open = false;
                                 mut_cx.notify();
                             }),
@@ -129,6 +130,7 @@ pub(crate) fn render_settings_panel(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
+                                mut_cx.stop_propagation();
                                 let mut config = this.luna.config.clone();
                                 let mut profile = ProviderProfile::new(
                                     match this.luna_ui.settings_provider_idx {
@@ -185,6 +187,7 @@ pub(crate) fn render_settings_panel(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
+                                mut_cx.stop_propagation();
                                 this.luna_ui.settings_open = false;
                                 mut_cx.notify();
                             }),

@@ -17,8 +17,10 @@ use crate::{
     luna::mention_picker::{handle_mention_input, try_activate_mention},
     view::EditorView,
 };
-use meow_engine::luna::engine_provider::start_turn;
-use meow_engine::luna::{ChatMessage, ContentPart, Role, WakeCallback, load_image_part};
+use meow_engine::luna::{
+    ChatMessage, ContentPart, Role, WakeCallback, active_skills_section,
+    engine_provider::start_turn, load_image_part,
+};
 
 pub(crate) use crate::luna::luna_question_input::handle_luna_question_input;
 
@@ -88,6 +90,11 @@ pub(crate) fn send_luna_message(view: &mut EditorView, cx: &mut gpui::Context<Ed
     let wake: WakeCallback = Arc::new(move || {
         let _ = wake_tx.send(());
     });
+
+    // Inject enabled skills into the system prompt (~4KB budget) so they
+    // power Luna's responses.
+    view.luna.active_skills_section = active_skills_section(&view.luna_ui.skills);
+
     start_turn(&mut view.luna, user_msg, wake);
 
     let weak = cx.entity().downgrade();

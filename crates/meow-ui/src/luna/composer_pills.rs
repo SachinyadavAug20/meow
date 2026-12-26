@@ -45,6 +45,7 @@ pub(crate) fn render_context_pills(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
+                        mut_cx.stop_propagation();
                         // Guard against index shift if a sibling pill was just removed.
                         if let Some(pill) = this.luna_ui.context.get_mut(i) {
                             pill.pinned = !pill.pinned;

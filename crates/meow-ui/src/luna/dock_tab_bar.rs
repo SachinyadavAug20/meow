@@ -48,6 +48,7 @@ pub(crate) fn render_luna_tab_bar(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
+                        mut_cx.stop_propagation();
                         this.luna_ui.tab = tab;
                         mut_cx.notify();
                     }),

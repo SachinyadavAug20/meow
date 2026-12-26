@@ -121,19 +121,12 @@ fn render_stream_children(
     // Render tool traces inline right before the last assistant message, so as
     // the conversation grows and scrolls to the bottom, tool calls are ALWAYS
     // visible right where they happened — never buried at the top of the
-    // scrollable area.
+    // scrollable area. The collapsed summary is shown even when not streaming
+    // so past tool calls stay discoverable.
     let last_is_assistant = last_idx < messages.len() && messages[last_idx].role == Role::Assistant;
-    if streaming && last_is_assistant && !view.luna.tool_traces.is_empty() {
-        let trace_offset = if view.luna.tool_traces.len() > 8 {
-            view.luna.tool_traces.len() - 8
-        } else {
-            0
-        };
-        children.push(crate::luna::dock_tool_traces::render_tool_traces(
-            view,
-            cx,
-            theme,
-            trace_offset,
+    if last_is_assistant && !view.luna.tool_traces.is_empty() {
+        children.push(crate::luna::dock_tool_traces::render_tool_traces_inline(
+            view, cx, theme,
         ));
     }
 

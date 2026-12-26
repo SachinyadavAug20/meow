@@ -106,16 +106,18 @@ pub(crate) fn render_luna_message(
                 .px(px(SPACE_XS))
                 .py(px(0.0))
                 .h(px(18.0))
-                .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+                .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
                 .rounded_none()
                 .text_size(px(TEXT_MICRO))
-                .text_color(gpui::rgb(theme.accent_fg()))
+                .text_color(gpui::rgb(theme.fg_primary))
                 .cursor_pointer()
+                .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |_, _, _, mut_cx| {
+                        mut_cx.stop_propagation();
                         mut_cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
                         mut_cx.notify();
                     }),
@@ -132,16 +134,18 @@ pub(crate) fn render_luna_message(
                     .px(px(SPACE_XS))
                     .py(px(0.0))
                     .h(px(18.0))
-                    .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+                    .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
                     .border_1()
                     .border_color(gpui::rgb(theme.border_subtle))
                     .rounded_none()
                     .text_size(px(TEXT_MICRO))
-                    .text_color(gpui::rgb(theme.accent_fg()))
+                    .text_color(gpui::rgb(theme.fg_primary))
                     .cursor_pointer()
+                    .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, mut_cx| {
+                            mut_cx.stop_propagation();
                             retry_last_turn(this, mut_cx);
                         }),
                     )

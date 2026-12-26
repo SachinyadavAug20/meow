@@ -88,6 +88,7 @@ pub struct AgentLoopRunner {
     max_tokens: u32,
     temperature: f32,
     cancel: CancelToken,
+    active_skills: String,
 }
 
 impl AgentLoopRunner {
@@ -99,6 +100,7 @@ impl AgentLoopRunner {
             max_tokens: 4096,
             temperature: 0.2,
             cancel: CancelToken::new(),
+            active_skills: String::new(),
         })
     }
 
@@ -110,6 +112,7 @@ impl AgentLoopRunner {
             max_tokens: 4096,
             temperature: 0.2,
             cancel: CancelToken::new(),
+            active_skills: String::new(),
         })
     }
 
@@ -138,6 +141,12 @@ impl AgentLoopRunner {
         self
     }
 
+    /// Set the active skills system-prompt section (bounded to ~4KB).
+    pub fn with_active_skills(mut self, section: String) -> Self {
+        self.active_skills = section;
+        self
+    }
+
     /// Cancel the running loop.
     pub fn cancel(&self) {
         self.cancel.cancel();
@@ -162,6 +171,7 @@ impl AgentLoopRunner {
                 max_tokens: self.max_tokens,
                 temperature: self.temperature,
                 cancel: self.cancel,
+                active_skills: self.active_skills.clone(),
                 diff_tx,
                 response_rx,
             };

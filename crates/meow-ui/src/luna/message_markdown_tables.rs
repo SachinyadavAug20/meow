@@ -1,12 +1,18 @@
 //! Table Markdown block rendering for Luna chat bubbles.
 //!
-//! Crisp `0px` bordered grids with horizontal scroll for wide tables.
+//! Crisp `0px` bordered grids with horizontal scroll for wide tables. Every
+//! header and cell text is parsed through [`meow_core::markdown_inline::parse_inline`]
+//! and rendered with [`crate::preview::markdown_render::render_spans`] so
+//! `**bold**` and `` `code` `` render formatted instead of raw literal text.
+//! Columns use `.flex_1().min_w_0()` so text wraps inside the dock width and
+//! never clips off the right edge.
 
-use crate::{theme::Theme, tokens::*};
+use crate::{preview::markdown_render::render_spans, theme::Theme, tokens::*};
 use gpui::{
     Background, Div, FontWeight, InteractiveElement, ParentElement, StatefulInteractiveElement,
     Styled, div, px,
 };
+use meow_core::markdown_inline::parse_inline;
 
 /// Render a table block: crisp `0px` bordered grid wrapped in horizontal scroll.
 pub(crate) fn render_table(
@@ -69,9 +75,9 @@ fn render_table_row(theme: &Theme, row: &[String], row_index: usize, index: usiz
         )
 }
 
-/// Render a single table cell.
-fn render_table_cell(theme: &Theme, text: &str, is_header: bool, _index: usize) -> Div {
-    let _ = _index;
+/// Render a single table cell: inline markdown spans inside a wrapping column.
+fn render_table_cell(theme: &Theme, text: &str, is_header: bool, index: usize) -> Div {
+    let _ = index;
     div()
         .flex_1()
         .min_w_0()
@@ -90,5 +96,5 @@ fn render_table_cell(theme: &Theme, text: &str, is_header: bool, _index: usize) 
         })
         .border_r_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .child(text.to_string())
+        .child(render_spans(theme, &parse_inline(text), index))
 }

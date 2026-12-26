@@ -42,6 +42,21 @@ impl EditorView {
         }
         // Luna input takeover while the dock is open.
         if self.luna_ui.luna_open {
+            // Skills tab search input takes priority when the Skills tab is
+            // active and the search field owns focus.
+            if self.luna_ui.tab == crate::luna::dock_tabs::LunaTab::Skills
+                && self.luna_ui.focused_luna_field
+                    == Some(crate::luna::state::LunaInputField::SkillsSearch)
+            {
+                self.handle_skills_search_key(event, cx);
+                return;
+            }
+            // Any keystroke into Luna establishes mutual-exclusive focus:
+            // the composer owns the keyboard, not the code editor.
+            self.luna_ui.composer_focused = true;
+            window.focus(&self.focus_handle);
+            self.reset_composer_blink(cx);
+
             // A focused custom clarifying-answer field takes priority.
             if self.luna_ui.custom_qid.is_some()
                 && crate::luna::composer_input::handle_luna_question_input(self, event, cx)
@@ -186,6 +201,40 @@ impl EditorView {
         }
         view_input_vim::handle_vim_engine_key(self, event, window, cx);
         cx.notify();
+    }
+
+    /// Handle keyboard input for the Skills tab search field.
+    ///
+    /// Printable characters append to `skills_search`; Backspace pops;
+    /// Escape clears and unfocuses the search field.
+    pub(crate) fn handle_skills_search_key(
+        &mut self,
+        event: &gpui::KeyDownEvent,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        let keystroke = &event.keystroke;
+        let key = keystroke.key.as_str();
+
+        if key == "escape" {
+            self.luna_ui.skills_search.clear();
+            self.luna_ui.focused_luna_field = None;
+            cx.notify();
+            return;
+        }
+
+        if key == "backspace" {
+            self.luna_ui.skills_search.pop();
+            cx.notify();
+            return;
+        }
+
+        if let Some(ch) = keystroke.key_char.as_deref()
+            && let Some(c) = ch.chars().next()
+            && !c.is_control()
+        {
+            self.luna_ui.skills_search.push(c);
+            cx.notify();
+        }
     }
 }
 

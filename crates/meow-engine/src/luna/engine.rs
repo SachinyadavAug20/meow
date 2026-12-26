@@ -68,6 +68,9 @@ pub struct LunaEngine {
     /// uses it instead of building a provider from config. Always `None` in
     /// production.
     pub(crate) test_provider: Option<Box<dyn LlmProvider>>,
+    /// Active skills section injected into the system prompt (bounded to ~4KB).
+    /// Set by the UI before `start_turn` from `view.luna_ui.skills`.
+    pub active_skills_section: String,
 }
 
 impl LunaEngine {
@@ -109,6 +112,7 @@ impl LunaEngine {
             runtime: LunaRuntime::new(),
             request_id: None,
             test_provider: None,
+            active_skills_section: String::new(),
         }
     }
 }

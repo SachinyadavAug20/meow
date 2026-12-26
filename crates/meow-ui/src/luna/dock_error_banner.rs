@@ -7,7 +7,9 @@
 
 use std::sync::Arc;
 
-use gpui::{Div, InteractiveElement, MouseButton, ParentElement, SharedString, Styled, div, px};
+use gpui::{
+    Background, Div, InteractiveElement, MouseButton, ParentElement, SharedString, Styled, div, px,
+};
 
 use crate::{
     luna::composer_context::drain_and_reload_modified_files, theme::Theme, tokens::*,
@@ -75,6 +77,7 @@ pub(crate) fn render_luna_error_banner(
                     theme,
                     "Retry",
                     move |this, _, _, mut_cx| {
+                        mut_cx.stop_propagation();
                         if let Some(prompt) = last_user_prompt.clone()
                             && !prompt.trim().is_empty()
                         {
@@ -133,12 +136,14 @@ pub(crate) fn render_luna_error_banner(
                     theme,
                     "Settings",
                     move |this, _, _, mut_cx| {
+                        mut_cx.stop_propagation();
                         this.luna_ui.settings_open = true;
                         this.luna.error = None;
                         mut_cx.notify();
                     },
                 ))
                 .child(error_button(cx, theme, "×", move |this, _, _, mut_cx| {
+                    mut_cx.stop_propagation();
                     this.luna.error = None;
                     mut_cx.notify();
                 })),
@@ -161,14 +166,15 @@ pub(crate) fn error_button(
         .px(px(SPACE_XS))
         .py(px(0.0))
         .h(px(20.0))
-        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
         .rounded_none()
         .text_size(px(TEXT_MICRO))
         .font_weight(gpui::FontWeight::SEMIBOLD)
-        .text_color(gpui::rgb(theme.accent_fg()))
+        .text_color(gpui::rgb(theme.fg_primary))
         .cursor_pointer()
+        .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
         .on_mouse_down(MouseButton::Left, cx.listener(on_click))
         .child(label)
 }

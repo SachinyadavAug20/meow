@@ -9,6 +9,14 @@ use crate::skills::schema::{SkillManifest, SkillSource};
 use std::fs;
 use std::path::PathBuf;
 
+/// Project-local skills directory: `.meow/skills/`.
+pub fn project_skills_dir() -> Option<PathBuf> {
+    std::env::current_dir().ok().map(|mut p| {
+        p.push(".meow/skills");
+        p
+    })
+}
+
 /// User skills directory: `~/.config/meow/skills/`.
 pub fn user_skills_dir() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|home| {
@@ -89,7 +97,7 @@ impl Marketplace {
     /// Install a skill from a `skill_url` (remote URL or local path).
     ///
     /// Verifies the content has valid YAML frontmatter and contains no binary
-    /// payload before writing to `~/.config/meow/skills/<name>/SKILL.md`.
+    /// payload before writing to `.meow/skills/<slug>/SKILL.md` atomically.
     pub fn install_skill(&self, skill_url: &str) -> Result<String, MarketplaceError> {
         let content = fetch_text(skill_url)?;
         // Reject binary payloads.
@@ -98,25 +106,47 @@ impl Marketplace {
         }
         let manifest = SkillManifest::parse(&content, SkillSource::User)
             .ok_or(MarketplaceError::InvalidFrontmatter)?;
-        let dir = user_skills_dir().ok_or(MarketplaceError::NoHomeDir)?;
+        let dir = project_skills_dir().ok_or(MarketplaceError::NoHomeDir)?;
         fs::create_dir_all(&dir)?;
-        let out = dir.join(format!("{}.md", manifest.name));
-        fs::write(&out, &content)?;
+        // Slug: lowercase, replace spaces/slashes with dashes.
+        let slug: String = manifest
+            .name
+            .chars()
+            .map(|c| if c.is_alphanumeric() { c } else { '-' })
+            .collect::<String>()
+            .to_lowercase();
+        let skill_dir = dir.join(&slug);
+        fs::create_dir_all(&skill_dir)?;
+        let out = skill_dir.join("SKILL.md");
+        // Atomic write: write to temp file then rename.
+        let tmp = out.with_extension("SKILL.md.tmp");
+        fs::write(&tmp, &content)?;
+        fs::rename(&tmp, &out)?;
         Ok(manifest.name)
     }
 
     /// Uninstall an installed user skill by name.
     pub fn uninstall_skill(&self, name: &str) -> Result<(), MarketplaceError> {
-        let dir = user_skills_dir().ok_or(MarketplaceError::NoHomeDir)?;
-        let out = dir.join(format!("{name}.md"));
+        let dir = project_skills_dir().ok_or(MarketplaceError::NoHomeDir)?;
+        let slug: String = name
+            .chars()
+            .map(|c| if c.is_alphanumeric() { c } else { '-' })
+            .collect::<String>()
+            .to_lowercase();
+        let out = dir.join(&slug).join("SKILL.md");
         fs::remove_file(&out).map_err(|_| MarketplaceError::NotInstalled)
     }
 
     /// Export a user skill as a package: returns `(name, contents)` ready to
     /// write/share/publish.
     pub fn export_skill_package(&self, name: &str) -> Result<(String, String), MarketplaceError> {
-        let dir = user_skills_dir().ok_or(MarketplaceError::NoHomeDir)?;
-        let out = dir.join(format!("{name}.md"));
+        let dir = project_skills_dir().ok_or(MarketplaceError::NoHomeDir)?;
+        let slug: String = name
+            .chars()
+            .map(|c| if c.is_alphanumeric() { c } else { '-' })
+            .collect::<String>()
+            .to_lowercase();
+        let out = dir.join(&slug).join("SKILL.md");
         let contents = fs::read_to_string(&out).map_err(|_| MarketplaceError::NotInstalled)?;
         Ok((name.to_string(), contents))
     }

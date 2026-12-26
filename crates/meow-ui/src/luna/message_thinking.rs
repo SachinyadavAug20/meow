@@ -36,11 +36,11 @@ pub(crate) fn render_thinking_block(
 
     let word_count = thinking.split_whitespace().count();
     let label = if expanded {
-        format!("▾ Thinking · {word_count} words")
+        format!("▾ Thought · {word_count} words")
     } else if is_streaming {
-        "▸ Thinking…".to_string()
+        "+ Thought…".to_string()
     } else {
-        format!("▸ Thinking · {word_count} words")
+        format!("+ Thought · {word_count} words")
     };
 
     let header = div()
@@ -52,7 +52,7 @@ pub(crate) fn render_thinking_block(
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         // Borderless header — subtle text row, no loud box.
         .cursor_pointer()
-        .text_size(px(TEXT_MICRO))
+        .text_size(px(TEXT_CHROME))
         .text_color(gpui::rgb(theme.fg_muted))
         .font_weight(FontWeight::SEMIBOLD)
         .child(label)
@@ -83,12 +83,13 @@ pub(crate) fn render_thinking_block(
                 .flex_col()
                 .gap(px(2.0))
                 .px(px(SPACE_SM))
-                .py(px(SPACE_SM))
+                .py(px(SPACE_XS))
                 .bg(Background::from(gpui::rgb(theme.bg_panel)))
                 .border_1()
                 .border_color(gpui::rgb(theme.border_subtle))
                 .border_l_2()
-                .border_color(gpui::rgb(theme.accent))
+                .border_color(gpui::rgb(theme.border_subtle))
+                .pl(px(10.0))
                 .rounded_none()
                 .text_size(px(11.0))
                 .line_height(relative(1.4))

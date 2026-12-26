@@ -87,7 +87,8 @@ pub(crate) fn handle_mention_input(
 }
 
 /// Confirm the currently selected mention: push a `ContextPillKind::File`
-/// pill, strip the `@<query>` from the input, and close the picker.
+/// pill, replace the trailing `@<query>` with `@<rel_path>` at the cursor,
+/// and close the picker.
 fn confirm_mention(view: &mut EditorView, cx: &mut Context<EditorView>) -> bool {
     let query = match view.luna_ui.mention_query.take() {
         Some(q) => q,
@@ -101,6 +102,7 @@ fn confirm_mention(view: &mut EditorView, cx: &mut Context<EditorView>) -> bool 
     }
     let sel = view.luna_ui.mention_selected.min(matches.len() - 1);
     let path = &matches[sel];
+    let rel_path = path.to_string_lossy().to_string();
     view.luna_ui.mention_selected = 0;
 
     // Deduplicate: don't push the same file pill twice.
@@ -108,29 +110,38 @@ fn confirm_mention(view: &mut EditorView, cx: &mut Context<EditorView>) -> bool 
         .luna_ui
         .context
         .iter()
-        .any(|p| p.path == path.to_str().unwrap_or("") && p.kind == ContextPillKind::File)
+        .any(|p| p.path == rel_path && p.kind == ContextPillKind::File)
     {
         view.luna_ui.context.push(ContextPill {
-            path: path.to_string_lossy().to_string(),
+            path: rel_path.clone(),
             line_range: None,
             kind: ContextPillKind::File,
             pinned: false,
         });
     }
 
-    // Strip the trailing `@<query>` (and a preceding space) from the input.
+    // Replace the trailing `@<query>` with `@<rel_path>` at the cursor.
+    let mention = format!("@{rel_path}");
     if let Some(text) = view.luna_ui.chat_input.strip_suffix(&format!("@{query}")) {
-        view.luna_ui.chat_input = text.to_string();
-    } else if let Some(rest) = view.luna_ui.chat_input.strip_suffix(&query) {
-        // Remove a single preceding space if present.
-        view.luna_ui.chat_input = rest.strip_suffix(' ').unwrap_or(rest).to_string();
+        let cursor = view.luna_ui.composer_cursor.min(text.len());
+        let mut new_input = String::new();
+        new_input.push_str(&text[..cursor]);
+        new_input.push_str(&mention);
+        new_input.push_str(&text[cursor..]);
+        view.luna_ui.chat_input = new_input;
+        view.luna_ui.composer_cursor = cursor + mention.len();
+    } else {
+        // Fallback: append the mention if the suffix isn't exactly @<query>.
+        view.luna_ui.chat_input.push_str(&format!(" {mention}"));
+        view.luna_ui.composer_cursor = view.luna_ui.chat_input.len();
     }
+
     cx.notify();
     true
 }
 
 /// Workspace-relative file paths matching `query` (case-insensitive substring),
-/// capped at 6. Skips `.git`, `target`, and `node_modules`.
+/// capped at 15. Skips `.git`, `target`, and `node_modules`.
 fn mention_matches(view: &EditorView, query: &str) -> Vec<PathBuf> {
     let q = query.to_lowercase();
     let root = match view.session.workspace.root_dir.as_deref() {
@@ -138,7 +149,7 @@ fn mention_matches(view: &EditorView, query: &str) -> Vec<PathBuf> {
         None => return Vec::new(),
     };
     let mut out: Vec<PathBuf> = Vec::new();
-    collect_files(root, root, &mut out, &q, 6);
+    collect_files(root, root, &mut out, &q, 15);
     out
 }
 
@@ -179,7 +190,8 @@ fn collect_files(
     }
 }
 
-/// Render the mention popup above the composer input. Empty when closed.
+/// Render the mention picker as a flex child directly above the composer card
+/// inside the Luna dock's flex_col. Empty (zero-height) when closed.
 pub(crate) fn render_mention_picker(
     view: &EditorView,
     cx: &mut gpui::Context<EditorView>,
@@ -194,13 +206,9 @@ pub(crate) fn render_mention_picker(
     }
 
     div()
-        .absolute()
-        .left(px(SPACE_MD))
-        .bottom(px(SPACE_2XL))
-        .w(px(420.0))
-        .max_w(px(420.0))
-        .max_h(px(200.0))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .w_full()
+        .max_h(px(220.0))
+        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
         .border_1()
         .border_color(gpui::rgb(theme.border_active))
         .rounded_none()
@@ -246,6 +254,7 @@ pub(crate) fn render_mention_picker(
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
+                                mut_cx.stop_propagation();
                                 this.luna_ui.mention_selected = i;
                                 let _ = confirm_mention(this, mut_cx);
                             }),
