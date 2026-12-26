@@ -252,18 +252,30 @@ def _record_with_wl_screenrec(out_name: str, duration_s: float, dest_mp4: Path) 
     _ACTIVE_PROCS.remove(rec)
 
 
-def _record_with_grim_burst(out_name: str, duration_s: float, dest_mp4: Path) -> float:
-    """High-rate live `grim -o meow-qa -t jpeg -q 95` burst encoded with real timestamps."""
+def _record_with_grim_burst(
+    out_name: str,
+    geometry: str | None,
+    duration_s: float,
+    dest_mp4: Path,
+) -> float:
+    """High-rate live `grim` window capture (no OS bar, no mouse cursor)."""
     with tempfile.TemporaryDirectory(prefix="meow-demo-frames-") as tmp:
         tmp_dir = Path(tmp)
         frames: list[tuple[Path, float]] = []
         t_start = time.monotonic()
         idx = 0
+        # Capture strictly the meow window region (`-g`) WITHOUT `-c` so neither
+        # the OS top bar nor any mouse cursor arrow appears in the video.
+        base_cmd = (
+            ["grim", "-g", geometry, "-t", "jpeg", "-q", "95"]
+            if geometry
+            else ["grim", "-o", out_name, "-t", "jpeg", "-q", "95"]
+        )
         while (time.monotonic() - t_start) < duration_s:
             t0 = time.monotonic()
             frame_path = tmp_dir / f"f_{idx:05d}.jpg"
             res = subprocess.run(
-                ["grim", "-o", out_name, "-t", "jpeg", "-q", "95", str(frame_path)],
+                [*base_cmd, str(frame_path)],
                 capture_output=True,
                 timeout=3,
             )
@@ -324,27 +336,48 @@ def record_scene(
     _ACTIVE_PROCS.append(proc)
     capture_fps = float(FPS)
     try:
-        _wait_for_qa_window()
-        time.sleep(0.25)
+        client = _wait_for_qa_window()
+        # Wait until the target file/layout is mounted & painted so cuts never
+        # flash the Home screen between scenes.
+        time.sleep(0.55 if scene_id != "scene1_coding" else 0.45)
+        # Re-read settled window geometry strictly inside the meow frame
+        # (excludes Hyprland's reserved OS top bar and border).
+        fresh = _wait_for_qa_window()
+        at = fresh.get("at", client.get("at", [0, 0]))
+        sz = fresh.get("size", client.get("size", [TARGET_W, TARGET_H]))
+        geometry = f"{int(at[0])},{int(at[1])} {int(sz[0])}x{int(sz[1])}"
+        log(f"  capturing region {geometry} (bar-free, cursor-free)")
         if backend == "wf-recorder":
             _record_with_wf_recorder(out_name, duration_s, dest_mp4)
         elif backend == "wl-screenrec":
             _record_with_wl_screenrec(out_name, duration_s, dest_mp4)
         else:
-            capture_fps = _record_with_grim_burst(out_name, duration_s, dest_mp4)
+            capture_fps = _record_with_grim_burst(out_name, geometry, duration_s, dest_mp4)
     finally:
         _terminate_proc(proc)
         if proc in _ACTIVE_PROCS:
             _ACTIVE_PROCS.remove(proc)
 
-    # Save a mid-scene PNG frame for visual inspection.
+    # Save a scene-start frame (proving zero Home-screen flash) and a mid-scene frame.
+    sample_t = duration_s * (0.72 if scene_id == "scene1_coding" else 0.55)
     subprocess.run(
         [
             "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-ss", f"{duration_s * 0.55:.2f}",
+            "-ss", f"{sample_t:.2f}",
             "-i", str(dest_mp4),
             "-frames:v", "1",
             str(sample_png),
+        ],
+        check=True,
+    )
+    start_png = sample_png.with_name(sample_png.stem + "_start.png")
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-ss", "0.05",
+            "-i", str(dest_mp4),
+            "-frames:v", "1",
+            str(start_png),
         ],
         check=True,
     )

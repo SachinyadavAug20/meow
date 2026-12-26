@@ -222,3 +222,11 @@ fn find_replace_border_is_not_inverted() {
         "when Find is focused (!is_replace_focused), border must use theme.accent: {snippet}"
     );
 }
+
+#[test]
+fn unknown_theme_name_falls_back_cleanly() {
+    let mut engine = meow_ui::theme::ThemeEngine::new();
+    let initial = engine.active_id().to_string();
+    assert!(!engine.switch("nonexistent-theme-xyz"));
+    assert_eq!(engine.active_id(), initial);
+}

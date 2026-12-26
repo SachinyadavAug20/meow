@@ -177,6 +177,10 @@ impl super::VimEngine {
                         MoveDirection::Down,
                         line_num.saturating_sub(1),
                     ));
+                } else if !cmd.trim().is_empty() {
+                    cmds.push(EditorCommand::StatusMessage(format!(
+                        "Not an editor command: {cmd}"
+                    )));
                 }
             }
         }

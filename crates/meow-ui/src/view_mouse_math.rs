@@ -41,13 +41,15 @@ pub(crate) fn hit_test_coords_pure(
     cell_w: f32,
     cell_h: f32,
 ) -> (usize, usize) {
+    let safe_w = cell_w.max(1.0);
+    let safe_h = cell_h.max(1.0);
     let canvas_x = px - hb.origin_x;
     let canvas_y = py - hb.origin_y;
-    let line = (scroll_top as f32 + (canvas_y / cell_h).floor()).max(0.0) as usize;
+    let line = (scroll_top as f32 + (canvas_y / safe_h).floor()).max(0.0) as usize;
     let col = if canvas_x <= hb.gutter_w {
         0
     } else {
-        (((canvas_x - hb.gutter_w) / cell_w) + scroll_left as f32)
+        (((canvas_x - hb.gutter_w) / safe_w) + scroll_left as f32)
             .round()
             .max(0.0) as usize
     };
@@ -130,5 +132,21 @@ mod tests {
         assert!(canvas_contains_pure(hb, 10.0, 10.0));
         let (line, _) = hit_test_coords_pure(hb, 40.0, 8.0, 0, 0, 8.0, 16.0);
         assert_eq!(line, 0);
+    }
+
+    #[test]
+    fn hit_test_clamps_negative_and_zero_cell_metrics() {
+        let hb = hitbox(44.0, 42.0, 800.0, 600.0, 32.0);
+        // Negative coordinates clamp cleanly to (0, 0).
+        assert_eq!(
+            hit_test_coords_pure(hb, -100.0, -50.0, 0, 0, 8.0, 16.0),
+            (0, 0)
+        );
+        // Zero cell metrics never divide by zero or yield NaN.
+        let (line, col) = hit_test_coords_pure(hb, 200.0, 200.0, 0, 0, 0.0, 0.0);
+        assert!(line < usize::MAX && col < usize::MAX);
+        // Past-EOF / past-EOL clicks return bounded positive values.
+        let (eof_line, eol_col) = hit_test_coords_pure(hb, 4000.0, 4000.0, 0, 0, 8.0, 16.0);
+        assert!(eof_line > 0 && eol_col > 0);
     }
 }

@@ -22,11 +22,15 @@ impl EditorView {
         if scene.is_empty() {
             return;
         }
-        // Keep the blink timer visible and steady from frame 1.
+        // Keep the editor focused and blink timer visible from frame 1 so
+        // headless `no_initial_focus` surfaces paint the active 2px caret
+        // when `FocusStack::top() == UiLayer::Editor` (and hollow outline when
+        // a secondary pane owns focus).
+        self.focused = true;
         self.luna_ui.composer_blink_on = true;
+        let settle_ms = if scene == "scene1_coding" { 250 } else { 60 };
         cx.spawn(async move |this, cx| {
-            // Short settle wait so the headless Wayland output commits frame 1.
-            sleep_ms(cx, 700).await;
+            sleep_ms(cx, settle_ms).await;
             match scene.as_str() {
                 "scene1_coding" => scenes_core::run_scene1_coding(&this, cx).await,
                 "scene2_search_theme" => scenes_core::run_scene2_search_theme(&this, cx).await,
@@ -55,6 +59,7 @@ pub(super) fn with_view(
     };
     entity
         .update(cx, |view, inner_cx| {
+            view.focused = true;
             f(view, inner_cx);
             view.reconcile_focus_stack();
             inner_cx.notify();

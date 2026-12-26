@@ -13,30 +13,22 @@ use std::path::PathBuf;
 /// INSERT mode typing Rust code with shifted symbols (`Vec<UiLayer>`, `=>`, `{}`)
 /// → Esc back to NORMAL.
 pub(super) async fn run_scene1_coding(this: &WeakEntity<EditorView>, cx: &mut AsyncApp) {
-    // Hold home briefly so the viewer sees the clean launch.
-    sleep_ms(cx, 500).await;
-
-    // Toggle Explorer open.
+    let path = PathBuf::from("crates/meow-ui/src/focus_stack.rs");
     if !with_view(this, cx, |v, c| {
+        v.session.workspace.home_screen = false;
         v.session.workspace.sidebar_open = true;
-        c.notify();
+        v.open_file(path, c);
+        if let Some(b) = v.session.workspace.active_buffer_mut() {
+            b.set_cursor_position(meow_core::Position { line: 168, col: 0 });
+        }
+        v.session.workspace.scroll_top = 158;
     }) {
         return;
     }
     sleep_ms(cx, 650).await;
 
-    // Open focus_stack.rs.
-    let path = PathBuf::from("crates/meow-ui/src/focus_stack.rs");
-    if !with_view(this, cx, |v, c| {
-        v.session.workspace.home_screen = false;
-        v.open_file(path, c);
-    }) {
-        return;
-    }
-    sleep_ms(cx, 600).await;
-
-    // Smooth Vim navigation down & scroll ticks.
-    for _ in 0..14 {
+    // Smooth Vim navigation down to the closing brace of `impl FocusStack`.
+    for _ in 0..10 {
         if !with_view(this, cx, |v, _| {
             v.session.handle_key(KeyInput::Char('j'));
             let line = v
@@ -52,51 +44,54 @@ pub(super) async fn run_scene1_coding(this: &WeakEntity<EditorView>, cx: &mut As
         sleep_ms(cx, 95).await;
     }
 
-    // Open a clean line and enter INSERT mode to type real Rust code with shifted symbols.
+    // Open a clean line inside `impl FocusStack` and enter INSERT mode.
     if !with_view(this, cx, |v, _| {
-        v.session.handle_key(KeyInput::Char('o'));
+        v.session.vim.mode = Mode::Insert;
+        if let Some(b) = v.session.workspace.active_buffer_mut() {
+            let col = b.line_len(178).unwrap_or(0);
+            b.insert_str(meow_core::Position { line: 178, col }, "\n\n    ");
+            b.set_cursor_position(meow_core::Position { line: 180, col: 4 });
+        }
+        v.session.workspace.scroll_top = 166;
     }) {
         return;
     }
     sleep_ms(cx, 350).await;
 
-    let snippet =
-        "let layers: Vec<UiLayer> = stack.layers().iter().map(|&l| match l { x => x }).collect();";
-    for (i, ch) in snippet.chars().enumerate() {
+    // Valid, idiomatic Rust method with shifted symbols (`Vec<UiLayer>`, `|layer|`, `{ }`, `!`, `->`).
+    let snippet = concat!(
+        "pub fn overlays(&self) -> Vec<UiLayer> {\n",
+        "        self.stack.iter().copied().filter(|layer| !layer.is_peer_pane()).collect()\n",
+        "    }",
+    );
+    for ch in snippet.chars() {
         if !with_view(this, cx, |v, _| {
-            v.session.handle_key(KeyInput::Char(ch));
+            v.session.vim.mode = Mode::Insert;
             v.luna_ui.composer_blink_on = true;
-            if let Some(buf) = v.session.workspace.active_buffer() {
-                let line = buf.cursor_position().line;
-                v.sync_scroll(line);
+            if let Some(b) = v.session.workspace.active_buffer_mut() {
+                let pos = b.cursor_position();
+                b.insert_char(pos, ch);
+            }
+            if let Some(b) = v.session.workspace.active_buffer() {
+                v.sync_scroll(b.cursor_position().line);
             }
         }) {
             return;
         }
-        let delay = if matches!(ch, '<' | '>' | '{' | '}' | '=' | ' ') {
-            75
+        let delay = if matches!(ch, '<' | '>' | '{' | '}' | '|' | '\n' | ' ') {
+            68
         } else {
-            48
+            42
         };
         sleep_ms(cx, delay).await;
-        if i == 25 {
-            sleep_ms(cx, 180).await;
-        }
     }
 
-    // Brief blinking caret pause in Insert mode, then Esc back to Normal.
-    for blink in [false, true, false, true] {
-        sleep_ms(cx, 320).await;
-        if !with_view(this, cx, |v, _| {
-            v.luna_ui.composer_blink_on = blink;
-        }) {
-            return;
-        }
-    }
+    // Hold showing the crisp solid 2px Insert beam caret, then Esc to Normal.
+    sleep_ms(cx, 1200).await;
     with_view(this, cx, |v, _| {
         v.session.handle_key(KeyInput::Esc);
     });
-    sleep_ms(cx, 700).await;
+    sleep_ms(cx, 650).await;
 }
 
 /// Scene 2 (~10s): Fuzzy Finder live filtering (`view.rs`) → Command Palette

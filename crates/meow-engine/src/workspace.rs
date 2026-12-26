@@ -142,6 +142,13 @@ impl Workspace {
                 self.active_buffer = self.buffers.len();
                 self.buffers.push(buffer);
             }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let mut buffer = Buffer::empty();
+                buffer.path = Some(path.to_path_buf());
+                buffer.language = meow_core::Language::from_path(path);
+                self.active_buffer = self.buffers.len();
+                self.buffers.push(buffer);
+            }
             Err(e) => {
                 self.status_message = Some(format!("Failed to open {}: {e}", path.display()));
             }
@@ -165,6 +172,12 @@ impl Workspace {
             if b.path.is_none() && b.line_count() <= 1 && !b.dirty {
                 let mut new_buf = match Buffer::from_file(path) {
                     Ok(buf) => buf,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        let mut empty = Buffer::empty();
+                        empty.path = Some(path.to_path_buf());
+                        empty.language = meow_core::Language::from_path(path);
+                        empty
+                    }
                     Err(_) => return self.active_buffer,
                 };
                 new_buf.dirty = false;
