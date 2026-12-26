@@ -64,7 +64,14 @@ pub(crate) fn highlight_match(
     let matched = line.get(start..end).unwrap_or("");
     let after = line.get(end..).unwrap_or("");
 
-    let mut row = div().flex().flex_row().items_center();
+    let mut row = div()
+        .flex()
+        .flex_1()
+        .min_w_0()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .flex_row()
+        .items_center();
     if !before.is_empty() {
         row = row.child(
             div()

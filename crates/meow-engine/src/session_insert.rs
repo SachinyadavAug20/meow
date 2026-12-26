@@ -35,15 +35,11 @@ impl EditorSession {
         let prev_char = line_str.chars().nth(col.saturating_sub(1));
 
         // --- Closing delimiters: skip over (overtype) when the cursor sits
-        // directly before the same closing character.
+        // directly before the same closing character (both empty `(|)` and
+        // non-empty `(name|)` pairs).
         if let Some(c) = next_char
             && matches!(key, KeyInput::Char(k) if *k == c)
             && matches!(c, ')' | ']' | '}' | '"' | '\'' | '`')
-            && (prev_char == Some(c)
-                || matches!(
-                    (prev_char, c),
-                    (Some('('), ')') | (Some('['), ']') | (Some('{'), '}')
-                ))
         {
             return Some(vec![EditorCommand::MoveCursor(
                 meow_core::MoveDirection::Right,

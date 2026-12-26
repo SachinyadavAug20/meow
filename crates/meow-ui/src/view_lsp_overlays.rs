@@ -6,10 +6,11 @@
 //! Kept in its own module so `view_render_overlays.rs stays under the 300 LOC
 //! cap.
 
-use crate::canvas_painting::{LEFT_PAD, TOP_PAD};
+use crate::canvas_painting::TOP_PAD;
+use crate::overlays_hover::{anchor_x_for_offset, editor_left_offset};
 use crate::theme::Theme;
 use crate::view::EditorView;
-use crate::view_lsp_signature::render_signature_help;
+use crate::view_lsp_signature::{cursor_anchor, render_signature_help};
 use gpui::{Background, Div, FontWeight, ParentElement, Styled, div, px, transparent_black};
 
 /// Layout context shared by the LSP intelliSense overlay renderers so each
@@ -46,6 +47,7 @@ pub(crate) fn render_lsp_overlays(view: &EditorView, theme: &Theme, ctx: LayoutC
             ctx.win_h,
             ctx.canvas_top,
             ctx.gutter_w,
+            editor_left_offset(view),
         )
     {
         layer = layer.child(bar);
@@ -56,30 +58,6 @@ pub(crate) fn render_lsp_overlays(view: &EditorView, theme: &Theme, ctx: LayoutC
     layer
 }
 
-/// Cursor screen anchor (top-left of the cell under the cursor).
-///
-/// Guards against frame-1 zero cell metrics (cell_w/cell_h/canvas_top may be
-/// default values on the very first paint before `measure_cell_metrics` has
-/// run). Falls back to sensible defaults so popups never collapse or render
-/// off-screen on frame 1.
-fn cursor_anchor(view: &EditorView, ctx: &LayoutCtx) -> (f32, f32) {
-    let buf = view.get_buffer();
-    let pos = buf.map(|b| b.cursor_position()).unwrap_or_default();
-    // Frame-1 guard: if cell metrics are still zero/unmeasured, use defaults.
-    let cell_w = if ctx.cell_w > 0.0 { ctx.cell_w } else { 8.4 };
-    let cell_h = if ctx.cell_h > 0.0 { ctx.cell_h } else { 22.0 };
-    let canvas_top = if ctx.canvas_top > 0.0 {
-        ctx.canvas_top
-    } else {
-        44.0
-    };
-    let scroll_top = view.session.workspace.scroll_top;
-    let rel_line = pos.line.saturating_sub(scroll_top);
-    let x = crate::tokens::RAIL_W + ctx.gutter_w + LEFT_PAD + pos.col as f32 * cell_w;
-    let y = canvas_top + TOP_PAD + rel_line as f32 * cell_h;
-    (x, y)
-}
-
 /// IntelliSense autocomplete popup: 8 items with kind badges, labels,
 /// right-aligned details, active-row highlight, and a 1-line doc footer.
 fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> Option<Div> {
@@ -87,6 +65,7 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
     if !comp.is_open() {
         return None;
     }
+    let left_offset = editor_left_offset(view);
     let (x, y) = cursor_anchor(view, ctx);
     let cell_h = if ctx.cell_h > 0.0 { ctx.cell_h } else { 22.0 };
     let canvas_top = if ctx.canvas_top > 0.0 {
@@ -94,14 +73,14 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
     } else {
         44.0
     };
-    let w = 340.0_f32.min((ctx.win_w - crate::tokens::RAIL_W - 16.0).max(200.0));
+    let w = 340.0_f32.min((ctx.win_w - left_offset - 16.0).max(200.0));
     let mut x = x;
     let mut y = y + cell_h; // below the cursor line
-    let min_x = crate::tokens::RAIL_W + ctx.gutter_w;
+    let min_x = left_offset + ctx.gutter_w;
     if x + w > ctx.win_w - 12.0 {
         x = (ctx.win_w - w - 12.0).max(min_x);
     }
-    x = x.max(crate::tokens::RAIL_W + 8.0);
+    x = x.max(left_offset + 8.0);
     let rows_h = comp.filtered.len().min(8) as f32 * 26.0;
     let has_doc = comp
         .filtered
@@ -226,10 +205,11 @@ fn render_rename_prompt(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> Op
     }
     let scroll_top = view.session.workspace.scroll_top;
     let rel_line = rename.line.saturating_sub(scroll_top);
-    let raw_x = crate::tokens::RAIL_W + ctx.gutter_w + LEFT_PAD + rename.col as f32 * ctx.cell_w;
+    let left_offset = editor_left_offset(view);
+    let raw_x = anchor_x_for_offset(left_offset, ctx.gutter_w, rename.col, ctx.cell_w);
     let x = raw_x.clamp(
-        crate::tokens::RAIL_W + 8.0,
-        (ctx.win_w - 232.0).max(crate::tokens::RAIL_W + 8.0),
+        left_offset + 8.0,
+        (ctx.win_w - 232.0).max(left_offset + 8.0),
     );
     let y = ctx.canvas_top + TOP_PAD + rel_line as f32 * ctx.cell_h;
     const PROMPT_H: f32 = 64.0;

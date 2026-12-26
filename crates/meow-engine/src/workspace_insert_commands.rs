@@ -25,28 +25,23 @@ impl EditorSession {
                 let pos = buf.cursor_position();
                 let line = pos.line;
                 let language = buf.language;
-                // Copy the leading whitespace of the previous line.
-                let indent = if line > 0 {
-                    let prev_line = buf.line_str(line.saturating_sub(1)).unwrap_or_default();
-                    prev_line
-                        .chars()
-                        .take_while(|c| c.is_whitespace())
-                        .collect::<String>()
-                } else {
-                    String::new()
-                };
-                // Increase indent by one level if the previous line opens a
-                // construct that indents (brace, colon, keyword, etc.), using
-                // the language's indent unit (tab width or spaces).
-                let prev_line = buf.line_str(line.saturating_sub(1)).unwrap_or_default();
-                let indent = if line > 0 && should_increase_indent(language, &prev_line) {
+                // Compute indent from the CURRENT line (up to cursor col), not
+                // line - 1, so line 0 (`def foo():` + Enter) and nested blocks
+                // indent accurately.
+                let cur_line = buf.line_str(line).unwrap_or_default();
+                let before_cursor: String = cur_line.chars().take(pos.col).collect();
+                let base_indent: String = before_cursor
+                    .chars()
+                    .take_while(|c| *c == ' ' || *c == '\t')
+                    .collect();
+                let indent = if should_increase_indent(language, &before_cursor) {
                     let add = match language_rules(language).indent {
                         IndentUnit::Tabs(_) => "\t".to_string(),
                         IndentUnit::Spaces(w) => " ".repeat(w),
                     };
-                    format!("{indent}{add}")
+                    format!("{base_indent}{add}")
                 } else {
-                    indent
+                    base_indent
                 };
                 buf.insert_str(pos, "\n");
                 if !indent.is_empty() {

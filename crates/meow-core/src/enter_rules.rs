@@ -6,14 +6,6 @@ use crate::{EditorCommand, Language, Position};
 use crate::indent::{electric_dedent_triggers, should_decrease_indent};
 use crate::language_rules::{IndentUnit, language_rules};
 
-/// True when the cursor sits directly between a matching bracket pair.
-fn is_inside_empty_pair(prev: Option<char>, next: Option<char>) -> bool {
-    matches!(
-        (prev, next),
-        (Some('('), Some(')')) | (Some('['), Some(']')) | (Some('{'), Some('}'))
-    )
-}
-
 /// The matching closing character for an opening bracket.
 fn closer_for(opener: char) -> char {
     match opener {
@@ -44,12 +36,6 @@ fn is_doc_comment(language: Language, trimmed: &str) -> bool {
         Some("--") => trimmed.starts_with("-- "),
         _ => false,
     }
-}
-
-/// True when `trimmed` is a Markdown list marker line that should continue its
-/// marker on Enter.
-fn is_markdown_list(trimmed: &str) -> bool {
-    list_marker(trimmed).is_some()
 }
 
 /// Extract the Markdown list marker prefix (e.g. `- `, `1. `, `> `) to reuse.
@@ -93,16 +79,21 @@ pub fn smart_enter(
     line_str: &str,
 ) -> Option<Vec<EditorCommand>> {
     // --- Empty bracket pair expansion: {|} -> indented 3-line block -------
-    if is_inside_empty_pair(prev, next) {
+    if matches!(
+        (prev, next),
+        (Some('('), Some(')')) | (Some('['), Some(']')) | (Some('{'), Some('}'))
+    ) {
         let opener = prev?;
         let closer = closer_for(opener);
-        let inner = indent_string(language, 1);
+        let base_indent: String = line_str
+            .chars()
+            .take_while(|c| *c == ' ' || *c == '\t')
+            .collect();
+        let inner = format!("{base_indent}{}", indent_string(language, 1));
         let cursor_col = inner.chars().count();
         return Some(vec![
-            EditorCommand::InsertNewline,
             EditorCommand::DeleteForward,
-            EditorCommand::InsertText(format!("\n{inner}")),
-            EditorCommand::InsertText(closer.to_string()),
+            EditorCommand::InsertText(format!("\n{inner}\n{base_indent}{closer}")),
             EditorCommand::MoveCursorTo(Position {
                 line: line + 1,
                 col: cursor_col,
@@ -135,9 +126,7 @@ pub fn smart_enter(
     }
 
     // --- Markdown list continuation ---------------------------------------
-    if is_markdown_list(line_str)
-        && let Some(marker) = list_marker(line_str)
-    {
+    if let Some(marker) = list_marker(line_str) {
         let trimmed = line_str.trim_end();
         // Empty bullet (just the marker): remove it on Enter so it does
         // not loop forever.
@@ -222,30 +211,31 @@ mod tests {
 
     #[test]
     fn empty_bracket_pair_expands() {
-        let cmds = smart_enter(Language::Rust, 0, 8, Some('{'), Some('}'), "fn f() {");
-        assert!(cmds.is_some());
-        let cmds = cmds.unwrap();
-        assert_eq!(cmds.len(), 5);
-        assert!(matches!(cmds[0], EditorCommand::InsertNewline));
-        assert!(matches!(cmds[1], EditorCommand::DeleteForward));
+        let cmds = smart_enter(Language::Rust, 0, 12, Some('{'), Some('}'), "    fn f() {}")
+            .expect("smart_enter should expand {}");
+        assert_eq!(cmds.len(), 3);
+        assert!(matches!(cmds[0], EditorCommand::DeleteForward));
+        assert!(matches!(
+            &cmds[1],
+            EditorCommand::InsertText(s) if s == "\n        \n    }"
+        ));
+        assert!(matches!(
+            cmds[2],
+            EditorCommand::MoveCursorTo(Position { line: 1, col: 8 })
+        ));
     }
 
     #[test]
     fn empty_bracket_pair_uses_language_indent() {
-        // Go uses tabs: base_indent 0, unit 1 tab -> inner = "\t".
-        let cmds = smart_enter(Language::Go, 0, 8, Some('{'), Some('}'), "fn f() {");
-        let cmds = cmds.unwrap();
-        // [0] InsertNewline, [1] DeleteForward, [2] InsertText("\n\t").
-        let inner = match &cmds[2] {
-            EditorCommand::InsertText(s) => s.clone(),
-            _ => panic!("expected InsertText, got {:?}", cmds[2]),
-        };
-        assert_eq!(inner, "\n\t");
-        // [3] InsertText("}").
-        assert!(matches!(cmds[3], EditorCommand::InsertText(ref s) if s == "}"));
-        // [4] MoveCursorTo(line=1, col=1).
+        // Go uses tabs: base_indent 0, unit 1 tab -> "\n\t\n}".
+        let cmds = smart_enter(Language::Go, 0, 8, Some('{'), Some('}'), "fn f() {}").unwrap();
+        assert!(matches!(cmds[0], EditorCommand::DeleteForward));
         assert!(matches!(
-            cmds[4],
+            &cmds[1],
+            EditorCommand::InsertText(s) if s == "\n\t\n}"
+        ));
+        assert!(matches!(
+            cmds[2],
             EditorCommand::MoveCursorTo(Position { line: 1, col: 1 })
         ));
     }

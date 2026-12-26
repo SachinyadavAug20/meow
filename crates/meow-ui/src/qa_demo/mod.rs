@@ -11,6 +11,8 @@ mod feat_previews;
 mod feat_vim_nav;
 mod scenes_core;
 mod scenes_luna;
+mod v12_coding_lsp;
+mod v12_nvidia_power;
 
 use crate::view::EditorView;
 use gpui::{AsyncApp, Context, WeakEntity};
@@ -47,6 +49,11 @@ impl EditorView {
                 "feat_05_luna" => feat_luna::run_feat_05_luna(&this, cx).await,
                 "feat_06_previews_themes" => {
                     feat_previews::run_feat_06_previews_themes(&this, cx).await
+                }
+                "v12_01_coding_lsp" => v12_coding_lsp::run_v12_01_coding_lsp(&this, cx).await,
+                "v12_02_luna_nvidia" => v12_nvidia_power::run_v12_02_luna_nvidia(&this, cx).await,
+                "v12_03_power_workflow" => {
+                    v12_nvidia_power::run_v12_03_power_workflow(&this, cx).await
                 }
                 _ => {}
             }

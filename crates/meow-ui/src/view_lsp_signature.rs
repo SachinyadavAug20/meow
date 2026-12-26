@@ -3,8 +3,33 @@
 
 use gpui::{Background, Div, ParentElement, Styled, div, px};
 
+use crate::canvas_painting::{LEFT_PAD, TOP_PAD};
+use crate::overlays_hover::editor_left_offset;
 use crate::theme::Theme;
 use crate::view::EditorView;
+use crate::view_lsp_overlays::LayoutCtx;
+
+/// Cursor screen anchor (top-left of the cell under the cursor).
+///
+/// Guards against frame-1 zero cell metrics so popups never collapse or render
+/// off-screen on frame 1.
+pub(crate) fn cursor_anchor(view: &EditorView, ctx: &LayoutCtx) -> (f32, f32) {
+    let pos = view
+        .get_buffer()
+        .map(|b| b.cursor_position())
+        .unwrap_or_default();
+    let cell_w = if ctx.cell_w > 0.0 { ctx.cell_w } else { 8.4 };
+    let cell_h = if ctx.cell_h > 0.0 { ctx.cell_h } else { 22.0 };
+    let canvas_top = if ctx.canvas_top > 0.0 {
+        ctx.canvas_top
+    } else {
+        44.0
+    };
+    let rel_line = pos.line.saturating_sub(view.session.workspace.scroll_top);
+    let x = editor_left_offset(view) + ctx.gutter_w + LEFT_PAD + pos.col as f32 * cell_w;
+    let y = canvas_top + TOP_PAD + rel_line as f32 * cell_h;
+    (x, y)
+}
 
 /// Slim floating Signature Help bar anchored near the cursor.
 ///
@@ -21,6 +46,7 @@ pub(crate) fn render_signature_help(
     win_h: f32,
     canvas_top: f32,
     gutter_w: f32,
+    left_offset: f32,
 ) -> Option<Div> {
     let sig = &view.session.completion_state.signature;
     if !sig.visible {
@@ -39,7 +65,7 @@ pub(crate) fn render_signature_help(
     // padding) and render the label nowrap so `-> bool` is never clipped to
     // `-> boo` on narrow windows.
     let right_pad = 12.0;
-    let min_left = (44.0 + gutter_w).min((win_w - 240.0 - right_pad).max(8.0));
+    let min_left = (left_offset + gutter_w).min((win_w - 240.0 - right_pad).max(8.0));
     let mut available_w = (win_w - x - right_pad)
         .max(240.0)
         .min((win_w - right_pad * 2.0).max(160.0));

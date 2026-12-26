@@ -37,7 +37,8 @@ pub fn render_hover_card(
         return None;
     }
 
-    let card_w = HOVER_CARD_MAX_W.min((win_w - RAIL_W - 2.0 * SPACE_MD).max(200.0));
+    let left_offset = editor_left_offset(view);
+    let card_w = HOVER_CARD_MAX_W.min((win_w - left_offset - 2.0 * SPACE_MD).max(200.0));
     let card_h = HOVER_CARD_MAX_H;
     let max_bottom = (win_h - STATUS_BAR_H - SPACE_SM).max(card_h + SPACE_MD);
 
@@ -54,9 +55,9 @@ pub fn render_hover_card(
     y = y.clamp(SPACE_MD, (max_bottom - card_h).max(SPACE_MD));
     let mut x = anchor_x;
     if x + card_w > win_w - SPACE_MD {
-        x = (win_w - card_w - SPACE_MD).max(RAIL_W + SPACE_MD);
+        x = (win_w - card_w - SPACE_MD).max(left_offset + SPACE_MD);
     }
-    x = x.max(RAIL_W + SPACE_MD);
+    x = x.max(left_offset + SPACE_MD);
 
     let mut card = div()
         .absolute()
@@ -129,6 +130,42 @@ pub fn render_hover_card(
     Some(card)
 }
 
+/// Pure left-edge X coordinate of the main editor panel relative to window `x = 0`.
+pub(crate) fn compute_editor_left_offset(
+    zen: bool,
+    explorer_or_outline_open: bool,
+    git_open: bool,
+) -> f32 {
+    if zen {
+        return 0.0;
+    }
+    RAIL_W
+        + if explorer_or_outline_open {
+            crate::tokens::SIDEBAR_W
+        } else {
+            0.0
+        }
+        + if git_open {
+            crate::tokens::SIDEBAR_W
+        } else {
+            0.0
+        }
+}
+
+/// Left-edge X coordinate of the main editor panel for the current `EditorView`.
+pub(crate) fn editor_left_offset(view: &EditorView) -> f32 {
+    compute_editor_left_offset(
+        crate::view_zen::zen_active(view),
+        view.session.workspace.sidebar_open || view.session.workspace.outline_open,
+        view.git_sidebar.open,
+    )
+}
+
+/// Screen X anchor for a buffer column inside the main editor panel.
+pub(crate) fn anchor_x_for_offset(left_offset: f32, gutter_w: f32, col: usize, cell_w: f32) -> f32 {
+    left_offset + gutter_w + LEFT_PAD + col as f32 * cell_w
+}
+
 /// Hover card activation helper: builds anchor screen position from the buffer
 /// cursor.
 pub fn hover_anchor(
@@ -148,7 +185,47 @@ pub fn hover_anchor(
     let col = hover.anchor_col.min(pos.col);
     let scroll_top = view.session.workspace.scroll_top;
     let rel_line = line.saturating_sub(scroll_top);
-    let x = RAIL_W + gutter_w + LEFT_PAD + col as f32 * cell_w;
+    let x = anchor_x_for_offset(editor_left_offset(view), gutter_w, col, cell_w);
     let y = canvas_top + crate::canvas_painting::TOP_PAD + rel_line as f32 * cell_h;
     Some((x, y))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tokens::SIDEBAR_W;
+
+    #[test]
+    fn editor_left_offset_tracks_sidebars_and_zen() {
+        assert_eq!(compute_editor_left_offset(true, true, true), 0.0);
+        assert_eq!(compute_editor_left_offset(false, false, false), RAIL_W);
+        assert_eq!(
+            compute_editor_left_offset(false, true, false),
+            RAIL_W + SIDEBAR_W
+        );
+        assert_eq!(
+            compute_editor_left_offset(false, false, true),
+            RAIL_W + SIDEBAR_W
+        );
+        assert_eq!(
+            compute_editor_left_offset(false, true, true),
+            RAIL_W + 2.0 * SIDEBAR_W
+        );
+    }
+
+    #[test]
+    fn anchor_x_shifts_by_explorer_and_git_sidebars() {
+        let base = anchor_x_for_offset(
+            compute_editor_left_offset(false, false, false),
+            56.0,
+            8,
+            8.0,
+        );
+        let with_explorer =
+            anchor_x_for_offset(compute_editor_left_offset(false, true, false), 56.0, 8, 8.0);
+        let with_both =
+            anchor_x_for_offset(compute_editor_left_offset(false, true, true), 56.0, 8, 8.0);
+        assert_eq!(with_explorer - base, SIDEBAR_W);
+        assert_eq!(with_both - base, 2.0 * SIDEBAR_W);
+    }
 }
