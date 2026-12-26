@@ -83,16 +83,16 @@ jobs:
         if: matrix.artifact == 'zip'
         run: |
           mkdir -p dist
-          cd "target/${{ matrix.target }}/release"
-          7z a "${GITHUB_WORKSPACE}/dist/meow-${{ github.ref_name }}-${{ matrix.target }}.zip" meow.exe
-          cd "${GITHUB_WORKSPACE}/dist"
-          sha256sum "$(basename "meow-${{ github.ref_name }}-${{ matrix.target }}.zip")" > "meow-${{ github.ref_name }}-${{ matrix.target }}.zip.sha256"
+          cp "target/${{ matrix.target }}/release/meow.exe" dist/meow.exe
+          cd dist
+          7z a "meow-${{ github.ref_name }}-${{ matrix.target }}.zip" meow.exe
+          sha256sum "meow-${{ github.ref_name }}-${{ matrix.target }}.zip" > "meow-${{ github.ref_name }}-${{ matrix.target }}.zip.sha256"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: meow-artifacts-${{ matrix.os }}-${{ matrix.target }}
-          path: ${{ github.workspace }}/dist
+          path: dist
 
   release:
     name: Create GitHub Release
