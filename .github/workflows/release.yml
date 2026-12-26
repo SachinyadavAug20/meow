@@ -94,6 +94,8 @@ jobs:
       - name: Build AppImage (Linux x86_64)
         if: matrix.artifact == 'appimage'
         run: |
+          wget -q "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage" -O /tmp/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool-x86_64.AppImage
           chmod +x packaging/appimage/build_appimage.sh
           bash packaging/appimage/build_appimage.sh release
           sha256sum Meow-x86_64.AppImage > Meow-x86_64.AppImage.sha256
