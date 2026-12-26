@@ -1,28 +1,20 @@
 # Maintainer: Meow Maintainers <maintainers@meow.editor>
-pkgname=meow
-pkgver=1.0.0
+pkgname=meow-bin
+pkgver=0.1.0
 pkgrel=1
 pkgdesc="Modal code editor with a six-crate pure-Rust + GPUI architecture, live tool-calling agent loop (Luna BYOK), inline diff approval, session persistence, and a pure-Rust 12-language LSP"
-arch=('x86_64' 'aarch64')
+arch=('x86_64')
 url="https://github.com/SachinyadavAug20/Meow"
 license=('MIT')
+provides=('meow')
+conflicts=('meow')
 depends=('gcc-libs' 'glibc' 'fontconfig' 'freetype2' 'libxcb' 'wayland')
-makedepends=('cargo' 'rust')
-source=("meow-${pkgver}.tar.gz::https://github.com/SachinyadavAug20/Meow/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('SKIP')
-
-prepare() {
-  cd "meow-${pkgver}"
-  cargo fetch --locked
-}
-
-build() {
-  cd "meow-${pkgver}"
-  cargo build --release --locked
-}
+source=("meow-${pkgver}-x86_64-unknown-linux-gnu.tar.gz::https://github.com/SachinyadavAug20/Meow/releases/download/v${pkgver}/meow-v${pkgver}-x86_64-unknown-linux-gnu.tar.gz"
+        "meow.desktop")
+sha256sums=('SKIP'
+            'SKIP')
 
 package() {
-  cd "meow-${pkgver}"
-  install -Dm755 target/release/meow "${pkgdir}/usr/bin/meow"
-  install -Dm644 packaging/linux/meow.desktop "${pkgdir}/usr/share/applications/meow.desktop"
+  install -Dm755 "meow" "${pkgdir}/usr/bin/meow"
+  install -Dm644 meow.desktop "${pkgdir}/usr/share/applications/meow.desktop"
 }

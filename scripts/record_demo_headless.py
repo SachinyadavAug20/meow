@@ -684,7 +684,7 @@ def main() -> int:
     bin_path = DEBUG_BIN if args.debug else RELEASE_BIN
 
     if not args.no_build:
-        cmd = ["cargo", "build", "-p", "meow-app"] + ([] if args.debug else ["--release"])
+        cmd = ["cargo", "build", "-p", "meow-code"] + ([] if args.debug else ["--release"])
         log(f"building {bin_path} ...")
         subprocess.run(cmd, cwd=REPO_ROOT, check=True)
     if not bin_path.exists():

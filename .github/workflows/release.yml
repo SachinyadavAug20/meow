@@ -25,6 +25,9 @@ jobs:
           - os: macos-latest
             target: aarch64-apple-darwin
             artifact: tarball
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            artifact: tarball
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             artifact: zip
@@ -69,8 +72,8 @@ jobs:
           mkdir -p dist
           cd "target/${{ matrix.target }}/release"
           tar czf "${GITHUB_WORKSPACE}/dist/meow-${{ github.ref_name }}-${{ matrix.target }}.tar.gz" meow
-          cd "${GITHUB_WORKSPACE}"
-          sha256sum "dist/meow-${{ github.ref_name }}-${{ matrix.target }}.tar.gz" > "dist/meow-${{ github.ref_name }}-${{ matrix.target }}.tar.gz.sha256"
+          cd "${GITHUB_WORKSPACE}/dist"
+          sha256sum "$(basename "meow-${{ github.ref_name }}-${{ matrix.target }}.tar.gz")" > "meow-${{ github.ref_name }}-${{ matrix.target }}.tar.gz.sha256"
 
       - name: Create zip (Windows)
         if: matrix.artifact == 'zip'
@@ -78,8 +81,8 @@ jobs:
           mkdir -p dist
           cd "target/${{ matrix.target }}/release"
           7z a "${GITHUB_WORKSPACE}/dist/meow-${{ github.ref_name }}-${{ matrix.target }}.zip" meow.exe
-          cd "${GITHUB_WORKSPACE}"
-          sha256sum "dist/meow-${{ github.ref_name }}-${{ matrix.target }}.zip" > "dist/meow-${{ github.ref_name }}-${{ matrix.target }}.zip.sha256"
+          cd "${GITHUB_WORKSPACE}/dist"
+          sha256sum "$(basename "meow-${{ github.ref_name }}-${{ matrix.target }}.zip")" > "meow-${{ github.ref_name }}-${{ matrix.target }}.zip.sha256"
 
       - name: Build AppImage (Linux x86_64)
         if: matrix.artifact == 'appimage'
@@ -107,7 +110,15 @@ jobs:
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
-          path: dist/
+          path: artifacts/
+
+      - name: Flatten artifacts and generate checksums.txt
+        run: |
+          mkdir -p dist
+          find artifacts -type f \( -name 'meow-*.tar.gz' -o -name 'meow-*.zip' -o -name 'Meow-*.AppImage' \) -exec cp {} dist/ \;
+          cd dist
+          sha256sum meow-*.tar.gz meow-*.zip Meow-*.AppImage 2>/dev/null > checksums.txt || true
+          cat checksums.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

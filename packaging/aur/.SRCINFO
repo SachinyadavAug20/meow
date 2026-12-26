@@ -1,0 +1,21 @@
+pkgbase = meow-bin
+	pkgdesc = Modal code editor with a six-crate pure-Rust + GPUI architecture, live tool-calling agent loop (Luna BYOK), inline diff approval, session persistence, and a pure-Rust 12-language LSP
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/SachinyadavAug20/Meow
+	arch = x86_64
+	license = MIT
+	depends = gcc-libs
+	depends = glibc
+	depends = fontconfig
+	depends = freetype2
+	depends = libxcb
+	depends = wayland
+	provides = meow
+	conflicts = meow
+	source = meow-0.1.0-x86_64-unknown-linux-gnu.tar.gz::https://github.com/SachinyadavAug20/Meow/releases/download/v0.1.0/meow-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
+	source = meow.desktop
+	sha256sums = SKIP
+	sha256sums = SKIP
+
+pkgname = meow-bin

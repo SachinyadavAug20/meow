@@ -1,10 +1,16 @@
 [package]
-name = "meow-lsp"
+name = "meow-code-lsp"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+description = "Pure-Rust 12-language LSP client for meow over stdio: LspManager, LspClient, transport and registry. ZERO tokio, ZERO gpui, ZERO rmpv, ZERO nvim."
+repository = "https://github.com/SachinyadavAug20/Meow"
+homepage = "https://github.com/SachinyadavAug20/Meow"
+readme = "../../README.md"
+keywords = ["lsp", "language-server", "stdio", "editor"]
+categories = ["command-line-utilities"]
+exclude = ["target/", "docs/", "screenshots/", "tmp_qa/"]
 
-# Pure-Rust LSP client powered by lsp-types + serde_json + std::process::Command
-# + OS threads. ZERO tokio, ZERO gpui, ZERO rmpv, ZERO nvim.
 [dependencies]
 lsp-types = { workspace = true }
 serde = { workspace = true }
@@ -12,6 +18,7 @@ serde_json = { workspace = true }
 url = { workspace = true }
 
 [lib]
+name = "meow_lsp"
 path = "src/lib.rs"
 
 [lints]

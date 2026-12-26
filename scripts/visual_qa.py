@@ -213,7 +213,7 @@ def ensure_binary(release: bool, no_build: bool = False) -> Path:
     profile = "release" if release else "debug"
     log(f"building meow ({profile}) ...")
     subprocess.run(
-        ["cargo", "build", "-p", "meow-app"]
+        ["cargo", "build", "-p", "meow-code"]
         + (["--release"] if release else []),
         cwd=REPO_ROOT,
         check=True,

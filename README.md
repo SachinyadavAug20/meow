@@ -8,7 +8,7 @@
     <a><img src="https://img.shields.io/badge/Rust-1.87+-8A2BE2?style=for-the-badge&logo=rust" alt="Rust"/></a>
     <a><img src="https://img.shields.io/badge/GPUI-0.2-blue?style=for-the-badge" alt="GPUI"/></a>
     <a><img src="https://img.shields.io/badge/Neovim%20Oracle-109%2F109-brightgreen?style=for-the-badge" alt="Neovim Oracle"/></a>
-    <a><img src="https://img.shields.io/badge/Tests-1%2C199%20Passing-brightgreen?style=for-the-badge" alt="Workspace Tests"/></a>
+    <a><img src="https://img.shields.io/badge/Tests-1%2C235%20Passing-brightgreen?style=for-the-badge" alt="Workspace Tests"/></a>
     <a><img src="https://img.shields.io/badge/6--crate%20V9.0-purple?style=for-the-badge" alt="Architecture"/></a>
     <a><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/></a>
   </p>
@@ -29,7 +29,7 @@
 
 ## Overview
 
-**meow** is a minimal, zero-bloat, native GUI text editor written in pure Rust using [GPUI](https://gpui.rs) for GPU-accelerated 120 FPS rendering. It delivers full Neovim-modal fidelity (verified against a `nvim --headless` oracle covering 109/109 parity cases across 1,199 workspace tests) with a 127 ms cold start, zero Electron, and a strict six-crate modular architecture (`<= 300 LOC` hard ceiling per `.rs` file).
+**meow** is a minimal, zero-bloat, native GUI text editor written in pure Rust using [GPUI](https://gpui.rs) for GPU-accelerated 120 FPS rendering. It delivers full Neovim-modal fidelity (verified against a `nvim --headless` oracle covering 109/109 parity cases across 1,235 workspace tests) with a 127 ms cold start, zero Electron, and a strict six-crate modular architecture (`<= 300 LOC` hard ceiling per `.rs` file).
 
 Designed as a daily-driver editor for developers who want a distraction-free, keyboard-first experience: a sharp 0px floating 3-panel shell (activity rail, file explorer, source control, split editor panes), unified `FocusStack` layer routing, non-blocking bottom-right toast stack, smart Nerd Font + UI sans pairing, soft line wrap, minimap, async multicore live grep, fuzzy finder, and 11 curated themes including VS Code `.json` theme import. Configuration lives in a lazy `.meow/` workspace directory plus a global XDG config — zero repository pollution.
 
@@ -190,14 +190,54 @@ Unapproved diffs are **never** written to disk. Every accepted edit snapshots th
 
 ## Quick Start & Installation
 
-### Install
+## Install
+
+Choose your preferred channel. Prebuilt binaries are published to GitHub
+Releases on every `v*` tag via `.github/workflows/release.yml`.
+
+### Quick Install (Linux / macOS) — one line
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/SachinyadavAug20/Meow/main/install.sh | sh
+```
+
+This downloads the latest release for your OS/arch, verifies SHA256 if
+`checksums.txt` is present, and installs `meow` into `~/.local/bin/meow`
+(or `$MEOW_INSTALL_DIR`). Make sure `~/.local/bin` is on your `$PATH`.
+
+### Cargo (crates.io)
+
+```bash
+cargo install meow-code
+# or, once a GitHub Release is published:
+cargo binstall meow-code
+```
+
+### Arch Linux (AUR) — pending AUR push
+
+```bash
+yay -S meow-bin
+```
+Pulls the `x86_64-unknown-linux-gnu` tarball directly from GitHub Releases
+`v0.1.0`. See `packaging/aur/PKGBUILD`.
+
+### Homebrew — pending tap push
+
+```bash
+brew install SachinyadavAug20/tap/meow
+```
+See `packaging/homebrew/meow.rb`. macOS (arm64 + x86_64) and Linux (x86_64)
+are supported; replace the placeholder `sha256` values with the real release
+checksums before tapping.
+
+### From Source
 
 ```bash
 cargo install --path crates/meow-app --locked --force
 ```
 
-This builds the release binary and installs it to `~/.cargo/bin/meow`. Make sure
-`~/.cargo/bin` is on your `$PATH`, then launch from anywhere:
+This builds the release binary and installs it to `~/.cargo/bin/meow`. Make
+sure `~/.cargo/bin` is on your `$PATH`, then launch from anywhere:
 
 ```bash
 # Open a file
@@ -214,7 +254,7 @@ meow
 
 ```bash
 cd project
-cargo build --release -p meow-app
+cargo build --release -p meow-code
 ```
 
 ### Run (from source)

@@ -1,11 +1,19 @@
 [package]
-name = "meow-engine"
+name = "meow-code-engine"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+description = "Vim engine + workspace + Luna engine adapter for meow. Imports meow-core only."
+repository = "https://github.com/SachinyadavAug20/Meow"
+homepage = "https://github.com/SachinyadavAug20/Meow"
+readme = "../../README.md"
+keywords = ["vim", "engine", "workspace", "editor"]
+categories = ["algorithms"]
+exclude = ["target/", "docs/", "screenshots/", "tmp_qa/"]
 
 [dependencies]
-meow-core = { path = "../meow-core" }
-meow-luna = { path = "../meow-luna" }
+meow-code-core = { version = "0.1.0", path = "../meow-core" }
+meow-code-luna = { version = "0.1.0", path = "../meow-luna" }
 rayon = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -14,6 +22,7 @@ ureq = { workspace = true }
 regex = { workspace = true }
 
 [lib]
+name = "meow_engine"
 path = "src/lib.rs"
 
 [lints]

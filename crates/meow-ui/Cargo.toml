@@ -1,12 +1,20 @@
 [package]
-name = "meow-ui"
+name = "meow-code-ui"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+description = "gpui rendering for meow: EditorView, EditorCanvas, theme, tab bar, sidebar, status bar, overlays and keymap. Imports meow-core + meow-engine + gpui."
+repository = "https://github.com/SachinyadavAug20/Meow"
+homepage = "https://github.com/SachinyadavAug20/Meow"
+readme = "../../README.md"
+keywords = ["gui", "gpui", "editor", "renderer"]
+categories = ["command-line-utilities"]
+exclude = ["target/", "docs/", "screenshots/", "tmp_qa/"]
 
 [dependencies]
-meow-core = { path = "../meow-core" }
-meow-engine = { path = "../meow-engine" }
-meow-lsp = { path = "../meow-lsp" }
+meow-code-core = { version = "0.1.0", path = "../meow-core" }
+meow-code-engine = { version = "0.1.0", path = "../meow-engine" }
+meow-code-lsp = { version = "0.1.0", path = "../meow-lsp" }
 gpui = { workspace = true, optional = true }
 toml = { workspace = true }
 # Image decoding: raster images decoded off the UI thread; SVG rasterized via
@@ -20,6 +28,7 @@ default = ["gpui"]
 gpui = ["dep:gpui"]
 
 [lib]
+name = "meow_ui"
 path = "src/lib.rs"
 
 [lints]

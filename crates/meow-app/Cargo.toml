@@ -1,7 +1,15 @@
 [package]
-name = "meow-app"
+name = "meow-code"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+description = "Meow — a modal, vim-inspired terminal editor with built-in LSP and BYOK AI (Luna). Installs the `meow` binary."
+repository = "https://github.com/SachinyadavAug20/Meow"
+homepage = "https://github.com/SachinyadavAug20/Meow"
+readme = "../../README.md"
+keywords = ["editor", "vim", "modal", "lsp", "ai"]
+categories = ["command-line-utilities"]
+exclude = ["target/", "docs/", "screenshots/", "tmp_qa/"]
 
 [[bin]]
 name = "meow"
@@ -9,14 +17,19 @@ path = "src/main.rs"
 
 [dependencies]
 gpui = { workspace = true }
-meow-core = { path = "../meow-core" }
-meow-engine = { path = "../meow-engine" }
-meow-ui = { path = "../meow-ui" }
+meow-code-core = { version = "0.1.0", path = "../meow-core" }
+meow-code-engine = { version = "0.1.0", path = "../meow-engine" }
+meow-code-ui = { version = "0.1.0", path = "../meow-ui" }
 anyhow = { workspace = true }
 
 [features]
 default = ["gpui"]
-gpui = ["meow-ui/gpui"]
+gpui = ["meow-code-ui/gpui"]
+
+[package.metadata.binstall]
+# cargo binstall meow-code pulls the prebuilt binary from GitHub Releases.
+# The release.yml workflow publishes meow-<tag>-<target>.tar.gz/.zip archives.
+binstall = { url = "https://github.com/SachinyadavAug20/Meow/releases/download/{version}/meow-{version}-{target}.tar.gz" }
 
 [lints]
 workspace = true

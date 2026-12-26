@@ -16,8 +16,8 @@ cargo clippy --workspace -- -D warnings
 echo "==> cargo test --workspace"
 cargo test --workspace
 
-echo "==> cargo build -p meow-app"
-cargo build -p meow-app
+echo "==> cargo build -p meow-code"
+cargo build -p meow-code
 
 echo "==> LOC audit: every file under crates/*/src/ must be <= 300 LOC"
 oversized=$(find crates -name '*.rs' -path '*/src/*' -exec wc -l {} + | sort -n | awk '$1 > 300 && $2 ~ /\// {print $2 ": " $1 " lines"}')

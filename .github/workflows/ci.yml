@@ -100,5 +100,5 @@ jobs:
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-build-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: cargo build -p meow-app
-        run: cargo build -p meow-app
+      - name: cargo build -p meow-code
+        run: cargo build -p meow-code

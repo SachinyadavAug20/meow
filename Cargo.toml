@@ -30,4 +30,9 @@ codegen-units = 1
 strip = true
 
 [patch.crates-io]
+# REQUIRED: unpatched xattr 0.2.3 fails to compile because this toolchain's
+# libc does not define `libc::ENOATTR` (it suggests `ENOSTR` instead). The
+# patched copy falls back to ENODATA (linux) / 0 (macos) so gpui's
+# gpui_http_client -> zed-async-tar -> xattr chain builds. This patch is
+# local-only and is NOT published with the crates.io crates.
 xattr = { path = "patches/xattr" }
