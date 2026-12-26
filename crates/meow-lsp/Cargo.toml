@@ -5,7 +5,6 @@ edition = "2024"
 license = "MIT"
 description = "Pure-Rust 12-language LSP client for meow over stdio: LspManager, LspClient, transport and registry. ZERO tokio, ZERO gpui, ZERO rmpv, ZERO nvim."
 repository = "https://github.com/SachinyadavAug20/Meow"
-homepage = "https://github.com/SachinyadavAug20/Meow"
 readme = "../../README.md"
 keywords = ["lsp", "language-server", "stdio", "editor"]
 categories = ["command-line-utilities"]

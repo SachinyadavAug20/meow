@@ -5,7 +5,6 @@ edition = "2024"
 license = "MIT"
 description = "Pure data model for the meow editor: Buffer, Position, Mode, EditorCommand, Language, SyntaxHighlighter, undo/redo and cursor motion. Zero GUI dependencies."
 repository = "https://github.com/SachinyadavAug20/Meow"
-homepage = "https://github.com/SachinyadavAug20/Meow"
 readme = "../../README.md"
 keywords = ["editor", "buffer", "text-model", "vim", "ropey"]
 categories = ["data-structures"]

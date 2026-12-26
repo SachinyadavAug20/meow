@@ -5,7 +5,6 @@ edition = "2024"
 license = "MIT"
 description = "gpui rendering for meow: EditorView, EditorCanvas, theme, tab bar, sidebar, status bar, overlays and keymap. Imports meow-core + meow-engine + gpui."
 repository = "https://github.com/SachinyadavAug20/Meow"
-homepage = "https://github.com/SachinyadavAug20/Meow"
 readme = "../../README.md"
 keywords = ["gui", "gpui", "editor", "renderer"]
 categories = ["command-line-utilities"]

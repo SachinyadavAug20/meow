@@ -5,7 +5,6 @@ edition = "2024"
 license = "MIT"
 description = "Meow — a modal, vim-inspired terminal editor with built-in LSP and BYOK AI (Luna). Installs the `meow` binary."
 repository = "https://github.com/SachinyadavAug20/Meow"
-homepage = "https://github.com/SachinyadavAug20/Meow"
 readme = "../../README.md"
 keywords = ["editor", "vim", "modal", "lsp", "ai"]
 categories = ["command-line-utilities"]

@@ -5,7 +5,6 @@ edition = "2024"
 license = "MIT"
 description = "Provider-agnostic BYOK AI agent for meow: LLM providers (OpenAI-compatible / NVIDIA NIM, Anthropic, Gemini, Ollama), agent loop runner, tool executor, RAG index and session store."
 repository = "https://github.com/SachinyadavAug20/Meow"
-homepage = "https://github.com/SachinyadavAug20/Meow"
 readme = "../../README.md"
 keywords = ["ai", "llm", "agent", "nim", "ollama"]
 categories = ["artificial-intelligence"]
