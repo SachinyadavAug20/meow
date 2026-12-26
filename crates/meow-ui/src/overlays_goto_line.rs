@@ -50,12 +50,43 @@ pub(crate) fn render_goto_line_modal(
                         div()
                             .flex_1()
                             .min_w_0()
+                            .flex()
+                            .items_center()
+                            .gap(px(2.0))
                             .text_size(px(13.0))
-                            .text_color(gpui::rgb(theme.foreground))
-                            .child(if input.is_empty() {
-                                "Line number…".to_string()
+                            .text_color(gpui::rgb(if input.is_empty() {
+                                theme.fg_muted
                             } else {
-                                input.to_string()
+                                theme.foreground
+                            }))
+                            .child(if input.is_empty() {
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(2.0))
+                                    .child(
+                                        div()
+                                            .w(px(2.0))
+                                            .h(px(14.0))
+                                            .flex_shrink_0()
+                                            .rounded_none()
+                                            .bg(Background::from(gpui::rgb(theme.accent))),
+                                    )
+                                    .child("Line number…")
+                            } else {
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(2.0))
+                                    .child(input.to_string())
+                                    .child(
+                                        div()
+                                            .w(px(2.0))
+                                            .h(px(14.0))
+                                            .flex_shrink_0()
+                                            .rounded_none()
+                                            .bg(Background::from(gpui::rgb(theme.accent))),
+                                    )
                             }),
                     ),
             )
@@ -164,16 +195,21 @@ impl EditorView {
                 // Ignore spaces in the input.
                 true
             }
-            key if key.len() == 1 && !keystroke.modifiers.control && !keystroke.modifiers.alt => {
-                // Only digits and '+' are meaningful; ignore other chars.
-                let ch = key.chars().next().unwrap();
-                if ch.is_ascii_digit() || ch == ':' {
-                    self.goto_line_input.as_mut().unwrap().push(ch);
-                    cx.notify();
+            _ => {
+                if let Some(t) = crate::keymap_input::keystroke_printable_text(keystroke) {
+                    let mut changed = false;
+                    for ch in t.chars().filter(|c| c.is_ascii_digit() || *c == ':') {
+                        if let Some(buf) = self.goto_line_input.as_mut() {
+                            buf.push(ch);
+                            changed = true;
+                        }
+                    }
+                    if changed {
+                        cx.notify();
+                    }
                 }
                 true
             }
-            _ => true,
         }
     }
 

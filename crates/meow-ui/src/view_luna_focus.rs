@@ -72,7 +72,7 @@ impl EditorView {
         self.focus_stack.focus_pane(UiLayer::LunaChat);
     }
 
-    fn clear_pane_input_flags(&mut self) {
+    pub(crate) fn clear_pane_input_flags(&mut self) {
         self.luna_ui.composer_focused = false;
         self.luna_ui.focused_luna_field = None;
         self.git_sidebar.focused_commit = false;
@@ -80,7 +80,7 @@ impl EditorView {
         self.outline_filter_focused = false;
     }
 
-    fn modal_active(&self, kind: ModalKind) -> bool {
+    pub(crate) fn modal_active(&self, kind: ModalKind) -> bool {
         match kind {
             ModalKind::Palette => self.palette_open,
             ModalKind::FuzzyFinder => self.session.vim.mode == Mode::FilePicker,
@@ -96,7 +96,7 @@ impl EditorView {
         }
     }
 
-    fn active_dialog_kind(&self) -> Option<DialogKind> {
+    pub(crate) fn active_dialog_kind(&self) -> Option<DialogKind> {
         match &self.session.dialog_state.dialog {
             Some(ConfirmDialog::SaveAs { .. }) => Some(DialogKind::SaveAs),
             Some(_) => Some(DialogKind::UnsavedChanges),
@@ -225,46 +225,5 @@ impl EditorView {
             UiLayer::Dialog(DialogKind::LspRename) => self.session.completion_state.rename.visible,
             UiLayer::Dialog(d) => dialog_layer == Some(d),
         }
-    }
-
-    /// Restart the composer caret blink timer (530ms).
-    pub(crate) fn reset_composer_blink(&mut self, cx: &mut gpui::Context<EditorView>) {
-        self.luna_ui.composer_blink_on = true;
-        self.luna_ui.composer_blink_gen = self.luna_ui.composer_blink_gen.wrapping_add(1);
-        let blink_gen = self.luna_ui.composer_blink_gen;
-        let weak = cx.entity().downgrade();
-        cx.spawn(async move |_this, cx| {
-            loop {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_millis(530))
-                    .await;
-                let should_stop = match weak.upgrade() {
-                    Some(view) => view
-                        .update(cx, |view, _cx| {
-                            (!view.luna_ui.composer_focused
-                                && !view.git_sidebar.focused_commit
-                                && !view.runner.focused_input
-                                && view.luna_ui.focused_luna_field
-                                    != Some(LunaInputField::SkillsSearch))
-                                || view.luna_ui.composer_blink_gen != blink_gen
-                        })
-                        .unwrap_or(true),
-                    None => return,
-                };
-                if should_stop {
-                    return;
-                }
-                if let Some(view) = weak.upgrade() {
-                    view.update(cx, |view, inner_cx| {
-                        view.luna_ui.composer_blink_on = !view.luna_ui.composer_blink_on;
-                        inner_cx.notify();
-                    })
-                    .ok();
-                } else {
-                    return;
-                }
-            }
-        })
-        .detach();
     }
 }

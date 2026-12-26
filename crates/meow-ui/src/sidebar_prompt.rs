@@ -108,9 +108,10 @@ pub(crate) fn render_explorer_prompt(
                 )
                 .child(
                     div()
-                        .w(px(1.0))
+                        .w(px(2.0))
                         .h(px(14.0))
                         .flex_shrink_0()
+                        .rounded_none()
                         .bg(Background::from(gpui::rgb(theme.accent))),
                 ),
         )

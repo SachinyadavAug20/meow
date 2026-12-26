@@ -65,6 +65,14 @@ pub(crate) fn apply_cursor_key(
                 *cursor = 0;
                 return FieldKeyResult::Changed;
             }
+            if !shift && key == "left" {
+                *cursor = jump_word_left(buf, *cursor);
+                return FieldKeyResult::Changed;
+            }
+            if !shift && key == "right" {
+                *cursor = jump_word_right(buf, *cursor);
+                return FieldKeyResult::Changed;
+            }
         }
         return FieldKeyResult::Ignored;
     }
@@ -118,27 +126,13 @@ pub(crate) fn apply_cursor_key(
         _ => {}
     }
 
-    // Ctrl+Left / Ctrl+Right: word jumps.
-    if ctrl && !alt && !platform && !shift {
-        match key {
-            "left" => {
-                *cursor = jump_word_left(buf, *cursor);
-                return FieldKeyResult::Changed;
-            }
-            "right" => {
-                *cursor = jump_word_right(buf, *cursor);
-                return FieldKeyResult::Changed;
-            }
-            _ => {}
-        }
-    }
-
-    // Printable character (prefer key_char on Wayland/Linux).
+    // Printable character (prefer key_char on Wayland/Linux). Only reject
+    // multi-character Vim angle notation (e.g. `<Esc>`), never literal `<`.
     if let Some(ch) = keystroke.key_char.as_deref()
         && !ch.is_empty()
         && ch != "\n"
         && ch != "\r"
-        && !key.starts_with('<')
+        && !(key.starts_with('<') && key.len() > 1)
     {
         insert_str_at(buf, cursor, ch);
         return FieldKeyResult::Changed;
@@ -219,16 +213,16 @@ fn delete_word_backward_at(buf: &mut String, cursor: &mut usize) {
         // Only strip trailing whitespace.
         trimmed.chars().count()
     } else {
-        // Delete the trailing non-whitespace run.
+        // Delete the trailing non-whitespace run (char count, not byte offset).
         let mut cut = trimmed.len();
-        for (i, _) in trimmed.char_indices().rev() {
-            if trimmed[i..].chars().next().unwrap().is_whitespace() {
-                cut = i;
+        for (i, ch) in trimmed.char_indices().rev() {
+            if ch.is_whitespace() {
+                cut = i + ch.len_utf8();
                 break;
             }
             cut = i;
         }
-        cut
+        trimmed[..cut].chars().count()
     };
     let del_byte = cursor_byte_offset(buf, new_cursor);
     buf.replace_range(del_byte..byte, "");
@@ -264,7 +258,7 @@ pub(crate) fn jump_word_left(buf: &str, cursor: usize) -> usize {
     while i > 0 && !chars[i - 1].is_whitespace() {
         i -= 1;
     }
-    cursor_byte_offset(buf, i)
+    i
 }
 
 /// Move the cursor to the start of the next word (Ctrl+Right).
@@ -284,5 +278,5 @@ pub(crate) fn jump_word_right(buf: &str, cursor: usize) -> usize {
     while i < len && !chars[i].is_whitespace() {
         i += 1;
     }
-    cursor_byte_offset(buf, i)
+    i
 }

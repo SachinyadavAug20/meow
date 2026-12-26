@@ -93,7 +93,7 @@ pub fn query_text_div(theme: &Theme, query: &str, placeholder: &str) -> Div {
     let has_text = !query.is_empty();
     let make_caret = || {
         div()
-            .w(px(1.5))
+            .w(px(2.0))
             .h(px(15.0))
             .flex_shrink_0()
             .rounded_none()

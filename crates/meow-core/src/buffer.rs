@@ -90,82 +90,51 @@ impl Buffer {
         // and are rendered by dedicated preview components in `meow-ui`.
         // SVG is the exception: it is loaded as text so its XML source can be
         // edited in Code mode and shown side-by-side in Split mode.
+        let make_buf = |kind: BufferKind, language: Language, rope: Rope| Self {
+            id: BufferId::next(),
+            path: Some(path.to_path_buf()),
+            language,
+            kind,
+            preview_mode: kind.default_preview_mode(),
+            rope,
+            dirty: false,
+            cursor: Position::origin(),
+            display_title: None,
+            revision: 0,
+            undo_stack: UndoStack::default(),
+            redo_stack: UndoStack::default(),
+            saved_revision: 0,
+            disk_mtime,
+            disk_len,
+            tx_depth: 0,
+            active_tx: None,
+            line_undo_original: None,
+        };
         if !kind.is_editable() && kind != BufferKind::Svg {
-            return Ok(Self {
-                id: BufferId::next(),
-                path: Some(path.to_path_buf()),
-                language: Language::from_path(path),
-                kind,
-                preview_mode: kind.default_preview_mode(),
-                rope: Rope::new(),
-                dirty: false,
-                cursor: Position::origin(),
-                display_title: None,
-                revision: 0,
-                undo_stack: UndoStack::default(),
-                redo_stack: UndoStack::default(),
-                saved_revision: 0,
-                disk_mtime,
-                disk_len,
-                tx_depth: 0,
-                active_tx: None,
-                line_undo_original: None,
-            });
+            return Ok(make_buf(kind, Language::from_path(path), Rope::new()));
         }
 
-        // Text / Markdown / Mermaid / SVG: read as UTF-8, demote to Binary on
-        // failure. SVG keeps its XML source in the rope so Code mode can render
-        // it as an editable canvas and Split mode can show source + preview.
+        // Text / Markdown / Mermaid / SVG: read bytes, demote to Binary if any
+        // NUL byte or invalid UTF-8 is present.
         let bytes = std::fs::read(path)?;
+        if bytes.contains(&0) {
+            return Ok(make_buf(
+                BufferKind::Binary,
+                Language::PlainText,
+                Rope::new(),
+            ));
+        }
         match String::from_utf8(bytes) {
-            Ok(text) => {
-                let language = Language::from_path(path);
-                Ok(Self {
-                    id: BufferId::next(),
-                    path: Some(path.to_path_buf()),
-                    language,
-                    kind,
-                    preview_mode: kind.default_preview_mode(),
-                    rope: Rope::from_str(&text),
-                    dirty: false,
-                    cursor: Position::origin(),
-                    display_title: None,
-                    revision: 0,
-                    undo_stack: UndoStack::default(),
-                    redo_stack: UndoStack::default(),
-                    saved_revision: 0,
-                    disk_mtime,
-                    disk_len,
-                    tx_depth: 0,
-                    active_tx: None,
-                    line_undo_original: None,
-                })
-            }
-            Err(_) => {
-                // Non-UTF-8 text-classified file: demote to Binary with the
-                // Binary preview mode (not the original kind's preview mode).
-                let bin = BufferKind::Binary;
-                Ok(Self {
-                    id: BufferId::next(),
-                    path: Some(path.to_path_buf()),
-                    language: Language::PlainText,
-                    kind: bin,
-                    preview_mode: bin.default_preview_mode(),
-                    rope: Rope::new(),
-                    dirty: false,
-                    cursor: Position::origin(),
-                    display_title: None,
-                    revision: 0,
-                    undo_stack: UndoStack::default(),
-                    redo_stack: UndoStack::default(),
-                    saved_revision: 0,
-                    disk_mtime,
-                    disk_len,
-                    tx_depth: 0,
-                    active_tx: None,
-                    line_undo_original: None,
-                })
-            }
+            Ok(text) => Ok(make_buf(
+                kind,
+                Language::from_path(path),
+                Rope::from_str(&text),
+            )),
+            Err(_) => Ok(make_buf(
+                BufferKind::Binary,
+                Language::PlainText,
+                Rope::new(),
+            )),
         }
     }
 

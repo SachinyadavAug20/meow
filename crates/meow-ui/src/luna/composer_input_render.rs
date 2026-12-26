@@ -33,7 +33,7 @@ pub(crate) fn render_composer_input(
         .luna_ui
         .composer_cursor
         .min(view.luna_ui.chat_input.chars().count());
-    let lines: Vec<&str> = view.luna_ui.chat_input.lines().collect();
+    let lines: Vec<&str> = view.luna_ui.chat_input.split('\n').collect();
 
     // Locate the line and char offset containing `cursor`.
     let (mut cursor_line, mut cursor_char) = (0usize, 0usize);
@@ -102,12 +102,6 @@ fn render_input_line(
         row = row.child(div().child(after.to_string()));
     } else {
         row = row.child(div().child(line.to_string()));
-        row = row.child(if is_cursor_line && focused && blink_on {
-            // Caret at end of line when cursor sits past the text.
-            render_caret(true, theme)
-        } else {
-            div()
-        });
     }
     row
 }

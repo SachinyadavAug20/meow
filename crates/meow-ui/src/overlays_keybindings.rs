@@ -100,10 +100,12 @@ pub(crate) fn handle_keybindings_key(
         cx.notify();
         return true;
     }
-    if key_str.len() == 1 && !keystroke.modifiers.control && !keystroke.modifiers.alt {
-        let ch = key_str.chars().next().unwrap();
-        if ch.is_ascii_alphanumeric() || ch == ' ' {
+    if let Some(t) = crate::keymap_input::keystroke_printable_text(keystroke) {
+        let prev = view.keybindings_filter.len();
+        for ch in t.chars().filter(|c| !c.is_control()) {
             view.keybindings_filter.push(ch);
+        }
+        if view.keybindings_filter.len() != prev {
             view.keybindings_selected = 0;
             cx.notify();
             return true;

@@ -136,4 +136,97 @@ mod tests {
         assert_eq!(res, FieldKeyResult::Ignored);
         assert_eq!(buf, "x");
     }
+
+    #[test]
+    fn cursor_word_jump_and_delete_word_use_char_indices_on_utf8() {
+        use crate::luna::input_editing_cursor::apply_cursor_key;
+
+        let mut buf = "café नमस्ते 日本語 🚀".to_string();
+        let total = buf.chars().count();
+        let mut cursor = total;
+
+        // Ctrl+Left steps back over "🚀" (char index, NOT byte offset).
+        let res = apply_cursor_key(
+            &mut buf,
+            &mut cursor,
+            &key_down("left", true, false, false, None),
+            None,
+            true,
+        );
+        assert_eq!(res, FieldKeyResult::Changed);
+        assert_eq!(cursor, total - 1);
+
+        // Ctrl+Left steps back over "日本語 ".
+        let _ = apply_cursor_key(
+            &mut buf,
+            &mut cursor,
+            &key_down("left", true, false, false, None),
+            None,
+            true,
+        );
+        assert_eq!(buf.chars().skip(cursor).collect::<String>(), "日本語 🚀");
+
+        // Ctrl+Right jumps to end of "日本語".
+        let _ = apply_cursor_key(
+            &mut buf,
+            &mut cursor,
+            &key_down("right", true, false, false, None),
+            None,
+            true,
+        );
+        assert_eq!(buf.chars().skip(cursor).collect::<String>(), " 🚀");
+
+        // Ctrl+Backspace removes "日本語" cleanly on char boundaries.
+        let _ = apply_cursor_key(
+            &mut buf,
+            &mut cursor,
+            &key_down("backspace", true, false, false, None),
+            None,
+            true,
+        );
+        assert_eq!(buf, "café नमस्ते  🚀");
+
+        // Home -> Delete removes 'c'; End -> Shift+Enter appends newline.
+        let _ = apply_cursor_key(
+            &mut buf,
+            &mut cursor,
+            &key_down("home", false, false, false, None),
+            None,
+            true,
+        );
+        assert_eq!(cursor, 0);
+        let _ = apply_cursor_key(
+            &mut buf,
+            &mut cursor,
+            &key_down("delete", false, false, false, None),
+            None,
+            true,
+        );
+        assert!(buf.starts_with("afé"));
+    }
+
+    #[test]
+    fn cursor_key_accepts_all_95_printable_ascii_including_shifted_symbols() {
+        use crate::luna::input_editing_cursor::apply_cursor_key;
+
+        let mut buf = String::new();
+        let mut cursor = 0usize;
+        for b in 0x20u8..=0x7Eu8 {
+            let ch = b as char;
+            let s = ch.to_string();
+            let shift =
+                "<>{}[]()|\\/?~`!@#$%^&*_+-=:;\"',.".contains(ch) || ch.is_ascii_uppercase();
+            let res = apply_cursor_key(
+                &mut buf,
+                &mut cursor,
+                &key_down(&s, false, false, shift, Some(&s)),
+                None,
+                true,
+            );
+            assert_eq!(res, FieldKeyResult::Changed, "dropped {ch:?}");
+        }
+        let expected: String = (0x20u8..=0x7Eu8).map(|b| b as char).collect();
+        assert_eq!(buf, expected);
+        assert_eq!(cursor, 95);
+    }
 }

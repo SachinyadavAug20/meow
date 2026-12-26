@@ -275,11 +275,16 @@ impl EditorView {
                     cx.notify();
                     return true;
                 }
-                if key.chars().count() == 1 && !key.starts_with(char::is_control) {
-                    self.ws_symbol_picker.query.push_str(key);
-                    self.ws_symbol_picker.selected = 0;
-                    cx.notify();
-                    return true;
+                if let Some(t) = crate::keymap_input::keystroke_printable_text(keystroke) {
+                    let prev = self.ws_symbol_picker.query.len();
+                    for ch in t.chars().filter(|c| !c.is_control()) {
+                        self.ws_symbol_picker.query.push(ch);
+                    }
+                    if self.ws_symbol_picker.query.len() != prev {
+                        self.ws_symbol_picker.selected = 0;
+                        cx.notify();
+                        return true;
+                    }
                 }
                 false
             }

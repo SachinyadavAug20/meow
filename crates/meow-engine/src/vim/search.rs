@@ -28,18 +28,6 @@ impl VimEngine {
                 cmds.push(EditorCommand::FindNext { forward });
                 cmds.push(EditorCommand::SetMode(Mode::Normal));
             }
-            KeyInput::Char('n') => {
-                // Jump to next match while staying in search mode.
-                if let Some((_, fwd)) = &self.last_search {
-                    cmds.push(EditorCommand::FindNext { forward: *fwd });
-                }
-            }
-            KeyInput::Char('N') => {
-                // Jump to previous match while staying in search mode.
-                if let Some((_, fwd)) = &self.last_search {
-                    cmds.push(EditorCommand::FindNext { forward: !*fwd });
-                }
-            }
             KeyInput::Backspace => {
                 self.search_buf.pop();
                 // Re-preview with the shortened pattern.

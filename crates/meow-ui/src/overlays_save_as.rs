@@ -33,13 +33,23 @@ pub(crate) fn render_save_as(
                 .mt(px(8.0))
                 .flex()
                 .items_center()
+                .gap(px(2.0))
+                .min_h(px(28.0))
                 .bg(Background::from(gpui::rgb(theme.bg_editor)))
                 .border_1()
-                .border_color(gpui::rgb(theme.border_subtle))
+                .border_color(gpui::rgb(theme.accent))
                 .rounded_none()
                 .px(px(8.0))
                 .text_color(gpui::rgb(theme.fg_primary))
-                .child(_input.to_string()),
+                .child(_input.to_string())
+                .child(
+                    div()
+                        .w(px(2.0))
+                        .h(px(14.0))
+                        .flex_shrink_0()
+                        .rounded_none()
+                        .bg(Background::from(gpui::rgb(theme.accent))),
+                ),
         );
 
     let mut cancel_btn = secondary_btn(theme, "Cancel", "Esc");

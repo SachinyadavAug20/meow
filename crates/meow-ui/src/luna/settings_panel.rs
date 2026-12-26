@@ -8,8 +8,11 @@ use gpui::prelude::FluentBuilder;
 use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
 use crate::{
-    icons::close_icon, luna::settings_panel_provider::render_provider_field, theme::Theme,
-    tokens::*, view::EditorView,
+    icons::close_icon,
+    luna::settings_panel_provider::{render_provider_field, render_settings_field},
+    theme::Theme,
+    tokens::*,
+    view::EditorView,
 };
 use meow_engine::luna::{ProviderKind, ProviderProfile};
 
@@ -213,80 +216,4 @@ pub(crate) fn render_settings_panel(
                     .child(status.to_string()),
             )
         })
-}
-
-/// One settings field: label + value display.
-/// `focus_index` maps to `luna_ui.settings_focus`; `is_focused` shows an active
-/// border. Clicking the field sets focus. When `value` is empty and the field
-/// is not focused, `placeholder` is shown in muted text.
-#[allow(clippy::too_many_arguments)]
-fn render_settings_field(
-    cx: &mut gpui::Context<EditorView>,
-    theme: &Theme,
-    _view: &EditorView,
-    label: &'static str,
-    value: &str,
-    placeholder: Option<&'static str>,
-    focus_index: usize,
-    is_focused: bool,
-) -> Div {
-    let _ = (label, focus_index);
-    let border_color = if is_focused {
-        theme.accent
-    } else {
-        theme.border_subtle
-    };
-    let bg = if is_focused {
-        gpui::Background::from(gpui::rgb(theme.bg_hover))
-    } else {
-        gpui::Background::from(gpui::rgb(theme.bg_panel))
-    };
-    let show_placeholder = value.is_empty() && !is_focused;
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(SPACE_XS))
-        .px(px(SPACE_SM))
-        .py(px(SPACE_XS))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(SPACE_XS))
-                .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.fg_secondary))
-                .child(label),
-        )
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(SPACE_XS))
-                .cursor_pointer()
-                .rounded_none()
-                .px(px(SPACE_SM))
-                .py(px(SPACE_XS))
-                .bg(bg)
-                .border_1()
-                .border_color(gpui::rgb(border_color))
-                .text_size(px(11.0))
-                .text_color(if show_placeholder {
-                    gpui::rgb(theme.fg_muted)
-                } else {
-                    gpui::rgb(theme.foreground)
-                })
-                .child(if show_placeholder {
-                    placeholder.unwrap_or("").to_string()
-                } else {
-                    value.to_string()
-                })
-                .child(div().flex_1())
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, _, mut_cx| {
-                        this.luna_ui.settings_focus = focus_index;
-                        mut_cx.notify();
-                    }),
-                ),
-        )
 }

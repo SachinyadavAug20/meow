@@ -42,7 +42,7 @@ impl EditorView {
                 let _ = self.handle_confirm_dialog_key(event, cx);
             }
             UiLayer::Dialog(DialogKind::SaveAs) => {
-                let _ = self.handle_save_as_input(event.keystroke.key.as_str(), cx);
+                let _ = self.handle_save_as_keystroke(&event.keystroke, cx);
             }
             UiLayer::Dialog(DialogKind::LspRename) => {
                 self.handle_rename_dialog_key(event, cx);
@@ -129,8 +129,19 @@ impl EditorView {
                 self.outline_filter_focused = false;
             } else if key == "backspace" {
                 self.outline_filter.pop();
-            } else if key.len() == 1 && !key.starts_with(char::is_control) {
-                self.outline_filter.push_str(key);
+            } else if !event.keystroke.modifiers.control && !event.keystroke.modifiers.alt {
+                let text = event
+                    .keystroke
+                    .key_char
+                    .as_deref()
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| (key == "space").then_some(" "))
+                    .or_else(|| (key.chars().count() == 1).then_some(key));
+                if let Some(t) = text {
+                    for c in t.chars().filter(|c| !c.is_control()) {
+                        self.outline_filter.push(c);
+                    }
+                }
             }
             cx.notify();
             return;
@@ -184,12 +195,23 @@ impl EditorView {
             cx.notify();
             return;
         }
-        if let Some(ch) = keystroke.key_char.as_deref()
-            && let Some(c) = ch.chars().next()
-            && !c.is_control()
-        {
-            self.luna_ui.skills_search.push(c);
-            cx.notify();
+        if !keystroke.modifiers.control && !keystroke.modifiers.alt {
+            let text = keystroke
+                .key_char
+                .as_deref()
+                .filter(|s| !s.is_empty())
+                .or_else(|| (key == "space").then_some(" "))
+                .or_else(|| (key.chars().count() == 1).then_some(key));
+            if let Some(t) = text {
+                let mut changed = false;
+                for c in t.chars().filter(|c| !c.is_control()) {
+                    self.luna_ui.skills_search.push(c);
+                    changed = true;
+                }
+                if changed {
+                    cx.notify();
+                }
+            }
         }
     }
 }

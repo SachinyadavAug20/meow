@@ -118,7 +118,7 @@ pub(crate) fn dispatch(view: &mut EditorView, cx: &mut Context<EditorView>, inpu
         }
         "test" => {
             view.runner.open = true;
-            view.runner.tab = crate::runner_state::BottomDrawerTab::Runner;
+            view.focus_command_runner(cx);
             view.session
                 .workspace
                 .set_status("Running tests…".to_string());

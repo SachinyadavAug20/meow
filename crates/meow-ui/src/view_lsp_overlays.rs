@@ -265,12 +265,21 @@ fn render_rename_prompt(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> Op
                     .h(px(20.0))
                     .bg(Background::from(gpui::rgb(theme.bg_editor)))
                     .border_1()
-                    .border_color(gpui::rgb(theme.border_subtle))
+                    .border_color(gpui::rgb(theme.accent))
                     .flex()
                     .items_center()
+                    .gap(px(2.0))
                     .px(px(6.0))
                     .text_color(gpui::rgb(theme.fg_primary))
-                    .child(rename.input.clone()),
+                    .child(rename.input.clone())
+                    .child(
+                        div()
+                            .w(px(2.0))
+                            .h(px(13.0))
+                            .flex_shrink_0()
+                            .rounded_none()
+                            .bg(Background::from(gpui::rgb(theme.accent))),
+                    ),
             )
             .child(
                 div()

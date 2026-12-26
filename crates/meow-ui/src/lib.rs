@@ -179,6 +179,8 @@ pub mod view_actions_extra;
 pub mod view_buffer_actions;
 #[cfg(feature = "gpui")]
 pub mod view_canvas;
+#[cfg(feature = "gpui")]
+pub mod view_caret_blink;
 pub mod view_commands;
 #[cfg(feature = "gpui")]
 pub mod view_comments;
@@ -264,10 +266,6 @@ pub mod view_preview_prefetch;
 pub mod view_preview_scroll;
 #[cfg(feature = "gpui")]
 pub mod view_qa;
-#[cfg(feature = "gpui")]
-pub mod view_qa_lsp;
-#[cfg(feature = "gpui")]
-pub mod view_qa_luna;
 #[cfg(feature = "gpui")]
 pub mod view_quick_select;
 #[cfg(feature = "gpui")]

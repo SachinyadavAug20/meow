@@ -22,7 +22,7 @@ pub(super) fn render_commit_box(
     let can_commit = has_staged && !commit_input.trim().is_empty();
     let caret = if sidebar_focused {
         div()
-            .w(px(1.5))
+            .w(px(2.0))
             .h(px(14.0))
             .flex_shrink_0()
             .rounded_none()

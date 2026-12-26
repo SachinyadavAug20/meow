@@ -61,11 +61,16 @@ impl Buffer {
         );
         let temp_path = dir.join(temp_name);
 
-        {
+        let write_res = (|| -> Result<(), std::io::Error> {
             let mut file = std::fs::File::create(&temp_path)?;
             use std::io::Write;
             file.write_all(content.as_bytes())?;
             file.sync_all()?;
+            Ok(())
+        })();
+        if let Err(e) = write_res {
+            let _ = std::fs::remove_file(&temp_path);
+            return Err(e);
         }
 
         // Preserve existing permissions if target exists
@@ -73,6 +78,10 @@ impl Buffer {
             let _ = std::fs::set_permissions(&temp_path, metadata.permissions());
         }
 
-        std::fs::rename(&temp_path, path)
+        if let Err(e) = std::fs::rename(&temp_path, path) {
+            let _ = std::fs::remove_file(&temp_path);
+            return Err(e);
+        }
+        Ok(())
     }
 }

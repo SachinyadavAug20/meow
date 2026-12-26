@@ -270,3 +270,19 @@ pub fn to_key_input(event: &KeyDownEvent) -> Option<KeyInputView> {
     }
     None
 }
+
+/// Extract printable text from a `Keystroke`, preferring `key_char` for
+/// shifted/Wayland characters, mapping `"space"` to `" "`, and falling back
+/// to single-character `key` values. Returns `None` when Ctrl/Alt is held.
+pub fn keystroke_printable_text(keystroke: &gpui::Keystroke) -> Option<&str> {
+    if keystroke.modifiers.control || keystroke.modifiers.alt {
+        return None;
+    }
+    let key = keystroke.key.as_str();
+    keystroke
+        .key_char
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .or_else(|| (key == "space").then_some(" "))
+        .or_else(|| (key.chars().count() == 1).then_some(key))
+}

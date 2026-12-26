@@ -21,6 +21,7 @@ impl EditorView {
         // Tab -> toggle focus between Find and Replace inputs.
         if key == "tab" && !keystroke.modifiers.control && !keystroke.modifiers.alt {
             self.find_replace_focus = !self.find_replace_focus;
+            self.reset_composer_blink(cx);
             cx.notify();
             return true;
         }
@@ -45,23 +46,33 @@ impl EditorView {
         }
 
         // Printable characters -> append to focused query and re-find.
-        if let Some(ch) = keystroke.key_char.as_deref()
-            && !ch.is_empty()
-            && !keystroke.modifiers.control
-            && !keystroke.modifiers.alt
-        {
-            let c = ch.chars().next().unwrap_or('\0');
-            if c != '\0' && c != '\n' && c != '\r' {
-                if self.find_replace_focus {
-                    self.find_replace.replacement.push(c);
-                } else {
-                    self.find_replace.query.push(c);
-                    if let Some(buf) = self.session.workspace.active_buffer() {
+        if !keystroke.modifiers.control && !keystroke.modifiers.alt {
+            let text = keystroke
+                .key_char
+                .as_deref()
+                .filter(|s| !s.is_empty())
+                .or_else(|| (key == "space").then_some(" "))
+                .or_else(|| (key.chars().count() == 1).then_some(key));
+            if let Some(t) = text {
+                let mut inserted = false;
+                for c in t.chars().filter(|c| !c.is_control()) {
+                    if self.find_replace_focus {
+                        self.find_replace.replacement.push(c);
+                    } else {
+                        self.find_replace.query.push(c);
+                    }
+                    inserted = true;
+                }
+                if inserted {
+                    if !self.find_replace_focus
+                        && let Some(buf) = self.session.workspace.active_buffer()
+                    {
                         self.find_replace.find_all(buf);
                     }
+                    self.reset_composer_blink(cx);
+                    cx.notify();
+                    return true;
                 }
-                cx.notify();
-                return true;
             }
         }
 
@@ -75,6 +86,7 @@ impl EditorView {
                     self.find_replace.find_all(buf);
                 }
             }
+            self.reset_composer_blink(cx);
             cx.notify();
             return true;
         }
@@ -83,21 +95,44 @@ impl EditorView {
     }
 
     /// Replace the currently selected match with the replacement text.
-    pub(crate) fn find_replace_replace_current(&mut self, _cx: &mut Context<Self>) {
-        let Some(buf) = self.session.workspace.active_buffer_mut() else {
-            return;
-        };
+    pub(crate) fn find_replace_replace_current(&mut self, cx: &mut Context<Self>) {
         let Some(active_index) = self.find_replace.active_index else {
             return;
         };
-        let matches = &self.find_replace.matches;
-        if active_index >= matches.len() {
+        let Some(span) = self.find_replace.matches.get(active_index).cloned() else {
+            return;
+        };
+        if let Some(buf) = self.session.workspace.active_buffer_mut() {
+            let start = buf.pos_to_char_inclusive(span.start);
+            let end = buf.pos_to_char_inclusive(span.end);
+            buf.replace_range(start, end, &self.find_replace.replacement);
+            buf.set_cursor_position(span.end);
+        }
+        if let Some(buf) = self.session.workspace.active_buffer() {
+            self.find_replace.find_all(buf);
+        }
+        cx.notify();
+    }
+
+    /// Replace all matches in the active buffer in a single undo transaction.
+    pub(crate) fn find_replace_replace_all(&mut self, cx: &mut Context<Self>) {
+        if self.find_replace.matches.is_empty() {
             return;
         }
-        let span = matches[active_index].clone();
-        let start = buf.pos_to_char_inclusive(span.start);
-        let end = buf.pos_to_char_inclusive(span.end);
-        buf.replace_range(start, end, &self.find_replace.replacement);
-        buf.set_cursor_position(span.end);
+        let replacement = self.find_replace.replacement.clone();
+        let spans = self.find_replace.matches.clone();
+        if let Some(buf) = self.session.workspace.active_buffer_mut() {
+            buf.begin_transaction();
+            for span in spans.into_iter().rev() {
+                let start = buf.pos_to_char_inclusive(span.start);
+                let end = buf.pos_to_char_inclusive(span.end);
+                buf.replace_range(start, end, &replacement);
+            }
+            buf.commit_transaction();
+        }
+        if let Some(buf) = self.session.workspace.active_buffer() {
+            self.find_replace.find_all(buf);
+        }
+        cx.notify();
     }
 }

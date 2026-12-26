@@ -13,7 +13,7 @@ fn col_to_byte_offset(text: &str, char_col: usize) -> usize {
     text.char_indices()
         .nth(char_col)
         .map(|(byte_idx, _)| byte_idx)
-        .unwrap_or_else(|| text.len().min(char_col))
+        .unwrap_or(text.len())
 }
 
 /// Return the pixel X and glyph width for an absolute character column on a

@@ -159,12 +159,19 @@ pub(crate) fn handle_replace_input(
             cx.notify();
             true
         }
-        key if key.chars().count() == 1 => {
-            view.grep_replace_query.push_str(key);
-            cx.notify();
-            true
+        _ => {
+            if let Some(t) = crate::keymap_input::keystroke_printable_text(keystroke) {
+                let prev = view.grep_replace_query.len();
+                for ch in t.chars().filter(|c| !c.is_control()) {
+                    view.grep_replace_query.push(ch);
+                }
+                if view.grep_replace_query.len() != prev {
+                    cx.notify();
+                    return true;
+                }
+            }
+            false
         }
-        _ => false,
     }
 }
 

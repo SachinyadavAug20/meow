@@ -168,6 +168,7 @@ impl EditorView {
         }
         self.reload_config_quiet(cx);
         self.apply_qa_action(cx);
+        self.maybe_start_qa_demo(cx);
         self.schedule_qa_repaint_pulses(cx);
         self.reconcile_focus_stack();
         self.refresh_git_status(cx);
@@ -201,6 +202,7 @@ impl EditorView {
     fn schedule_qa_repaint_pulses(&self, cx: &mut Context<Self>) {
         if std::env::var_os("MEOW_QA_ACTION").is_none()
             && std::env::var_os("MEOW_QA_APP_ID").is_none()
+            && std::env::var_os("MEOW_QA_DEMO_SCENE").is_none()
         {
             return;
         }

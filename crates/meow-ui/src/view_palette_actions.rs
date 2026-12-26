@@ -230,8 +230,10 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "view.toggle-git-sidebar" => {
             view.git_sidebar.open = !view.git_sidebar.open;
             if view.git_sidebar.open {
+                view.focus_git_commit(cx);
                 view.refresh_git_snapshot(cx);
             } else {
+                view.focus_editor_pane();
                 view.reconcile_focus_stack();
             }
             cx.notify();

@@ -90,12 +90,13 @@ pub(crate) fn apply_field_key(
         _ => {}
     }
 
-    // Printable character (prefer key_char on Wayland/Linux).
+    // Printable character (prefer key_char on Wayland/Linux). Only reject
+    // multi-character Vim angle notation (e.g. `<Esc>`), never literal `<`.
     if let Some(ch) = keystroke.key_char.as_deref()
         && !ch.is_empty()
         && ch != "\n"
         && ch != "\r"
-        && !key.starts_with('<')
+        && !(key.starts_with('<') && key.len() > 1)
     {
         buf.push_str(ch);
         return FieldKeyResult::Changed;

@@ -12,6 +12,40 @@ use meow_engine::session_dialog::ConfirmDialog;
 use std::path::PathBuf;
 
 impl EditorView {
+    /// Edit the Save-As dialog's path input using a full keystroke (prefers
+    /// `key_char`, rejects Ctrl/Alt chords and special multi-char key names).
+    pub(crate) fn handle_save_as_keystroke(
+        &mut self,
+        keystroke: &gpui::Keystroke,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let key = keystroke.key.as_str();
+        if matches!(
+            key,
+            "enter" | "escape" | "backspace" | "delete" | "left" | "right" | "home" | "end"
+        ) {
+            return self.handle_save_as_input(key, cx);
+        }
+        if keystroke.modifiers.control || keystroke.modifiers.alt {
+            return false;
+        }
+        let text = keystroke
+            .key_char
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .or_else(|| (key == "space").then_some(" "))
+            .or_else(|| (key.chars().count() == 1).then_some(key));
+        let Some(t) = text else {
+            return false;
+        };
+        let mut consumed = false;
+        for c in t.chars().filter(|c| !c.is_control()) {
+            let mut s = [0u8; 4];
+            consumed |= self.handle_save_as_input(c.encode_utf8(&mut s), cx);
+        }
+        consumed
+    }
+
     /// Edit the Save-As dialog's path input: printable chars, Backspace,
     /// Delete, Left/Right, Home/End, Enter, Esc. Returns `true` if the key
     /// was consumed (so the Vim engine never sees it).
@@ -93,11 +127,8 @@ impl EditorView {
                 cx.notify();
                 true
             }
-            ch if !ch.is_empty() && !ch.starts_with(char::is_whitespace) => {
-                let ch = match ch.chars().next() {
-                    Some(c) => c,
-                    None => return false,
-                };
+            ch if ch.chars().count() == 1 && !ch.chars().any(char::is_control) => {
+                let ch = ch.chars().next().unwrap();
                 let byte_pos = input
                     .char_indices()
                     .nth(*cursor)

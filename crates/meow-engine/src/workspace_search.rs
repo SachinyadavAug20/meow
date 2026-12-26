@@ -14,7 +14,7 @@ fn char_to_byte(s: &str, col: usize) -> usize {
 
 /// Convert a byte offset to a character column within `s`.
 fn byte_to_char(s: &str, byte: usize) -> usize {
-    s[..byte.min(s.len())].chars().count()
+    meow_core::utf8::byte_idx_to_char_col(s, byte)
 }
 
 /// Find the first occurrence of `pattern` at or after `from_col` on the line.

@@ -4,7 +4,7 @@
 //! Each method handles a coherent group of global chords and returns `true`
 //! when the keystroke was consumed.
 
-use crate::{focus_stack::UiLayer, runner_state::BottomDrawerTab, view::EditorView};
+use crate::{focus_stack::UiLayer, view::EditorView};
 use gpui::{Context, Keystroke, Window};
 
 impl EditorView {
@@ -49,9 +49,7 @@ impl EditorView {
             "`" if !shift => {
                 self.runner.open = !self.runner.open;
                 if self.runner.open {
-                    self.runner.tab = BottomDrawerTab::Runner;
-                    self.runner.focused_input = true;
-                    self.focus_stack.focus_pane(UiLayer::CommandRunner);
+                    self.focus_command_runner(cx);
                 } else {
                     self.runner.focused_input = false;
                     self.focus_editor_pane();
@@ -62,6 +60,7 @@ impl EditorView {
             "g" if shift => {
                 self.git_sidebar.open = !self.git_sidebar.open;
                 if self.git_sidebar.open {
+                    self.focus_git_commit(cx);
                     self.refresh_git_snapshot(cx);
                 } else {
                     self.focus_editor_pane();
@@ -165,9 +164,7 @@ impl EditorView {
         if keystroke.key == "`" && ctrl {
             self.runner.open = !self.runner.open;
             if self.runner.open {
-                self.runner.tab = BottomDrawerTab::Runner;
-                self.runner.focused_input = true;
-                self.focus_stack.focus_pane(UiLayer::CommandRunner);
+                self.focus_command_runner(cx);
             } else {
                 self.runner.focused_input = false;
                 self.focus_editor_pane();
@@ -258,6 +255,7 @@ impl EditorView {
         if keystroke.key == "g" && ctrl && keystroke.modifiers.shift {
             self.git_sidebar.open = !self.git_sidebar.open;
             if self.git_sidebar.open {
+                self.focus_git_commit(cx);
                 self.refresh_git_snapshot(cx);
             } else {
                 self.focus_editor_pane();

@@ -38,7 +38,7 @@ pub(crate) fn handle_vim_engine_key(
         if matches!(
             view.session.dialog_state.dialog,
             Some(meow_engine::session_dialog::ConfirmDialog::SaveAs { .. })
-        ) && view.handle_save_as_input(event.keystroke.key.as_str(), cx)
+        ) && view.handle_save_as_keystroke(&event.keystroke, cx)
         {
             return;
         }
@@ -123,9 +123,12 @@ pub(crate) fn handle_vim_engine_key(
             std::sync::atomic::Ordering::Relaxed,
         );
         // Signature help on '(' / ',' in Insert mode (char already inserted).
-        if view.session.vim.mode == Mode::Insert
-            && matches!(event.keystroke.key.as_str(), "(" | ",")
-        {
+        let sig_ch = event
+            .keystroke
+            .key_char
+            .as_deref()
+            .unwrap_or(event.keystroke.key.as_str());
+        if view.session.vim.mode == Mode::Insert && matches!(sig_ch, "(" | ",") {
             view.request_signature_at_cursor(cx);
         }
         view.lsp_sync_active_document();

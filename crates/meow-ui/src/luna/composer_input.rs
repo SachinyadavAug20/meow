@@ -255,9 +255,8 @@ pub(crate) fn handle_luna_input(
     view.luna_ui.chat_input = buf.clone();
 
     // Activate the `@`-mention picker when `@` ends the input (at start or
-    // after whitespace).
+    // after whitespace). Allow `shift` because `@` is Shift+2 on US QWERTY.
     if !keystroke.modifiers.control
-        && !keystroke.modifiers.shift
         && !keystroke.modifiers.alt
         && view.luna_ui.mention_query.is_none()
         && try_activate_mention(view, cx, true)

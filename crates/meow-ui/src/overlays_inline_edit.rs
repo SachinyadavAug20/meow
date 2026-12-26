@@ -24,7 +24,18 @@ pub(crate) fn render_inline_edit_bar(
     }
 
     let instruction = &view.luna_ui.inline_edit_input;
+    let blink_on = view.luna_ui.composer_blink_on;
     let target = inline_edit_target(view);
+    let caret = div()
+        .w(px(2.0))
+        .h(px(14.0))
+        .flex_shrink_0()
+        .rounded_none()
+        .bg(if blink_on {
+            gpui::Background::from(gpui::rgb(theme.accent))
+        } else {
+            gpui::Background::from(gpui::transparent_black())
+        });
 
     div()
         .absolute()
@@ -82,23 +93,29 @@ pub(crate) fn render_inline_edit_bar(
                         .rounded_none()
                         .px(px(SPACE_SM))
                         .py(px(SPACE_XS))
-                        .child(
+                        .child(if instruction.is_empty() {
                             div()
                                 .flex_1()
                                 .min_w_0()
+                                .flex()
+                                .items_center()
+                                .gap(px(2.0))
+                                .text_size(px(TEXT_UI))
+                                .text_color(gpui::rgb(theme.fg_muted))
+                                .child(caret)
+                                .child("Describe the edit for this selection…")
+                        } else {
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .items_center()
+                                .gap(px(2.0))
                                 .text_size(px(TEXT_UI))
                                 .text_color(gpui::rgb(theme.fg_primary))
-                                .child(if instruction.is_empty() {
-                                    "Describe the edit for this selection…".to_string()
-                                } else {
-                                    instruction.clone()
-                                })
-                                .child(if instruction.is_empty() {
-                                    div().text_color(gpui::rgb(theme.fg_muted))
-                                } else {
-                                    div()
-                                }),
-                        )
+                                .child(instruction.clone())
+                                .child(caret)
+                        })
                         .child(
                             div()
                                 .flex()

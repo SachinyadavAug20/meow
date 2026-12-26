@@ -40,6 +40,19 @@ pub fn render_find_replace_bar(
     };
 
     let is_replace_focused = view.find_replace_focus;
+    let blink_on = view.luna_ui.composer_blink_on;
+    let make_caret = |visible: bool| {
+        div()
+            .w(px(2.0))
+            .h(px(14.0))
+            .flex_shrink_0()
+            .rounded_none()
+            .bg(if visible {
+                Background::from(gpui::rgb(theme.accent))
+            } else {
+                Background::from(gpui::transparent_black())
+            })
+    };
 
     // Outer container: top-right of canvas, never covers the Status Bar.
     let mut bar = div()
@@ -48,7 +61,6 @@ pub fn render_find_replace_bar(
         .right(px(FIND_REPLACE_RIGHT))
         .w(px(FIND_REPLACE_W))
         .border_t_2()
-        .border_color(gpui::rgb(theme.accent))
         .border_1()
         .border_color(gpui::rgb(theme.border_strong))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
@@ -66,7 +78,7 @@ pub fn render_find_replace_bar(
         .min_w(px(160.0))
         .flex()
         .items_center()
-        .gap(px(SPACE_XS))
+        .gap(px(2.0))
         .px(px(SPACE_SM))
         .py(px(SPACE_XS))
         .bg(if !is_replace_focused {
@@ -76,20 +88,28 @@ pub fn render_find_replace_bar(
         })
         .border_1()
         .border_color(if !is_replace_focused {
-            gpui::rgb(theme.border_subtle)
-        } else {
             gpui::rgb(theme.accent)
+        } else {
+            gpui::rgb(theme.border_subtle)
         })
         .rounded_none()
         .text_size(px(13.0))
         .text_color(gpui::rgb(theme.fg_primary))
         .whitespace_nowrap()
+        .cursor_text()
         .child(state.query.clone())
+        .child(if !is_replace_focused {
+            make_caret(blink_on)
+        } else {
+            div()
+        })
         .on_mouse_down(
             gpui::MouseButton::Left,
-            cx.listener(move |_view, _event, _window, mut_cx| {
+            cx.listener(move |view, _event, _window, mut_cx| {
+                view.find_replace_focus = false;
+                view.reset_composer_blink(mut_cx);
                 mut_cx.stop_propagation();
-                // Focus set via handle_find_replace_key Tab handling.
+                mut_cx.notify();
             }),
         );
 
@@ -111,15 +131,25 @@ pub fn render_find_replace_bar(
             .child(
                 toggle_chip(theme, "Aa", state.case_sensitive).on_mouse_down(
                     gpui::MouseButton::Left,
-                    cx.listener(move |_view, _event, _window, mut_cx| {
+                    cx.listener(move |view, _event, _window, mut_cx| {
+                        view.find_replace.case_sensitive = !view.find_replace.case_sensitive;
+                        if let Some(buf) = view.session.workspace.active_buffer() {
+                            view.find_replace.find_all(buf);
+                        }
                         mut_cx.stop_propagation();
+                        mut_cx.notify();
                     }),
                 ),
             )
             .child(toggle_chip(theme, ".*", state.use_regex).on_mouse_down(
                 gpui::MouseButton::Left,
-                cx.listener(move |_view, _event, _window, mut_cx| {
+                cx.listener(move |view, _event, _window, mut_cx| {
+                    view.find_replace.use_regex = !view.find_replace.use_regex;
+                    if let Some(buf) = view.session.workspace.active_buffer() {
+                        view.find_replace.find_all(buf);
+                    }
                     mut_cx.stop_propagation();
+                    mut_cx.notify();
                 }),
             ))
             .child(
@@ -133,19 +163,24 @@ pub fn render_find_replace_bar(
             .child(div().flex_1())
             .child(action_key("↑", theme, false).on_mouse_down(
                 gpui::MouseButton::Left,
-                cx.listener(move |_view, _event, _window, mut_cx| {
+                cx.listener(move |view, _event, _window, mut_cx| {
+                    view.find_replace.prev_match();
                     mut_cx.stop_propagation();
+                    mut_cx.notify();
                 }),
             ))
             .child(action_key("↓", theme, false).on_mouse_down(
                 gpui::MouseButton::Left,
-                cx.listener(move |_view, _event, _window, mut_cx| {
+                cx.listener(move |view, _event, _window, mut_cx| {
+                    view.find_replace.next_match();
                     mut_cx.stop_propagation();
+                    mut_cx.notify();
                 }),
             ))
             .child(keycap("Esc", theme).on_mouse_down(
                 gpui::MouseButton::Left,
-                cx.listener(move |_view, _event, _window, mut_cx| {
+                cx.listener(move |view, _event, _window, mut_cx| {
+                    view.pop_top_focus_layer(mut_cx);
                     mut_cx.stop_propagation();
                 }),
             )),
@@ -158,7 +193,7 @@ pub fn render_find_replace_bar(
         .min_w(px(160.0))
         .flex()
         .items_center()
-        .gap(px(SPACE_XS))
+        .gap(px(2.0))
         .px(px(SPACE_SM))
         .py(px(SPACE_XS))
         .bg(if is_replace_focused {
@@ -176,11 +211,20 @@ pub fn render_find_replace_bar(
         .text_size(px(13.0))
         .text_color(gpui::rgb(theme.fg_primary))
         .whitespace_nowrap()
+        .cursor_text()
         .child(state.replacement.clone())
+        .child(if is_replace_focused {
+            make_caret(blink_on)
+        } else {
+            div()
+        })
         .on_mouse_down(
             gpui::MouseButton::Left,
-            cx.listener(move |_view, _event, _window, mut_cx| {
+            cx.listener(move |view, _event, _window, mut_cx| {
+                view.find_replace_focus = true;
+                view.reset_composer_blink(mut_cx);
                 mut_cx.stop_propagation();
+                mut_cx.notify();
             }),
         );
 
@@ -209,8 +253,9 @@ pub fn render_find_replace_bar(
             ))
             .child(primary_button("All", theme).on_mouse_down(
                 gpui::MouseButton::Left,
-                cx.listener(move |_view, _event, _window, mut_cx| {
+                cx.listener(move |view, _event, _window, mut_cx| {
                     mut_cx.stop_propagation();
+                    view.find_replace_replace_all(mut_cx);
                 }),
             )),
     );

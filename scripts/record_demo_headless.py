@@ -1,71 +1,74 @@
 #!/usr/bin/env python3
-"""Headless 1080p launch demo video generator for meow.
+"""Live-motion headless 1080p demo recorder for `meow`.
 
-Produces a silent, dark minimalist (Linear/Zed aesthetic) ~60s 1080p H.264 video
-at ``tmp_qa/demo/meow_demo.mp4`` plus a lightweight ``< 3 MB`` preview GIF at
-``tmp_qa/demo/meow_preview.gif`` — using ONLY isolated headless Hyprland
-captures (``scripts/visual_qa.py --no-build``), crisp ``lanczos`` scaling, and
-subtle 0.25s crossfades (zero TTS/voiceover, zero bouncing captions, zero
-emojis, zero glitch/3D transitions).
+Records genuine real-time screen video directly from the isolated Hyprland
+`meow-qa` headless output while `meow`'s QA-only choreographer
+(`MEOW_QA_DEMO_SCENE`) drives real typing, blinking carets, Vim motions, fuzzy
+filtering, smooth scrolling, live Dark<->Light theme switching, Split Editor,
+LSP hover/diagnostics, and Luna AI token streaming.
+
+Zero global input injection (`wtype`/`ydotool`), zero windows on `eDP-1`,
+silent 1080p H.264 output, and an automated anti-slideshow motion proof gate
+that fails non-zero if consecutive active frames lack real motion.
 """
 
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 QA_DIR = REPO_ROOT / "tmp_qa"
 DEMO_DIR = QA_DIR / "demo"
 DEFAULT_MP4 = DEMO_DIR / "meow_demo.mp4"
 DEFAULT_GIF = DEMO_DIR / "meow_preview.gif"
+RELEASE_BIN = REPO_ROOT / "target" / "release" / "meow"
+DEBUG_BIN = REPO_ROOT / "target" / "debug" / "meow"
 
-CROSSFADE_S = 0.25
-FPS = 30
+QA_APP_ID = "meow-qa"
+QA_HEADLESS_NAME = "meow-qa"
+QA_HEADLESS_WORKSPACE = "98"
+
 TARGET_W = 1920
 TARGET_H = 1080
-BG_HEX = "#11131A"
+FPS = 30
+FADE_S = 0.2
+END_CARD_DURATION_S = 3.5
+
 BG_RGB = (17, 19, 26)
-FG_MUTED = (148, 163, 184)
 FG_PRIMARY = (241, 244, 248)
 ACCENT_MINT = (166, 240, 198)
 
-# Story-ordered scenarios with individual slide durations (seconds).
-# 20 clips summing to 64.9s minus 19 * 0.25s (4.75s) crossfades = 60.15s.
-DEMO_SLIDES: list[tuple[str, float]] = [
-    ("01_home", 3.2),
-    ("02_home_explorer", 3.2),
-    ("03_editor_rust", 3.5),
-    ("30_split_editor", 3.5),
-    ("09_light_theme", 3.3),
-    ("05_fuzzy_finder", 2.8),
-    ("06_live_grep", 2.8),
-    ("10_command_palette", 2.8),
-    ("29_find_replace", 2.8),
-    ("15_lsp_diagnostics", 2.8),
-    ("17_lsp_hover", 2.8),
-    ("18_lsp_rename", 2.8),
-    ("31_problems_drawer", 2.8),
-    ("37_luna_chat_trace", 4.3),
-    ("38_luna_mention", 3.9),
-    ("28_luna_diff", 4.3),
-    ("39_luna_skills", 3.9),
-    ("11_markdown_preview", 2.9),
-    ("33_git_panel", 2.9),
+# (scene_id, cli_args, record_duration_seconds)
+SCENES: list[tuple[str, list[str], float]] = [
+    ("scene1_coding", ["."], 9.8),
+    ("scene2_search_theme", ["."], 9.5),
+    ("scene3_split_lsp", ["."], 9.5),
+    ("scene4_luna", ["."], 14.5),
 ]
-END_CARD_DURATION_S = 3.5
+
+MOTION_SAMPLE_INTERVAL_S = 0.25
+MOTION_PIXEL_DELTA = 8
+MOTION_MIN_CHANGED_PIXELS = 20
+MOTION_MIN_RATIO = 0.40
+
+_ACTIVE_PROCS: list[subprocess.Popen] = []
+_ACTIVE_HEADLESS_OUTPUT: str | None = None
 
 
 def log(msg: str) -> None:
-    print(f"[demo-rec] {msg}", flush=True)
+    print(f"[live-demo] {msg}", flush=True)
 
 
 def check_tools() -> dict[str, str | None]:
@@ -75,55 +78,287 @@ def check_tools() -> dict[str, str | None]:
         "grim": shutil.which("grim"),
         "hyprctl": shutil.which("hyprctl"),
         "wf-recorder": shutil.which("wf-recorder"),
+        "wl-screenrec": shutil.which("wl-screenrec"),
         "rsvg-convert": shutil.which("rsvg-convert"),
     }
-    for name in ("ffmpeg", "ffprobe"):
-        if not tools[name]:
-            raise RuntimeError(f"Required tool not found on PATH: {name}")
-    summary = ", ".join(
-        f"{k}={'yes' if v else 'no'}" for k, v in tools.items()
-    )
-    log(f"tools: {summary}")
+    for req in ("ffmpeg", "ffprobe", "hyprctl"):
+        if not tools[req]:
+            raise RuntimeError(f"Required tool not found on PATH: {req}")
+    if not (tools["wf-recorder"] or tools["wl-screenrec"] or tools["grim"]):
+        raise RuntimeError("Need wf-recorder, wl-screenrec, or grim on PATH")
+    log("tools: " + ", ".join(f"{k}={'yes' if v else 'no'}" for k, v in tools.items()))
     return tools
 
 
-def ensure_headless_captures(recapture: bool) -> None:
-    """Ensure every story scenario PNG exists in tmp_qa/ via headless capture."""
-    needed = [
-        name
-        for name, _dur in DEMO_SLIDES
-        if recapture or not (QA_DIR / f"{name}.png").exists()
-    ]
-    if not needed:
-        log(f"reusing {len(DEMO_SLIDES)} existing headless PNGs in {QA_DIR}")
-        return
+def select_backend(tools: dict[str, str | None]) -> str:
+    if tools["wf-recorder"]:
+        return "wf-recorder"
+    if tools["wl-screenrec"]:
+        return "wl-screenrec"
+    return "grim-burst"
 
-    # Capture in small batches of 3 so 7 GB RAM and Hyprland headless outputs stay clean.
-    for i in range(0, len(needed), 3):
-        batch = needed[i : i + 3]
-        only_arg = ",".join(batch)
-        log(f"capturing headless batch: {only_arg}")
-        cmd = [
-            sys.executable,
-            str(REPO_ROOT / "scripts" / "visual_qa.py"),
-            "--no-build",
-            "--only",
-            only_arg,
-        ]
-        res = subprocess.run(cmd, cwd=REPO_ROOT)
-        if res.returncode != 0:
-            raise RuntimeError(f"visual_qa.py failed on batch {only_arg}")
+
+def _hypr_monitors() -> list[dict]:
+    try:
+        out = subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True, text=True, timeout=3)
+        return json.loads(out.stdout) if out.returncode == 0 else []
+    except (FileNotFoundError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        return []
+
+
+def _hypr_clients() -> list[dict]:
+    try:
+        out = subprocess.run(["hyprctl", "clients", "-j"], capture_output=True, text=True, timeout=3)
+        return json.loads(out.stdout) if out.returncode == 0 else []
+    except (FileNotFoundError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        return []
+
+
+def _hypr_uses_lua() -> bool:
+    try:
+        out = subprocess.run(
+            ["hyprctl", "repl", "return type(hl)"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+        return out.returncode == 0 and out.stdout.strip() == "table"
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return False
+
+
+def _hypr_eval(lua_code: str) -> None:
+    subprocess.run(["hyprctl", "eval", lua_code], capture_output=True, text=True, timeout=3)
+
+
+def setup_headless_output() -> tuple[str, str]:
+    global _ACTIVE_HEADLESS_OUTPUT
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        raise RuntimeError("HYPRLAND_INSTANCE_SIGNATURE not set")
+    before = {m.get("name", "") for m in _hypr_monitors()}
+    res = subprocess.run(
+        ["hyprctl", "output", "create", "headless", QA_HEADLESS_NAME],
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"Failed to create headless output: {res.stderr.strip() or res.stdout.strip()}")
+    created = None
+    deadline = time.monotonic() + 3.0
+    while time.monotonic() < deadline:
+        for mon in _hypr_monitors():
+            name = mon.get("name", "")
+            if name and name not in before:
+                created = mon
+                break
+        if created is not None:
+            break
+        time.sleep(0.05)
+    if created is None:
+        raise RuntimeError("Headless output did not appear in hyprctl monitors -j")
+    out_name = created["name"]
+    ws_id = str(created.get("activeWorkspace", {}).get("id") or QA_HEADLESS_WORKSPACE)
+    _ACTIVE_HEADLESS_OUTPUT = out_name
+    if _hypr_uses_lua():
+        _hypr_eval(f'hl.monitor({{ output = "{out_name}", mode = "1920x1080@60", position = "auto", scale = 1 }})')
+        _hypr_eval(f'hl.workspace_rule({{ workspace = "{ws_id}", monitor = "{out_name}", default = true }})')
+        _hypr_eval(
+            'hl.window_rule({ name = "meow-qa-isolation", enabled = true, '
+            f'match = {{ class = "^({QA_APP_ID})$" }}, workspace = "{ws_id} silent", no_initial_focus = true }})'
+        )
+    else:
+        for cmd in (
+            ["hyprctl", "keyword", "monitor", f"{out_name},1920x1080@60,auto,1"],
+            ["hyprctl", "keyword", "workspace", f"{ws_id}, monitor:{out_name}, default:true"],
+            ["hyprctl", "keyword", "windowrulev2", f"workspace {ws_id} silent, class:^({QA_APP_ID})$"],
+            ["hyprctl", "keyword", "windowrulev2", f"noinitialfocus, class:^({QA_APP_ID})$"],
+        ):
+            subprocess.run(cmd, capture_output=True, timeout=3)
+    log(f"headless output ready: {out_name} (workspace {ws_id}, 1920x1080@60)")
+    return out_name, ws_id
+
+
+def _terminate_proc(proc: subprocess.Popen, sig: int = signal.SIGTERM) -> None:
+    if proc.poll() is not None:
+        return
+    try:
+        os.killpg(os.getpgid(proc.pid), sig)
+    except OSError:
+        try:
+            proc.send_signal(sig)
+        except OSError:
+            pass
+    try:
+        proc.wait(timeout=3.0)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except OSError:
+            pass
+        proc.wait(timeout=2.0)
+
+
+def teardown_headless() -> None:
+    global _ACTIVE_HEADLESS_OUTPUT
+    for proc in list(_ACTIVE_PROCS):
+        _terminate_proc(proc)
+    _ACTIVE_PROCS.clear()
+    if _ACTIVE_HEADLESS_OUTPUT:
+        out_name = _ACTIVE_HEADLESS_OUTPUT
+        _ACTIVE_HEADLESS_OUTPUT = None
+        subprocess.run(["hyprctl", "output", "remove", out_name], capture_output=True, timeout=5)
+        subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=5)
+        log(f"headless output removed: {out_name}")
+
+
+def _wait_for_qa_window(timeout_s: float = 10.0) -> dict:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        for c in _hypr_clients():
+            if c.get("class") == QA_APP_ID or c.get("initialClass") == QA_APP_ID:
+                sz = c.get("size", [0, 0])
+                if sz[0] >= 1200 and sz[1] >= 700:
+                    return c
+        time.sleep(0.05)
+    raise RuntimeError("Timed out waiting for meow-qa window on headless output")
+
+
+def _record_with_wf_recorder(out_name: str, duration_s: float, dest_mp4: Path) -> None:
+    cmd = [
+        "wf-recorder",
+        "-o", out_name,
+        "-r", str(FPS),
+        "-c", "libx264",
+        "-p", "crf=18",
+        "-p", "preset=medium",
+        "-p", "pix_fmt=yuv420p",
+        "-y",
+        "-f", str(dest_mp4),
+    ]
+    rec = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+    _ACTIVE_PROCS.append(rec)
+    time.sleep(duration_s)
+    _terminate_proc(rec, signal.SIGINT)
+    _ACTIVE_PROCS.remove(rec)
+
+
+def _record_with_wl_screenrec(out_name: str, duration_s: float, dest_mp4: Path) -> None:
+    cmd = ["wl-screenrec", "-o", out_name, "--max-fps", str(FPS), "-f", str(dest_mp4)]
+    rec = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+    _ACTIVE_PROCS.append(rec)
+    time.sleep(duration_s)
+    _terminate_proc(rec, signal.SIGINT)
+    _ACTIVE_PROCS.remove(rec)
+
+
+def _record_with_grim_burst(out_name: str, duration_s: float, dest_mp4: Path) -> float:
+    """High-rate live `grim -o meow-qa -t jpeg -q 95` burst encoded with real timestamps."""
+    with tempfile.TemporaryDirectory(prefix="meow-demo-frames-") as tmp:
+        tmp_dir = Path(tmp)
+        frames: list[tuple[Path, float]] = []
+        t_start = time.monotonic()
+        idx = 0
+        while (time.monotonic() - t_start) < duration_s:
+            t0 = time.monotonic()
+            frame_path = tmp_dir / f"f_{idx:05d}.jpg"
+            res = subprocess.run(
+                ["grim", "-o", out_name, "-t", "jpeg", "-q", "95", str(frame_path)],
+                capture_output=True,
+                timeout=3,
+            )
+            if res.returncode == 0 and frame_path.exists():
+                frames.append((frame_path, t0 - t_start))
+                idx += 1
+            else:
+                time.sleep(0.02)
+        if len(frames) < 10:
+            raise RuntimeError(f"Captured too few live frames ({len(frames)}) on {out_name}")
+
+        concat_path = tmp_dir / "frames.ffconcat"
+        lines = ["ffconcat version 1.0"]
+        for i, (fp, ts) in enumerate(frames):
+            dur = (frames[i + 1][1] - ts) if i + 1 < len(frames) else max(0.05, duration_s - ts)
+            lines.append(f"file '{fp}'")
+            lines.append(f"duration {max(0.02, dur):.4f}")
+        lines.append(f"file '{frames[-1][0]}'")
+        concat_path.write_text("\n".join(lines) + "\n")
+
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-f", "concat", "-safe", "0", "-i", str(concat_path),
+                "-vf", f"scale={TARGET_W}:{TARGET_H}:flags=lanczos:in_range=full:out_range=tv,setsar=1,format=yuv420p",
+                "-r", str(FPS),
+                "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+                "-pix_fmt", "yuv420p", "-color_range", "tv",
+                str(dest_mp4),
+            ],
+            check=True,
+        )
+        return len(frames) / duration_s
+
+
+def record_scene(
+    bin_path: Path,
+    out_name: str,
+    backend: str,
+    scene_id: str,
+    cli_args: list[str],
+    duration_s: float,
+    dest_mp4: Path,
+    sample_png: Path,
+) -> float:
+    log(f"recording {scene_id} ({duration_s:.1f}s) via {backend}...")
+    env = os.environ.copy()
+    env["MEOW_QA_APP_ID"] = QA_APP_ID
+    env["MEOW_QA_DEMO_SCENE"] = scene_id
+    proc = subprocess.Popen(
+        [str(bin_path), *cli_args],
+        cwd=REPO_ROOT,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        start_new_session=True,
+    )
+    _ACTIVE_PROCS.append(proc)
+    capture_fps = float(FPS)
+    try:
+        _wait_for_qa_window()
+        time.sleep(0.25)
+        if backend == "wf-recorder":
+            _record_with_wf_recorder(out_name, duration_s, dest_mp4)
+        elif backend == "wl-screenrec":
+            _record_with_wl_screenrec(out_name, duration_s, dest_mp4)
+        else:
+            capture_fps = _record_with_grim_burst(out_name, duration_s, dest_mp4)
+    finally:
+        _terminate_proc(proc)
+        if proc in _ACTIVE_PROCS:
+            _ACTIVE_PROCS.remove(proc)
+
+    # Save a mid-scene PNG frame for visual inspection.
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-ss", f"{duration_s * 0.55:.2f}",
+            "-i", str(dest_mp4),
+            "-frames:v", "1",
+            str(sample_png),
+        ],
+        check=True,
+    )
+    log(f"  done {scene_id}: ~{capture_fps:.1f} real fps -> {dest_mp4.name}")
+    return capture_fps
 
 
 def _pick_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    candidates = [
+    for path in (
         "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf",
         "/usr/share/fonts/TTF/JetBrainsMono-Regular.ttf",
         "/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
         "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSansMono.ttf",
-    ]
-    for path in candidates:
+    ):
         if os.path.exists(path):
             try:
                 return ImageFont.truetype(path, size)
@@ -132,201 +367,242 @@ def _pick_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-def build_end_card(dest: Path, rsvg_bin: str | None) -> None:
-    """Render a crisp dark minimalist 1920x1080 end card with the meow logo."""
+def build_end_card_mp4(dest_mp4: Path, rsvg_bin: str | None) -> None:
     canvas = Image.new("RGB", (TARGET_W, TARGET_H), BG_RGB)
     logo_svg = REPO_ROOT / "docs" / "screenshots" / "meow-logo.svg"
     logo_y_bottom = TARGET_H // 2 - 40
-
     if rsvg_bin and logo_svg.exists():
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
             tmp_png = Path(tmp.name)
         try:
-            subprocess.run(
-                [rsvg_bin, "-w", "420", "-o", str(tmp_png), str(logo_svg)],
-                check=True,
-                capture_output=True,
-            )
-            with Image.open(tmp_png) as logo_im:
-                logo_rgba = logo_im.convert("RGBA")
-                lx = (TARGET_W - logo_rgba.width) // 2
-                ly = TARGET_H // 2 - logo_rgba.height - 20
-                canvas.paste(logo_rgba, (lx, ly), logo_rgba)
-                logo_y_bottom = ly + logo_rgba.height
+            subprocess.run([rsvg_bin, "-w", "420", "-o", str(tmp_png), str(logo_svg)], check=True, capture_output=True)
+            with Image.open(tmp_png) as im:
+                logo = im.convert("RGBA")
+                lx = (TARGET_W - logo.width) // 2
+                ly = TARGET_H // 2 - logo.height - 20
+                canvas.paste(logo, (lx, ly), logo)
+                logo_y_bottom = ly + logo.height
         finally:
             tmp_png.unlink(missing_ok=True)
-
     draw = ImageDraw.Draw(canvas)
-    tag_font = _pick_font(28)
-    url_font = _pick_font(24)
-
-    tagline = "Code with intention."
-    tb = draw.textbbox((0, 0), tagline, font=tag_font)
-    tw = tb[2] - tb[0]
-    draw.text(
-        ((TARGET_W - tw) // 2, logo_y_bottom + 28),
-        tagline,
-        font=tag_font,
-        fill=FG_PRIMARY,
-    )
-
-    url = "github.com/SachinyadavAug20/Meow"
-    ub = draw.textbbox((0, 0), url, font=url_font)
-    uw = ub[2] - ub[0]
-    draw.text(
-        ((TARGET_W - uw) // 2, logo_y_bottom + 80),
-        url,
-        font=url_font,
-        fill=ACCENT_MINT,
-    )
-
-    canvas.save(dest, "PNG")
-
-
-def normalize_slide(src: Path, dst: Path) -> None:
-    """Scale or center-pad a captured PNG to exact 1920x1080 using Lanczos."""
-    with Image.open(src) as im:
-        rgb = im.convert("RGB")
-        if rgb.size == (TARGET_W, TARGET_H):
-            rgb.save(dst, "PNG")
-            return
-        scale = min(TARGET_W / rgb.width, TARGET_H / rgb.height)
-        nw = max(1, int(round(rgb.width * scale)))
-        nh = max(1, int(round(rgb.height * scale)))
-        resized = rgb.resize((nw, nh), Image.Resampling.LANCZOS)
-        canvas = Image.new("RGB", (TARGET_W, TARGET_H), BG_RGB)
-        canvas.paste(resized, ((TARGET_W - nw) // 2, (TARGET_H - nh) // 2))
-        canvas.save(dst, "PNG")
-
-
-def encode_demo_mp4(slides: list[tuple[Path, float]], output_mp4: Path) -> None:
-    """Assemble slides with subtle 0.25s fade crossfades into 1080p H.264."""
-    output_mp4.parent.mkdir(parents=True, exist_ok=True)
-    cmd: list[str] = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
-    for path, dur in slides:
-        cmd.extend(["-loop", "1", "-framerate", str(FPS), "-t", f"{dur:.3f}", "-i", str(path)])
-
-    filter_parts: list[str] = []
-    for idx in range(len(slides)):
-        filter_parts.append(f"[{idx}:v]setsar=1,format=yuv420p[v{idx}]")
-
-    prev_label = "v0"
-    timeline_dur = slides[0][1]
-    for idx in range(1, len(slides)):
-        offset = timeline_dur - CROSSFADE_S
-        out_label = f"xf{idx}" if idx < len(slides) - 1 else "vout"
-        filter_parts.append(
-            f"[{prev_label}][v{idx}]xfade=transition=fade:duration={CROSSFADE_S:.3f}:offset={offset:.3f}[{out_label}]"
+    for text, size, color, dy in (
+        ("Code with intention.", 28, FG_PRIMARY, 28),
+        ("github.com/SachinyadavAug20/Meow", 24, ACCENT_MINT, 80),
+    ):
+        font = _pick_font(size)
+        bb = draw.textbbox((0, 0), text, font=font)
+        draw.text(((TARGET_W - (bb[2] - bb[0])) // 2, logo_y_bottom + dy), text, font=font, fill=color)
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
+        card_png = Path(tmp.name)
+    try:
+        canvas.save(card_png, "PNG")
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-loop", "1", "-framerate", str(FPS), "-t", f"{END_CARD_DURATION_S:.3f}",
+                "-i", str(card_png),
+                "-vf", "setsar=1,format=yuv420p",
+                "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
+                str(dest_mp4),
+            ],
+            check=True,
         )
-        prev_label = out_label
-        timeline_dur += slides[idx][1] - CROSSFADE_S
+    finally:
+        card_png.unlink(missing_ok=True)
 
-    cmd.extend(
-        [
-            "-filter_complex",
-            ";".join(filter_parts),
-            "-map",
-            f"[{prev_label}]",
-            "-r",
-            str(FPS),
-            "-c:v",
-            "libx264",
-            "-crf",
-            "18",
-            "-preset",
-            "medium",
-            "-pix_fmt",
-            "yuv420p",
-            "-movflags",
-            "+faststart",
-            str(output_mp4),
-        ]
+
+def ffprobe_duration(path: Path) -> float:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+        capture_output=True,
+        text=True,
+        check=True,
     )
-    log(f"encoding {output_mp4} ({len(slides)} slides, ~{timeline_dur:.1f}s)...")
+    return float(out.stdout.strip())
+
+
+def assemble_mp4(clips: list[Path], output_mp4: Path) -> None:
+    durs = [ffprobe_duration(c) for c in clips]
+    cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
+    for c in clips:
+        cmd.extend(["-i", str(c)])
+    filters = [f"[{i}:v]fps={FPS},scale={TARGET_W}:{TARGET_H}:flags=lanczos,setsar=1,format=yuv420p[v{i}]" for i in range(len(clips))]
+    prev = "v0"
+    timeline = durs[0]
+    for i in range(1, len(clips)):
+        offset = max(0.0, timeline - FADE_S)
+        lbl = f"xf{i}" if i < len(clips) - 1 else "vout"
+        filters.append(f"[{prev}][v{i}]xfade=transition=fade:duration={FADE_S:.3f}:offset={offset:.3f}[{lbl}]")
+        prev = lbl
+        timeline += durs[i] - FADE_S
+    cmd.extend([
+        "-filter_complex", ";".join(filters),
+        "-map", f"[{prev}]",
+        "-r", str(FPS),
+        "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+        "-pix_fmt", "yuv420p", "-color_range", "tv", "-movflags", "+faststart",
+        str(output_mp4),
+    ])
+    log(f"assembling {output_mp4} (~{timeline:.1f}s)...")
     subprocess.run(cmd, check=True)
 
 
-def encode_preview_gif(input_mp4: Path, output_gif: Path) -> None:
-    """Create a lightweight < 3 MB preview GIF via 2-pass palettegen/paletteuse."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        palette = Path(tmpdir) / "palette.png"
-        for width, fps in ((960, 10), (800, 8), (640, 8)):
-            vf = f"fps={fps},scale={width}:-1:flags=lanczos"
+def encode_preview_gif(scene_clips: list[Path], output_gif: Path) -> None:
+    """Build a <= 6 MB crisp 800px 12fps preview GIF from live typing/fuzzy/Luna highlights."""
+    with tempfile.TemporaryDirectory(prefix="meow-gif-") as tmp:
+        tmp_dir = Path(tmp)
+        parts = []
+        for idx, (clip, start, dur) in enumerate([
+            (scene_clips[0], 3.2, 3.0),
+            (scene_clips[1], 1.5, 3.0),
+            (scene_clips[3], 5.0, 4.0),
+        ]):
+            p = tmp_dir / f"p{idx}.mp4"
             subprocess.run(
                 [
                     "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                    "-i", str(input_mp4),
-                    "-vf", f"{vf},palettegen=stats_mode=diff",
-                    str(palette),
+                    "-ss", f"{start:.2f}", "-t", f"{dur:.2f}", "-i", str(clip),
+                    "-vf", "fps=12,scale=800:-1:flags=lanczos",
+                    "-an", str(p),
                 ],
                 check=True,
             )
-            subprocess.run(
-                [
-                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                    "-i", str(input_mp4),
-                    "-i", str(palette),
-                    "-lavfi", f"{vf}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=3",
-                    str(output_gif),
-                ],
-                check=True,
-            )
-            size_mb = output_gif.stat().st_size / (1024 * 1024)
-            log(f"generated GIF ({width}px @ {fps}fps): {size_mb:.2f} MB")
-            if size_mb < 3.0:
-                return
+            parts.append(p)
+        list_file = tmp_dir / "list.txt"
+        list_file.write_text("\n".join(f"file '{p}'" for p in parts) + "\n")
+        palette = tmp_dir / "palette.png"
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-f", "concat", "-safe", "0", "-i", str(list_file),
+                "-vf", "palettegen=stats_mode=diff:max_colors=128",
+                str(palette),
+            ],
+            check=True,
+        )
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-f", "concat", "-safe", "0", "-i", str(list_file),
+                "-i", str(palette),
+                "-lavfi", "paletteuse=dither=bayer:bayer_scale=3",
+                str(output_gif),
+            ],
+            check=True,
+        )
 
 
-def ffprobe_summary(path: Path) -> dict:
-    out = subprocess.run(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration,size:stream=width,height,codec_name,pix_fmt,avg_frame_rate",
-            "-of",
-            "json",
-            str(path),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return json.loads(out.stdout)
+def verify_motion_gate(mp4_path: Path) -> tuple[float, int, int]:
+    """Sample frames every 0.25s during active scenes and verify real motion.
+
+    Counts a frame pair as moving when at least ``MOTION_MIN_CHANGED_PIXELS``
+    luma pixels (at 640x360) shift by ``>= MOTION_PIXEL_DELTA``, so single
+    keystrokes, blinking carets, fuzzy row filtering, scrolling, and token
+    streaming are detected accurately while static slideshows fail.
+    """
+    total_dur = ffprobe_duration(mp4_path)
+    active_dur = max(1.0, total_dur - END_CARD_DURATION_S - 0.5)
+    with tempfile.TemporaryDirectory(prefix="meow-motion-") as tmp:
+        tmp_dir = Path(tmp)
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-t", f"{active_dur:.2f}",
+                "-i", str(mp4_path),
+                "-vf", f"fps={1.0 / MOTION_SAMPLE_INTERVAL_S:.2f},scale=640:360",
+                str(tmp_dir / "m_%04d.png"),
+            ],
+            check=True,
+        )
+        frames = sorted(tmp_dir.glob("m_*.png"))
+        if len(frames) < 4:
+            raise RuntimeError(f"Motion gate sampled too few frames: {len(frames)}")
+        moving_pairs = 0
+        total_pairs = len(frames) - 1
+        prev_im = Image.open(frames[0]).convert("L")
+        for fp in frames[1:]:
+            cur_im = Image.open(fp).convert("L")
+            diff = ImageChops.difference(prev_im, cur_im)
+            hist = diff.histogram()
+            changed_px = sum(c for k, c in enumerate(hist) if k >= MOTION_PIXEL_DELTA)
+            if changed_px >= MOTION_MIN_CHANGED_PIXELS:
+                moving_pairs += 1
+            prev_im.close()
+            prev_im = cur_im
+        prev_im.close()
+        ratio = moving_pairs / max(1, total_pairs)
+        return ratio, moving_pairs, total_pairs
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Record silent 1080p headless demo video for meow")
-    parser.add_argument("--recapture", action="store_true", help="Force fresh headless capture of all demo scenes")
-    parser.add_argument("--no-gif", action="store_true", help="Skip generating tmp_qa/demo/meow_preview.gif")
-    parser.add_argument("--output", type=Path, default=DEFAULT_MP4, help="Output MP4 path")
-    args = parser.parse_args(argv)
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Record live-motion meow demo video.")
+    parser.add_argument("--debug", action="store_true", help="Use target/debug/meow instead of release.")
+    parser.add_argument("--no-build", action="store_true", help="Skip building meow.")
+    parser.add_argument("--out", type=Path, default=DEFAULT_MP4)
+    parser.add_argument("--gif", type=Path, default=DEFAULT_GIF)
+    args = parser.parse_args()
 
+    atexit.register(teardown_headless)
     tools = check_tools()
-    ensure_headless_captures(args.recapture)
+    backend = select_backend(tools)
+    bin_path = DEBUG_BIN if args.debug else RELEASE_BIN
+
+    if not args.no_build:
+        cmd = ["cargo", "build", "-p", "meow-app"] + ([] if args.debug else ["--release"])
+        log(f"building {bin_path} ...")
+        subprocess.run(cmd, cwd=REPO_ROOT, check=True)
+    if not bin_path.exists():
+        raise RuntimeError(f"Binary not found: {bin_path}")
 
     DEMO_DIR.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as slide_dir_str:
-        slide_dir = Path(slide_dir_str)
-        slides: list[tuple[Path, float]] = []
-        for idx, (name, dur) in enumerate(DEMO_SLIDES):
-            src = QA_DIR / f"{name}.png"
-            dst = slide_dir / f"{idx:02d}_{name}.png"
-            normalize_slide(src, dst)
-            slides.append((dst, dur))
+    out_name, _ws_id = setup_headless_output()
+    scene_clips: list[Path] = []
+    scene_fps: dict[str, float] = {}
+    with tempfile.TemporaryDirectory(prefix="meow-demo-scenes-") as tmp:
+        tmp_dir = Path(tmp)
+        for idx, (scene_id, cli_args, dur_s) in enumerate(SCENES, start=1):
+            clip = tmp_dir / f"{scene_id}.mp4"
+            sample_png = DEMO_DIR / f"sample_s{idx}.png"
+            scene_fps[scene_id] = record_scene(
+                bin_path, out_name, backend, scene_id, cli_args, dur_s, clip, sample_png
+            )
+            scene_clips.append(clip)
+        end_clip = tmp_dir / "end_card.mp4"
+        build_end_card_mp4(end_clip, tools["rsvg-convert"])
+        assemble_mp4([*scene_clips, end_clip], args.out)
+        encode_preview_gif(scene_clips, args.gif)
 
-        end_card = slide_dir / "99_end_card.png"
-        build_end_card(end_card, tools.get("rsvg-convert"))
-        slides.append((end_card, END_CARD_DURATION_S))
-        encode_demo_mp4(slides, args.output)
+    teardown_headless()
 
-    meta = ffprobe_summary(args.output)
-    log(f"ffprobe: {json.dumps(meta)}")
-
-    if not args.no_gif:
-        encode_preview_gif(args.output, DEFAULT_GIF)
-
+    ratio, moving, total = verify_motion_gate(args.out)
+    probe = subprocess.run(
+        [
+            "ffprobe", "-v", "error",
+            "-select_streams", "v:0",
+            "-show_entries", "stream=codec_name,width,height,r_frame_rate,pix_fmt",
+            "-show_entries", "format=duration,size",
+            "-of", "json",
+            str(args.out),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    info = json.loads(probe.stdout)
+    mp4_mb = args.out.stat().st_size / (1024 * 1024)
+    gif_mb = args.gif.stat().st_size / (1024 * 1024)
+    log(f"backend={backend}")
+    log(f"mp4={args.out} ({mp4_mb:.2f} MB) | gif={args.gif} ({gif_mb:.2f} MB)")
+    log(f"ffprobe={json.dumps(info)}")
+    log(f"per-scene capture fps: {scene_fps}")
+    log(f"motion gate: {moving}/{total} pairs moving -> ratio={ratio:.3f} (min={MOTION_MIN_RATIO:.2f})")
+    if ratio < MOTION_MIN_RATIO:
+        log("ERROR: anti-slideshow motion gate FAILED!")
+        return 1
+    if gif_mb > 6.0:
+        log(f"ERROR: preview GIF exceeds 6.0 MB ({gif_mb:.2f} MB)")
+        return 1
+    log("PASS: live-motion demo verified!")
     return 0
 
 

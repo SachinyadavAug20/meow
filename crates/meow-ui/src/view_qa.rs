@@ -1,3 +1,10 @@
+#[path = "qa_demo/mod.rs"]
+pub mod qa_demo;
+#[path = "view_qa_lsp.rs"]
+pub mod view_qa_lsp;
+#[path = "view_qa_luna.rs"]
+pub mod view_qa_luna;
+
 use crate::runner_state::BottomDrawerTab;
 use crate::view::EditorView;
 use gpui::Context;
@@ -244,6 +251,7 @@ impl EditorView {
             "git_panel" => {
                 self.qa_open_view_rs(cx);
                 self.git_sidebar.open = true;
+                self.focus_git_commit(cx);
                 self.refresh_git_snapshot(cx);
                 cx.notify();
             }
@@ -251,6 +259,7 @@ impl EditorView {
                 self.session.workspace.home_screen = false;
                 self.runner.open = true;
                 self.runner.input = String::new();
+                self.focus_command_runner(cx);
                 cx.notify();
             }
             "keybindings_sheet" => {
