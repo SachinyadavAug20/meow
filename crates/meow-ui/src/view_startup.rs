@@ -166,7 +166,7 @@ impl EditorView {
             explorer.reveal_path(path);
             self.state_store.record_file_open(path);
         }
-        self.reload_config(cx);
+        self.reload_config_quiet(cx);
         self.apply_qa_action(cx);
         self.reconcile_focus_stack();
         self.refresh_git_status(cx);

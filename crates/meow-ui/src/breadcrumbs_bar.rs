@@ -234,5 +234,8 @@ fn open_go_to_symbol(view: &mut EditorView, cx: &mut Context<EditorView>) {
             meow_core::symbols::extract_symbols(&text, buf.language)
         })
         .unwrap_or_default();
+    view.focus_stack.push(crate::focus_stack::UiLayer::Modal(
+        crate::focus_stack::ModalKind::Symbols,
+    ));
     cx.notify();
 }

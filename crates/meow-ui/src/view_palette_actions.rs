@@ -4,7 +4,6 @@
 //! cap. Each arm handles one built-in command id (see
 //! `crate::palette_cmds::BUILTIN_COMMANDS`).
 
-use crate::luna::composer_context::reload_buffer_at;
 use crate::runner_state::BottomDrawerTab;
 use crate::view::EditorView;
 use gpui::Context;
@@ -40,77 +39,6 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         }
         "markdown.toggle-preview" => {
             view.cycle_preview_mode(cx);
-        }
-        "luna.toggle-dock" => {
-            crate::luna::toggle_luna(view);
-        }
-        "git.switch-branch" => {
-            view.open_branch_picker(cx);
-        }
-        "git.stash-push" => {
-            let root = view.session.workspace.root_dir.clone().unwrap_or_default();
-            match meow_engine::git_branches::git_stash_push(&root, None) {
-                Ok(msg) => view.session.workspace.set_status(msg),
-                Err(e) => view.session.workspace.set_status(e),
-            }
-            cx.notify();
-        }
-        "git.stash-pop" => {
-            let root = view.session.workspace.root_dir.clone().unwrap_or_default();
-            match meow_engine::git_branches::git_stash_pop(&root) {
-                Ok(msg) => view.session.workspace.set_status(msg),
-                Err(e) => view.session.workspace.set_status(e),
-            }
-            cx.notify();
-        }
-        "luna.inline-edit" => {
-            view.luna_ui.inline_edit_open = true;
-            view.luna_ui.inline_edit_input.clear();
-            cx.notify();
-        }
-        "luna.toggle-mode" => {
-            view.luna.luna_mode = match view.luna.luna_mode {
-                meow_engine::luna::LunaMode::Controlled => meow_engine::luna::LunaMode::DirectChat,
-                meow_engine::luna::LunaMode::DirectChat => meow_engine::luna::LunaMode::Controlled,
-            };
-            ws.set_status(format!(
-                "Luna mode switched to {}",
-                match view.luna.luna_mode {
-                    meow_engine::luna::LunaMode::Controlled => "Controlled",
-                    meow_engine::luna::LunaMode::DirectChat => "Direct Chat",
-                }
-            ));
-            cx.notify();
-        }
-        "luna.open-history" => {
-            view.luna_ui.luna_open = true;
-            view.luna_ui.history_open = true;
-            view.luna_ui.saved_sessions = view.luna.list_saved_sessions();
-            cx.notify();
-        }
-        "luna.reindex-rag" => {
-            crate::luna::rag_worker::spawn_rag_reindex(view, cx);
-        }
-        "luna.undo-last-edit" => {
-            match view.luna.undo_last_edit() {
-                Ok(path) => {
-                    reload_buffer_at(view, cx, &path);
-                    let name = path
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("file")
-                        .to_string();
-                    view.session
-                        .workspace
-                        .set_status(format!("Luna undid last edit to {name}"));
-                }
-                Err(_) => {
-                    view.session
-                        .workspace
-                        .set_status("No Luna edits to undo".to_string());
-                }
-            }
-            cx.notify();
         }
         "setting.soft-wrap" => {
             ws.wrap = !ws.wrap;
@@ -192,6 +120,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "file.close-saved-tabs" => {
             view.close_saved_tabs(cx);
         }
+        "file.save-as" | "tab.close-other-tabs" | "tab.close-all-saved-tabs" => {
+            view.execute_custom_command(id, cx);
+        }
         "search.live-grep" => {
             view.open_live_grep(cx);
         }
@@ -210,6 +141,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
                     .unwrap_or(std::path::Path::new(""));
                 view.session.grep = Some(meow_engine::grep::LiveGrep::new(root_dir));
             }
+            view.focus_stack.push(crate::focus_stack::UiLayer::Modal(
+                crate::focus_stack::ModalKind::LiveGrep,
+            ));
             cx.notify();
         }
         "explorer.toggle" => {
@@ -254,6 +188,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
                     meow_core::symbols::extract_symbols(&text, buf.language)
                 })
                 .unwrap_or_default();
+            view.focus_stack.push(crate::focus_stack::UiLayer::Modal(
+                crate::focus_stack::ModalKind::Symbols,
+            ));
             cx.notify();
         }
         "symbols.go-to-symbol-workspace" => {
@@ -266,11 +203,18 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
             let current_idx = view.session.workspace.active_buffer;
             let buffer_count = view.session.workspace.buffers.len();
             view.split.toggle(current_idx, buffer_count);
+            if view.split.enabled {
+                view.focus_secondary_pane();
+            } else {
+                view.focus_editor_pane();
+            }
             cx.notify();
         }
         "view.toggle-problems-panel" => {
             view.runner.open = true;
             view.runner.tab = BottomDrawerTab::Problems;
+            view.focus_stack
+                .focus_pane(crate::focus_stack::UiLayer::ProblemsDrawer);
             cx.notify();
         }
         "workspace.open-recent" => {
@@ -279,12 +223,16 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "view.toggle-todos" => {
             view.runner.open = true;
             view.runner.tab = BottomDrawerTab::Todos;
+            view.focus_stack
+                .focus_pane(crate::focus_stack::UiLayer::ProblemsDrawer);
             cx.notify();
         }
         "view.toggle-git-sidebar" => {
             view.git_sidebar.open = !view.git_sidebar.open;
             if view.git_sidebar.open {
                 view.refresh_git_snapshot(cx);
+            } else {
+                view.reconcile_focus_stack();
             }
             cx.notify();
         }

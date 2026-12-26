@@ -39,6 +39,9 @@ impl EditorView {
                             error: None,
                             after_save: None,
                         });
+                        self.focus_stack.push(crate::focus_stack::UiLayer::Dialog(
+                            crate::focus_stack::DialogKind::SaveAs,
+                        ));
                         cx.notify();
                     } else if let Some(buf) = self.session.workspace.active_buffer_mut() {
                         match buf.save() {
@@ -75,6 +78,9 @@ impl EditorView {
                             error: None,
                             after_save: None,
                         });
+                    self.focus_stack.push(crate::focus_stack::UiLayer::Dialog(
+                        crate::focus_stack::DialogKind::SaveAs,
+                    ));
                     cx.notify();
                 }
             }
@@ -84,27 +90,35 @@ impl EditorView {
                 cx.notify();
             }
             "tab.close-all-saved-tabs" => {
+                let active_id = self.session.workspace.active_buffer().map(|b| b.id);
                 let active_idx = self.session.workspace.active_buffer;
-                let mut closed_any = false;
+                let mut closed_count: usize = 0;
                 for i in (0..self.session.workspace.buffers.len()).rev() {
-                    if i == active_idx {
-                        continue;
-                    }
-                    if self.session.workspace.buffers[i].dirty {
+                    if i == active_idx || self.session.workspace.buffers[i].dirty {
                         continue;
                     }
                     self.session.workspace.buffers.remove(i);
-                    closed_any = true;
+                    closed_count += 1;
                 }
-                if closed_any {
-                    if self.session.workspace.active_buffer >= self.session.workspace.buffers.len()
+                if closed_count > 0 {
+                    if let Some(id) = active_id
+                        && let Some(pos) = self
+                            .session
+                            .workspace
+                            .buffers
+                            .iter()
+                            .position(|b| b.id == id)
+                    {
+                        self.session.workspace.active_buffer = pos;
+                    } else if self.session.workspace.active_buffer
+                        >= self.session.workspace.buffers.len()
                     {
                         self.session.workspace.active_buffer =
                             self.session.workspace.buffers.len().saturating_sub(1);
                     }
                     self.session
                         .workspace
-                        .set_status(format!("Closed {} tab(s)", closed_any));
+                        .set_status(format!("Closed {closed_count} tab(s)"));
                 }
                 cx.notify();
             }

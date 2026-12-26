@@ -1,10 +1,4 @@
-use crate::{
-    canvas_painting,
-    preview::image_helpers::{format_size, natural_dimensions},
-    tab_bar,
-    view::EditorView,
-    view_layout,
-};
+use crate::{canvas_painting, tab_bar, view::EditorView, view_layout};
 use gpui::{Background, Context, Div, ParentElement, Styled, Window, div, px};
 use meow_core::buffer_kind::{BufferKind, PreviewMode};
 
@@ -196,78 +190,6 @@ impl EditorView {
                         max_cols,
                         show_minimap,
                     )
-                };
-
-                // Status-bar metadata for non-text preview buffers (replaces
-                // the Ln/Col • UTF-8 • WRAP • Language line).
-                let _preview_meta: Option<String> = {
-                    let path = self
-                        .session
-                        .workspace
-                        .active_buffer()
-                        .and_then(|b| b.path.as_deref())
-                        .unwrap_or(std::path::Path::new(""));
-                    match s.kind {
-                        BufferKind::Image | BufferKind::Pdf | BufferKind::Binary => {
-                            let size = std::fs::metadata(path)
-                                .ok()
-                                .map(|m| format_size(m.len()))
-                                .unwrap_or_else(|| "--".to_string());
-                            let label = match s.kind {
-                                BufferKind::Pdf => "PDF".to_string(),
-                                BufferKind::Binary => "Binary".to_string(),
-                                BufferKind::Image => path
-                                    .extension()
-                                    .and_then(|e| e.to_str())
-                                    .map(|e| e.to_uppercase())
-                                    .unwrap_or("IMAGE".to_string()),
-                                _ => String::new(),
-                            };
-                            let zoom = self
-                                .preview_state
-                                .as_ref()
-                                .map(|st| st.zoom_percent())
-                                .unwrap_or(100);
-                            // Image metadata includes dimensions + fit/zoom state
-                            // (`PNG • 1920×1080 • 316.3 KB • Fit`).
-                            if s.kind == BufferKind::Image {
-                                let dims = natural_dimensions(path)
-                                    .map(|(w, h)| format!("{w:.0}×{h:.0}"))
-                                    .unwrap_or_else(|| "--×--".to_string());
-                                let fit =
-                                    self.preview_state.as_ref().map(|st| st.fit).unwrap_or(true);
-                                let zoom_label = if fit {
-                                    "Fit".to_string()
-                                } else {
-                                    format!("{zoom}%")
-                                };
-                                Some(format!("{label} · {dims} · {size} · {zoom_label}"))
-                            } else {
-                                Some(format!("{} · {} · {}%", label, size, zoom))
-                            }
-                        }
-                        BufferKind::Svg if s.preview_mode != PreviewMode::Code => {
-                            let zoom = self
-                                .preview_state
-                                .as_ref()
-                                .map(|st| st.zoom_percent())
-                                .unwrap_or(100);
-                            let fit = self.preview_state.as_ref().map(|st| st.fit).unwrap_or(true);
-                            let dims = natural_dimensions(path)
-                                .map(|(w, h)| format!("{w:.0}×{h:.0}"))
-                                .unwrap_or_else(|| "--×--".to_string());
-                            let zoom_label = if fit {
-                                "Fit".to_string()
-                            } else {
-                                format!("{zoom}%")
-                            };
-                            Some(format!("SVG · {dims} · {zoom_label}"))
-                        }
-                        BufferKind::Markdown if s.preview_mode == PreviewMode::Preview => {
-                            Some("Markdown · Preview".to_string())
-                        }
-                        _ => None,
-                    }
                 };
 
                 let tabs = tab_bar::render_tab_bar(

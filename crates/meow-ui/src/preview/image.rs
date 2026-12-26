@@ -8,8 +8,8 @@ use gpui::{
 
 use crate::{
     preview::image_helpers::{
-        CHECKER_DARK, CHECKER_LIGHT, CHECKER_LIGHT_MODE, CHECKER_TILE, format_size,
-        natural_dimensions, render_bg_toggle, render_zoom_group,
+        CHECKER_DARK, CHECKER_LIGHT, CHECKER_LIGHT_MODE, CHECKER_TILE, cached_file_size,
+        format_size, natural_dimensions, render_bg_toggle, render_zoom_group,
     },
     preview::{BgMode, PreviewState},
     theme::Theme,
@@ -61,9 +61,8 @@ pub fn render_image_view(
         "WEBP" => "WEBP",
         _ => ext.as_str(),
     };
-    let file_size = std::fs::metadata(path)
-        .ok()
-        .map(|m| format_size(m.len()))
+    let file_size = cached_file_size(path)
+        .map(format_size)
         .unwrap_or_else(|| "--".to_string());
     let (nat_w, nat_h) = natural_dimensions(path).unwrap_or((320.0, 240.0));
 

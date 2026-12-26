@@ -1,7 +1,7 @@
 //! Status bar metadata computation — extracted from `view_render.rs` to stay
 //! under the 300 LOC cap.
 
-use crate::preview::image_helpers::{format_size, natural_dimensions};
+use crate::preview::image_helpers::{cached_file_size, format_size, natural_dimensions};
 use crate::theme::Theme;
 use crate::view::EditorView;
 use gpui::Window;
@@ -33,9 +33,8 @@ pub fn status_bar_metadata(
             .unwrap_or(Path::new(""));
         let preview_meta = match s.kind {
             BufferKind::Image | BufferKind::Pdf | BufferKind::Binary => {
-                let size = std::fs::metadata(path)
-                    .ok()
-                    .map(|m| format_size(m.len()))
+                let size = cached_file_size(path)
+                    .map(format_size)
                     .unwrap_or_else(|| "--".to_string());
                 let label = match s.kind {
                     BufferKind::Pdf => "PDF".to_string(),

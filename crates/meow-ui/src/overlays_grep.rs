@@ -12,7 +12,7 @@ use crate::icons::search_icon;
 use crate::modal_shell::{
     close_modal, leading_icon, modal_list, picker_count_badge, query_text_div, search_header,
 };
-use crate::overlays_grep_preview::{preview_pane, read_preview_lines};
+use crate::overlays_grep_preview::{cached_replace_preview, preview_pane, read_preview_lines};
 use crate::overlays_grep_replace::render_replace_row;
 use crate::overlays_grep_rows::build_rows;
 use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
@@ -42,24 +42,22 @@ pub fn render_grep(
     let grep_replace_open = grep_replace.is_some();
     let grep_replace_query = grep_replace.unwrap_or("");
 
-    // Replace preview: count matches of the find query across the workspace.
+    // Replace preview: cached by (root_dir, query, match_count).
     let replace_preview = if grep_replace_open && !grep.query.is_empty() {
         let root_dir = workspace
             .root_dir
             .as_deref()
             .unwrap_or(std::path::Path::new(""));
-        meow_engine::workspace_replace::preview_workspace_replace(root_dir, &grep.query, true)
+        cached_replace_preview(root_dir, &grep.query, match_count)
     } else {
         ReplacePreview::default()
     };
 
-    // Preview pane: ±5 lines around the selected match.
-    // Reads only the needed lines from disk (bounded) instead of the whole
-    // file, so cursor/hover redraws don't thrash disk I/O or OOM on large files.
+    // Preview pane: ±5 lines around the selected match (cached per match).
     let preview = grep.matches.get(grep.selected).and_then(|m| {
         let start = m.line_num.saturating_sub(5);
         let end = m.line_num + 6;
-        read_preview_lines(&m.path, start, end).map(|lines| (start, lines, m))
+        read_preview_lines(&m.path, start, end, &m.line).map(|lines| (start, lines, m))
     });
 
     let root_dir = workspace

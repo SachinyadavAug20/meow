@@ -3,14 +3,15 @@ use meow_core::BufferId;
 use std::collections::HashMap;
 
 /// Cache key for a shaped line: `(buffer_id, revision, logical_line,
-/// start_char, end_char, font_size_bits)`.
+/// start_char, end_char, font_size_bits, theme_sig)`.
 ///
 /// Keying by `buffer_id` + `revision` prevents lines from one buffer leaking
 /// into another. Keying by `logical_line` + `start_char`/`end_char` (the
 /// segment's char range) — never by visual row index — means that scrolling
 /// never causes a blank line to reuse a previously cached non-empty shaped
-/// line (the ghost-line bug). `font_size_bits` invalidates on zoom.
-type ShapedLineKey = (BufferId, usize, usize, usize, usize, u32);
+/// line (the ghost-line bug). `font_size_bits` invalidates on zoom and
+/// `theme_sig` invalidates immediately on theme / live-preview switches.
+type ShapedLineKey = (BufferId, usize, usize, usize, usize, u32, u32);
 
 /// Bounded LRU cache of pre-shaped `ShapedLine`s.
 ///
@@ -57,6 +58,7 @@ impl ShapedLineCache {
         text: &str,
         runs: &[TextRun],
         font_size: Pixels,
+        theme_sig: u32,
     ) -> ShapedLine {
         let font_size_bits = font_size.to_f64() as u32;
         let key = (
@@ -66,6 +68,7 @@ impl ShapedLineCache {
             start_char,
             end_char,
             font_size_bits,
+            theme_sig,
         );
 
         // Promote to most-recently-used.
@@ -142,11 +145,11 @@ mod tests {
         let fs_bits = 14u32;
 
         // Visual row 5 showing logical line 10, chars 0..5.
-        let k1 = (buf, rev, 10, 0, 5, fs_bits);
+        let k1 = (buf, rev, 10, 0, 5, fs_bits, 0x11u32);
         // Visual row 5 after scroll now showing logical line 20, chars 0..0 (blank).
-        let k2 = (buf, rev, 20, 0, 0, fs_bits);
+        let k2 = (buf, rev, 20, 0, 0, fs_bits, 0x11u32);
         // Same logical segment as k1, different "visual row" — must match k1.
-        let k3 = (buf, rev, 10, 0, 5, fs_bits);
+        let k3 = (buf, rev, 10, 0, 5, fs_bits, 0x11u32);
 
         assert_ne!(k1, k2, "blank line must not collide with non-empty segment");
         assert_eq!(
@@ -155,20 +158,22 @@ mod tests {
         );
 
         // Different char ranges on same logical line must differ.
-        let k4 = (buf, rev, 10, 5, 10, fs_bits);
+        let k4 = (buf, rev, 10, 5, 10, fs_bits, 0x11u32);
         assert_ne!(
             k1, k4,
             "wrapped continuation must not collide with first segment"
         );
     }
 
-    /// Regression test: font size change invalidates the cache key.
+    /// Regression test: font size and theme changes invalidate the cache key.
     #[test]
     fn font_size_change_invalidates_cache_key() {
         let buf = BufferId(0);
         let rev = 1usize;
-        let k_small = (buf, rev, 0, 0, 5, 14u32);
-        let k_large = (buf, rev, 0, 0, 5, 16u32);
+        let k_small = (buf, rev, 0, 0, 5, 14u32, 0x11u32);
+        let k_large = (buf, rev, 0, 0, 5, 16u32, 0x11u32);
+        let k_theme = (buf, rev, 0, 0, 5, 14u32, 0x22u32);
         assert_ne!(k_small, k_large);
+        assert_ne!(k_small, k_theme);
     }
 }

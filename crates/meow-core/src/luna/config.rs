@@ -87,11 +87,13 @@ impl LunaConfig {
     }
 
     fn mask_key(key: &str) -> String {
-        if key.len() <= 8 {
+        let count = key.chars().count();
+        if count <= 8 {
             return "••••".to_string();
         }
-        let start = &key[..4.min(key.len())];
-        let end = &key[key.len() - 4..];
+        let start: String = key.chars().take(4).collect();
+        let tail: Vec<char> = key.chars().rev().take(4).collect();
+        let end: String = tail.into_iter().rev().collect();
         format!("{start}…{end}")
     }
 
@@ -128,5 +130,7 @@ mod tests {
         assert!(masked.contains("…"));
         // Short keys are fully masked.
         assert_eq!(LunaConfig::mask_key("abc"), "••••");
+        // Multi-byte UTF-8 keys never panic.
+        assert_eq!(LunaConfig::mask_key("🦀🔑🔒🧪abcdefgh"), "🦀🔑🔒🧪…efgh");
     }
 }

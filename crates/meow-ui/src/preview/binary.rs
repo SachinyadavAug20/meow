@@ -29,7 +29,7 @@ pub fn render_binary_view(
         .and_then(|n| n.to_str())
         .unwrap_or("file")
         .to_string();
-    let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    let size = crate::preview::image_helpers::cached_file_size(path).unwrap_or(0);
     let format = binary_dump::detect_format(path);
 
     div()

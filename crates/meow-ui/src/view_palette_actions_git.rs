@@ -123,6 +123,77 @@ impl EditorView {
     /// Execute Luna-related palette commands.
     pub(crate) fn palette_execute_luna(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
         match id {
+            "luna.toggle-dock" => {
+                crate::luna::toggle_luna(self);
+                cx.notify();
+                true
+            }
+            "luna.inline-edit" => {
+                self.luna_ui.inline_edit_open = true;
+                self.luna_ui.inline_edit_input.clear();
+                self.reconcile_focus_stack();
+                cx.notify();
+                true
+            }
+            "luna.toggle-mode" => {
+                self.luna.luna_mode = match self.luna.luna_mode {
+                    meow_engine::luna::LunaMode::Controlled => {
+                        meow_engine::luna::LunaMode::DirectChat
+                    }
+                    meow_engine::luna::LunaMode::DirectChat => {
+                        meow_engine::luna::LunaMode::Controlled
+                    }
+                };
+                self.session.workspace.set_status(format!(
+                    "Luna mode switched to {}",
+                    match self.luna.luna_mode {
+                        meow_engine::luna::LunaMode::Controlled => "Controlled",
+                        meow_engine::luna::LunaMode::DirectChat => "Direct Chat",
+                    }
+                ));
+                cx.notify();
+                true
+            }
+            "luna.open-history" => {
+                self.luna_ui.luna_open = true;
+                self.luna_ui.history_open = true;
+                self.luna_ui.saved_sessions = self.luna.list_saved_sessions();
+                self.focus_stack
+                    .push(crate::focus_stack::UiLayer::LunaHistory);
+                cx.notify();
+                true
+            }
+            "luna.reindex-rag" => {
+                crate::luna::rag_worker::spawn_rag_reindex(self, cx);
+                true
+            }
+            "luna.undo-last-edit" => {
+                match self.luna.undo_last_edit() {
+                    Ok(path) => {
+                        crate::luna::composer_context::reload_buffer_at(self, cx, &path);
+                        let name = path
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("file")
+                            .to_string();
+                        self.session
+                            .workspace
+                            .set_status(format!("Luna undid last edit to {name}"));
+                        self.push_toast(
+                            crate::toast::ToastKind::Info,
+                            format!("Luna undid edit: {name}"),
+                            cx,
+                        );
+                    }
+                    Err(_) => {
+                        self.session
+                            .workspace
+                            .set_status("No Luna edits to undo".to_string());
+                    }
+                }
+                cx.notify();
+                true
+            }
             "luna.export-markdown" => {
                 let md = self.luna.export_session_markdown();
                 cx.write_to_clipboard(ClipboardItem::new_string(md.clone()));

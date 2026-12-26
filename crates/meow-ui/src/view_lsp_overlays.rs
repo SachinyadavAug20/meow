@@ -36,16 +36,18 @@ pub(crate) fn render_lsp_overlays(view: &EditorView, theme: &Theme, ctx: LayoutC
         layer = layer.child(card);
     }
     let (sig_x, sig_y) = cursor_anchor(view, &ctx);
-    if let Some(bar) = render_signature_help(
-        view,
-        theme,
-        sig_x,
-        sig_y,
-        ctx.win_w,
-        ctx.win_h,
-        ctx.canvas_top,
-        ctx.gutter_w,
-    ) {
+    if !view.session.completion_state.rename.visible
+        && let Some(bar) = render_signature_help(
+            view,
+            theme,
+            sig_x,
+            sig_y,
+            ctx.win_w,
+            ctx.win_h,
+            ctx.canvas_top,
+            ctx.gutter_w,
+        )
+    {
         layer = layer.child(bar);
     }
     if let Some(prompt) = render_rename_prompt(view, theme, &ctx) {

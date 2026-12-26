@@ -32,7 +32,12 @@ pub(crate) fn render_luna_stream(
     is_configured: bool,
     phase: AgentPhase,
 ) -> Div {
-    if !is_configured && phase != AgentPhase::Clarifying && view.luna_ui.pending_diff.is_none() {
+    if !is_configured
+        && phase != AgentPhase::Clarifying
+        && view.luna_ui.pending_diff.is_none()
+        && view.luna.session.messages.is_empty()
+        && view.luna.tool_traces.is_empty()
+    {
         return render_setup_card(cx, theme);
     }
     let messages = &view.luna.session.messages;

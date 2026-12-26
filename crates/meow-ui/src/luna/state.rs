@@ -8,7 +8,10 @@
 //! `Watchdog`) deliberately stay on `EditorView`; they are not UI state.
 
 use gpui::ScrollHandle;
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::time::Instant;
 
 use crate::luna::dock_tabs::LunaTab;
 use meow_core::luna::ContextPill;
@@ -16,9 +19,6 @@ use meow_engine::luna::{
     AgentId, CapturedAsset, ChunkId, CompiledPrompt, HybridIndex, LunaSession, PendingDiff,
     RecordingSession, SkillRegistry,
 };
-use std::collections::HashMap;
-use std::path::PathBuf;
-use std::time::Instant;
 
 /// Which Luna input field currently owns the keyboard. While `Some`, ALL
 /// printable characters, navigation keys, paste, select-all, and Enter route
@@ -156,6 +156,9 @@ pub struct LunaUiState {
     /// populated on startup, config reload, and workspace switch so render() does
     /// zero disk I/O.
     pub rules_source: Option<String>,
+    /// Bounded cache of parsed Markdown blocks for settled chat messages so
+    /// streaming token deltas never re-parse unchanged conversation history.
+    pub markdown_cache: RefCell<HashMap<u64, Vec<crate::luna::message_markdown::ChatBlock>>>,
 }
 
 impl LunaUiState {
@@ -212,7 +215,29 @@ impl LunaUiState {
             history_open: false,
             saved_sessions: Vec::new(),
             rules_source: None,
+            markdown_cache: RefCell::new(HashMap::new()),
         }
+    }
+
+    /// Return cached Markdown blocks for settled chat messages (O(1) on scroll/stream deltas).
+    pub(crate) fn cached_chat_blocks(
+        &self,
+        body: &str,
+    ) -> Vec<crate::luna::message_markdown::ChatBlock> {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        body.hash(&mut hasher);
+        let key = hasher.finish();
+        let mut cache = self.markdown_cache.borrow_mut();
+        if let Some(cached) = cache.get(&key) {
+            return cached.clone();
+        }
+        let parsed = crate::luna::message_markdown::parse_chat_blocks(body);
+        if cache.len() >= 256 {
+            cache.clear();
+        }
+        cache.insert(key, parsed.clone());
+        parsed
     }
 }
 

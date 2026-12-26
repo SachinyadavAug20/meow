@@ -12,7 +12,7 @@ use crate::tokens::{RAIL_W, SPACE_MD, SPACE_SM, SPACE_XS, STATUS_BAR_H, TEXT_CHR
 use crate::view::EditorView;
 
 /// Max width / height of the hover card.
-pub const HOVER_CARD_MAX_W: f32 = 520.0;
+pub const HOVER_CARD_MAX_W: f32 = 580.0;
 pub const HOVER_CARD_MAX_H: f32 = 260.0;
 
 /// Render a floating hover card if `LspState::hover` is open. Returns `None`
@@ -112,7 +112,7 @@ pub fn render_hover_card(
                 }
                 card = card.child(
                     div()
-                        .whitespace_nowrap()
+                        .w_full()
                         .text_size(px(TEXT_UI))
                         .text_color(gpui::rgb(theme.fg_primary))
                         .font_family(theme.code_font.clone())

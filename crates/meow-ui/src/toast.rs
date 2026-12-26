@@ -107,7 +107,7 @@ impl ToastManager {
                     .flex_row()
                     .bg(Background::from(gpui::rgb(theme.bg_elevated)))
                     .border_1()
-                    .border_color(gpui::rgb(theme.border_strong))
+                    .border_color(gpui::rgb(theme.border_subtle))
                     .rounded_none()
                     .overflow_hidden()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| {

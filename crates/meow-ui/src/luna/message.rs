@@ -173,7 +173,11 @@ pub(crate) fn render_luna_message(
         bubble = bubble.child(render_context_chip(label, theme));
     }
 
-    let blocks = parse_chat_blocks(&body);
+    let blocks = if is_streaming {
+        parse_chat_blocks(&body)
+    } else {
+        view.luna_ui.cached_chat_blocks(&body)
+    };
     for (block_idx, block) in blocks.iter().enumerate() {
         bubble = bubble.child(render_block(cx, theme, block, message_index, block_idx));
     }

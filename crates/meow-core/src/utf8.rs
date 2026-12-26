@@ -33,7 +33,8 @@ pub fn clamp_char_boundary(s: &str, mut byte_idx: usize) -> usize {
 /// Returns the number of complete chars before `byte_idx`, clamped to the
 /// char count of `s`.
 pub fn byte_idx_to_char_col(s: &str, byte_idx: usize) -> usize {
-    s[..byte_idx.min(s.len())].chars().count()
+    let safe = clamp_char_boundary(s, byte_idx);
+    s[..safe].chars().count()
 }
 
 /// Returns `true` if `byte_idx` is a valid char boundary in `s` (including 0
@@ -104,6 +105,7 @@ mod tests {
             // This must not panic:
             let _ = &s[..safe];
             let _ = &s[safe..];
+            let _ = byte_idx_to_char_col(s, bad_idx);
         }
     }
 }

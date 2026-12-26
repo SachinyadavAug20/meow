@@ -138,6 +138,8 @@ impl EditorView {
                     false,
                 ));
             }
+            let theme_sig =
+                theme.foreground ^ theme.accent.rotate_left(7) ^ theme.background.rotate_left(13);
             shaped_lines.push(self.shaped_line_cache.get_or_shape(
                 window,
                 s.buffer_id,
@@ -148,6 +150,7 @@ impl EditorView {
                 &row.text,
                 &runs,
                 gpui::px(self.font_size),
+                theme_sig,
             ));
         }
 

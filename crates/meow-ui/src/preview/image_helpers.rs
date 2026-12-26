@@ -110,29 +110,67 @@ pub(crate) fn format_size(bytes: u64) -> String {
     }
 }
 
-/// Natural (intrinsic) dimensions of an image file in pixels.
+/// Cached file size + natural image dimensions so `render()` and
+/// `status_bar_metadata()` never re-open images or re-parse SVGs at 120 FPS.
+pub(crate) fn cached_file_size(path: &Path) -> Option<u64> {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+    thread_local! {
+        static SIZE_CACHE: RefCell<HashMap<PathBuf, Option<u64>>> = RefCell::new(HashMap::new());
+    }
+    SIZE_CACHE.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if let Some(&hit) = cache.get(path) {
+            return hit;
+        }
+        let sz = std::fs::metadata(path).ok().map(|m| m.len());
+        if cache.len() >= 32 {
+            cache.clear();
+        }
+        cache.insert(path.to_path_buf(), sz);
+        sz
+    })
+}
+
+/// Natural (intrinsic) dimensions of an image file in pixels (cached per path).
 ///
 /// Raster images (PNG/JPEG/WebP/GIF/etc.) are decoded from the file header
-/// only — no full decode. SVGs are measured via `usvg` (the intrinsic
-/// `viewBox`/`width`/`height`) without rasterizing.
+/// only — no full decode. SVGs are measured via `usvg` without rasterizing.
 pub(crate) fn natural_dimensions(path: &Path) -> Option<(f32, f32)> {
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    if ext.eq_ignore_ascii_case("svg") {
-        let data = std::fs::read(path).ok()?;
-        let tree = usvg::Tree::from_data(&data, &usvg::Options::default()).ok()?;
-        let size = tree.size();
-        let (w, h) = (size.width() as f32, size.height() as f32);
-        if w > 0.0 && h > 0.0 {
-            return Some((w, h));
-        }
-        None
-    } else {
-        ImageReader::open(path)
-            .ok()?
-            .into_dimensions()
-            .ok()
-            .map(|(w, h)| (w as f32, h as f32))
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+    thread_local! {
+        static DIMS_CACHE: RefCell<HashMap<PathBuf, Option<(f32, f32)>>> = RefCell::new(HashMap::new());
     }
+    DIMS_CACHE.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if let Some(&hit) = cache.get(path) {
+            return hit;
+        }
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+        let dims = if ext.eq_ignore_ascii_case("svg") {
+            let data = std::fs::read(path).ok();
+            let tree = data
+                .as_deref()
+                .and_then(|d| usvg::Tree::from_data(d, &usvg::Options::default()).ok());
+            tree.and_then(|t| {
+                let s = t.size();
+                (s.width() > 0.0 && s.height() > 0.0).then_some((s.width(), s.height()))
+            })
+        } else {
+            ImageReader::open(path)
+                .ok()
+                .and_then(|r| r.into_dimensions().ok())
+                .map(|(w, h)| (w as f32, h as f32))
+        };
+        if cache.len() >= 32 {
+            cache.clear();
+        }
+        cache.insert(path.to_path_buf(), dims);
+        dims
+    })
 }
 
 // -----------------------------------------------------------------------------

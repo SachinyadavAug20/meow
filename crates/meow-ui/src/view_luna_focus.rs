@@ -115,7 +115,7 @@ impl EditorView {
             }
         }
 
-        let checks: [(bool, UiLayer); 10] = [
+        let checks: [(bool, UiLayer); 12] = [
             (
                 self.split.enabled
                     && !self.luna_ui.luna_open
@@ -136,6 +136,15 @@ impl EditorView {
                     && self.runner.tab == BottomDrawerTab::Runner,
                 UiLayer::CommandRunner,
             ),
+            (
+                self.runner.open
+                    && matches!(
+                        self.runner.tab,
+                        BottomDrawerTab::Problems | BottomDrawerTab::Todos
+                    ),
+                UiLayer::ProblemsDrawer,
+            ),
+            (self.find_replace_open, UiLayer::FindReplace),
             (
                 self.luna_ui.luna_open && self.luna_ui.composer_focused,
                 UiLayer::LunaChat,
@@ -195,7 +204,11 @@ impl EditorView {
                     && self.runner.tab == BottomDrawerTab::Runner
             }
             UiLayer::ProblemsDrawer => {
-                self.runner.open && self.runner.tab == BottomDrawerTab::Problems
+                self.runner.open
+                    && matches!(
+                        self.runner.tab,
+                        BottomDrawerTab::Problems | BottomDrawerTab::Todos
+                    )
             }
             UiLayer::FindReplace => self.find_replace_open,
             UiLayer::LunaChat => self.luna_ui.luna_open && self.luna_ui.composer_focused,

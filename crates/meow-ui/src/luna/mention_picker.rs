@@ -141,49 +141,50 @@ fn confirm_mention(view: &mut EditorView, cx: &mut Context<EditorView>) -> bool 
 }
 
 /// Workspace-relative file paths matching `query` (case-insensitive substring),
-/// capped at 15. Skips `.git`, `target`, and `node_modules`.
+/// capped at 15. Uses the in-memory `WorkspaceIndex` (zero UI-thread disk I/O),
+/// falling back to the open `file_tree` when the index is not yet ready.
 fn mention_matches(view: &EditorView, query: &str) -> Vec<PathBuf> {
     let q = query.to_lowercase();
-    let root = match view.session.workspace.root_dir.as_deref() {
-        Some(r) => r,
-        None => return Vec::new(),
+    let Some(root) = view.session.workspace.root_dir.as_deref() else {
+        return Vec::new();
     };
-    let mut out: Vec<PathBuf> = Vec::new();
-    collect_files(root, root, &mut out, &q, 15);
+    let indexed = view.session.workspace.index.files();
+    if !indexed.is_empty() {
+        let mut out = Vec::new();
+        for path in &indexed {
+            if let Some(name) = path.file_name().and_then(|n| n.to_str())
+                && (q.is_empty() || name.to_lowercase().contains(&q))
+                && let Ok(rel) = path.strip_prefix(root)
+            {
+                out.push(rel.to_path_buf());
+                if out.len() >= 15 {
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+    let mut out = Vec::new();
+    collect_tree_files(root, &view.session.workspace.file_tree, &mut out, &q, 15);
     out
 }
 
-/// Recursively collect file paths under `root` whose name contains `q`,
-/// capped at `limit`. Skips `.git`, `target`, and `node_modules`.
-/// Returned paths are relative to `root`.
-fn collect_files(
+/// Collect matching paths from the in-memory `FileEntry` tree (no filesystem calls).
+fn collect_tree_files(
     root: &std::path::Path,
-    dir: &std::path::Path,
+    entries: &[meow_engine::workspace::FileEntry],
     out: &mut Vec<PathBuf>,
     q: &str,
     limit: usize,
 ) {
-    if out.len() >= limit {
-        return;
-    }
-    if let Some(name) = dir.file_name().and_then(|n| n.to_str())
-        && matches!(name, ".git" | "target" | "node_modules")
-    {
-        return;
-    }
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
+    for entry in entries {
         if out.len() >= limit {
             break;
         }
-        let path = entry.path();
-        if path.is_dir() {
-            collect_files(root, &path, out, q, limit);
-        } else if let Some(name) = path.file_name().and_then(|n| n.to_str())
-            && name.to_lowercase().contains(q)
-            && let Ok(rel) = path.strip_prefix(root)
+        if entry.is_dir {
+            collect_tree_files(root, &entry.children, out, q, limit);
+        } else if (q.is_empty() || entry.name.to_lowercase().contains(q))
+            && let Ok(rel) = entry.path.strip_prefix(root)
         {
             out.push(rel.to_path_buf());
         }

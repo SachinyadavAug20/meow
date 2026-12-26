@@ -17,20 +17,85 @@ use crate::theme::Theme;
 use crate::tokens::{ICON_MD, SPACE_LG, SPACE_MD, SPACE_XS};
 
 /// Read lines `[start, end)` from `path` without loading the whole file into
-/// RAM. Stops reading after `end` lines, so large files are cheap to preview.
-pub(crate) fn read_preview_lines(path: &Path, start: usize, end: usize) -> Option<Vec<String>> {
-    let file = std::fs::File::open(path).ok()?;
-    let reader = std::io::BufReader::new(file);
-    let mut lines = Vec::new();
-    for (i, line) in reader.lines().enumerate() {
-        if i >= end {
-            break;
-        }
-        if i >= start {
-            lines.push(line.ok()?);
-        }
+/// RAM, caching by `(path, start, end, match_line)` so cursor blink and hover
+/// frames never re-open files on disk.
+pub(crate) fn read_preview_lines(
+    path: &Path,
+    start: usize,
+    end: usize,
+    match_line: &str,
+) -> Option<Vec<String>> {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+    type Key = (PathBuf, usize, usize, String);
+    thread_local! {
+        static CACHE: RefCell<HashMap<Key, Option<Vec<String>>>> = RefCell::new(HashMap::new());
     }
-    Some(lines)
+    let key = (path.to_path_buf(), start, end, match_line.to_string());
+    CACHE.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if let Some(hit) = cache.get(&key) {
+            return hit.clone();
+        }
+        let fetched = (|| {
+            let file = std::fs::File::open(path).ok()?;
+            let reader = std::io::BufReader::new(file);
+            let mut lines = Vec::new();
+            for (i, line) in reader.lines().enumerate() {
+                if i >= end {
+                    break;
+                }
+                if i >= start {
+                    lines.push(line.ok()?);
+                }
+            }
+            Some(lines)
+        })();
+        if cache.len() >= 64 {
+            cache.clear();
+        }
+        cache.insert(key, fetched.clone());
+        fetched
+    })
+}
+
+/// Cached workspace-replace match summary so Live Grep replace mode doesn't
+/// re-walk the entire workspace on idle frames or cursor blinks.
+pub(crate) fn cached_replace_preview(
+    root_dir: &Path,
+    query: &str,
+    match_count: usize,
+) -> meow_engine::workspace_replace::ReplacePreview {
+    use std::cell::RefCell;
+    use std::path::PathBuf;
+    type Slot = Option<(
+        PathBuf,
+        String,
+        usize,
+        meow_engine::workspace_replace::ReplacePreview,
+    )>;
+    thread_local! {
+        static REPLACE_CACHE: RefCell<Slot> = const { RefCell::new(None) };
+    }
+    REPLACE_CACHE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some((r, q, n, prev)) = slot.as_ref()
+            && r == root_dir
+            && q == query
+            && *n == match_count
+        {
+            return prev.clone();
+        }
+        let prev = meow_engine::workspace_replace::preview_workspace_replace(root_dir, query, true);
+        *slot = Some((
+            root_dir.to_path_buf(),
+            query.to_string(),
+            match_count,
+            prev.clone(),
+        ));
+        prev
+    })
 }
 
 /// Right preview pane: the full relative path in the header (so the row list

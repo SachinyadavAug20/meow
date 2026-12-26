@@ -78,6 +78,9 @@ impl EditorView {
                 },
                 focused_btn: btn::DONT_SAVE,
             });
+            self.focus_stack.push(crate::focus_stack::UiLayer::Dialog(
+                crate::focus_stack::DialogKind::UnsavedChanges,
+            ));
             cx.notify();
             return;
         }

@@ -79,21 +79,22 @@ impl EditorView {
         cx.notify();
     }
 
+    /// Reload global + workspace config quietly (used on initial startup).
+    pub(crate) fn reload_config_quiet(&mut self, cx: &mut Context<Self>) {
+        let root = self.session.workspace.root_dir.clone().unwrap_or_default();
+        let config = resolve_config(&root);
+        self.apply_config(&config, cx);
+        self.luna.config = meow_engine::luna::LunaConfig::load();
+        let root = self.session.workspace.root_dir.clone().unwrap_or_default();
+        self.luna_ui.rules_source =
+            meow_engine::luna::load_project_rules(&root).map(|r| r.source_rel);
+    }
+
     /// Reload global + workspace config from disk and apply it live.
     /// Also reloads the Luna BYOK config (`luna.toml` + env) so newly edited
     /// profiles or exported env vars take effect without restarting meow.
     pub(crate) fn reload_config(&mut self, cx: &mut Context<Self>) {
-        let root = self.session.workspace.root_dir.clone().unwrap_or_default();
-        let config = resolve_config(&root);
-        self.apply_config(&config, cx);
-        // Reload Luna config (profiles, API keys from env) so edits to
-        // ~/.config/meow/luna.toml or new env vars take effect immediately.
-        self.luna.config = meow_engine::luna::LunaConfig::load();
-        // Refresh the cached project-rules source so the composer badge reflects
-        // the current workspace after a config reload.
-        let root = self.session.workspace.root_dir.clone().unwrap_or_default();
-        self.luna_ui.rules_source =
-            meow_engine::luna::load_project_rules(&root).map(|r| r.source_rel);
+        self.reload_config_quiet(cx);
         self.show_toast("Reloaded editor & Luna config", cx);
     }
 

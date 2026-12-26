@@ -140,9 +140,12 @@ SCENARIOS = [
     ("34_command_runner", ["crates/meow-ui/src/view.rs"], "command_runner", True),
     ("35_keybindings_sheet", ["crates/meow-ui/src/view.rs"], "keybindings_sheet", True),
     ("36_ws_symbols", ["crates/meow-ui/src/view.rs"], "ws_symbols", True),
+    ("37_luna_chat_trace", [".", ], "luna_chat_trace", True),
+    ("38_luna_mention", [".", ], "luna_mention", True),
+    ("39_luna_skills", [".", ], "luna_skills", True),
 ]
 
-STARTUP_TIMEOUT_S = 5.0
+STARTUP_TIMEOUT_S = 10.0
 FRAME_SETTLE_S = 3.0
 TERM_GRACE_S = 1.5
 HEADLESS_STARTUP_BUDGET_MS = 2000
@@ -161,8 +164,8 @@ SETTLE_MIN_WIDTH = 1200
 SETTLE_MIN_HEIGHT = 700
 # After grim capture, re-capture up to this many times if the frame is a solid
 # blank (all-black / single color), waiting this long between attempts.
-BLANK_RECAPTURE_ATTEMPTS = 3
-BLANK_RECAPTURE_WAIT_S = 0.15
+BLANK_RECAPTURE_ATTEMPTS = 5
+BLANK_RECAPTURE_WAIT_S = 0.35
 
 # Panel background (Catppuccin Mocha bg_app = 0x11111b). Home-screen content
 # (logo, title, action pills, recent-files card, explorer tree rows) must
@@ -182,19 +185,26 @@ def log(msg: str) -> None:
     print(f"[visual-qa] {msg}", flush=True)
 
 
-def clean_stale_screenshots() -> None:
-    """Delete every existing ``tmp_qa/*.png`` so stale frames can never survive."""
+def clean_stale_screenshots(only_filter: str | None = None) -> None:
+    """Delete stale ``tmp_qa/*.png`` frames (all, or matching ``--only``)."""
     QA_DIR.mkdir(parents=True, exist_ok=True)
+    needle = only_filter.lower() if only_filter else None
     for stale in QA_DIR.glob("*.png"):
+        if needle and needle not in stale.stem.lower():
+            continue
         try:
             stale.unlink()
         except OSError:
             pass
 
 
-def ensure_binary(release: bool) -> Path:
-    """Build the meow binary (debug unless --release) and return its path."""
+def ensure_binary(release: bool, no_build: bool = False) -> Path:
+    """Build the meow binary unless ``--no-build`` is passed, and return its path."""
     bin_path = RELEASE_BIN if release else DEBUG_BIN
+    if no_build:
+        if not bin_path.exists():
+            raise SystemExit(f"--no-build specified but binary not found: {bin_path}")
+        return bin_path
     profile = "release" if release else "debug"
     log(f"building meow ({profile}) ...")
     subprocess.run(
@@ -257,6 +267,32 @@ def hyprctl_clients() -> list[dict]:
         return []
 
 
+def _hypr_uses_lua() -> bool:
+    try:
+        out = subprocess.run(
+            ["hyprctl", "repl", "return type(hl)"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+        return out.returncode == 0 and out.stdout.strip() == "table"
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return False
+
+
+def _hypr_eval_ok(lua_code: str) -> bool:
+    try:
+        res = subprocess.run(
+            ["hyprctl", "eval", lua_code],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+        return res.returncode == 0 and "error:" not in res.stdout.lower()
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return False
+
+
 def setup_hyprland_headless() -> str | None:
     """Create an isolated 1920x1080 headless Hyprland output for zero-focus-steal QA.
 
@@ -282,36 +318,51 @@ def setup_hyprland_headless() -> str | None:
         log(f"note: hyprctl output create headless failed ({err}); falling back")
         return None
 
-    created_name: str | None = None
+    created_mon: dict | None = None
     deadline = time.monotonic() + 2.0
     while time.monotonic() < deadline:
         for mon in hyprctl_monitors():
             name = mon.get("name", "")
             if name and name not in before_names:
-                created_name = name
+                created_mon = mon
                 break
-        if created_name is not None:
+        if created_mon is not None:
             break
         time.sleep(0.05)
 
-    if created_name is None:
+    if created_mon is None:
         log("note: headless output did not appear in hyprctl monitors; falling back")
         return None
 
+    created_name = created_mon.get("name", "")
+    active_ws = str(created_mon.get("activeWorkspace", {}).get("id") or QA_HEADLESS_WORKSPACE)
     _ACTIVE_HEADLESS_OUTPUT = created_name
-    rules = [
-        ["hyprctl", "keyword", "monitor", f"{created_name},1920x1080@60,auto,1"],
-        ["hyprctl", "keyword", "workspace", f"{QA_HEADLESS_WORKSPACE}, monitor:{created_name}, default:true"],
-        ["hyprctl", "keyword", "windowrulev2", f"workspace {QA_HEADLESS_WORKSPACE} silent, class:^({QA_APP_ID})$"],
-        ["hyprctl", "keyword", "windowrulev2", f"noinitialfocus, class:^({QA_APP_ID})$"],
-        ["hyprctl", "keyword", "windowrulev2", f"float, class:^({QA_APP_ID})$"],
-        ["hyprctl", "keyword", "windowrulev2", f"size 1920 1080, class:^({QA_APP_ID})$"],
-        ["hyprctl", "keyword", "windowrulev2", f"center 1, class:^({QA_APP_ID})$"],
-    ]
-    for cmd in rules:
-        subprocess.run(cmd, capture_output=True, timeout=3)
+    if _hypr_uses_lua():
+        _hypr_eval_ok(
+            f'hl.monitor({{ output = "{created_name}", mode = "1920x1080@60", position = "auto", scale = 1 }})'
+        )
+        _hypr_eval_ok(
+            f'hl.workspace_rule({{ workspace = "{active_ws}", monitor = "{created_name}", default = true }})'
+        )
+        _hypr_eval_ok(
+            'hl.window_rule({ '
+            'name = "meow-qa-isolation", enabled = true, '
+            f'match = {{ class = "^({QA_APP_ID})$" }}, '
+            f'workspace = "{active_ws} silent", '
+            'no_initial_focus = true '
+            '})'
+        )
+    else:
+        rules = [
+            ["hyprctl", "keyword", "monitor", f"{created_name},1920x1080@60,auto,1"],
+            ["hyprctl", "keyword", "workspace", f"{active_ws}, monitor:{created_name}, default:true"],
+            ["hyprctl", "keyword", "windowrulev2", f"workspace {active_ws} silent, class:^({QA_APP_ID})$"],
+            ["hyprctl", "keyword", "windowrulev2", f"noinitialfocus, class:^({QA_APP_ID})$"],
+        ]
+        for cmd in rules:
+            subprocess.run(cmd, capture_output=True, timeout=3)
     log(
-        f"isolated headless mode active: output={created_name} workspace={QA_HEADLESS_WORKSPACE} class={QA_APP_ID}"
+        f"isolated headless mode active: output={created_name} workspace={active_ws} class={QA_APP_ID}"
     )
     return created_name
 
@@ -328,6 +379,7 @@ def teardown_hyprland_headless() -> None:
         if _ACTIVE_HEADLESS_OUTPUT is not None:
             output_name = _ACTIVE_HEADLESS_OUTPUT
             _ACTIVE_HEADLESS_OUTPUT = None
+            _hypr_eval_ok('hl.window_rule({ name = "meow-qa-isolation", enabled = false })')
             try:
                 subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=5)
             except Exception:
@@ -828,11 +880,7 @@ def run_scenario(
                 captured = False
                 for attempt in range(1, BLANK_RECAPTURE_ATTEMPTS + 1):
                     geom = f"{x},{y} {w}x{h}"
-                    grim_cmd = (
-                        ["grim", "-o", headless_output, str(png_path)]
-                        if headless_output is not None and w >= 1900 and h >= 1060
-                        else ["grim", "-g", geom, str(png_path)]
-                    )
+                    grim_cmd = ["grim", "-g", geom, str(png_path)]
                     try:
                         subprocess.run(
                             grim_cmd,
@@ -1137,12 +1185,13 @@ def _parse_only_filter(argv: list[str]) -> str | None:
 
 def main() -> int:
     release = "--release" in sys.argv
+    no_build = "--no-build" in sys.argv
     sync_docs = "--sync-docs" in sys.argv
     onscreen = "--onscreen" in sys.argv
     only_filter = _parse_only_filter(sys.argv[1:])
 
-    clean_stale_screenshots()
-    bin_path = ensure_binary(release)
+    clean_stale_screenshots(only_filter)
+    bin_path = ensure_binary(release, no_build=no_build)
 
     shot_tool = find_screenshot_tool()
     if shot_tool is None:
@@ -1161,8 +1210,8 @@ def main() -> int:
 
     scenarios = SCENARIOS
     if only_filter:
-        needle = only_filter.lower()
-        scenarios = [s for s in SCENARIOS if needle in s[0].lower()]
+        terms = [t.strip().lower() for t in only_filter.split(",") if t.strip()]
+        scenarios = [s for s in SCENARIOS if any(t in s[0].lower() for t in terms)]
         log(f"--only={only_filter!r}: selected {len(scenarios)} scenario(s)")
 
     headless_output = None if onscreen else setup_hyprland_headless()

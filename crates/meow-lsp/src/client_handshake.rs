@@ -84,11 +84,10 @@ pub(crate) fn perform_handshake(
     sender.send(msg).map_err(|_| LspError::TransportClosed)?;
 
     // Read incoming messages until we get the initialize response.
-    let mut resp: Option<serde_json::Value> = None;
-    while resp.is_none() {
+    let resp = loop {
         let value = incoming.recv().map_err(|_| LspError::NoResponse)?;
         if value.get("id").and_then(|v| v.as_u64()) == Some(id) && value.get("method").is_none() {
-            resp = Some(value);
+            break value;
         } else if value.get("id").is_some() && value.get("method").is_some() {
             // Server-initiated request: answer `null`.
             let rid = value.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
@@ -99,8 +98,7 @@ pub(crate) fn perform_handshake(
             }));
         }
         // Notifications during handshake are ignored.
-    }
-    let resp = resp.unwrap();
+    };
 
     // Parse capabilities. Look both at top-level caps (LSP 3.x style) and
     // under `capabilities.textDocument` (older style). Top-level wins.

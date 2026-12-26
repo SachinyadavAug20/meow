@@ -17,11 +17,15 @@ impl EditorView {
         // `view_qa_lsp.rs`). Handled here so they never reach the legacy match
         // arms below.
         if self.apply_qa_lsp_action(&action, cx) {
+            self.reconcile_focus_stack();
+            cx.notify();
             return;
         }
         // Zero-external-server Luna dock QA fixtures (defined in
         // `view_qa_luna.rs`).
         if self.apply_qa_luna_action(&action, cx) {
+            self.reconcile_focus_stack();
+            cx.notify();
             return;
         }
         match action.as_str() {
@@ -174,6 +178,9 @@ impl EditorView {
                 let current_idx = self.session.workspace.active_buffer;
                 let buffer_count = self.session.workspace.buffers.len();
                 self.split.toggle(current_idx, buffer_count);
+                if self.split.enabled {
+                    self.focus_secondary_pane();
+                }
                 cx.notify();
             }
             "problems_drawer" => {
@@ -266,6 +273,7 @@ impl EditorView {
             }
             _ => {}
         }
+        self.reconcile_focus_stack();
         cx.notify();
     }
 

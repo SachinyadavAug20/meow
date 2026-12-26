@@ -10,8 +10,8 @@ use crate::luna::dock_tabs::LunaTab;
 use crate::view::EditorView;
 use gpui::Context;
 use meow_engine::luna::{
-    AgentPhase, CaptureKind, CapturedAsset, ClarifyingQuestion, NodeStatus, PendingDiff, PlanGraph,
-    PlanNode,
+    AgentPhase, CaptureKind, CapturedAsset, ChatMessage, ClarifyingQuestion, NodeStatus,
+    PendingDiff, PlanGraph, PlanNode, Role, ToolTraceEntry,
 };
 use std::path::{Path, PathBuf};
 
@@ -27,6 +27,9 @@ impl EditorView {
             "luna_diff" => self.qa_luna_diff(cx),
             "luna_media" => self.qa_luna_media(cx),
             "luna_light" => self.qa_luna_light(cx),
+            "luna_chat_trace" => self.qa_luna_chat_trace(cx),
+            "luna_mention" => self.qa_luna_mention(cx),
+            "luna_skills" => self.qa_luna_skills(cx),
             _ => false,
         }
     }
@@ -214,6 +217,77 @@ impl EditorView {
         self.luna_ui.tab = LunaTab::Chat;
         self.theme_engine.switch("github-light");
         self.theme = self.theme_engine.current_theme().clone();
+        cx.notify();
+        true
+    }
+
+    /// Seed an active Luna chat with a Markdown table, code fence, and inline
+    /// OpenCode tool traces (QA scenario 37_luna_chat_trace).
+    fn qa_luna_chat_trace(&mut self, cx: &mut Context<Self>) -> bool {
+        self.open_file(PathBuf::from("crates/meow-ui/src/view.rs"), cx);
+        self.luna_ui.luna_open = true;
+        self.luna_ui.tab = LunaTab::Chat;
+        self.luna.session.messages = vec![
+            ChatMessage::text(Role::User, "Summarize `FocusStack` and its layers."),
+            ChatMessage::text(
+                Role::Assistant,
+                "Here is the unified layer routing summary:\n\n\
+                 | Layer | Purpose | Esc Behavior |\n\
+                 | --- | --- | --- |\n\
+                 | `Editor` | Primary code canvas | Base layer (kept) |\n\
+                 | `LunaChat` | AI dock composer | Pop to `Editor` |\n\
+                 | `Modal` | Command sheets | Pop to previous |\n\n\
+                 ```rust\n\
+                 let top = view.focus_stack.top();\n\
+                 ```",
+            ),
+        ];
+        self.luna.tool_traces = vec![
+            ToolTraceEntry {
+                tool: "read_file".into(),
+                summary: "crates/meow-ui/src/focus_stack.rs".into(),
+                arguments: "path=focus_stack.rs".into(),
+                output_preview: "160 lines".into(),
+                ok: true,
+            },
+            ToolTraceEntry {
+                tool: "grep_search".into(),
+                summary: "focus_stack.top()".into(),
+                arguments: "pattern=focus_stack.top".into(),
+                output_preview: "12 matches".into(),
+                ok: true,
+            },
+        ];
+        self.focus_luna_pane();
+        cx.notify();
+        true
+    }
+
+    /// Seed Luna chat with `@` file mention picker open above composer (38_luna_mention).
+    fn qa_luna_mention(&mut self, cx: &mut Context<Self>) -> bool {
+        self.open_file(PathBuf::from("crates/meow-ui/src/view.rs"), cx);
+        self.luna_ui.luna_open = true;
+        self.luna_ui.tab = LunaTab::Chat;
+        self.luna_ui.chat_input = "Explain @focus".into();
+        self.luna_ui.composer_cursor = self.luna_ui.chat_input.chars().count();
+        self.luna_ui.mention_query = Some("focus".into());
+        self.luna_ui.mention_selected = 0;
+        self.focus_luna_pane();
+        self.focus_stack
+            .push(crate::focus_stack::UiLayer::LunaMention);
+        cx.notify();
+        true
+    }
+
+    /// Open Luna Skills tab with search focus active (QA scenario 39_luna_skills).
+    fn qa_luna_skills(&mut self, cx: &mut Context<Self>) -> bool {
+        self.open_file(PathBuf::from("crates/meow-ui/src/view.rs"), cx);
+        self.luna_ui.luna_open = true;
+        self.luna_ui.tab = LunaTab::Skills;
+        self.luna_ui.skills_search = "rust".into();
+        self.luna_ui.focused_luna_field = Some(crate::luna::state::LunaInputField::SkillsSearch);
+        self.focus_stack
+            .push(crate::focus_stack::UiLayer::LunaSkillsSearch);
         cx.notify();
         true
     }

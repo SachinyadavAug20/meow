@@ -12,7 +12,7 @@ use gpui::{
 use crate::theme::Theme;
 use crate::tokens::{
     KEYCAP_FONT, KEYCAP_H, KEYCAP_PAD_X, PICKER_FOOTER_H, RAIL_W, SHEET_MAX_H, SHEET_W_SINGLE,
-    SHEET_W_SPLIT, SPACE_MD, STATUS_BAR_H, TEXT_CHROME,
+    SHEET_W_SPLIT, SPACE_LG, STATUS_BAR_H, TEXT_CHROME,
 };
 
 /// Bottom-anchored Command Sheet card for the four navigation pickers.
@@ -95,7 +95,7 @@ pub fn render_picker_footer(theme: &Theme, hints: &[(&str, &str)]) -> Div {
         .flex()
         .items_center()
         .gap(px(10.0))
-        .px(px(SPACE_MD))
+        .px(px(SPACE_LG))
         .children(
             hints
                 .iter()
@@ -115,7 +115,7 @@ fn picker_keycap_hint(theme: &Theme, key: &str, action: &str) -> Div {
         .gap(px(4.0))
         .child(
             div()
-                .w(px(KEYCAP_H))
+                .min_w(px(KEYCAP_H))
                 .h(px(KEYCAP_H))
                 .flex()
                 .items_center()

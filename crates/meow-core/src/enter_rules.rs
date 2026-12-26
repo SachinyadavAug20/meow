@@ -69,7 +69,8 @@ fn list_marker(trimmed: &str) -> Option<String> {
     // Task list: `- [ ] ` / `- [x] ` (check before simple bullet).
     if chars[0] == '-' && chars.len() >= 4 && chars[1] == ' ' && chars[2] == '[' {
         let close = chars[3..].iter().position(|c| *c == ']')?;
-        return Some(trimmed[..=4 + close].to_string());
+        let end = 4 + close;
+        return (chars.get(end) == Some(&' ')).then(|| chars[..=end].iter().collect());
     }
     // Simple bullet / quote: `- `, `* `, `+ `, `> `.
     if chars[1] == ' ' {
