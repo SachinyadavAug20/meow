@@ -1,6 +1,6 @@
 use crate::icons::search_icon;
 use crate::modal_row::modal_row;
-use crate::modal_shell::{modal_list, query_text_div, result_count_badge, search_header};
+use crate::modal_shell::{modal_list, picker_count_badge, query_text_div, search_header};
 use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::ThemeEngine;
 use crate::tokens::{PICKER_LIST_H, SPACE_LG, SPACE_MD, SPACE_XS, TEXT_MICRO};
@@ -41,8 +41,8 @@ pub fn render_theme_picker(
     // `selected` indexes the FILTERED theme list; clamp to valid range.
     let sel = selected.min(matches.len().saturating_sub(1));
 
-    let rows = matches.iter().map(|&(i, def)| {
-        let is_sel = i == sel;
+    let rows = matches.iter().enumerate().map(|(row_idx, &(i, def))| {
+        let is_sel = row_idx == sel;
         let kind_pill = match def.kind {
             ThemeKind::Dark => "Dark",
             ThemeKind::Light => "Light",
@@ -142,31 +142,35 @@ pub fn render_theme_picker(
                     .text_size(px(TEXT_MICRO))
                     .font_weight(FontWeight::BOLD)
                     .bg(if is_sel {
-                        // Selected row: dark translucent pill with dark ink
-                        // text, dark ink border at 35% alpha, and subtle
-                        // translucent dark fill so "Active" is crisp and
-                        // instantly readable.
-                        gpui::Background::from(gpui::Rgba {
-                            r: 16.0 / 255.0,
-                            g: 19.0 / 255.0,
-                            b: 27.0 / 255.0,
-                            a: 0.12,
-                        })
+                        let fill = if ink == 0x10131B {
+                            gpui::Rgba {
+                                r: 16.0 / 255.0,
+                                g: 19.0 / 255.0,
+                                b: 27.0 / 255.0,
+                                a: 0.14,
+                            }
+                        } else {
+                            gpui::Rgba {
+                                r: 1.0,
+                                g: 1.0,
+                                b: 1.0,
+                                a: 0.22,
+                            }
+                        };
+                        gpui::Background::from(fill)
                     } else {
                         // Unselected row: accent-tinted soft pill.
                         gpui::Background::from(theme.accent_soft())
                     })
                     .border_1()
                     .border_color(if is_sel {
-                        let mut b = gpui::Hsla::from(gpui::rgb(0x10131B));
+                        let mut b = gpui::Hsla::from(gpui::rgb(ink));
                         b.a = 0.35;
                         b.into()
                     } else {
                         gpui::rgb(theme.border_subtle)
                     })
-                    .text_color(if is_active_theme {
-                        gpui::rgb(0x10131B)
-                    } else if is_sel {
+                    .text_color(if is_sel {
                         gpui::rgb(ink)
                     } else {
                         gpui::rgb(theme.accent)
@@ -174,7 +178,7 @@ pub fn render_theme_picker(
                     .child(if is_active_theme {
                         "Active".to_string()
                     } else {
-                        format!("#{}", i + 1)
+                        format!("#{}", row_idx + 1)
                     }),
             );
         if is_sel {
@@ -196,9 +200,10 @@ pub fn render_theme_picker(
                 theme,
                 div().child(search_icon(14.0, theme.fg_muted)),
                 query_text_div(theme, filter, "Search themes…"),
-                Some(result_count_badge(
-                    sel + 1,
-                    &format!("/ {} themes", matches.len()),
+                Some(picker_count_badge(
+                    sel,
+                    matches.len(),
+                    "themes",
                     theme.fg_muted,
                 )),
             ),

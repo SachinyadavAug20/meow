@@ -7,55 +7,32 @@ use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled,
     div, px,
 };
-use meow_core::Language;
 use std::path::Path;
-pub(crate) fn language_label(language: Language) -> &'static str {
-    match language {
-        Language::Rust => "Rust",
-        Language::Toml => "TOML",
-        Language::TypeScript => "TypeScript",
-        Language::JavaScript => "JavaScript",
-        Language::Python => "Python",
-        Language::Go => "Go",
-        Language::Json => "JSON",
-        Language::Markdown => "Markdown",
-        Language::PlainText => "Text",
-        Language::Html => "HTML",
-        Language::Css => "CSS",
-        Language::Scss => "SCSS",
-        Language::Xml => "XML",
-        Language::Vue => "Vue",
-        Language::Svelte => "Svelte",
-        Language::C => "C",
-        Language::Cpp => "C++",
-        Language::CSharp => "C#",
-        Language::Java => "Java",
-        Language::Kotlin => "Kotlin",
-        Language::Swift => "Swift",
-        Language::Zig => "Zig",
-        Language::Dart => "Dart",
-        Language::Scala => "Scala",
-        Language::Ruby => "Ruby",
-        Language::Php => "PHP",
-        Language::Lua => "Lua",
-        Language::Elixir => "Elixir",
-        Language::Haskell => "Haskell",
-        Language::R => "R",
-        Language::Julia => "Julia",
-        Language::Sql => "SQL",
-        Language::Yaml => "YAML",
-        Language::Shell => "Bash",
-        Language::Dockerfile => "Dockerfile",
-        Language::Makefile => "Makefile",
-        Language::Nix => "Nix",
-        Language::Terraform => "Terraform",
-        Language::Graphql => "GraphQL",
-        Language::Env => "Env",
-        Language::Wasm => "Wasm",
-        Language::Diff => "Diff",
+
+pub(crate) fn status_mode_cell(
+    mode_label: &str,
+    mode_color: u32,
+    is_layer_override: bool,
+    theme: &Theme,
+) -> Div {
+    if is_layer_override {
+        return div()
+            .h_full()
+            .px(px(CELL_PAD_X))
+            .gap(px(6.0))
+            .flex()
+            .items_center()
+            .bg(Background::from(gpui::rgb(theme.accent)))
+            .border_r_1()
+            .border_color(gpui::rgb(theme.border_subtle))
+            .child(
+                div()
+                    .text_color(gpui::rgb(theme.accent_fg()))
+                    .font_weight(FontWeight::BOLD)
+                    .text_size(px(TEXT_CHROME))
+                    .child(mode_label.to_uppercase()),
+            );
     }
-}
-pub(crate) fn status_mode_cell(mode_label: &str, mode_color: u32, theme: &Theme) -> Div {
     div()
         .h_full()
         .px(px(CELL_PAD_X))
@@ -81,10 +58,11 @@ pub(crate) fn status_mode_cell(mode_label: &str, mode_color: u32, theme: &Theme)
                 .child(mode_label.to_uppercase()),
         )
 }
+
 pub(crate) fn status_git_branch_cell(
     branch: &str,
     theme: &Theme,
-    cx: &mut gpui::Context<crate::view::EditorView>,
+    cx: &mut Context<EditorView>,
 ) -> Div {
     div()
         .h_full()
@@ -120,6 +98,7 @@ pub(crate) fn status_git_branch_cell(
             }),
         )
 }
+
 pub(crate) fn status_file_cell(filename: &str, dirty: bool, theme: &Theme) -> Div {
     let file_color = theme.file_dot_color(Path::new(filename));
     let mut el = div()
@@ -157,6 +136,7 @@ pub(crate) fn status_file_cell(filename: &str, dirty: bool, theme: &Theme) -> Di
     }
     el
 }
+
 pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, theme: &Theme) -> Div {
     div()
         .h_full()
@@ -179,6 +159,7 @@ pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, the
                 }),
         )
 }
+
 pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme, wrap: bool) -> Div {
     let label = if wrap { "WRAP" } else { "NOWRAP" };
     let is_active = wrap;
@@ -212,58 +193,7 @@ pub(crate) fn status_wrap_cell(cx: &mut Context<EditorView>, theme: &Theme, wrap
                 ),
         )
 }
-pub(crate) fn status_diagnostic_cell(errors: usize, warnings: usize, theme: &Theme) -> Div {
-    if errors == 0 && warnings == 0 {
-        return div();
-    }
-    let mut parts: Vec<Div> = Vec::new();
-    if errors > 0 {
-        parts.push(
-            div()
-                .text_color(gpui::rgb(theme.error))
-                .text_size(px(TEXT_CHROME))
-                .child(format!("E:{}", errors)),
-        );
-    }
-    if warnings > 0 {
-        parts.push(
-            div()
-                .text_color(gpui::rgb(theme.warning))
-                .text_size(px(TEXT_CHROME))
-                .child(format!("W:{}", warnings)),
-        );
-    }
-    div()
-        .h_full()
-        .px(px(CELL_PAD_X))
-        .flex()
-        .items_center()
-        .gap(px(8.0)) // clean horizontal spacing between E:1 and W:1
-        .flex_shrink_0()
-        .border_l_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .children(parts)
-}
-pub(crate) fn status_server_cell(server_name: &str, theme: &Theme) -> Div {
-    if server_name.is_empty() {
-        return div();
-    }
-    div()
-        .h_full()
-        .px(px(CELL_PAD_X))
-        .pr(px(CELL_PAD_X))
-        .flex()
-        .items_center()
-        .flex_shrink_0()
-        .border_l_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .child(
-            div()
-                .text_color(gpui::rgb(theme.fg_muted))
-                .text_size(px(TEXT_CHROME))
-                .child(format!("· {server_name}")),
-        )
-}
+
 pub(crate) fn status_language_cell(language_str: &str, theme: &Theme) -> Div {
     div()
         .h_full()
@@ -281,6 +211,7 @@ pub(crate) fn status_language_cell(language_str: &str, theme: &Theme) -> Div {
                 .child(language_str.to_string()),
         )
 }
+
 pub(crate) fn status_preview_meta_cell(meta: &str, theme: &Theme) -> Div {
     div()
         .h_full()

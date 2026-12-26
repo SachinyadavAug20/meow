@@ -116,9 +116,10 @@ pub(crate) fn render_luna_message(
                 .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(move |_, _, _, mut_cx| {
+                    cx.listener(move |this, _, _, mut_cx| {
                         mut_cx.stop_propagation();
                         mut_cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
+                        this.push_toast(crate::toast::ToastKind::Info, "Copied message", mut_cx);
                         mut_cx.notify();
                     }),
                 )

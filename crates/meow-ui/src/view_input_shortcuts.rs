@@ -4,10 +4,91 @@
 //! Each method handles a coherent group of global chords and returns `true`
 //! when the keystroke was consumed.
 
-use crate::{runner_state::BottomDrawerTab, view::EditorView};
-use gpui::Context;
+use crate::{focus_stack::UiLayer, runner_state::BottomDrawerTab, view::EditorView};
+use gpui::{Context, Keystroke, Window};
 
 impl EditorView {
+    /// Global chords: font zoom, quick open, toggles, git, navigation, file
+    /// ops. Returns `true` if the keystroke was consumed.
+    pub(crate) fn handle_global_chords(
+        &mut self,
+        keystroke: &Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.handle_font_zoom_chords(keystroke, cx)
+            || self.handle_quick_open_chords(keystroke, cx)
+            || self.handle_toggle_chords(keystroke, cx)
+            || self.handle_git_chords(keystroke, cx)
+            || self.handle_nav_chords(keystroke, window, cx)
+            || self.handle_file_chords(keystroke, cx)
+    }
+
+    /// Safe panel-toggle chords allowed even when a side pane input (Luna,
+    /// Git commit, Command Runner, Find) owns keyboard focus.
+    pub(crate) fn handle_pane_escape_chords(
+        &mut self,
+        keystroke: &Keystroke,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let ctrl = keystroke.modifiers.control;
+        let shift = keystroke.modifiers.shift;
+        if keystroke.key == "f11" {
+            self.toggle_zen_mode(cx);
+            return true;
+        }
+        if !ctrl || keystroke.modifiers.alt {
+            return false;
+        }
+        match keystroke.key.as_str() {
+            "l" if !shift => {
+                crate::luna::toggle_luna(self);
+                cx.notify();
+                true
+            }
+            "`" if !shift => {
+                self.runner.open = !self.runner.open;
+                if self.runner.open {
+                    self.runner.tab = BottomDrawerTab::Runner;
+                    self.runner.focused_input = true;
+                    self.focus_stack.focus_pane(UiLayer::CommandRunner);
+                } else {
+                    self.runner.focused_input = false;
+                    self.focus_editor_pane();
+                }
+                cx.notify();
+                true
+            }
+            "g" if shift => {
+                self.git_sidebar.open = !self.git_sidebar.open;
+                if self.git_sidebar.open {
+                    self.refresh_git_snapshot(cx);
+                } else {
+                    self.focus_editor_pane();
+                }
+                cx.notify();
+                true
+            }
+            "p" => {
+                if shift {
+                    self.palette_open(cx);
+                } else {
+                    self.open_file_picker(cx);
+                }
+                true
+            }
+            "q" if !shift => {
+                if matches!(
+                    self.session.resolve_quit_all(false),
+                    meow_engine::session_quit::QuitOutcome::ExitApp
+                ) {
+                    cx.quit();
+                }
+                true
+            }
+            _ => false,
+        }
+    }
     /// Font zoom: Ctrl+= / Ctrl+- / Ctrl+0.
     pub(crate) fn handle_font_zoom_chords(
         &mut self,
@@ -50,9 +131,12 @@ impl EditorView {
             {
                 crate::view_nav_history::push_jump(self, &path, buf.cursor_position());
             }
+            self.close_all_modals();
             self.symbol_picker.open = true;
             self.symbol_picker.query.clear();
             self.symbol_picker.selected = 0;
+            self.focus_stack
+                .push(UiLayer::Modal(crate::focus_stack::ModalKind::Symbols));
             self.symbol_picker.items = self
                 .get_buffer()
                 .map(|buf| {
@@ -80,6 +164,14 @@ impl EditorView {
         // Ctrl+` -> toggle the Command Runner drawer.
         if keystroke.key == "`" && ctrl {
             self.runner.open = !self.runner.open;
+            if self.runner.open {
+                self.runner.tab = BottomDrawerTab::Runner;
+                self.runner.focused_input = true;
+                self.focus_stack.focus_pane(UiLayer::CommandRunner);
+            } else {
+                self.runner.focused_input = false;
+                self.focus_editor_pane();
+            }
             cx.notify();
             return true;
         }
@@ -88,14 +180,15 @@ impl EditorView {
             let current_idx = self.session.workspace.active_buffer;
             let buffer_count = self.session.workspace.buffers.len();
             self.split.toggle(current_idx, buffer_count);
+            if !self.split.enabled {
+                self.focus_editor_pane();
+            }
             cx.notify();
             return true;
         }
         // Ctrl+Shift+M -> toggle the bottom drawer onto the Problems tab.
         if keystroke.key == "m" && ctrl && keystroke.modifiers.shift {
-            self.runner.open = true;
-            self.runner.tab = BottomDrawerTab::Problems;
-            cx.notify();
+            self.toggle_problems_drawer(cx);
             return true;
         }
         // Ctrl+Shift+R -> open the Recent Workspaces switcher sheet.
@@ -166,6 +259,8 @@ impl EditorView {
             self.git_sidebar.open = !self.git_sidebar.open;
             if self.git_sidebar.open {
                 self.refresh_git_snapshot(cx);
+            } else {
+                self.focus_editor_pane();
             }
             cx.notify();
             return true;

@@ -64,11 +64,10 @@ pub(crate) fn render_luna_composer(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, window, mut_cx| {
-                        if !this.luna_ui.composer_focused {
-                            this.luna_ui.composer_focused = true;
-                            window.focus(&this.focus_handle);
-                            this.reset_composer_blink(mut_cx);
-                        }
+                        this.focus_luna_pane();
+                        window.focus(&this.focus_handle);
+                        this.reset_composer_blink(mut_cx);
+                        mut_cx.stop_propagation();
                         mut_cx.notify();
                     }),
                 )

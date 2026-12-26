@@ -9,7 +9,55 @@ use crate::view::EditorView;
 use gpui::{
     Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, div, px,
 };
+use meow_core::Language;
 use meow_core::indent_detection::IndentStyle;
+
+pub(crate) fn language_label(language: Language) -> &'static str {
+    match language {
+        Language::Rust => "Rust",
+        Language::Toml => "TOML",
+        Language::TypeScript => "TypeScript",
+        Language::JavaScript => "JavaScript",
+        Language::Python => "Python",
+        Language::Go => "Go",
+        Language::Json => "JSON",
+        Language::Markdown => "Markdown",
+        Language::PlainText => "Text",
+        Language::Html => "HTML",
+        Language::Css => "CSS",
+        Language::Scss => "SCSS",
+        Language::Xml => "XML",
+        Language::Vue => "Vue",
+        Language::Svelte => "Svelte",
+        Language::C => "C",
+        Language::Cpp => "C++",
+        Language::CSharp => "C#",
+        Language::Java => "Java",
+        Language::Kotlin => "Kotlin",
+        Language::Swift => "Swift",
+        Language::Zig => "Zig",
+        Language::Dart => "Dart",
+        Language::Scala => "Scala",
+        Language::Ruby => "Ruby",
+        Language::Php => "PHP",
+        Language::Lua => "Lua",
+        Language::Elixir => "Elixir",
+        Language::Haskell => "Haskell",
+        Language::R => "R",
+        Language::Julia => "Julia",
+        Language::Sql => "SQL",
+        Language::Yaml => "YAML",
+        Language::Shell => "Bash",
+        Language::Dockerfile => "Dockerfile",
+        Language::Makefile => "Makefile",
+        Language::Nix => "Nix",
+        Language::Terraform => "Terraform",
+        Language::Graphql => "GraphQL",
+        Language::Env => "Env",
+        Language::Wasm => "Wasm",
+        Language::Diff => "Diff",
+    }
+}
 
 /// Detect the dominant line ending in `text`: `"CRLF"` if `\r\n` dominates,
 /// otherwise `"LF"`.

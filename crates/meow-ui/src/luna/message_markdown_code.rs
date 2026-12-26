@@ -82,6 +82,11 @@ pub(crate) fn render_code_block(
                                 mut_cx.write_to_clipboard(ClipboardItem::new_string(
                                     code_clip.clone(),
                                 ));
+                                this.push_toast(
+                                    crate::toast::ToastKind::Info,
+                                    "Copied code block",
+                                    mut_cx,
+                                );
                                 mut_cx.notify();
                             }),
                         ),

@@ -1,15 +1,12 @@
 //! Workspace-Wide Symbol Search sheet (`Ctrl+T`).
 //!
-//! Bottom-anchored Command Sheet of symbols across the entire workspace,
-//! powered by the pure-Rust [`crate::workspace_symbols`] scanner in
-//! `meow-engine`. Rows show a 2-char kind badge (accent), the symbol name
-//! (fg_primary), and flush-right `{rel_path}:{line+1}` (fg_muted). Enter
-//! calls [`EditorView::push_jump()`], opens `<root>/<rel_path>`, jumps to
-//! `(line, 0)`, and closes the sheet.
+//! Upper-centered Command Sheet of symbols across the entire workspace,
+//! powered by [`meow_engine::workspace_symbols`].
 
 use crate::{
+    focus_stack::{ModalKind, UiLayer},
     modal_row::modal_row,
-    modal_shell::{modal_list, query_text_div, result_count_badge, search_header},
+    modal_shell::{modal_list, picker_count_badge, query_text_div, search_header},
     picker_shell::{modal_sheet, render_picker_footer, sheet_card},
     theme::Theme,
     tokens::PICKER_LIST_H,
@@ -37,16 +34,29 @@ pub(crate) struct WsSymbolPickerState {
 }
 
 impl EditorView {
+    /// Resolve workspace root with fallback to current working directory.
+    pub(crate) fn ws_symbol_root(&self) -> std::path::PathBuf {
+        self.session
+            .workspace
+            .root_dir
+            .clone()
+            .filter(|p| !p.as_os_str().is_empty())
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_default()
+    }
+
     /// Open the Workspace Symbol sheet and kick off a background scan.
     pub(crate) fn open_ws_symbol_picker(&mut self, cx: &mut Context<Self>) {
+        self.close_all_modals();
         self.ws_symbol_picker.open = true;
         self.ws_symbol_picker.query.clear();
         self.ws_symbol_picker.selected = 0;
         self.ws_symbol_picker.items.clear();
         self.ws_symbol_picker.loading = true;
+        self.focus_stack.push(UiLayer::Modal(ModalKind::WsSymbols));
         cx.notify();
 
-        let root = self.session.workspace.root_dir.clone().unwrap_or_default();
+        let root = self.ws_symbol_root();
         let weak = cx.entity().downgrade();
         cx.spawn(async move |_this, cx| {
             let symbols = cx
@@ -65,7 +75,7 @@ impl EditorView {
         .detach();
     }
 
-    /// Render the bottom-anchored Workspace Symbol Command Sheet.
+    /// Render the Workspace Symbol Command Sheet.
     pub(crate) fn render_ws_symbol_picker(&mut self, theme: &Theme, cx: &mut Context<Self>) -> Div {
         if !self.ws_symbol_picker.open {
             return div();
@@ -80,6 +90,7 @@ impl EditorView {
             .ws_symbol_picker
             .selected
             .min(filtered.len().saturating_sub(1));
+        let root = self.ws_symbol_root();
 
         let rows: Vec<Stateful<Div>> = filtered
             .iter()
@@ -92,7 +103,11 @@ impl EditorView {
                     .flex_shrink_0()
                     .text_size(px(10.0))
                     .font_weight(FontWeight::BOLD)
-                    .text_color(gpui::rgb(theme.accent))
+                    .text_color(gpui::rgb(if is_sel {
+                        theme.accent_fg()
+                    } else {
+                        theme.accent
+                    }))
                     .child(sym.kind.badge().to_string());
                 let name_div = div()
                     .flex_1()
@@ -106,15 +121,21 @@ impl EditorView {
                     }))
                     .child(sym.name.clone());
                 let loc_div = div()
-                    .w(px(120.0))
+                    .w(px(160.0))
                     .flex_shrink_0()
+                    .overflow_hidden()
+                    .text_ellipsis()
                     .text_right()
                     .text_size(px(11.0))
-                    .text_color(gpui::rgb(theme.fg_muted))
+                    .text_color(if is_sel {
+                        theme.accent_fg_muted()
+                    } else {
+                        gpui::rgb(theme.fg_muted)
+                    })
                     .child(format!("{}:{}", sym.rel_path, sym.line + 1));
                 let line = sym.line;
                 let rel_path = sym.rel_path.clone();
-                let root = self.session.workspace.root_dir.clone();
+                let row_root = root.clone();
                 modal_row(theme, is_sel)
                     .id(("ws-symbol-row", i))
                     .child(badge_div)
@@ -123,13 +144,13 @@ impl EditorView {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, mut_cx| {
-                            let Some(root) = root.clone() else {
-                                return;
-                            };
-                            let path = root.join(&rel_path);
+                            let path = row_root.join(&rel_path);
                             push_jump(this, &path, Position { line, col: 0 });
                             this.open_file_at(path, line, 0, mut_cx);
                             this.ws_symbol_picker.open = false;
+                            this.focus_stack
+                                .remove(UiLayer::Modal(ModalKind::WsSymbols));
+                            mut_cx.stop_propagation();
                             mut_cx.notify();
                         }),
                     )
@@ -137,25 +158,43 @@ impl EditorView {
             .collect();
 
         let match_count = filtered.len();
+        let list_body = if rows.is_empty() {
+            let empty_msg = if self.ws_symbol_picker.loading {
+                "Scanning workspace…"
+            } else {
+                "No matching symbols"
+            };
+            div()
+                .id("ws-symbols-list")
+                .h(px(PICKER_LIST_H))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(12.0))
+                .text_color(gpui::rgb(theme.fg_muted))
+                .child(empty_msg)
+        } else {
+            modal_list(rows)
+                .id("ws-symbols-list")
+                .overflow_y_scroll()
+                .track_scroll(&self.ws_symbol_picker.scroll)
+                .pb(px(4.0))
+                .h(px(PICKER_LIST_H))
+        };
+
         let card = sheet_card(theme, false)
             .child(search_header(
                 theme,
                 crate::modal_shell::leading_icon(crate::icons::code_icon(14.0, theme.accent)),
                 query_text_div(theme, &self.ws_symbol_picker.query, "Workspace symbol…"),
-                Some(result_count_badge(
-                    sel + 1,
-                    &format!("/ {} symbols", match_count),
+                Some(picker_count_badge(
+                    sel,
+                    match_count,
+                    "symbols",
                     theme.fg_muted,
                 )),
             ))
-            .child(
-                modal_list(rows)
-                    .id("ws-symbols-list")
-                    .overflow_y_scroll()
-                    .track_scroll(&self.ws_symbol_picker.scroll)
-                    .pb(px(4.0))
-                    .h(px(PICKER_LIST_H)),
-            )
+            .child(list_body)
             .child(render_picker_footer(
                 theme,
                 &[("↑↓", "navigate"), ("↵", "jump"), ("Esc", "close")],
@@ -163,15 +202,13 @@ impl EditorView {
 
         modal_sheet(cx, card, theme, |this, cx| {
             this.ws_symbol_picker.open = false;
+            this.focus_stack
+                .remove(UiLayer::Modal(ModalKind::WsSymbols));
             cx.notify();
         })
     }
 
     /// Handle keyboard input while the Workspace Symbol sheet is open.
-    ///
-    /// `↑`/`↓` navigate, `Enter` jumps to the selected symbol, `Esc` closes.
-    /// Printable chars type into the filter query. Returns `true` when the
-    /// key was consumed.
     pub(crate) fn handle_ws_symbol_picker_key(
         &mut self,
         keystroke: &gpui::Keystroke,
@@ -181,6 +218,8 @@ impl EditorView {
         match key {
             "escape" => {
                 self.ws_symbol_picker.open = false;
+                self.focus_stack
+                    .remove(UiLayer::Modal(ModalKind::WsSymbols));
                 cx.notify();
                 true
             }
@@ -193,19 +232,24 @@ impl EditorView {
                 if let Some(&sym) = filtered.get(self.ws_symbol_picker.selected) {
                     let line = sym.line;
                     let rel_path = sym.rel_path.clone();
-                    let root = self.session.workspace.root_dir.clone();
+                    let root = self.ws_symbol_root();
                     self.ws_symbol_picker.open = false;
+                    self.focus_stack
+                        .remove(UiLayer::Modal(ModalKind::WsSymbols));
                     cx.notify();
-                    if let Some(root) = root {
-                        let path = root.join(&rel_path);
-                        push_jump(self, &path, Position { line, col: 0 });
-                        self.open_file_at(path, line, 0, cx);
-                    }
+                    let path = root.join(&rel_path);
+                    push_jump(self, &path, Position { line, col: 0 });
+                    self.open_file_at(path, line, 0, cx);
                 }
                 true
             }
             "up" | "down" => {
-                let n = self.ws_symbol_picker.items.len();
+                let n = filter_workspace_symbols(
+                    &self.ws_symbol_picker.items,
+                    &self.ws_symbol_picker.query,
+                    200,
+                )
+                .len();
                 if n == 0 {
                     return true;
                 }

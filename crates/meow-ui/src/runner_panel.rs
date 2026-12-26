@@ -12,7 +12,10 @@ use gpui::{
     div, font, px,
 };
 
-use crate::runner_buttons::{clear_button, close_button, send_to_luna_button, stop_button};
+use crate::focus_stack::UiLayer;
+use crate::runner_buttons::{
+    clear_button, close_button, render_runner_input_row, send_to_luna_button, stop_button,
+};
 use crate::runner_state::BottomDrawerTab;
 use crate::theme::Theme;
 use crate::tokens::{SPACE_MD, TEXT_CHROME};
@@ -145,43 +148,7 @@ impl EditorView {
                             .enumerate()
                             .map(|(i, line)| div().id(("runner-line", i)).child(line.clone())),
                     );
-                let input_row = div()
-                    .h(px(30.0))
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .gap(px(SPACE_MD))
-                    .px(px(SPACE_MD))
-                    .bg(Background::from(gpui::rgb(theme.bg_panel)))
-                    .border_t_1()
-                    .border_color(gpui::rgb(theme.border_strong))
-                    .cursor_pointer()
-                    .on_mouse_down(
-                        gpui::MouseButton::Left,
-                        cx.listener(move |view, _event, _window, mut_cx| {
-                            mut_cx.stop_propagation();
-                            view.runner.focused_input = true;
-                        }),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(TEXT_CHROME))
-                            .text_color(gpui::rgb(theme.fg_muted))
-                            .child("$"),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .text_size(px(TEXT_CHROME))
-                            .text_color(gpui::rgb(theme.fg_primary))
-                            .child(if self.runner.input.is_empty() {
-                                "Type a command (e.g. cargo test --lib)".to_string()
-                            } else {
-                                self.runner.input.clone()
-                            }),
-                    );
+                let input_row = render_runner_input_row(self, theme, cx);
                 div()
                     .flex()
                     .flex_col()
@@ -274,6 +241,17 @@ impl EditorView {
                 MouseButton::Left,
                 cx.listener(move |this, _, _, mut_cx| {
                     this.runner.tab = tab;
+                    if tab == BottomDrawerTab::Problems {
+                        this.runner.focused_input = false;
+                        this.focus_stack.remove(UiLayer::CommandRunner);
+                        this.focus_stack.push(UiLayer::ProblemsDrawer);
+                    } else if tab == BottomDrawerTab::Runner {
+                        this.focus_stack.remove(UiLayer::ProblemsDrawer);
+                    } else {
+                        this.runner.focused_input = false;
+                        this.focus_stack.remove(UiLayer::CommandRunner);
+                        this.focus_stack.remove(UiLayer::ProblemsDrawer);
+                    }
                     mut_cx.stop_propagation();
                     mut_cx.notify();
                 }),

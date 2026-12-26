@@ -135,6 +135,25 @@ pub fn result_count_badge(count: usize, label: &str, text_color: u32) -> Div {
         .child(format!("{count} {label}"))
 }
 
+/// Format a picker counter safely (`"0 symbols"` when empty, `"1 / 14 symbols"`
+/// otherwise), avoiding `"1 / 0 symbols"` off-by-one strings.
+pub fn format_picker_count(selected: usize, total: usize, noun: &str) -> String {
+    if total == 0 {
+        format!("0 {noun}")
+    } else {
+        let pos = selected.min(total - 1) + 1;
+        format!("{pos} / {total} {noun}")
+    }
+}
+
+/// Safe picker count badge using [`format_picker_count`].
+pub fn picker_count_badge(selected: usize, total: usize, noun: &str, text_color: u32) -> Div {
+    div()
+        .text_size(px(TEXT_CHROME))
+        .text_color(gpui::rgb(text_color))
+        .child(format_picker_count(selected, total, noun))
+}
+
 /// List container for modal rows: fills remaining height, vertical scroll,
 /// clips rows so the footer is never overlapped. Uniform inner inset padding.
 /// Extra bottom padding so the last visible row never kisses the footer.
@@ -253,4 +272,17 @@ pub fn close_modal(
 ) {
     view.session.vim.mode = Mode::Normal;
     cx.notify();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_picker_count;
+
+    #[test]
+    fn picker_count_handles_zero_and_clamps_selection() {
+        assert_eq!(format_picker_count(0, 0, "symbols"), "0 symbols");
+        assert_eq!(format_picker_count(3, 0, "matches"), "0 matches");
+        assert_eq!(format_picker_count(0, 5, "symbols"), "1 / 5 symbols");
+        assert_eq!(format_picker_count(99, 5, "symbols"), "5 / 5 symbols");
+    }
 }

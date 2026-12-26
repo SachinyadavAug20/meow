@@ -153,53 +153,33 @@ impl EditorView {
                 self.open_file(path, cx);
             }
             "luna_dock" => {
-                // Open a source file so there's editor context, then open the
-                // Luna AI dock so it can be visually verified.
-                self.session.workspace.home_screen = false;
-                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
-                self.open_file(path, cx);
+                self.qa_open_view_rs(cx);
                 self.luna_ui.luna_open = true;
             }
             "find_replace" => {
-                // Open a source file and open the Find & Replace overlay
-                // (Ctrl+H) with matches highlighted (QA scenario 29_find_replace).
-                self.session.workspace.home_screen = false;
-                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
-                self.open_file(path, cx);
+                self.qa_open_view_rs(cx);
                 self.find_replace_open = true;
                 if let Some(buf) = self.session.workspace.active_buffer() {
-                    // Seed a realistic query + replacement so the screenshot
-                    // shows live highlighted matches and a non-zero counter.
                     self.find_replace.query = "pub".to_string();
                     self.find_replace.replacement = "pub(crate)".to_string();
                     self.find_replace.find_all(buf);
                 }
             }
             "split_editor" => {
-                // Open two files and enable vertical split (QA scenario 30).
-                self.session.workspace.home_screen = false;
-                let path1 = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
-                let path2 = std::path::PathBuf::from("crates/meow-core/src/buffer.rs");
-                self.open_file(path1, cx);
-                // Open second file in a new buffer.
-                if let Some(buf) = self.session.workspace.active_buffer() {
-                    let _ = buf;
-                }
-                self.open_file(path2, cx);
+                self.qa_open_view_rs(cx);
+                self.open_file(
+                    std::path::PathBuf::from("crates/meow-core/src/buffer.rs"),
+                    cx,
+                );
                 let current_idx = self.session.workspace.active_buffer;
                 let buffer_count = self.session.workspace.buffers.len();
                 self.split.toggle(current_idx, buffer_count);
                 cx.notify();
             }
             "problems_drawer" => {
-                // Seed diagnostics and open the bottom drawer on Problems tab
-                // (QA scenario 31).
-                self.session.workspace.home_screen = false;
-                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
-                self.open_file(path, cx);
+                self.qa_open_view_rs(cx);
                 self.runner.open = true;
                 self.runner.tab = BottomDrawerTab::Problems;
-                // Seed realistic diagnostics via LSP state.
                 let active_path = self
                     .session
                     .workspace
@@ -238,10 +218,7 @@ impl EditorView {
                 cx.notify();
             }
             "symbols_sheet" => {
-                // Open a source file and open Go-to-Symbol sheet (QA scenario 32).
-                self.session.workspace.home_screen = false;
-                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
-                self.open_file(path, cx);
+                self.qa_open_view_rs(cx);
                 self.symbol_picker.open = true;
                 self.symbol_picker.query.clear();
                 self.symbol_picker.selected = 0;
@@ -258,23 +235,18 @@ impl EditorView {
                 cx.notify();
             }
             "git_panel" => {
-                // Open the Source Control sidebar (QA scenario 33).
-                self.session.workspace.home_screen = false;
-                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
-                self.open_file(path, cx);
+                self.qa_open_view_rs(cx);
                 self.git_sidebar.open = true;
                 self.refresh_git_snapshot(cx);
                 cx.notify();
             }
             "command_runner" => {
-                // Open the bottom Command Runner drawer (QA scenario 34).
                 self.session.workspace.home_screen = false;
                 self.runner.open = true;
                 self.runner.input = String::new();
                 cx.notify();
             }
             "keybindings_sheet" => {
-                // Open the F1 Keybindings Reference Sheet (QA scenario 35).
                 self.session.workspace.home_screen = false;
                 self.keybindings_open = true;
                 self.keybindings_filter.clear();
@@ -282,17 +254,23 @@ impl EditorView {
                 cx.notify();
             }
             "ws_symbols" => {
-                // Open the Ctrl+T Workspace Symbol Search sheet (QA scenario 36).
-                self.session.workspace.home_screen = false;
-                let path = std::path::PathBuf::from("crates/meow-ui/src/view.rs");
-                self.open_file(path, cx);
+                self.qa_open_view_rs(cx);
                 self.ws_symbol_picker.open = true;
                 self.ws_symbol_picker.query.clear();
                 self.ws_symbol_picker.selected = 0;
+                let root = self.ws_symbol_root();
+                self.ws_symbol_picker.items =
+                    meow_engine::workspace_symbols::scan_workspace_symbols_default(&root);
+                self.ws_symbol_picker.loading = false;
                 cx.notify();
             }
             _ => {}
         }
         cx.notify();
+    }
+
+    fn qa_open_view_rs(&mut self, cx: &mut Context<Self>) {
+        self.session.workspace.home_screen = false;
+        self.open_file(std::path::PathBuf::from("crates/meow-ui/src/view.rs"), cx);
     }
 }

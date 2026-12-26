@@ -27,9 +27,10 @@ use crate::{
 /// Toggle the Luna dock open/closed.
 pub(crate) fn toggle_luna(view: &mut EditorView) {
     view.luna_ui.luna_open = !view.luna_ui.luna_open;
-    // When opening, focus the composer so you can start typing immediately.
     if view.luna_ui.luna_open {
-        view.luna_ui.composer_focused = true;
+        view.focus_luna_pane();
+    } else {
+        view.focus_editor_pane();
     }
 }
 
@@ -64,8 +65,9 @@ pub(crate) fn render_luna_dock(
             cx.listener(move |this, _, _, mut_cx| {
                 // Clicking anywhere in the Luna dock focuses the composer so
                 // keystrokes go into Luna, not the code editor.
-                if !this.luna_ui.composer_focused {
-                    this.luna_ui.composer_focused = true;
+                if !this.luna_has_focus() {
+                    this.focus_luna_pane();
+                    this.reset_composer_blink(mut_cx);
                     mut_cx.notify();
                 }
             }),

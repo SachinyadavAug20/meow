@@ -102,13 +102,17 @@ impl EditorView {
         cx.notify();
     }
 
-    /// Show a transient toast notification that auto-dismisses after ~2.5s.
-    pub(crate) fn show_toast(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
-        let id = self.toast_manager.show(message.into(), 2500);
-        let entity = cx.entity();
+    /// Show a typed toast notification that auto-dismisses after 4 seconds.
+    pub(crate) fn push_toast(
+        &mut self,
+        kind: crate::toast::ToastKind,
+        message: impl Into<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let id = self.toast_manager.show_kind(kind, message.into(), 4000);
         cx.spawn(async move |this, cx| {
             cx.background_executor()
-                .timer(std::time::Duration::from_millis(2500))
+                .timer(std::time::Duration::from_millis(4000))
                 .await;
             if let Some(view) = this.upgrade() {
                 view.update(cx, |view, cx| {
@@ -117,10 +121,14 @@ impl EditorView {
                 })
                 .ok();
             }
-            let _ = entity;
         })
         .detach();
         cx.notify();
+    }
+
+    /// Show a transient info toast notification that auto-dismisses after 4s.
+    pub(crate) fn show_toast(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
+        self.push_toast(crate::toast::ToastKind::Info, message, cx);
     }
 
     /// Pure 3-state sidebar transition. Returns `(new_sidebar_open, new_mode)`.
@@ -219,6 +227,10 @@ impl EditorView {
             view.refresh_git_gutter_for_active_buffer(cx);
             view.lsp_save_active_document();
             view.persist_workspace_session();
+        } else if let Some(msg) = view.session.workspace.status_message.clone()
+            && msg.starts_with("Save failed:")
+        {
+            view.push_toast(crate::toast::ToastKind::Error, msg, cx);
         }
     }
 }

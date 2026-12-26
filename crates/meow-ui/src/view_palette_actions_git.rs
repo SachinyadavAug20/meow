@@ -89,8 +89,14 @@ impl EditorView {
             "git.stash-push" => {
                 let root = self.session.workspace.root_dir.clone().unwrap_or_default();
                 match meow_engine::git_branches::git_stash_push(&root, None) {
-                    Ok(msg) => self.session.workspace.set_status(msg),
-                    Err(e) => self.session.workspace.set_status(e),
+                    Ok(msg) => {
+                        self.session.workspace.set_status(msg.clone());
+                        self.push_toast(crate::toast::ToastKind::Success, msg, cx);
+                    }
+                    Err(e) => {
+                        self.session.workspace.set_status(e.clone());
+                        self.push_toast(crate::toast::ToastKind::Error, e, cx);
+                    }
                 }
                 cx.notify();
                 true
@@ -98,8 +104,14 @@ impl EditorView {
             "git.stash-pop" => {
                 let root = self.session.workspace.root_dir.clone().unwrap_or_default();
                 match meow_engine::git_branches::git_stash_pop(&root) {
-                    Ok(msg) => self.session.workspace.set_status(msg),
-                    Err(e) => self.session.workspace.set_status(e),
+                    Ok(msg) => {
+                        self.session.workspace.set_status(msg.clone());
+                        self.push_toast(crate::toast::ToastKind::Success, msg, cx);
+                    }
+                    Err(e) => {
+                        self.session.workspace.set_status(e.clone());
+                        self.push_toast(crate::toast::ToastKind::Error, e, cx);
+                    }
                 }
                 cx.notify();
                 true
@@ -118,6 +130,7 @@ impl EditorView {
                 self.session
                     .workspace
                     .set_status("Copied chat Markdown to clipboard");
+                self.push_toast(crate::toast::ToastKind::Info, "Copied chat Markdown", cx);
                 cx.notify();
                 true
             }

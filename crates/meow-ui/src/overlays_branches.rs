@@ -5,10 +5,11 @@
 //! thread, refreshes Git status/gutter/sidebar, reloads clean open buffers,
 //! and reports the switch in the status bar.
 
+use crate::focus_stack::{ModalKind, UiLayer};
 use crate::tokens::{SPACE_MD, TEXT_CHROME};
 use crate::{
     modal_row::modal_row,
-    modal_shell::{modal_list, query_text_div, result_count_badge, search_header},
+    modal_shell::{modal_list, picker_count_badge, query_text_div, search_header},
     picker_shell::{modal_sheet, render_picker_footer, sheet_card},
     theme::Theme,
     tokens::PICKER_LIST_H,
@@ -35,11 +36,13 @@ pub(crate) struct BranchPickerState {
 impl EditorView {
     /// Open the branch switcher sheet and load local branches.
     pub(crate) fn open_branch_picker(&mut self, cx: &mut Context<Self>) {
+        self.close_all_modals();
         self.branch_picker.open = true;
         self.branch_picker.query.clear();
         self.branch_picker.selected = 0;
         self.branch_picker.status = None;
-        let root = self.session.workspace.root_dir.clone().unwrap_or_default();
+        self.focus_stack.push(UiLayer::Modal(ModalKind::Branches));
+        let root = self.ws_symbol_root();
         match list_local_branches(&root) {
             Ok(branches) => self.branch_picker.branches = branches,
             Err(e) => self.branch_picker.status = Some(e),
@@ -47,15 +50,9 @@ impl EditorView {
         cx.notify();
     }
 
-    /// Render the bottom-anchored Git Branch Switcher sheet.
-    pub(crate) fn render_branch_picker(&mut self, theme: &Theme, cx: &mut Context<Self>) -> Div {
-        if !self.branch_picker.open {
-            return div();
-        }
-
+    fn matching_branch_indices(&self) -> Vec<usize> {
         let q = self.branch_picker.query.to_lowercase();
-        let matches: Vec<usize> = self
-            .branch_picker
+        self.branch_picker
             .branches
             .iter()
             .enumerate()
@@ -65,7 +62,16 @@ impl EditorView {
                     || (b.is_current && q.contains("current"))
             })
             .map(|(i, _)| i)
-            .collect();
+            .collect()
+    }
+
+    /// Render the bottom-anchored Git Branch Switcher sheet.
+    pub(crate) fn render_branch_picker(&mut self, theme: &Theme, cx: &mut Context<Self>) -> Div {
+        if !self.branch_picker.open {
+            return div();
+        }
+
+        let matches = self.matching_branch_indices();
         let sel = self
             .branch_picker
             .selected
@@ -110,7 +116,11 @@ impl EditorView {
                         div()
                             .flex_shrink_0()
                             .text_size(px(10.0))
-                            .text_color(gpui::rgb(theme.fg_muted))
+                            .text_color(gpui::rgb(if is_sel {
+                                theme.accent_fg()
+                            } else {
+                                theme.fg_muted
+                            }))
                             .child(if current { "✓" } else { "" }),
                     )
                     .on_mouse_down(
@@ -145,9 +155,10 @@ impl EditorView {
                 theme,
                 crate::modal_shell::leading_icon(crate::icons::git_branch_icon(14.0, theme.accent)),
                 query_text_div(theme, &self.branch_picker.query, "Switch branch…"),
-                Some(result_count_badge(
-                    sel + 1,
-                    &format!("/ {} branches", match_count),
+                Some(picker_count_badge(
+                    sel,
+                    match_count,
+                    "branches",
                     theme.fg_muted,
                 )),
             ))
@@ -196,19 +207,7 @@ impl EditorView {
                 true
             }
             "enter" => {
-                let q = self.branch_picker.query.to_lowercase();
-                let matches: Vec<usize> = self
-                    .branch_picker
-                    .branches
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, b)| {
-                        q.is_empty()
-                            || b.name.to_lowercase().contains(&q)
-                            || (b.is_current && q.contains("current"))
-                    })
-                    .map(|(i, _)| i)
-                    .collect();
+                let matches = self.matching_branch_indices();
                 if let Some(&bi) = matches.get(self.branch_picker.selected) {
                     let b = self.branch_picker.branches[bi].clone();
                     let root = self.session.workspace.root_dir.clone();
@@ -230,20 +229,7 @@ impl EditorView {
                 true
             }
             "up" | "down" => {
-                let q = self.branch_picker.query.to_lowercase();
-                let matches: Vec<usize> = self
-                    .branch_picker
-                    .branches
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, b)| {
-                        q.is_empty()
-                            || b.name.to_lowercase().contains(&q)
-                            || (b.is_current && q.contains("current"))
-                    })
-                    .map(|(i, _)| i)
-                    .collect();
-                let n = matches.len();
+                let n = self.matching_branch_indices().len();
                 if n == 0 {
                     return true;
                 }

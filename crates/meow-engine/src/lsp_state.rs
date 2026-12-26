@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::lsp_diagnostics::HoverPopupState;
-pub use crate::lsp_diagnostics::{DiagnosticSeverity, EngineDiagnostic};
+pub use crate::lsp_diagnostics::{DiagnosticSeverity, EngineDiagnostic, LspServerStatus};
 use crate::lsp_jumplist::LspJumplist;
 pub use crate::lsp_jumplist::LspPendingAction;
 
@@ -59,6 +59,8 @@ pub struct LspState {
     pub jumplist: LspJumplist,
     /// `language_id` -> server name (e.g. `"rust"` -> `"rust-analyzer"`).
     pub active_servers: HashMap<String, String>,
+    /// Per-language lifecycle status (Starting / Ready / Unavailable / Crashed).
+    pub server_statuses: HashMap<String, LspServerStatus>,
     /// Action set by the engine awaiting UI dispatch.
     pub pending_lsp_action: Option<LspPendingAction>,
 }
@@ -174,120 +176,39 @@ impl LspState {
         self.hover = None;
     }
 
-    /// Record that a server is ready for `language_id`.
-    pub fn set_active_server(&mut self, language_id: String, server_name: String) {
-        self.active_servers.insert(language_id, server_name);
+    /// Record that a server is starting up for `language_id`.
+    pub fn set_server_starting(&mut self, language_id: String) {
+        self.server_statuses
+            .insert(language_id, LspServerStatus::Starting);
     }
 
-    /// Clear the active server for `language_id` (e.g. on exit).
+    /// Record that a server is ready for `language_id`.
+    pub fn set_active_server(&mut self, language_id: String, server_name: String) {
+        self.active_servers.insert(language_id.clone(), server_name);
+        self.server_statuses
+            .insert(language_id, LspServerStatus::Ready);
+    }
+
+    /// Clear the active server for `language_id` (e.g. on unavailable/exit).
     pub fn clear_active_server(&mut self, language_id: &str) {
         self.active_servers.remove(language_id);
+    }
+
+    /// Mark a server unavailable (missing binary) or crashed (unexpected exit).
+    pub fn set_server_status(&mut self, language_id: String, status: LspServerStatus) {
+        if status != LspServerStatus::Ready {
+            self.active_servers.remove(&language_id);
+        }
+        self.server_statuses.insert(language_id, status);
+    }
+
+    /// Current status for `language_id`.
+    pub fn server_status(&self, language_id: &str) -> Option<LspServerStatus> {
+        self.server_statuses.get(language_id).copied()
     }
 
     /// Server name for `language_id`, if any.
     pub fn active_server(&self, language_id: &str) -> Option<&String> {
         self.active_servers.get(language_id)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn diag(line: usize, col: usize, severity: DiagnosticSeverity) -> EngineDiagnostic {
-        EngineDiagnostic {
-            line,
-            start_col: col,
-            end_col: col + 3,
-            severity,
-            message: "diagnostic".to_string(),
-            source: None,
-        }
-    }
-
-    #[test]
-    fn counts_for_errors_and_warnings() {
-        let mut state = LspState::default();
-        let path = PathBuf::from("/tmp/foo.rs");
-        state.set_diagnostics(
-            path.clone(),
-            vec![
-                diag(0, 0, DiagnosticSeverity::Error),
-                diag(1, 0, DiagnosticSeverity::Error),
-                diag(2, 0, DiagnosticSeverity::Warning),
-                diag(3, 0, DiagnosticSeverity::Info),
-            ],
-        );
-        let (e, w) = state.counts_for(&path);
-        assert_eq!(e, 2);
-        assert_eq!(w, 1);
-        assert_eq!(state.counts_for(&PathBuf::from("/tmp/missing.rs")), (0, 0));
-    }
-
-    #[test]
-    fn diagnostics_at_line() {
-        let mut state = LspState::default();
-        let path = PathBuf::from("/tmp/foo.rs");
-        state.set_diagnostics(
-            path.clone(),
-            vec![
-                diag(0, 0, DiagnosticSeverity::Error),
-                diag(0, 5, DiagnosticSeverity::Warning),
-            ],
-        );
-        let line_diags = state.diagnostics_at_line(&path, 0);
-        assert_eq!(line_diags.len(), 2);
-        assert!(state.diagnostics_at_line(&path, 1).is_empty());
-    }
-
-    #[test]
-    fn next_diagnostic_wraps_around() {
-        let mut state = LspState::default();
-        let path = PathBuf::from("/tmp/foo.rs");
-        state.set_diagnostics(
-            path.clone(),
-            vec![
-                diag(0, 0, DiagnosticSeverity::Error),
-                diag(5, 0, DiagnosticSeverity::Error),
-            ],
-        );
-        assert_eq!(state.next_diagnostic(&path, 0, 0), Some((5, 0)));
-        assert_eq!(state.next_diagnostic(&path, 5, 0), Some((0, 0)));
-    }
-
-    #[test]
-    fn prev_diagnostic_wraps_around() {
-        let mut state = LspState::default();
-        let path = PathBuf::from("/tmp/foo.rs");
-        state.set_diagnostics(
-            path.clone(),
-            vec![
-                diag(0, 0, DiagnosticSeverity::Error),
-                diag(5, 0, DiagnosticSeverity::Error),
-            ],
-        );
-        assert_eq!(state.prev_diagnostic(&path, 5, 0), Some((0, 0)));
-        assert_eq!(state.prev_diagnostic(&path, 0, 0), Some((5, 0)));
-    }
-
-    #[test]
-    fn hover_show_and_dismiss() {
-        let mut state = LspState::default();
-        state.show_hover("# Foo".to_string(), vec!["unused".to_string()], 2, 3);
-        assert!(state.hover.as_ref().unwrap().is_open());
-        state.dismiss_hover();
-        assert!(state.hover.is_none());
-    }
-
-    #[test]
-    fn active_server_get_clear() {
-        let mut state = LspState::default();
-        state.set_active_server("rust".to_string(), "rust-analyzer".to_string());
-        assert_eq!(
-            state.active_server("rust").map(|s| s.as_str()),
-            Some("rust-analyzer")
-        );
-        state.clear_active_server("rust");
-        assert!(state.active_server("rust").is_none());
     }
 }

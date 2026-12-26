@@ -170,6 +170,7 @@ impl EditorView {
                     .border_color(gpui::rgb(theme.border_strong))
                     .rounded_none()
                     .cursor_pointer()
+                    .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
                     .child("Fix with Luna")
                     .on_mouse_down(
                         MouseButton::Left,

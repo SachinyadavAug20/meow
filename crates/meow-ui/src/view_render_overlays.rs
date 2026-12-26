@@ -224,7 +224,7 @@ impl EditorView {
             } else {
                 self.render_runner_drawer(theme, cx)
             })
-            .child(self.toast_manager.render(theme))
+            .child(self.toast_manager.render(theme, cx))
             .child(crate::overlays_inline_edit::render_inline_edit_bar(
                 self, cx, theme,
             ))

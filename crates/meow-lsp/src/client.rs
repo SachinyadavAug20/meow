@@ -140,11 +140,19 @@ impl LspClient {
         let main_rx = broadcaster.add_receiver();
         let hs_rx = broadcaster.add_receiver();
 
+        let _ = event_tx.send(LspEvent::ServerStarting {
+            language: language.to_string(),
+            server_name: binary_name.clone(),
+        });
+        if let Some(cb) = wake.as_ref() {
+            cb();
+        }
+
         let client = Self {
             transport,
             broadcaster,
             main_rx,
-            request_id: AtomicU64::new(0),
+            request_id: AtomicU64::new(1),
             pending: Arc::new(Mutex::new(HashMap::new())),
             pending_notifications: Arc::new(Mutex::new(Vec::new())),
             initialized: Arc::new(AtomicBool::new(false)),
@@ -222,15 +230,8 @@ impl LspClient {
         let _ = self.transport.sender.send(msg);
     }
 
-    /// Queue a notification for sending after `initialized` completes.
-    pub(crate) fn push_pending(&self, msg: serde_json::Value) {
-        self.pending_notifications
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(msg);
-    }
-
     pub fn shutdown(&mut self) {
+        let was_initialized = self.initialized.load(Ordering::Acquire);
         let id = self.next_id();
         let _ = self.transport.sender.send(serde_json::json!({
             "jsonrpc": "2.0",
@@ -238,8 +239,12 @@ impl LspClient {
             "method": Shutdown::METHOD,
             "params": null,
         }));
-        // Best-effort wait for the shutdown response.
-        let _ = self.main_rx.recv_timeout(std::time::Duration::from_secs(2));
+        if was_initialized {
+            // Brief wait for shutdown ack; Transport::drop reaps the child immediately.
+            let _ = self
+                .main_rx
+                .recv_timeout(std::time::Duration::from_millis(250));
+        }
         let _ = self.transport.sender.send(serde_json::json!({
             "jsonrpc": "2.0",
             "method": Exit::METHOD,

@@ -56,6 +56,13 @@ pub(crate) fn maybe_toggle_inline_edit(
     }
     view.luna_ui.inline_edit_open = !view.luna_ui.inline_edit_open;
     view.luna_ui.inline_edit_input.clear();
+    if view.luna_ui.inline_edit_open {
+        view.focus_stack
+            .push(crate::focus_stack::UiLayer::InlineEdit);
+    } else {
+        view.focus_stack
+            .remove(crate::focus_stack::UiLayer::InlineEdit);
+    }
     cx.notify();
     true
 }
@@ -135,6 +142,7 @@ pub(crate) fn submit_inline_edit(
     view.luna_ui.chat_input = instruction;
     view.luna_ui.inline_edit_open = false;
     view.luna_ui.inline_edit_input.clear();
+    view.focus_luna_pane();
     send_luna_message(view, cx);
 }
 

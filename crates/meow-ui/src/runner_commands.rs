@@ -161,9 +161,7 @@ pub(crate) fn handle_runner_input(
             true
         }
         "escape" => {
-            view.runner.open = false;
-            view.runner.input.clear();
-            cx.notify();
+            view.pop_top_focus_layer(cx);
             true
         }
         "backspace" => {
@@ -171,10 +169,25 @@ pub(crate) fn handle_runner_input(
             cx.notify();
             true
         }
-        key if key.chars().count() == 1 => {
-            view.runner.input.push_str(key);
+        "space" => {
+            view.runner.input.push(' ');
             cx.notify();
             true
+        }
+        _ if !keystroke.modifiers.control && !keystroke.modifiers.alt => {
+            let text = keystroke
+                .key_char
+                .as_deref()
+                .filter(|s| !s.is_empty())
+                .or_else(|| (key.chars().count() == 1).then_some(key));
+            if let Some(t) = text {
+                for c in t.chars().filter(|c| !c.is_control()) {
+                    view.runner.input.push(c);
+                }
+                cx.notify();
+                return true;
+            }
+            false
         }
         _ => false,
     }

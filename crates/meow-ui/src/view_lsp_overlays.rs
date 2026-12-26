@@ -71,8 +71,10 @@ fn cursor_anchor(view: &EditorView, ctx: &LayoutCtx) -> (f32, f32) {
     } else {
         44.0
     };
-    let x = 44.0 + ctx.gutter_w + LEFT_PAD + pos.col as f32 * cell_w;
-    let y = canvas_top + TOP_PAD + pos.line as f32 * cell_h;
+    let scroll_top = view.session.workspace.scroll_top;
+    let rel_line = pos.line.saturating_sub(scroll_top);
+    let x = crate::tokens::RAIL_W + ctx.gutter_w + LEFT_PAD + pos.col as f32 * cell_w;
+    let y = canvas_top + TOP_PAD + rel_line as f32 * cell_h;
     (x, y)
 }
 
@@ -84,16 +86,34 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
         return None;
     }
     let (x, y) = cursor_anchor(view, ctx);
+    let cell_h = if ctx.cell_h > 0.0 { ctx.cell_h } else { 22.0 };
+    let canvas_top = if ctx.canvas_top > 0.0 {
+        ctx.canvas_top
+    } else {
+        44.0
+    };
+    let w = 340.0_f32.min((ctx.win_w - crate::tokens::RAIL_W - 16.0).max(200.0));
     let mut x = x;
-    let mut y = y + ctx.cell_h; // below the cursor line
-    let w = 340.0;
-    if x + w > ctx.win_w {
-        x = (ctx.win_w - w).max(44.0 + ctx.gutter_w);
+    let mut y = y + cell_h; // below the cursor line
+    let min_x = crate::tokens::RAIL_W + ctx.gutter_w;
+    if x + w > ctx.win_w - 12.0 {
+        x = (ctx.win_w - w - 12.0).max(min_x);
     }
+    x = x.max(crate::tokens::RAIL_W + 8.0);
     let rows_h = comp.filtered.len().min(8) as f32 * 26.0;
-    if y + rows_h + 26.0 > ctx.win_h && y - rows_h - 26.0 > ctx.canvas_top {
-        y = y - rows_h - 26.0;
+    let has_doc = comp
+        .filtered
+        .get(comp.selected)
+        .copied()
+        .and_then(|idx| comp.items.get(idx))
+        .and_then(|i| i.documentation.as_deref())
+        .is_some_and(|d| !d.is_empty());
+    let total_h = rows_h + if has_doc { 24.0 } else { 2.0 };
+    let max_bottom = (ctx.win_h - crate::tokens::STATUS_BAR_H - 6.0).max(canvas_top + total_h);
+    if y + total_h > max_bottom && y - cell_h - total_h >= canvas_top {
+        y = y - cell_h - total_h;
     }
+    y = y.clamp(canvas_top, (max_bottom - total_h).max(canvas_top));
 
     let mut card = div()
         .absolute()
@@ -202,14 +222,20 @@ fn render_rename_prompt(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> Op
     if !rename.visible {
         return None;
     }
-    let x = 44.0 + ctx.gutter_w + LEFT_PAD + rename.col as f32 * ctx.cell_w;
-    let y = ctx.canvas_top + TOP_PAD + rename.line as f32 * ctx.cell_h;
-    // Anchor below the cursor line, clamped inside canvas bounds.
-    const PROMPT_H: f32 = 50.0;
-    let mut y = y + ctx.cell_h + 6.0;
-    if y + PROMPT_H > ctx.win_h {
-        y = (ctx.win_h - PROMPT_H).max(ctx.canvas_top + TOP_PAD);
-    }
+    let scroll_top = view.session.workspace.scroll_top;
+    let rel_line = rename.line.saturating_sub(scroll_top);
+    let raw_x = crate::tokens::RAIL_W + ctx.gutter_w + LEFT_PAD + rename.col as f32 * ctx.cell_w;
+    let x = raw_x.clamp(
+        crate::tokens::RAIL_W + 8.0,
+        (ctx.win_w - 232.0).max(crate::tokens::RAIL_W + 8.0),
+    );
+    let y = ctx.canvas_top + TOP_PAD + rel_line as f32 * ctx.cell_h;
+    const PROMPT_H: f32 = 64.0;
+    let max_bottom = (ctx.win_h - crate::tokens::STATUS_BAR_H - 6.0).max(ctx.canvas_top + PROMPT_H);
+    let y = (y + ctx.cell_h + 6.0).clamp(
+        ctx.canvas_top + TOP_PAD,
+        (max_bottom - PROMPT_H).max(ctx.canvas_top + TOP_PAD),
+    );
     Some(
         div()
             .absolute()

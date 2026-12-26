@@ -77,12 +77,16 @@ pub(crate) fn render_marketplace_panel(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
                         mut_cx.stop_propagation();
-                        // Pull marketplace: refresh the built-in catalog (offline
-                        // fallback already covers this). In a future version this
-                        // fetches a remote index JSON.
+                        this.luna_ui.skills =
+                            meow_engine::luna::SkillRegistry::new().with_loaded_state();
                         this.luna_ui
                             .settings_status
                             .replace("Marketplace pulled".to_string());
+                        this.push_toast(
+                            crate::toast::ToastKind::Success,
+                            "Marketplace catalog refreshed",
+                            mut_cx,
+                        );
                         mut_cx.notify();
                     }),
                 )
@@ -196,14 +200,42 @@ pub(crate) fn render_marketplace_row(
                 .child("install")
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(move |this, _, _, mut_cx| {
+                    cx.listener(move |_this, _, _, mut_cx| {
                         mut_cx.stop_propagation();
-                        if let Ok(installed_name) =
-                            Marketplace::new(None).install_skill(&entry.skill_url)
-                        {
-                            this.luna_ui.skills.set_enabled(&installed_name, true);
-                        }
-                        mut_cx.notify();
+                        let url = entry.skill_url.clone();
+                        mut_cx
+                            .spawn(async move |view, cx| {
+                                let res = cx
+                                    .background_executor()
+                                    .spawn(
+                                        async move { Marketplace::new(None).install_skill(&url) },
+                                    )
+                                    .await;
+                                let _ = view.update(cx, |this, cx| {
+                                    match res {
+                                        Ok(installed_name) => {
+                                            this.luna_ui.skills =
+                                                meow_engine::luna::SkillRegistry::new()
+                                                    .with_loaded_state();
+                                            this.luna_ui.skills.set_enabled(&installed_name, true);
+                                            this.push_toast(
+                                                crate::toast::ToastKind::Success,
+                                                format!("Installed skill: {installed_name}"),
+                                                cx,
+                                            );
+                                        }
+                                        Err(e) => {
+                                            this.push_toast(
+                                                crate::toast::ToastKind::Error,
+                                                format!("Skill install failed: {e}"),
+                                                cx,
+                                            );
+                                        }
+                                    }
+                                    cx.notify();
+                                });
+                            })
+                            .detach();
                     }),
                 ),
         )

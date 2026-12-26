@@ -5,11 +5,15 @@ use meow_core::KeyInput;
 impl EditorView {
     /// Open the live-preview Theme Picker modal.
     pub(crate) fn theme_picker_open(&mut self, cx: &mut Context<Self>) {
+        self.close_all_modals();
         self.session.workspace.home_screen = false;
         self.theme_picker_open = true;
         self.theme_picker_selected = 0;
         self.theme_picker_filter.clear();
         self.theme_picker_scroll_handle.scroll_to_item(0);
+        self.focus_stack.push(crate::focus_stack::UiLayer::Modal(
+            crate::focus_stack::ModalKind::ThemePicker,
+        ));
         cx.notify();
     }
 
@@ -18,6 +22,9 @@ impl EditorView {
         self.theme_engine.cancel_preview();
         self.theme = self.theme_engine.current_theme().clone();
         self.theme_picker_open = false;
+        self.focus_stack.remove(crate::focus_stack::UiLayer::Modal(
+            crate::focus_stack::ModalKind::ThemePicker,
+        ));
         cx.notify();
     }
 
@@ -26,6 +33,9 @@ impl EditorView {
         self.theme_engine.commit_preview();
         self.theme = self.theme_engine.current_theme().clone();
         self.theme_picker_open = false;
+        self.focus_stack.remove(crate::focus_stack::UiLayer::Modal(
+            crate::focus_stack::ModalKind::ThemePicker,
+        ));
         cx.notify();
     }
 

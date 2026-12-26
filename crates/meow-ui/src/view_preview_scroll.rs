@@ -3,6 +3,7 @@
 //! to stay under the 300 LOC cap.
 
 use crate::view::EditorView;
+use crate::view_mouse_math::canvas_contains_pure;
 use gpui::{Context, Window};
 use meow_core::buffer_kind::{BufferKind, PreviewMode};
 
@@ -81,8 +82,32 @@ impl EditorView {
             cx.notify();
             return;
         }
-        // Vertical scroll.
+        // Vertical scroll — only scroll the code canvas when the pointer is
+        // over the primary or secondary editor canvas (so scrolling Luna chat,
+        // sidebars, or modals never scrolls the editor behind them).
         if delta.y.to_f64().abs() < 1.0 {
+            return;
+        }
+        let px = event.position.x.to_f64() as f32;
+        let py = event.position.y.to_f64() as f32;
+        let sec_hb = self.secondary_canvas_hitbox.get();
+        if self.split.enabled && !self.luna_ui.luna_open && canvas_contains_pure(sec_hb, px, py) {
+            let max_sec = self
+                .split
+                .secondary_buffer_idx
+                .and_then(|i| self.session.workspace.buffers.get(i))
+                .map(|b| b.line_count().saturating_sub(1))
+                .unwrap_or(0);
+            self.split.secondary_scroll_row = self
+                .split
+                .secondary_scroll_row
+                .saturating_add_signed(if delta.y.to_f64() > 0.0 { 3 } else { -3 })
+                .min(max_sec);
+            cx.notify();
+            return;
+        }
+        let hb = self.canvas_hitbox.get();
+        if !canvas_contains_pure(hb, px, py) {
             return;
         }
         self.session.workspace.scroll_top = self

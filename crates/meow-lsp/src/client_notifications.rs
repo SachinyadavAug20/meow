@@ -13,6 +13,21 @@ use crate::client::LspClient;
 use crate::registry::path_to_file_uri;
 
 impl LspClient {
+    /// Atomically send `msg` if initialized, or queue into `pending_notifications`
+    /// under the mutex so notifications can never slip into a lost gap.
+    fn send_or_queue(&self, msg: serde_json::Value) {
+        let mut guard = self
+            .pending_notifications
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if self.initialized.load(Ordering::Acquire) {
+            drop(guard);
+            let _ = self.transport.sender.send(msg);
+        } else {
+            guard.push(msg);
+        }
+    }
+
     /// Send `textDocument/didOpen` (queued before `initialized` completes).
     pub fn did_open(&self, path: &Path, language_id: &str, text: &str, version: i32) {
         let msg = serde_json::json!({
@@ -27,11 +42,7 @@ impl LspClient {
                 },
             },
         });
-        if self.initialized.load(Ordering::Relaxed) {
-            let _ = self.transport.sender.send(msg);
-        } else {
-            self.push_pending(msg);
-        }
+        self.send_or_queue(msg);
     }
 
     /// Send `textDocument/didChange` (queued before `initialized` completes).
@@ -44,11 +55,7 @@ impl LspClient {
                 "contentChanges": [{ "text": text }],
             },
         });
-        if self.initialized.load(Ordering::Relaxed) {
-            let _ = self.transport.sender.send(msg);
-        } else {
-            self.push_pending(msg);
-        }
+        self.send_or_queue(msg);
     }
 
     /// Send `textDocument/didSave` (queued before `initialized` completes).
@@ -58,11 +65,7 @@ impl LspClient {
             "method": DidSaveTextDocument::METHOD,
             "params": { "textDocument": { "uri": path_to_file_uri(path) } },
         });
-        if self.initialized.load(Ordering::Relaxed) {
-            let _ = self.transport.sender.send(msg);
-        } else {
-            self.push_pending(msg);
-        }
+        self.send_or_queue(msg);
     }
 
     /// Send `textDocument/didClose` (queued before `initialized` completes).
@@ -72,10 +75,6 @@ impl LspClient {
             "method": DidCloseTextDocument::METHOD,
             "params": { "textDocument": { "uri": path_to_file_uri(path) } },
         });
-        if self.initialized.load(Ordering::Relaxed) {
-            let _ = self.transport.sender.send(msg);
-        } else {
-            self.push_pending(msg);
-        }
+        self.send_or_queue(msg);
     }
 }

@@ -5,8 +5,9 @@
 //! match the cursor line and applies it as a single undoable edit.
 
 use crate::{
+    focus_stack::{ModalKind, UiLayer},
     modal_row::modal_row,
-    modal_shell::{modal_list, query_text_div, result_count_badge, search_header},
+    modal_shell::{modal_list, picker_count_badge, query_text_div, search_header},
     picker_shell::{modal_sheet, render_picker_footer, sheet_card},
     theme::Theme,
     tokens::{PICKER_LIST_H, TEXT_CHROME},
@@ -33,9 +34,11 @@ pub(crate) struct SnippetPickerState {
 impl EditorView {
     /// Open the snippet picker for the active buffer's language.
     pub(crate) fn open_snippet_picker(&mut self, cx: &mut Context<Self>) {
+        self.close_all_modals();
         self.snippet_picker.open = true;
         self.snippet_picker.query.clear();
         self.snippet_picker.selected = 0;
+        self.focus_stack.push(UiLayer::Modal(ModalKind::Snippets));
         let language = self
             .session
             .workspace
@@ -107,7 +110,11 @@ impl EditorView {
                         div()
                             .flex_shrink_0()
                             .text_size(px(10.0))
-                            .text_color(gpui::rgb(theme.fg_muted))
+                            .text_color(if is_sel {
+                                theme.accent_fg_muted()
+                            } else {
+                                gpui::rgb(theme.fg_muted)
+                            })
                             .child(format!("{{{prefix}}}")),
                     )
                     .on_mouse_down(
@@ -153,9 +160,10 @@ impl EditorView {
                 theme,
                 crate::modal_shell::leading_icon(crate::icons::code_icon(14.0, theme.accent)),
                 query_text_div(theme, query, "Insert snippet…"),
-                Some(result_count_badge(
-                    sel + 1,
-                    &format!("/ {} snippets", match_count),
+                Some(picker_count_badge(
+                    sel,
+                    match_count,
+                    "snippets",
                     theme.fg_muted,
                 )),
             ))

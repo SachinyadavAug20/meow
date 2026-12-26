@@ -70,6 +70,17 @@ impl Theme {
         }
     }
 
+    /// Muted ink to paint secondary metadata on a solid `theme.accent` fill.
+    pub fn accent_fg_muted(&self) -> gpui::Rgba {
+        let c = self.accent_fg();
+        gpui::Rgba {
+            r: ((c >> 16) & 0xff) as f32 / 255.0,
+            g: ((c >> 8) & 0xff) as f32 / 255.0,
+            b: (c & 0xff) as f32 / 255.0,
+            a: 0.78,
+        }
+    }
+
     /// Accent color at ~15% alpha for soft fills (hover states, glow, pill
     /// accents). Same hue as `accent`, only lightness/alpha differs.
     pub fn accent_soft(&self) -> gpui::Rgba {

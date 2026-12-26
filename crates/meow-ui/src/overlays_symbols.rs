@@ -6,7 +6,7 @@
 
 use crate::modal_row::modal_row;
 use crate::modal_shell::{
-    leading_icon, modal_list, query_text_div, result_count_badge, search_header,
+    leading_icon, modal_list, picker_count_badge, query_text_div, search_header,
 };
 use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::Theme;
@@ -57,7 +57,11 @@ pub(crate) fn render_symbol_sheet(
                 .flex_shrink_0()
                 .text_size(px(10.0))
                 .font_weight(FontWeight::BOLD)
-                .text_color(gpui::rgb(theme.accent))
+                .text_color(gpui::rgb(if is_sel {
+                    theme.accent_fg()
+                } else {
+                    theme.accent
+                }))
                 .child(sym.kind.badge().to_string());
             let name_div = div()
                 .flex_1()
@@ -75,7 +79,11 @@ pub(crate) fn render_symbol_sheet(
                 .flex_shrink_0()
                 .text_right()
                 .text_size(px(11.0))
-                .text_color(gpui::rgb(theme.fg_muted))
+                .text_color(if is_sel {
+                    theme.accent_fg_muted()
+                } else {
+                    gpui::rgb(theme.fg_muted)
+                })
                 .child(format!("Ln {}", sym.line + 1));
             let line = items[item_idx].line;
             modal_row(theme, is_sel)
@@ -99,9 +107,10 @@ pub(crate) fn render_symbol_sheet(
             theme,
             leading_icon(crate::icons::code_icon(14.0, theme.accent)),
             query_text_div(theme, query, "Type a symbol…"),
-            Some(result_count_badge(
-                sel + 1,
-                &format!("/ {} symbols", match_count),
+            Some(picker_count_badge(
+                sel,
+                match_count,
+                "symbols",
                 theme.fg_muted,
             )),
         ))

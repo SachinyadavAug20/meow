@@ -1,12 +1,11 @@
-//! `BufferSnapshot` — a snapshot of the active buffer's visible viewport,
-//! captured for rendering. Kept separate from `view.rs` to stay under the
-//! 300 LOC cap.
+//! `BufferSnapshot` — a snapshot of a buffer's visible viewport, captured
+//! for rendering. Kept separate from `view.rs` to stay under the 300 LOC cap.
 
 use crate::view::EditorView;
 use gpui::Window;
 use meow_core::{BufferId, Language, Position};
 
-/// Snapshot of the active buffer's visible viewport, captured for rendering.
+/// Snapshot of a buffer's visible viewport, captured for rendering.
 pub(crate) struct BufferSnapshot {
     pub title: String,
     pub cursor_pos: Position,
@@ -22,12 +21,20 @@ pub(crate) struct BufferSnapshot {
 
 impl EditorView {
     /// Capture a snapshot of the active buffer's visible viewport for rendering.
-    ///
-    /// Copies out buffer data under a temporary borrow; the owned snapshot frees
-    /// `self` for mutable cache borrows during rendering.
     pub(crate) fn snapshot(&self, _window: &mut Window) -> Option<BufferSnapshot> {
-        let buf = self.get_buffer()?;
-        let scroll_top = self.session.workspace.scroll_top;
+        self.snapshot_for_buffer(
+            self.session.workspace.active_buffer,
+            self.session.workspace.scroll_top,
+        )
+    }
+
+    /// Capture a snapshot for buffer `buffer_idx` scrolled to `scroll_top`.
+    pub(crate) fn snapshot_for_buffer(
+        &self,
+        buffer_idx: usize,
+        scroll_top: usize,
+    ) -> Option<BufferSnapshot> {
+        let buf = self.session.workspace.buffers.get(buffer_idx)?;
         let line_count = buf.line_count();
         let visible_texts: Vec<(usize, String)> = (0..self.screen_rows)
             .map(|i| scroll_top + i)

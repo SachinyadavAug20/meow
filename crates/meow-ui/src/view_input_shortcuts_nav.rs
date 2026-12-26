@@ -3,7 +3,7 @@
 //!
 //! Each method returns `true` when the keystroke was consumed.
 
-use crate::{split_state::SplitPane, view::EditorView, view_editing};
+use crate::{focus_stack::UiLayer, split_state::SplitPane, view::EditorView, view_editing};
 use gpui::{Context, Window};
 use meow_engine::session_quit::QuitOutcome;
 
@@ -74,11 +74,12 @@ impl EditorView {
                     // Ctrl+W in Normal mode with a split active switches the
                     // focused pane (Left <-> Right). Otherwise it closes the tab.
                     if self.split.enabled
+                        && !self.luna_ui.luna_open
                         && matches!(self.session.vim.mode, meow_core::Mode::Normal)
                     {
                         match self.split.active_pane {
-                            SplitPane::Left => self.split.focus_right(),
-                            SplitPane::Right => self.split.focus_left(),
+                            SplitPane::Left => self.focus_secondary_pane(),
+                            SplitPane::Right => self.focus_editor_pane(),
                         }
                         cx.notify();
                         return true;
@@ -148,9 +149,9 @@ impl EditorView {
                                     self.persist_workspace_session();
                                 }
                                 Err(e) => {
-                                    self.session
-                                        .workspace
-                                        .set_status(format!("Save failed: {e}"));
+                                    let msg = format!("Save failed: {e}");
+                                    self.session.workspace.set_status(msg.clone());
+                                    self.push_toast(crate::toast::ToastKind::Error, msg, cx);
                                     // Keep dirty = true (buf.save() doesn't
                                     // clear dirty on error).
                                 }
@@ -177,6 +178,9 @@ impl EditorView {
                         if let Some(buf) = buf {
                             self.find_replace.find_all(buf);
                         }
+                        self.focus_stack.push(UiLayer::FindReplace);
+                    } else {
+                        self.focus_stack.remove(UiLayer::FindReplace);
                     }
                     cx.notify();
                     return true;

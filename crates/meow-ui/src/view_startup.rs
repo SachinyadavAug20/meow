@@ -1,11 +1,145 @@
-//! Post-construction startup initialization for [`EditorView`](crate::view::EditorView).
+//! Construction and post-construction startup initialization for
+//! [`EditorView`](crate::view::EditorView).
 //!
-//! Extracts the session/state recording, config reload, QA action, git status,
-//! keymap loading, LSP init, and session restore from `EditorView::new` so that
-//! `view.rs` stays under the 300 LOC cap.
+//! Extracts view field initialization and startup steps from `view.rs` so
+//! `view.rs` stays under the 250 LOC target.
 
-use crate::view::EditorView;
-use gpui::{Context, Window};
+use crate::canvas_cache::ShapedLineCache;
+use crate::focus_stack::FocusStack;
+use crate::luna::state::LunaUiState;
+use crate::minimap::MinimapCache;
+use crate::syntax_cache::SyntaxCache;
+use crate::theme::{Theme, ThemeEngine};
+use crate::view::{CanvasHitBox, EditorView};
+use gpui::{Context, ScrollHandle, UniformListScrollHandle, Window};
+use meow_engine::{
+    EditorSession, luna::LunaEngine, luna::MultiAgentCoordinator, palette::PaletteRegistry,
+    workspace::Workspace,
+};
+use meow_lsp::manager::LspManager;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+
+/// Construct and initialize [`EditorView`].
+pub(crate) fn build_editor_view(
+    workspace: Workspace,
+    theme: Theme,
+    window: &mut Window,
+    cx: &mut Context<EditorView>,
+    should_restore_session: bool,
+) -> EditorView {
+    let focus_handle = cx.focus_handle();
+    if std::env::var_os("MEOW_QA_APP_ID").is_none() {
+        cx.activate(true);
+    }
+    let code_font = theme.code_font.clone();
+    let mut view = EditorView {
+        session: EditorSession::new(workspace),
+        theme,
+        theme_engine: {
+            let mut engine = ThemeEngine::new();
+            engine.set_code_font(code_font);
+            engine
+        },
+        focus_handle,
+        focused: false,
+        focus_stack: FocusStack::new(),
+        trim_trailing_whitespace: true,
+        workspace_watcher: None,
+        watcher_rx: None,
+        cell_w: 8.0,
+        cell_h: 16.0,
+        screen_rows: 30,
+        canvas_width: 800.0,
+        canvas_hitbox: Rc::new(Cell::new(CanvasHitBox::default())),
+        secondary_canvas_hitbox: Rc::new(Cell::new(CanvasHitBox::default())),
+        syntax_cache: SyntaxCache::new(),
+        shaped_line_cache: ShapedLineCache::new(),
+        last_clipboard_write: None,
+        minimap_cache: MinimapCache::default(),
+        cell_metrics_cache: None,
+        grep_generation: 0,
+        line_height: 1.5,
+        theme_picker_open: false,
+        theme_picker_selected: 0,
+        theme_picker_filter: String::new(),
+        explorer_scroll_handle: UniformListScrollHandle::new(),
+        grep_scroll_handle: ScrollHandle::new(),
+        palette_scroll_handle: ScrollHandle::new(),
+        theme_picker_scroll_handle: ScrollHandle::new(),
+        file_picker_scroll_handle: ScrollHandle::new(),
+        keybindings_scroll_handle: ScrollHandle::new(),
+        preview_scroll_handle: ScrollHandle::new(),
+        explorer_g_pending: false,
+        font_size: 14.0,
+        mouse_drag_start: None,
+        last_click_time: None,
+        last_click_pos: None,
+        is_grep_searching: false,
+        palette_open: false,
+        palette_selected: 0,
+        palette_filter: String::new(),
+        palette: PaletteRegistry::default(),
+        custom_keymaps: Vec::new(),
+        state_store: meow_engine::state_store::StateStore::load(),
+        git_status: meow_engine::git_status::GitStatus::default(),
+        git_gutter: crate::view_git_gutter::GitGutterState::new(),
+        symbol_picker: crate::overlays_symbols::SymbolPickerState::default(),
+        ws_symbol_picker: crate::overlays_ws_symbols::WsSymbolPickerState::default(),
+        recent_picker: crate::overlays_recent::RecentPickerState::default(),
+        runner: crate::runner_state::RunnerState::new(),
+        branch_picker: crate::overlays_branches::BranchPickerState::default(),
+        snippet_picker: crate::overlays_snippets::SnippetPickerState::default(),
+        git_sidebar: crate::git_sidebar_state::GitSidebarState::new(),
+        toast_manager: crate::toast::ToastManager::default(),
+        preview_state: None,
+        markdown_cache: crate::markdown_cache::MarkdownCache::new(),
+        image_dimensions_cache: HashMap::new(),
+        image_dimensions_pending: HashSet::new(),
+        hovered_rail: None,
+        hovered_sidebar_btn: None,
+        luna: LunaEngine::new(),
+        luna_ui: LunaUiState::new(),
+        luna_coordinator: MultiAgentCoordinator::new(),
+        lsp: LspManager::new(None),
+        doc_versions: HashMap::new(),
+        find_replace_open: false,
+        find_replace_focus: false,
+        find_replace: meow_engine::find_replace::FindReplaceState::new(),
+        split: crate::split_state::SplitState::new(),
+        grep_replace_open: false,
+        grep_replace_query: String::new(),
+        grep_replace_focused: false,
+        folds: crate::view_folds::FoldViewState::new(),
+        jump_list: meow_engine::jump_list::JumpList::default(),
+        jump_marks: std::collections::HashMap::new(),
+        mark_pending: None,
+        keybindings_open: false,
+        keybindings_filter: String::new(),
+        keybindings_selected: 0,
+        git_blame_info: None,
+        git_hunk_popover_open: false,
+        git_hunk_lines: Vec::new(),
+        zen: crate::view_zen::ZenState::default(),
+        show_breadcrumbs: true,
+        indent_style: meow_core::indent_detection::IndentStyle::default(),
+        column_ruler: None,
+        prompt_history: crate::view_startup::default_prompt_history(),
+        outline_filter: String::new(),
+        outline_filter_focused: false,
+        outline_scroll: ScrollHandle::new(),
+        show_word_occurrences: false,
+        goto_line_input: None,
+        ex_suggest_idx: 0,
+    };
+    view.init_startup(window, cx, should_restore_session);
+    view
+}
+
+fn default_prompt_history() -> meow_core::prompt_history::PromptHistory {
+    meow_core::prompt_history::PromptHistory::default()
+}
 
 impl EditorView {
     /// Run all post-construction startup steps: record the workspace root and
@@ -17,71 +151,43 @@ impl EditorView {
         cx: &mut Context<Self>,
         should_restore_session: bool,
     ) {
-        // Record the workspace root in the XDG session state store.
         if let Some(root) = self.session.workspace.root_dir.as_deref() {
             self.state_store.record_workspace(root);
         }
-        // Record this workspace in the recent-workspaces store
-        // (~/.config/meow/recent.json) so Ctrl+Shift+R can switch to it later.
-        // Skipped under MEOW_QA_ACTION to keep Visual QA deterministic.
         if std::env::var("MEOW_QA_ACTION").is_err()
             && let Some(root) = self.session.workspace.root_dir.as_deref()
         {
             let _ = meow_engine::recent_workspaces::record_recent(root);
         }
-        // Reveal the active file in the explorer tree on startup (CLI arg or
-        // QA action opened a file) so the sidebar shows the right file selected.
         if let Some(buf) = self.session.workspace.active_buffer()
             && let Some(path) = buf.path.as_deref()
             && let Some(explorer) = self.session.explorer.as_mut()
         {
             explorer.reveal_path(path);
-            // Record the opened file in the MRU list.
             self.state_store.record_file_open(path);
         }
-        // Load saved config (theme, fonts, editor options) from
-        // ~/.config/meow/config.toml + <workspace>/.meow/config.toml so it
-        // applies automatically on launch. This runs before the QA action so
-        // that MEOW_QA_ACTION=light_theme can still override deterministically.
         self.reload_config(cx);
-        // Deterministic visual-QA trigger: only active when MEOW_QA_ACTION is
-        // set (zero overhead in normal usage). Lets the QA harness reach every
-        // UI state without flaky OS keyboard injection.
         self.apply_qa_action(cx);
-        // Kick off an async git-status refresh so Explorer/tab badges are
-        // populated without blocking the UI thread.
+        self.reconcile_focus_stack();
         self.refresh_git_status(cx);
-        // Load custom keymaps from .meow/keymaps.toml files.
         self.load_keymaps(cx);
-        // Immediate focus so Home Screen keys work on Wayland/Hyprland without
-        // an initial click, plus the activation observer below handles
-        // re-focus whenever the window is (re)activated by the compositor.
         window.focus(&self.focus_handle);
         cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {
                 window.focus(&this.focus_handle);
                 this.focused = true;
-                // External disk-change detection on window focus regain.
                 if this.session.check_active_buffer_external_changes() {
                     cx.notify();
                 }
             }
         })
         .detach();
-        // Trigger an immediate first paint so GPUI never submits a blank/black
-        // first frame on Wayland/Hyprland cold start.
         cx.notify();
-        // Initialize the LSP manager + zero-polling wake task.
         self.lsp_init(cx);
-        // Open the active buffer's document (lazily spawns its language server).
         self.lsp_open_active_document();
-        // Restore the saved workspace session (tabs, cursor, scroll, sidebar,
-        // split) when launching with no file argument and QA mode is off.
         if should_restore_session {
             self.restore_workspace_session_if_empty(cx);
         }
-        // Cache the project-rules source so the composer badge can render
-        // without disk I/O on every frame, then start the watcher.
         if let Some(root) = self.session.workspace.root_dir.clone() {
             self.luna_ui.rules_source =
                 meow_engine::luna::load_project_rules(&root).map(|r| r.source_rel);

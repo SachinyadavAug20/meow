@@ -140,6 +140,16 @@ pub(crate) fn render_skill_row(
                     cx.listener(move |this, _, _, mut_cx| {
                         mut_cx.stop_propagation();
                         this.luna_ui.skills.set_enabled(&name, !enabled_initial);
+                        let verb = if enabled_initial {
+                            "Disabled"
+                        } else {
+                            "Enabled"
+                        };
+                        this.push_toast(
+                            crate::toast::ToastKind::Info,
+                            format!("{verb} skill: {name}"),
+                            mut_cx,
+                        );
                         mut_cx.notify();
                     }),
                 ),
@@ -177,8 +187,24 @@ pub(crate) fn render_skill_row(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {
                         mut_cx.stop_propagation();
-                        let _ = Marketplace::new(None).uninstall_skill(&name_for_remove);
-                        this.luna_ui.skills.set_enabled(&name_for_remove, false);
+                        match Marketplace::new(None).uninstall_skill(&name_for_remove) {
+                            Ok(()) => {
+                                this.luna_ui.skills.remove(&name_for_remove);
+                                this.push_toast(
+                                    crate::toast::ToastKind::Success,
+                                    format!("Removed skill: {name_for_remove}"),
+                                    mut_cx,
+                                );
+                            }
+                            Err(_) => {
+                                this.luna_ui.skills.set_enabled(&name_for_remove, false);
+                                this.push_toast(
+                                    crate::toast::ToastKind::Warning,
+                                    format!("Disabled workspace skill: {name_for_remove}"),
+                                    mut_cx,
+                                );
+                            }
+                        }
                         mut_cx.notify();
                     }),
                 )

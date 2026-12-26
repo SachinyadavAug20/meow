@@ -171,21 +171,17 @@ pub(crate) fn perform_handshake(
         .send(initialized_msg)
         .map_err(|_| LspError::TransportClosed)?;
 
-    // Flush any notifications queued before `initialized`, in order, BEFORE
-    // marking initialized = true. This ensures the server never receives
-    // didOpen/didChange before initialized (an LSP protocol violation).
-    let queued = std::mem::take(
-        &mut *pending_notifications
+    // Flush queued notifications AND flip initialized=true while holding the
+    // mutex so no concurrent didOpen/didChange can slip between drain and store.
+    {
+        let mut guard = pending_notifications
             .lock()
-            .unwrap_or_else(|e| e.into_inner()),
-    );
-    for msg in queued {
-        let _ = sender.send(msg);
+            .unwrap_or_else(|e| e.into_inner());
+        for msg in guard.drain(..) {
+            let _ = sender.send(msg);
+        }
+        initialized.store(true, Ordering::Release);
     }
-
-    // Publish initialized with Release ordering so the flush above is visible
-    // to any reader that acquires with Acquire.
-    initialized.store(true, Ordering::Release);
 
     send_event(
         &event_tx,

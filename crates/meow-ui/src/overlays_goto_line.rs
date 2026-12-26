@@ -7,6 +7,8 @@
 use gpui::{Background, Context, Div, ParentElement, Styled, div, px};
 use meow_core::Position;
 
+use crate::focus_stack::{ModalKind, UiLayer};
+use crate::picker_shell::modal_sheet;
 use crate::theme::Theme;
 use crate::tokens::{MODAL_ROW_H, SPACE_SM, TEXT_CHROME};
 use crate::view::EditorView;
@@ -14,7 +16,7 @@ use crate::view::EditorView;
 /// Render the go-to-line modal sheet.
 pub(crate) fn render_goto_line_modal(
     view: &EditorView,
-    _cx: &mut Context<EditorView>,
+    cx: &mut Context<EditorView>,
     theme: &Theme,
 ) -> Div {
     let input = view.goto_line_input.as_deref().unwrap_or("");
@@ -28,7 +30,7 @@ pub(crate) fn render_goto_line_modal(
         "Enter jumps to the line · Esc closes"
     };
 
-    modal_card(
+    let card = modal_card(
         theme,
         div()
             .flex()
@@ -73,7 +75,10 @@ pub(crate) fn render_goto_line_modal(
                     .text_color(gpui::rgb(theme.fg_muted))
                     .child(hint),
             ),
-    )
+    );
+    modal_sheet(cx, card, theme, |this, cx| {
+        this.close_goto_line(cx);
+    })
 }
 
 fn modal_card(theme: &Theme, content: Div) -> Div {
@@ -119,14 +124,17 @@ fn modal_card(theme: &Theme, content: Div) -> Div {
 impl EditorView {
     /// Open the Go-to-Line modal.
     pub(crate) fn open_goto_line(&mut self, cx: &mut Context<Self>) {
+        self.close_all_modals();
         self.goto_line_input = Some(String::new());
         self.session.vim.mode = meow_core::Mode::Normal;
+        self.focus_stack.push(UiLayer::Modal(ModalKind::GotoLine));
         cx.notify();
     }
 
     /// Close the Go-to-Line modal.
     pub(crate) fn close_goto_line(&mut self, cx: &mut Context<Self>) {
         self.goto_line_input = None;
+        self.focus_stack.remove(UiLayer::Modal(ModalKind::GotoLine));
         cx.notify();
     }
 

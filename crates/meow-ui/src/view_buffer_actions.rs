@@ -104,6 +104,7 @@ impl EditorView {
             self.session.workspace.active_buffer =
                 self.session.workspace.buffers.len().saturating_sub(1);
         }
+        self.split.clamp_index(self.session.workspace.buffers.len());
         self.session.workspace.load_active_scroll();
         // Dismiss any open explorer prompt.
         self.dismiss_explorer_prompt(cx);
@@ -113,8 +114,12 @@ impl EditorView {
 
     /// Open the fuzzy file picker.
     pub(crate) fn open_file_picker(&mut self, cx: &mut Context<Self>) {
+        self.close_all_modals();
         self.session.workspace.home_screen = false;
         self.session.vim.mode = Mode::FilePicker;
+        self.focus_stack.push(crate::focus_stack::UiLayer::Modal(
+            crate::focus_stack::ModalKind::FuzzyFinder,
+        ));
         cx.notify();
     }
 }

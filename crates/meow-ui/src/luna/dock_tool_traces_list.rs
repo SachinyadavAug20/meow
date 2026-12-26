@@ -90,14 +90,21 @@ pub(crate) fn render_expanded_list(
                         .border_1()
                         .border_color(gpui::rgb(theme.border_subtle))
                         .rounded_none()
+                        .overflow_hidden()
                         .text_size(px(10.0))
                         .line_height(px(16.0))
                         .text_color(gpui::rgb(theme.fg_secondary))
-                        .child(format!("args: {}", entry.arguments))
+                        .child(format!(
+                            "args: {}",
+                            truncate_trace_preview(&entry.arguments, 160)
+                        ))
                         .child(if entry.output_preview.is_empty() {
                             "output: (pending)".to_string()
                         } else {
-                            format!("output: {}", entry.output_preview)
+                            format!(
+                                "output: {}",
+                                truncate_trace_preview(&entry.output_preview, 240)
+                            )
                         }),
                 );
             }
@@ -133,4 +140,15 @@ pub(crate) fn render_expanded_list(
         .gap(px(SPACE_XS))
         .px(px(SPACE_LG))
         .children(children)
+}
+
+fn truncate_trace_preview(s: &str, max_chars: usize) -> String {
+    let single_line: String = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut chars = single_line.chars();
+    let head: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{head}…")
+    } else {
+        head
+    }
 }

@@ -1,16 +1,32 @@
-use crate::{canvas, canvas_row, canvas_text, minimap, minimap_layout, view::EditorView};
+use crate::{
+    canvas, canvas_row, canvas_text, minimap, minimap_layout,
+    view::{CanvasHitBox, EditorView},
+};
 use gpui::{
     Context, Div, InteractiveElement, MouseButton, ParentElement, ShapedLine, Styled, Window, div,
 };
 use meow_core::word_occurrences::{find_visible_occurrences, word_at_cursor};
-use meow_core::{TokenKind, utf8::clamp_char_boundary};
+use meow_core::{Mode, Selection, TokenKind, utf8::clamp_char_boundary};
 use meow_engine::syntax::Highlighter;
+use std::cell::Cell;
 use std::collections::HashSet;
+use std::rc::Rc;
+
+/// Rendering parameters for one code canvas pane (primary or secondary split).
+pub(crate) struct CanvasPaneOpts {
+    pub buffer_idx: usize,
+    pub scroll_top: usize,
+    pub scroll_left: usize,
+    pub max_cols: usize,
+    pub cursor_visible: bool,
+    pub show_minimap: bool,
+    pub editor_active: bool,
+    pub is_primary: bool,
+    pub hitbox: Rc<Cell<CanvasHitBox>>,
+}
 
 impl EditorView {
-    /// Build the code editor canvas as a `flex_1` content block (Code mode, or
-    /// the left half of Split mode). Optionally appends the minimap on the
-    /// right edge.
+    /// Build the primary code editor canvas as a `flex_1` content block.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn render_editor_canvas(
         &mut self,
@@ -23,28 +39,35 @@ impl EditorView {
         max_cols: usize,
         show_minimap: bool,
     ) -> Div {
+        let opts = CanvasPaneOpts {
+            buffer_idx: self.session.workspace.active_buffer,
+            scroll_top: self.session.workspace.scroll_top,
+            scroll_left,
+            max_cols,
+            cursor_visible,
+            show_minimap,
+            editor_active: self.editor_has_focus(),
+            is_primary: true,
+            hitbox: self.canvas_hitbox.clone(),
+        };
+        self.render_canvas_for_snapshot(window, cx, theme, s, opts)
+    }
+
+    /// Shared canvas builder used by both the primary pane and the secondary
+    /// split pane.
+    pub(crate) fn render_canvas_for_snapshot(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        theme: &crate::theme::Theme,
+        s: &crate::view::BufferSnapshot,
+        opts: CanvasPaneOpts,
+    ) -> Div {
         let highlighter = Highlighter::default();
-        // Build a set of hidden (folded) line numbers so collapsed fold
-        // ranges are skipped during rendering.
-        let hidden_lines: HashSet<usize> = {
-            let mut hs = std::collections::HashSet::new();
-            if let Some(ranges) = self.active_fold_ranges() {
-                let state = self.folds.state_for(
-                    self.session
-                        .workspace
-                        .active_buffer()
-                        .map(|b| b.id.0 as usize)
-                        .unwrap_or(0),
-                );
-                for r in &ranges {
-                    if state.collapsed.contains(&r.start_line) {
-                        for ln in (r.start_line + 1)..r.end_line {
-                            hs.insert(ln);
-                        }
-                    }
-                }
-            }
-            hs
+        let hidden_lines: HashSet<usize> = if opts.is_primary {
+            self.collapsed_lines_for(s.buffer_id.0 as usize)
+        } else {
+            HashSet::new()
         };
         let highlighted: Vec<(usize, String, Vec<meow_core::HighlightSpan>)> = s
             .visible_texts
@@ -65,13 +88,11 @@ impl EditorView {
         let visual_rows = canvas_row::build_visual_rows(
             &highlighted,
             self.session.workspace.wrap,
-            max_cols,
-            scroll_left,
+            opts.max_cols,
+            opts.scroll_left,
         );
-
-        // Word-under-cursor occurrence highlights: only when enabled, no
-        // search pattern is active, and no selection is present.
-        let word_occurrences: Vec<(usize, usize, usize)> = if self.show_word_occurrences
+        let word_occurrences = if opts.is_primary
+            && self.show_word_occurrences
             && self.find_replace.query.is_empty()
             && self.session.selection.is_empty()
         {
@@ -129,6 +150,37 @@ impl EditorView {
                 gpui::px(self.font_size),
             ));
         }
+
+        let buf_path = self
+            .session
+            .workspace
+            .buffers
+            .get(opts.buffer_idx)
+            .and_then(|b| b.path.clone());
+        let diagnostics = buf_path
+            .as_ref()
+            .map(|p| self.session.lsp_state.diagnostics_for(p).to_vec())
+            .unwrap_or_default();
+        let selection = if opts.editor_active {
+            self.session.selection
+        } else {
+            Selection::caret(s.cursor_pos)
+        };
+        let vim_mode = if opts.editor_active {
+            self.session.vim.mode
+        } else {
+            Mode::Normal
+        };
+        let search_pattern = if !opts.is_primary && !opts.editor_active {
+            None
+        } else if self.find_replace_open && !self.find_replace.query.is_empty() {
+            Some(self.find_replace.query.clone())
+        } else if !self.session.vim.search_buf.is_empty() {
+            Some(self.session.vim.search_buf.clone())
+        } else {
+            None
+        };
+
         let mut editor_area = div()
             .flex()
             .flex_row()
@@ -141,50 +193,36 @@ impl EditorView {
                 visible_lines: visual_rows,
                 shaped_lines,
                 cursor_pos: s.cursor_pos,
-                selection: self.session.selection,
-                scroll_top: self.session.workspace.scroll_top,
-                vim_mode: self.session.vim.mode,
-                cursor_visible,
+                selection,
+                scroll_top: opts.scroll_top,
+                vim_mode,
+                cursor_visible: opts.cursor_visible,
                 line_count: s.line_count,
-                scroll_left,
+                scroll_left: opts.scroll_left,
                 show_relative: self.session.workspace.show_relative_numbers,
                 show_line_numbers: self.session.workspace.number,
                 theme: theme.clone(),
-                // Live search highlights: the find/replace overlay query takes
-                // priority, falling back to the active Vim `/` search buffer.
-                search_pattern: if self.find_replace_open && !self.find_replace.query.is_empty() {
-                    Some(self.find_replace.query.clone())
-                } else if !self.session.vim.search_buf.is_empty() {
-                    Some(self.session.vim.search_buf.clone())
-                } else {
-                    None
-                },
+                search_pattern,
                 font,
                 font_size: self.font_size,
                 line_height: self.line_height,
-                editor_active: self.editor_has_focus(),
-                diagnostics: self
-                    .get_buffer()
-                    .and_then(|buf| buf.path.as_ref())
-                    .map(|path| self.session.lsp_state.diagnostics_for(path).to_vec())
-                    .unwrap_or_default(),
+                editor_active: opts.editor_active,
+                diagnostics,
                 git_changes: self.git_gutter.git_changes.clone(),
-                active_path: self
-                    .get_buffer()
-                    .and_then(|buf| buf.path.as_deref())
-                    .map(|p| p.to_path_buf()),
+                active_path: buf_path,
                 column_ruler: self.column_ruler,
                 word_occurrences,
-                canvas_hitbox: self.canvas_hitbox.clone(),
-            }));
-        editor_area = editor_area.on_mouse_down(
-            MouseButton::Left,
-            cx.listener(EditorView::handle_mouse_down),
-        );
-        if show_minimap {
+                canvas_hitbox: opts.hitbox,
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(EditorView::handle_mouse_down),
+            );
+
+        if opts.show_minimap {
             let line_sigs = match self.minimap_cache.sigs_for(s.buffer_id, s.revision) {
                 Some(sigs) => sigs,
-                None => match self.get_buffer() {
+                None => match self.session.workspace.buffers.get(opts.buffer_idx) {
                     Some(buf) => {
                         let sigs = minimap_layout::compute_line_sigs(
                             s.line_count,
@@ -202,7 +240,7 @@ impl EditorView {
             };
             editor_area = editor_area.child(minimap::render_minimap(
                 s.line_count,
-                self.session.workspace.scroll_top,
+                opts.scroll_top,
                 self.screen_rows,
                 s.cursor_pos.line,
                 line_sigs,
@@ -212,11 +250,23 @@ impl EditorView {
         }
         editor_area
     }
+
+    fn collapsed_lines_for(&mut self, buf_id: usize) -> HashSet<usize> {
+        let mut hs = HashSet::new();
+        if let Some(ranges) = self.active_fold_ranges() {
+            let state = self.folds.state_for(buf_id);
+            for r in &ranges {
+                if state.collapsed.contains(&r.start_line) {
+                    for ln in (r.start_line + 1)..r.end_line {
+                        hs.insert(ln);
+                    }
+                }
+            }
+        }
+        hs
+    }
 }
 
-/// Compute visible whole-word occurrences of the cursor's word for occurrence
-/// highlighting. Returns empty when no buffer, no cursor word, or the word is
-/// too short.
 fn compute_word_occurrences(view: &EditorView) -> Vec<(usize, usize, usize)> {
     let Some(buf) = view.session.workspace.active_buffer() else {
         return Vec::new();
@@ -227,8 +277,6 @@ fn compute_word_occurrences(view: &EditorView) -> Vec<(usize, usize, usize)> {
         Some((w, _, _)) => w,
         None => return Vec::new(),
     };
-    // Scan all buffer lines for whole-word matches of the cursor's word,
-    // capped at 200. `paint_word_occurrences` intersects with visible rows.
     let line_texts: Vec<String> = (0..buf.line_count())
         .filter_map(|l| buf.line_str(l))
         .collect();

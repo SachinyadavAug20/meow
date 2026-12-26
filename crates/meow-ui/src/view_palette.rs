@@ -7,15 +7,22 @@ use meow_core::KeyInput;
 /// Command Palette state and navigation on `EditorView`.
 impl EditorView {
     pub(crate) fn palette_open(&mut self, cx: &mut Context<Self>) {
+        self.close_all_modals();
         self.session.workspace.home_screen = false;
         self.palette_open = true;
         self.palette_selected = 0;
         self.palette_filter.clear();
+        self.focus_stack.push(crate::focus_stack::UiLayer::Modal(
+            crate::focus_stack::ModalKind::Palette,
+        ));
         cx.notify();
     }
 
     pub(crate) fn palette_close(&mut self, cx: &mut Context<Self>) {
         self.palette_open = false;
+        self.focus_stack.remove(crate::focus_stack::UiLayer::Modal(
+            crate::focus_stack::ModalKind::Palette,
+        ));
         cx.notify();
     }
 

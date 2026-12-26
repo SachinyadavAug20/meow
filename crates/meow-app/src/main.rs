@@ -112,9 +112,10 @@ fn main() -> Result<()> {
                     .and_then(|f| f.ui_font_family.as_deref()),
             );
 
+            let app_id = std::env::var("MEOW_QA_APP_ID").unwrap_or_else(|_| "meow".to_string());
             let open_result = cx.open_window(
                 WindowOptions {
-                    app_id: Some("meow".to_string()),
+                    app_id: Some(app_id),
                     window_bounds: Some(WindowBounds::Windowed(gpui::Bounds::new(
                         point(px(100.0), px(100.0)),
                         size(px(1200.0), px(800.0)),
@@ -138,7 +139,9 @@ fn main() -> Result<()> {
                 cx.quit();
             }
 
-            cx.activate(true);
+            if std::env::var_os("MEOW_QA_APP_ID").is_none() {
+                cx.activate(true);
+            }
         });
 
     Ok(())

@@ -274,6 +274,11 @@ impl EditorView {
         self.session
             .workspace
             .set_status(format!("Copied: {}", rel));
+        self.push_toast(
+            crate::toast::ToastKind::Info,
+            format!("Copied path: {rel}"),
+            cx,
+        );
         cx.notify();
     }
 

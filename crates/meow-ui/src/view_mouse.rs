@@ -24,18 +24,28 @@ impl EditorView {
             return;
         }
         let pos = event.position;
+        if let Some((line, col)) = self.hit_test_secondary_canvas(pos) {
+            self.session.completion_state.completion.dismiss();
+            self.focus_secondary_pane();
+            if let Some(idx) = self.split.secondary_buffer_idx
+                && let Some(buf) = self.session.workspace.buffers.get_mut(idx)
+            {
+                let clamped = buf.clamp_pos(meow_core::Position { line, col }, true);
+                buf.set_cursor_position(clamped);
+            }
+            self.session.vim.mode = Mode::Normal;
+            self.dismiss_explorer_prompt(cx);
+            cx.notify();
+            return;
+        }
         let Some((line, col)) = self.hit_test_canvas(pos) else {
             return;
         };
         // Dismiss any open completion popup on a canvas click.
         self.session.completion_state.completion.dismiss();
-        // Unfocus the outline filter when clicking on the canvas.
-        self.outline_filter_focused = false;
-        // Clicking the code pane returns focus to the editor (away from Luna
-        // composer) so keystrokes go to the code editor.
-        if self.luna_ui.composer_focused {
-            self.luna_ui.composer_focused = false;
-        }
+        // Clicking the code pane returns focus to the editor (away from Luna,
+        // Git Commit, Runner, or stacked modals).
+        self.focus_editor_pane();
 
         let Some(buf) = self.get_buffer() else {
             return;
@@ -171,6 +181,27 @@ impl EditorView {
             return None;
         }
         Some(self.hit_test_coords(hb, px, py))
+    }
+
+    fn hit_test_secondary_canvas(&self, pos: Point<Pixels>) -> Option<(usize, usize)> {
+        if !self.split.enabled || self.luna_ui.luna_open {
+            return None;
+        }
+        let hb = self.secondary_canvas_hitbox.get();
+        let px = pos.x.to_f64() as f32;
+        let py = pos.y.to_f64() as f32;
+        if !canvas_contains_pure(hb, px, py) {
+            return None;
+        }
+        Some(hit_test_coords_pure(
+            hb,
+            px,
+            py,
+            self.split.secondary_scroll_row,
+            0,
+            self.cell_w,
+            self.cell_h,
+        ))
     }
 
     /// Pure hit-test math: `(line, col)` for a point inside the canvas.

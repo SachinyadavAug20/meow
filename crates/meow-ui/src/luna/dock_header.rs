@@ -79,8 +79,11 @@ pub(crate) fn render_luna_header(
                                     MouseButton::Left,
                                     cx.listener(move |this, _, _, mut_cx| {
                                         mut_cx.stop_propagation();
+                                        this.focus_luna_pane();
                                         this.luna_ui.settings_open = true;
                                         this.luna_ui.settings_focus = 0;
+                                        this.focus_stack
+                                            .push(crate::focus_stack::UiLayer::LunaSettings);
                                         mut_cx.notify();
                                     }),
                                 ),
@@ -112,6 +115,13 @@ pub(crate) fn render_luna_header(
                                         this.luna.start_new_session();
                                         this.luna_ui.history_open = false;
                                         this.luna_ui.chat_input.clear();
+                                        this.luna_ui.composer_cursor = 0;
+                                        this.luna_ui.mention_query = None;
+                                        this.luna_ui.traces_expanded = false;
+                                        this.luna_ui.expanded_traces.clear();
+                                        this.luna_ui.expanded_thinking.clear();
+                                        this.luna_ui.chat_pinned_to_bottom = true;
+                                        this.focus_luna_pane();
                                         mut_cx.notify();
                                     }),
                                 ),
@@ -131,8 +141,11 @@ pub(crate) fn render_luna_header(
                                     MouseButton::Left,
                                     cx.listener(move |this, _, _, mut_cx| {
                                         mut_cx.stop_propagation();
+                                        this.focus_luna_pane();
                                         this.luna_ui.settings_open = true;
                                         this.luna_ui.settings_focus = 0;
+                                        this.focus_stack
+                                            .push(crate::focus_stack::UiLayer::LunaSettings);
                                         mut_cx.notify();
                                     }),
                                 ),
@@ -153,6 +166,7 @@ pub(crate) fn render_luna_header(
                                     cx.listener(|this, _, _, cx| {
                                         cx.stop_propagation();
                                         this.luna_ui.luna_open = false;
+                                        this.focus_editor_pane();
                                         cx.notify();
                                     }),
                                 ),

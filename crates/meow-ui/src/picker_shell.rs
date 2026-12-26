@@ -41,10 +41,10 @@ pub fn sheet_card(theme: &Theme, is_split: bool) -> Div {
         .overflow_hidden()
 }
 
-/// Wrap a sheet card in a light scrim backdrop anchored above the Status Bar.
+/// Upper-center Command Sheet backdrop anchored below the top bar (`pt(88px)`).
 ///
-/// The editor / Home Screen stays crisp and readable behind the sheet. Clicking
-/// the scrim (not the sheet) closes the picker.
+/// The editor / Home Screen stays crisp and readable behind a subtle dimmed
+/// scrim. Clicking the scrim (not the sheet) closes the picker.
 pub fn modal_sheet<F>(
     cx: &mut gpui::Context<crate::view::EditorView>,
     card: Div,
@@ -54,7 +54,7 @@ pub fn modal_sheet<F>(
 where
     F: Fn(&mut crate::view::EditorView, &mut gpui::Context<crate::view::EditorView>) + 'static,
 {
-    let scrim = if is_dark_theme(theme) { 0.14 } else { 0.06 };
+    let scrim = if is_dark_theme(theme) { 0.30 } else { 0.14 };
     div()
         .absolute()
         .top(px(0.0)) // full-height scrim behind the sheet
@@ -69,9 +69,9 @@ where
         }))
         .flex()
         .flex_row()
-        .items_end()
-        .justify_center() // perfectly centered horizontally over the editor canvas
-        .pb(px(12.0)) // 12px gap between sheet bottom and Status Bar
+        .items_start()
+        .justify_center() // centered horizontally in upper-center (VS Code / Zed style)
+        .pt(px(88.0))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {

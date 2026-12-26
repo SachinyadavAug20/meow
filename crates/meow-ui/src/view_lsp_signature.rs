@@ -28,20 +28,24 @@ pub(crate) fn render_signature_help(
     }
     let mut x = cursor_x;
     let y = cursor_y;
-    // Anchor above the cursor line, clamped inside canvas bounds.
+    // Anchor above the cursor line, clamped inside canvas bounds above status bar.
     const SIGNATURE_BAR_H: f32 = 34.0;
+    let max_bottom = (win_h - crate::tokens::STATUS_BAR_H - 8.0).max(canvas_top + SIGNATURE_BAR_H);
     let mut y = (y - SIGNATURE_BAR_H - 6.0).max(canvas_top);
-    if y + SIGNATURE_BAR_H > win_h {
-        y = (win_h - SIGNATURE_BAR_H).max(canvas_top);
+    if y + SIGNATURE_BAR_H > max_bottom {
+        y = (max_bottom - SIGNATURE_BAR_H).max(canvas_top);
     }
     // Size the bar to the remaining width to the window edge (with 12px right
     // padding) and render the label nowrap so `-> bool` is never clipped to
     // `-> boo` on narrow windows.
     let right_pad = 12.0;
-    let mut available_w = (win_w - x - right_pad).max(240.0);
-    if x + available_w > win_w {
-        x = (win_w - available_w).max(44.0 + gutter_w);
-        available_w = (win_w - x - right_pad).max(240.0);
+    let min_left = (44.0 + gutter_w).min((win_w - 240.0 - right_pad).max(8.0));
+    let mut available_w = (win_w - x - right_pad)
+        .max(240.0)
+        .min((win_w - right_pad * 2.0).max(160.0));
+    if x + available_w > win_w - right_pad {
+        x = (win_w - available_w - right_pad).max(min_left);
+        available_w = (win_w - x - right_pad).max(160.0);
     }
     let mut card = div()
         .absolute()

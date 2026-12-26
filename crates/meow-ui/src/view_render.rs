@@ -24,15 +24,20 @@ impl Render for EditorView {
             window.focus(&self.focus_handle);
             self.focused = true;
         }
-        let mode_label = self.session.vim.mode_label().to_string();
-        let mode_color = self.theme.mode_color(self.session.vim.mode);
+        self.reconcile_focus_stack();
         let theme = self.theme.clone();
-        // When Luna owns keyboard focus, the status bar mode pill must say
-        // LUNA (not NORMAL/INSERT) so the user knows keystrokes go into Luna.
-        let (mode_label, mode_color) = if self.luna_has_focus() {
-            ("LUNA".to_string(), theme.accent)
+        let top_layer = self.focus_stack.top();
+        let is_layer_override = top_layer != crate::focus_stack::UiLayer::Editor;
+        let (mode_label, mode_color) = if is_layer_override {
+            (
+                self.focus_stack.breadcrumb_label().to_string(),
+                theme.accent,
+            )
         } else {
-            (mode_label, mode_color)
+            (
+                self.session.vim.mode_label().to_string(),
+                self.theme.mode_color(self.session.vim.mode),
+            )
         };
         // Clamp the active buffer's scroll to its bounds every frame (blank-black-canvas tab-close bug).
         self.session.workspace.clamp_scroll_for_active_buffer();
@@ -125,11 +130,22 @@ impl Render for EditorView {
             .and_then(|buf| buf.path.as_ref())
             .map(|path| self.session.lsp_state.counts_for(path))
             .unwrap_or((0, 0));
-        let status_server = self
+        let lang_id = self
             .get_buffer()
             .map(|buf| language_id_string(buf.language))
-            .filter(|id| !id.is_empty())
-            .and_then(|id| self.session.lsp_state.active_server(&id).cloned());
+            .unwrap_or_default();
+        let has_lsp_spec =
+            !lang_id.is_empty() && meow_lsp::registry::spec_for_language(&lang_id).is_some();
+        let status_server = if lang_id.is_empty() {
+            None
+        } else {
+            self.session.lsp_state.active_server(&lang_id).cloned()
+        };
+        let status_lsp_status = if lang_id.is_empty() {
+            None
+        } else {
+            self.session.lsp_state.server_status(&lang_id)
+        };
 
         // Line-ending indicator computed from the active buffer's first lines.
         let line_ending = crate::view_indent_detection::compute_line_ending(self);
@@ -234,6 +250,7 @@ impl Render for EditorView {
                             status_bar::render_status_bar(
                                 &mode_label,
                                 mode_color,
+                                is_layer_override,
                                 self.session.workspace.git_branch.as_deref(),
                                 self.session.workspace.wrap,
                                 &status_filename,
@@ -246,6 +263,8 @@ impl Render for EditorView {
                                 status_errors,
                                 status_warnings,
                                 status_server.as_deref(),
+                                status_lsp_status,
+                                has_lsp_spec,
                                 self.session.workspace.status_message.as_deref(),
                                 line_ending,
                                 self.indent_style,

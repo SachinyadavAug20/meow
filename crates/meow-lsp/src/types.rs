@@ -168,6 +168,11 @@ pub struct LspTextEdit {
 /// Events pushed from the LSP client/manager to the UI channel.
 #[derive(Debug, Clone)]
 pub enum LspEvent {
+    /// A language server process was spawned and is performing `initialize`.
+    ServerStarting {
+        language: String,
+        server_name: String,
+    },
     /// A language server finished initializing and is ready to serve requests.
     ServerReady {
         language: String,

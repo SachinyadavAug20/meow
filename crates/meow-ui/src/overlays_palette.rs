@@ -1,7 +1,7 @@
 use crate::icons::code_icon;
 use crate::modal_row::modal_row;
 use crate::modal_shell::{
-    leading_icon, modal_list, query_text_div, result_count_badge, search_header,
+    leading_icon, modal_list, picker_count_badge, query_text_div, search_header,
 };
 use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::Theme;
@@ -46,9 +46,10 @@ pub fn render_command_palette(
                 theme,
                 leading_icon(code_icon(14.0, theme.accent)),
                 query_text_div(theme, filter, "Type a command…"),
-                Some(result_count_badge(
-                    sel + 1,
-                    &format!("/ {} commands", matches.len()),
+                Some(picker_count_badge(
+                    sel,
+                    matches.len(),
+                    "commands",
                     theme.fg_muted,
                 )),
             ),

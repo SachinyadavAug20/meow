@@ -6,11 +6,12 @@
 //! switches the workspace root on Enter / click. Sharp `0px` grid throughout.
 
 use crate::{
+    focus_stack::{ModalKind, UiLayer},
     modal_row::modal_row,
-    modal_shell::{modal_list, query_text_div, result_count_badge, search_header},
+    modal_shell::{modal_list, picker_count_badge, query_text_div, search_header},
     picker_shell::{modal_sheet, render_picker_footer, sheet_card},
     theme::Theme,
-    tokens::{PICKER_LIST_H, SPACE_MD, TEXT_CHROME},
+    tokens::{PICKER_LIST_H, TEXT_CHROME, TEXT_MICRO},
     view::EditorView,
 };
 use gpui::{
@@ -33,10 +34,13 @@ pub(crate) struct RecentPickerState {
 impl EditorView {
     /// Open the Recent Workspaces sheet, loading the stored recents.
     pub(crate) fn open_recent_picker(&mut self, cx: &mut Context<Self>) {
+        self.close_all_modals();
         self.recent_picker.open = true;
         self.recent_picker.query.clear();
         self.recent_picker.selected = 0;
         self.recent_picker.workspaces = load_recent();
+        self.focus_stack
+            .push(UiLayer::Modal(ModalKind::RecentWorkspaces));
         cx.notify();
     }
 
@@ -89,8 +93,12 @@ impl EditorView {
                     .child(
                         div()
                             .flex_shrink_0()
-                            .text_size(px(SPACE_MD))
-                            .text_color(gpui::rgb(theme.fg_muted))
+                            .text_size(px(TEXT_MICRO))
+                            .text_color(if is_sel {
+                                theme.accent_fg_muted()
+                            } else {
+                                gpui::rgb(theme.fg_muted)
+                            })
                             .child(path_short),
                     )
                     .on_mouse_down(
@@ -108,9 +116,10 @@ impl EditorView {
                 theme,
                 crate::modal_shell::leading_icon(crate::icons::code_icon(14.0, theme.accent)),
                 query_text_div(theme, &self.recent_picker.query, "Workspace name or path…"),
-                Some(result_count_badge(
-                    sel + 1,
-                    &format!("/ {} workspaces", matches.len()),
+                Some(picker_count_badge(
+                    sel,
+                    matches.len(),
+                    "workspaces",
                     theme.fg_muted,
                 )),
             ))

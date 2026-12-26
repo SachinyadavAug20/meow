@@ -7,6 +7,7 @@ pub(crate) use crate::view_mouse_math::CanvasHitBox;
 use crate::{
     activity_rail,
     canvas_cache::ShapedLineCache,
+    focus_stack::FocusStack,
     luna::state::LunaUiState,
     minimap::MinimapCache,
     preview::PreviewState,
@@ -31,6 +32,8 @@ pub struct EditorView {
     pub(crate) theme_engine: ThemeEngine,
     pub focus_handle: FocusHandle,
     pub(crate) focused: bool,
+    /// Single source of truth for active UI layer & keyboard focus routing.
+    pub(crate) focus_stack: FocusStack,
     pub(crate) trim_trailing_whitespace: bool,
     pub(crate) workspace_watcher: Option<meow_engine::WorkspaceWatcher>,
     pub(crate) watcher_rx: Option<std::sync::mpsc::Receiver<meow_engine::WatchEvent>>,
@@ -39,9 +42,10 @@ pub struct EditorView {
     pub(crate) screen_rows: usize,
     pub(crate) canvas_width: f32,
     /// Exact painted canvas hit box (origin + size + gutter), synced from the
-    /// canvas paint pass every frame. Mouse hit-testing reads this instead of
-    /// a stale origin (which was hardcoded to 0.0).
+    /// canvas paint pass every frame.
     pub(crate) canvas_hitbox: Rc<Cell<CanvasHitBox>>,
+    /// Exact painted canvas hit box for the secondary split pane.
+    pub(crate) secondary_canvas_hitbox: Rc<Cell<CanvasHitBox>>,
     pub(crate) syntax_cache: SyntaxCache,
     pub(crate) shaped_line_cache: ShapedLineCache,
     pub(crate) last_clipboard_write: Option<String>,
@@ -54,14 +58,13 @@ pub struct EditorView {
     pub(crate) theme_picker_open: bool,
     pub(crate) theme_picker_selected: usize,
     pub(crate) theme_picker_filter: String,
-    /// Scroll handle for the explorer sidebar — a `UniformListScrollHandle` so
-    /// `j`/`k`/`gg`/`G`/page navigation and file reveal use GPUI's native
-    /// `scroll_to_item` with `ScrollStrategy` instead of manual `set_offset`.
+    /// Scroll handle for the explorer sidebar.
     pub(crate) explorer_scroll_handle: UniformListScrollHandle,
     pub(crate) grep_scroll_handle: ScrollHandle,
     pub(crate) palette_scroll_handle: ScrollHandle,
     pub(crate) theme_picker_scroll_handle: ScrollHandle,
     pub(crate) file_picker_scroll_handle: ScrollHandle,
+    pub(crate) keybindings_scroll_handle: ScrollHandle,
     /// Scroll handle for the active preview viewport.
     pub(crate) preview_scroll_handle: ScrollHandle,
     /// Pending `g` prefix for explorer `gg` (go-to-top) navigation.
@@ -72,11 +75,9 @@ pub struct EditorView {
     pub(crate) mouse_drag_start: Option<Position>,
     /// Timestamp of the last left-click, used for double-click detection.
     pub(crate) last_click_time: Option<std::time::Instant>,
-    /// Position of the last left-click (buffer column/line), used for
-    /// double-click word selection.
+    /// Position of the last left-click (buffer column/line).
     pub(crate) last_click_pos: Option<Position>,
-    /// `true` while a debounced live-grep search task is in flight, used to
-    /// show a "Searching…" indicator in the grep modal.
+    /// `true` while a debounced live-grep search task is in flight.
     pub(crate) is_grep_searching: bool,
     /// Command Palette modal state.
     pub(crate) palette_open: bool,
@@ -108,20 +109,17 @@ pub struct EditorView {
     pub(crate) git_sidebar: crate::git_sidebar_state::GitSidebarState,
     /// Transient toast notifications (auto-dismissing).
     pub(crate) toast_manager: crate::toast::ToastManager,
-    /// Preview state for the active buffer (image / PDF / binary) and preview
-    /// mode for text buffers (Markdown / SVG Code | Preview | Split).
+    /// Preview state for the active buffer.
     pub(crate) preview_state: Option<PreviewState>,
     /// Cached parsed Markdown documents, keyed by `(buffer_id, revision)`.
     pub(crate) markdown_cache: crate::markdown_cache::MarkdownCache,
     /// Cached natural image dimensions `(w, h)` keyed by resolved image path.
     pub(crate) image_dimensions_cache: HashMap<std::path::PathBuf, (f32, f32)>,
-    /// Paths being prefetched on the background executor (avoid duplicate decode tasks).
+    /// Paths being prefetched on the background executor.
     pub(crate) image_dimensions_pending: HashSet<std::path::PathBuf>,
-    /// Which activity-rail button is currently hovered, used to show its
-    /// tooltip pill outside the 44px rail (never permanently visible).
+    /// Which activity-rail button is currently hovered.
     pub(crate) hovered_rail: Option<activity_rail::RailDest>,
-    /// Which explorer sidebar header button is currently hovered, used to show
-    /// its tooltip pill (never permanently visible).
+    /// Which explorer sidebar header button is currently hovered.
     pub(crate) hovered_sidebar_btn: Option<&'static str>,
     pub(crate) luna: LunaEngine,
     /// Consolidated Luna dock UI state.
@@ -130,17 +128,17 @@ pub struct EditorView {
     pub(crate) luna_coordinator: MultiAgentCoordinator,
     /// The LSP manager owning all language-server processes.
     pub(crate) lsp: LspManager,
-    /// Last LSP document version sent per path (avoid resending unchanged text).
+    /// Last LSP document version sent per path.
     pub(crate) doc_versions: HashMap<PathBuf, i32>,
     /// Find & Replace (Ctrl+H) overlay state.
     pub(crate) find_replace_open: bool,
     /// Whether the Find or Replace input has focus in the Find & Replace bar.
-    pub(crate) find_replace_focus: bool, // false = Find, true = Replace
-    /// Find & Replace state machine (query, replacement, matches, active index).
+    pub(crate) find_replace_focus: bool,
+    /// Find & Replace state machine.
     pub(crate) find_replace: meow_engine::find_replace::FindReplaceState,
-    /// Vertical split-pane state (Ctrl+\): secondary pane beside the primary canvas.
+    /// Vertical split-pane state (`Ctrl+\`).
     pub(crate) split: crate::split_state::SplitState,
-    /// Live Grep replace mode state (Ctrl+Shift+H).
+    /// Live Grep replace mode state (`Ctrl+Shift+H`).
     pub(crate) grep_replace_open: bool,
     /// Replace query text.
     pub(crate) grep_replace_query: String,
@@ -160,12 +158,12 @@ pub struct EditorView {
     pub(crate) keybindings_selected: usize,
     /// Last git-blame result for the status bar (`gb`).
     pub(crate) git_blame_info: Option<meow_engine::git_blame::BlameInfo>,
-    /// Git hunk popover state (`gp`): whether open and the hunk lines to show.
+    /// Git hunk popover state (`gp`).
     pub(crate) git_hunk_popover_open: bool,
     pub(crate) git_hunk_lines: Vec<String>,
     /// Zen Mode state (`F11` / `View: Toggle Zen Mode`).
     pub(crate) zen: crate::view_zen::ZenState,
-    /// Whether the breadcrumbs bar is shown beneath the tab bar (default on).
+    /// Whether the breadcrumbs bar is shown beneath the tab bar.
     pub(crate) show_breadcrumbs: bool,
     /// Auto-detected indentation style of the active buffer.
     pub(crate) indent_style: meow_core::indent_detection::IndentStyle,
@@ -182,6 +180,7 @@ pub struct EditorView {
     /// Selected index in the live ex-command suggestion dropdown.
     pub(crate) ex_suggest_idx: usize,
 }
+
 impl EditorView {
     pub fn new(
         workspace: Workspace,
@@ -190,108 +189,7 @@ impl EditorView {
         cx: &mut Context<Self>,
         should_restore_session: bool,
     ) -> Self {
-        let focus_handle = cx.focus_handle();
-        cx.activate(true);
-        // Capture the code font before `theme` is moved into the struct so the theme engine can mirror it.
-        let code_font = theme.code_font.clone();
-        let mut view = Self {
-            session: EditorSession::new(workspace),
-            theme,
-            theme_engine: {
-                let mut engine = ThemeEngine::new();
-                engine.set_code_font(code_font);
-                engine
-            },
-            focus_handle,
-            focused: false,
-            trim_trailing_whitespace: true,
-            workspace_watcher: None,
-            watcher_rx: None,
-            cell_w: 8.0,
-            cell_h: 16.0,
-            screen_rows: 30,
-            canvas_width: 800.0,
-            canvas_hitbox: Rc::new(Cell::new(CanvasHitBox::default())),
-            syntax_cache: SyntaxCache::new(),
-            shaped_line_cache: ShapedLineCache::new(),
-            last_clipboard_write: None,
-            minimap_cache: MinimapCache::default(),
-            cell_metrics_cache: None,
-            grep_generation: 0,
-            line_height: 1.5,
-            theme_picker_open: false,
-            theme_picker_selected: 0,
-            theme_picker_filter: String::new(),
-            explorer_scroll_handle: UniformListScrollHandle::new(),
-            grep_scroll_handle: ScrollHandle::new(),
-            palette_scroll_handle: ScrollHandle::new(),
-            theme_picker_scroll_handle: ScrollHandle::new(),
-            file_picker_scroll_handle: ScrollHandle::new(),
-            preview_scroll_handle: ScrollHandle::new(),
-            explorer_g_pending: false,
-            font_size: 14.0,
-            mouse_drag_start: None,
-            last_click_time: None,
-            last_click_pos: None,
-            is_grep_searching: false,
-            palette_open: false,
-            palette_selected: 0,
-            palette_filter: String::new(),
-            palette: PaletteRegistry::default(),
-            custom_keymaps: Vec::new(),
-            state_store: meow_engine::state_store::StateStore::load(),
-            git_status: meow_engine::git_status::GitStatus::default(),
-            git_gutter: crate::view_git_gutter::GitGutterState::new(),
-            symbol_picker: crate::overlays_symbols::SymbolPickerState::default(),
-            ws_symbol_picker: crate::overlays_ws_symbols::WsSymbolPickerState::default(),
-            recent_picker: crate::overlays_recent::RecentPickerState::default(),
-            runner: crate::runner_state::RunnerState::new(),
-            branch_picker: crate::overlays_branches::BranchPickerState::default(),
-            snippet_picker: crate::overlays_snippets::SnippetPickerState::default(),
-            git_sidebar: crate::git_sidebar_state::GitSidebarState::new(),
-            toast_manager: crate::toast::ToastManager::default(),
-            preview_state: None,
-            markdown_cache: crate::markdown_cache::MarkdownCache::new(),
-            image_dimensions_cache: HashMap::new(),
-            image_dimensions_pending: HashSet::new(),
-            hovered_rail: None,
-            hovered_sidebar_btn: None,
-            luna: LunaEngine::new(),
-            luna_ui: LunaUiState::new(),
-            luna_coordinator: MultiAgentCoordinator::new(),
-            lsp: LspManager::new(None),
-            doc_versions: HashMap::new(),
-            find_replace_open: false,
-            find_replace_focus: false,
-            find_replace: meow_engine::find_replace::FindReplaceState::new(),
-            split: crate::split_state::SplitState::new(),
-            grep_replace_open: false,
-            grep_replace_query: String::new(),
-            grep_replace_focused: false,
-            folds: crate::view_folds::FoldViewState::new(),
-            jump_list: meow_engine::jump_list::JumpList::default(),
-            jump_marks: std::collections::HashMap::new(),
-            mark_pending: None,
-            keybindings_open: false,
-            keybindings_filter: String::new(),
-            keybindings_selected: 0,
-            git_blame_info: None,
-            git_hunk_popover_open: false,
-            git_hunk_lines: Vec::new(),
-            zen: crate::view_zen::ZenState::default(),
-            show_breadcrumbs: true,
-            indent_style: meow_core::indent_detection::IndentStyle::default(),
-            column_ruler: None,
-            prompt_history: meow_core::prompt_history::PromptHistory::default(),
-            outline_filter: String::new(),
-            outline_filter_focused: false,
-            outline_scroll: ScrollHandle::new(),
-            show_word_occurrences: false,
-            goto_line_input: None,
-            ex_suggest_idx: 0,
-        };
-        view.init_startup(window, cx, should_restore_session);
-        view
+        crate::view_startup::build_editor_view(workspace, theme, window, cx, should_restore_session)
     }
 }
 

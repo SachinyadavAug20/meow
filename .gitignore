@@ -10,4 +10,5 @@
 **/*.rs.bk
 /tmp_qa/
 scripts/__pycache__/
-/.meow/
+.meow/
+TODO*.md

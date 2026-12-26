@@ -1,18 +1,20 @@
-use gpui::{Background, Context, Div, ParentElement, Styled, div, px};
+use gpui::{
+    Background, Context, Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px,
+};
 
 use crate::theme::Theme;
 use crate::tokens::{CELL_PAD_X, TEXT_CHROME};
 use crate::view::EditorView;
 
 use crate::status_bar_cells::{
-    language_label, status_cursor_cell, status_diagnostic_cell, status_file_cell,
-    status_git_branch_cell, status_language_cell, status_mode_cell, status_preview_meta_cell,
-    status_server_cell, status_wrap_cell,
+    status_cursor_cell, status_file_cell, status_git_branch_cell, status_language_cell,
+    status_mode_cell, status_preview_meta_cell, status_wrap_cell,
 };
 use crate::status_bar_encoding::{
-    status_encoding_cell, status_indent_cell, status_line_ending_cell,
+    language_label, status_encoding_cell, status_indent_cell, status_line_ending_cell,
 };
 use meow_core::indent_detection::IndentStyle;
+use meow_engine::lsp_state::LspServerStatus;
 
 pub const STATUS_BAR_HEIGHT: f32 = crate::tokens::STATUS_BAR_H;
 
@@ -29,6 +31,7 @@ pub const STATUS_BAR_HEIGHT: f32 = crate::tokens::STATUS_BAR_H;
 pub fn render_status_bar(
     mode_label: &str,
     mode_color: u32,
+    is_layer_override: bool,
     git_branch: Option<&str>,
     wrap: bool,
     filename: &str,
@@ -41,6 +44,8 @@ pub fn render_status_bar(
     errors: usize,
     warnings: usize,
     server_name: Option<&str>,
+    lsp_status: Option<LspServerStatus>,
+    has_lsp_spec: bool,
     status_message: Option<&str>,
     line_ending: &'static str,
     indent_style: IndentStyle,
@@ -57,7 +62,12 @@ pub fn render_status_bar(
     let mut left = div().flex().items_center();
 
     // Mode cell: flush at x = 0, full height, with right hairline separator.
-    left = left.child(status_mode_cell(mode_label, mode_color, theme));
+    left = left.child(status_mode_cell(
+        mode_label,
+        mode_color,
+        is_layer_override,
+        theme,
+    ));
 
     // Status message cell: transient blame / hunk messages.
     // Suppressed on the Home Screen (filename empty) to avoid phantom messages.
@@ -125,10 +135,11 @@ pub fn render_status_bar(
         // toggle never disappears when turning wrap off.
         right.push(status_wrap_cell(cx, theme, wrap));
         if errors > 0 || warnings > 0 {
-            right.push(status_diagnostic_cell(errors, warnings, theme));
+            right.push(status_diagnostic_cell(errors, warnings, theme, cx));
         }
-        if let Some(server) = server_name {
-            right.push(status_server_cell(server, theme));
+        let server_cell = status_server_cell(server_name, lsp_status, has_lsp_spec, theme, cx);
+        if has_lsp_spec || server_name.is_some() || lsp_status.is_some() {
+            right.push(server_cell);
         }
         right.push(status_language_cell(language_str, theme));
     }
@@ -157,4 +168,113 @@ fn separator(theme: &Theme) -> Div {
         .w(px(1.0))
         .h_full()
         .bg(Background::from(gpui::rgb(theme.border_subtle)))
+}
+
+fn status_diagnostic_cell(
+    errors: usize,
+    warnings: usize,
+    theme: &Theme,
+    cx: &mut Context<EditorView>,
+) -> Div {
+    if errors == 0 && warnings == 0 {
+        return div();
+    }
+    let mut parts: Vec<Div> = Vec::new();
+    if errors > 0 {
+        parts.push(
+            div()
+                .text_color(gpui::rgb(theme.error))
+                .text_size(px(TEXT_CHROME))
+                .child(format!("E:{errors}")),
+        );
+    }
+    if warnings > 0 {
+        parts.push(
+            div()
+                .text_color(gpui::rgb(theme.warning))
+                .text_size(px(TEXT_CHROME))
+                .child(format!("W:{warnings}")),
+        );
+    }
+    div()
+        .h_full()
+        .px(px(CELL_PAD_X))
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .flex_shrink_0()
+        .border_l_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .cursor_pointer()
+        .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
+        .children(parts)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                this.toggle_problems_drawer(cx);
+                cx.stop_propagation();
+            }),
+        )
+}
+
+fn status_server_cell(
+    server_name: Option<&str>,
+    status: Option<LspServerStatus>,
+    has_lsp_spec: bool,
+    theme: &Theme,
+    cx: &mut Context<EditorView>,
+) -> Div {
+    if !has_lsp_spec && server_name.is_none() && status.is_none() {
+        return div();
+    }
+    let (dot_color, text_color, label) = match status {
+        Some(LspServerStatus::Ready) => (
+            theme.success,
+            theme.fg_secondary,
+            format!("LSP · {}", server_name.unwrap_or("ready")),
+        ),
+        Some(LspServerStatus::Starting) => {
+            (theme.warning, theme.fg_secondary, "LSP · starting…".into())
+        }
+        Some(LspServerStatus::Crashed) => (theme.error, theme.fg_muted, "LSP · off".into()),
+        Some(LspServerStatus::Unavailable) | None => {
+            if let Some(name) = server_name {
+                (theme.success, theme.fg_secondary, format!("LSP · {name}"))
+            } else {
+                (theme.fg_muted, theme.fg_muted, "LSP · off".into())
+            }
+        }
+    };
+    div()
+        .h_full()
+        .px(px(CELL_PAD_X))
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .flex_shrink_0()
+        .border_l_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .cursor_pointer()
+        .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
+        .child(
+            div()
+                .w(px(6.0))
+                .h(px(6.0))
+                .bg(Background::from(gpui::rgb(dot_color)))
+                .rounded_none()
+                .flex_shrink_0(),
+        )
+        .child(
+            div()
+                .text_color(gpui::rgb(text_color))
+                .text_size(px(TEXT_CHROME))
+                .child(label),
+        )
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                this.handle_lsp_status_click(cx);
+                cx.stop_propagation();
+            }),
+        )
 }

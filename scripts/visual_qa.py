@@ -14,12 +14,15 @@ deleting any stale PNGs so screenshots from prior commits can never survive.
 
 Intended to be run from the repository root::
 
-    python3 scripts/visual_qa.py          # debug build
+    python3 scripts/visual_qa.py          # debug build (isolated headless monitor on Hyprland)
     python3 scripts/visual_qa.py --release
+    python3 scripts/visual_qa.py --onscreen
+    python3 scripts/visual_qa.py --only luna
 """
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import shutil
@@ -35,6 +38,12 @@ QA_DIR = REPO_ROOT / "tmp_qa"
 DOCS_DIR = REPO_ROOT / "docs" / "screenshots"
 DEBUG_BIN = REPO_ROOT / "target" / "debug" / "meow"
 RELEASE_BIN = REPO_ROOT / "target" / "release" / "meow"
+
+QA_APP_ID = "meow-qa"
+QA_HEADLESS_NAME = "meow-qa"
+QA_HEADLESS_WORKSPACE = "98"
+_ACTIVE_PROCS: list[subprocess.Popen] = []
+_ACTIVE_HEADLESS_OUTPUT: str | None = None
 
 # Mapping of QA scenario names to docs screenshot filenames.
 SCREENSHOT_SYNC_MAP = {
@@ -212,6 +221,24 @@ def find_screenshot_tool() -> str | None:
     return None
 
 
+def hyprctl_monitors() -> list[dict]:
+    try:
+        out = subprocess.run(
+            ["hyprctl", "monitors", "-j"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return []
+    if out.returncode != 0:
+        return []
+    try:
+        return json.loads(out.stdout)
+    except json.JSONDecodeError:
+        return []
+
+
 def hyprctl_clients() -> list[dict]:
     try:
         out = subprocess.run(
@@ -228,6 +255,91 @@ def hyprctl_clients() -> list[dict]:
         return json.loads(out.stdout)
     except json.JSONDecodeError:
         return []
+
+
+def setup_hyprland_headless() -> str | None:
+    """Create an isolated 1920x1080 headless Hyprland output for zero-focus-steal QA.
+
+    Returns the created output name (e.g. ``HEADLESS-2`` or ``meow-qa``), or
+    ``None`` when Hyprland headless creation is unavailable.
+    """
+    global _ACTIVE_HEADLESS_OUTPUT
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or not shutil.which("hyprctl"):
+        return None
+    before_names = {m.get("name", "") for m in hyprctl_monitors()}
+    try:
+        res = subprocess.run(
+            ["hyprctl", "output", "create", "headless", QA_HEADLESS_NAME],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        log(f"note: hyprctl output create headless unavailable ({exc}); falling back")
+        return None
+    if res.returncode != 0:
+        err = res.stderr.strip() or res.stdout.strip()
+        log(f"note: hyprctl output create headless failed ({err}); falling back")
+        return None
+
+    created_name: str | None = None
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline:
+        for mon in hyprctl_monitors():
+            name = mon.get("name", "")
+            if name and name not in before_names:
+                created_name = name
+                break
+        if created_name is not None:
+            break
+        time.sleep(0.05)
+
+    if created_name is None:
+        log("note: headless output did not appear in hyprctl monitors; falling back")
+        return None
+
+    _ACTIVE_HEADLESS_OUTPUT = created_name
+    rules = [
+        ["hyprctl", "keyword", "monitor", f"{created_name},1920x1080@60,auto,1"],
+        ["hyprctl", "keyword", "workspace", f"{QA_HEADLESS_WORKSPACE}, monitor:{created_name}, default:true"],
+        ["hyprctl", "keyword", "windowrulev2", f"workspace {QA_HEADLESS_WORKSPACE} silent, class:^({QA_APP_ID})$"],
+        ["hyprctl", "keyword", "windowrulev2", f"noinitialfocus, class:^({QA_APP_ID})$"],
+        ["hyprctl", "keyword", "windowrulev2", f"float, class:^({QA_APP_ID})$"],
+        ["hyprctl", "keyword", "windowrulev2", f"size 1920 1080, class:^({QA_APP_ID})$"],
+        ["hyprctl", "keyword", "windowrulev2", f"center 1, class:^({QA_APP_ID})$"],
+    ]
+    for cmd in rules:
+        subprocess.run(cmd, capture_output=True, timeout=3)
+    log(
+        f"isolated headless mode active: output={created_name} workspace={QA_HEADLESS_WORKSPACE} class={QA_APP_ID}"
+    )
+    return created_name
+
+
+def teardown_hyprland_headless() -> None:
+    """Terminate lingering children, reload Hyprland rules, and remove headless output."""
+    global _ACTIVE_HEADLESS_OUTPUT
+    for proc in list(_ACTIVE_PROCS):
+        if proc.poll() is None:
+            _terminate_proc_group(proc)
+    _ACTIVE_PROCS.clear()
+
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and shutil.which("hyprctl"):
+        if _ACTIVE_HEADLESS_OUTPUT is not None:
+            output_name = _ACTIVE_HEADLESS_OUTPUT
+            _ACTIVE_HEADLESS_OUTPUT = None
+            try:
+                subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=5)
+            except Exception:
+                pass
+            try:
+                subprocess.run(
+                    ["hyprctl", "output", "remove", output_name],
+                    capture_output=True,
+                    timeout=5,
+                )
+            except Exception:
+                pass
 
 
 def find_meow_window(pid: int, timeout_s: float = STARTUP_TIMEOUT_S) -> tuple[int, int, int, int] | None:
@@ -663,11 +775,14 @@ def run_scenario(
     release: bool,
     shot_tool: str | None,
     bin_path: Path,
+    headless_output: str | None = None,
 ) -> dict:
     cmd = [str(bin_path)] + args
     env = dict(os.environ)
     if qa_action:
         env["MEOW_QA_ACTION"] = qa_action
+    if headless_output is not None:
+        env["MEOW_QA_APP_ID"] = QA_APP_ID
 
     log(f"launching: {' '.join(cmd)}  MEOW_QA_ACTION={qa_action!r}")
     started = time.monotonic()
@@ -681,6 +796,7 @@ def run_scenario(
         stderr=subprocess.PIPE,
         start_new_session=True,
     )
+    _ACTIVE_PROCS.append(proc)
     pid = proc.pid
 
     geometry = find_meow_window(pid)
@@ -712,9 +828,14 @@ def run_scenario(
                 captured = False
                 for attempt in range(1, BLANK_RECAPTURE_ATTEMPTS + 1):
                     geom = f"{x},{y} {w}x{h}"
+                    grim_cmd = (
+                        ["grim", "-o", headless_output, str(png_path)]
+                        if headless_output is not None and w >= 1900 and h >= 1060
+                        else ["grim", "-g", geom, str(png_path)]
+                    )
                     try:
                         subprocess.run(
-                            ["grim", "-g", geom, str(png_path)],
+                            grim_cmd,
                             check=True,
                             capture_output=True,
                             timeout=10,
@@ -758,6 +879,8 @@ def run_scenario(
         # Always reap the child process group — never leave orphans that could
         # pile up and trigger the OOM killer on 7 GB RAM.
         _terminate_proc_group(proc)
+        if proc in _ACTIVE_PROCS:
+            _ACTIVE_PROCS.remove(proc)
 
     png_ok = False
     if capture and png_path is not None and captured and png_path.exists():
@@ -789,12 +912,10 @@ def run_scenario(
                     )
 
         if name in ("05_fuzzy_finder", "06_live_grep", "08_theme_picker", "10_command_palette", "21_light_command_palette") and png_ok:
-            # Bottom-anchored sheet: sample the bottom-center sheet region
-            # (y = 65%..90%). Instead of comparing against a backdrop corner
-            # (which fails when dark-surface ≈ dark-scrim or light-surface ≈
-            # light-background), verify the sheet region contains non-uniform
+            # Upper-center command sheet: sample the upper-center sheet region
+            # (y = 12%..46%). Verify the sheet region contains non-uniform
             # rendered UI pixels (accent border / button contrast > threshold).
-            stats = _region_stats(png_path, 0.30, 0.65, 0.70, 0.90)
+            stats = _region_stats(png_path, 0.30, 0.12, 0.70, 0.46)
             if stats is None:
                 assertion_ok = False
                 assertion_msg = "Assertion B: could not sample sheet region"
@@ -940,15 +1061,22 @@ def run_scenario(
     }
 
 
-def headless_startup_check(release: bool, bin_path: Path) -> dict:
+def headless_startup_check(
+    release: bool,
+    bin_path: Path,
+    headless_output: str | None = None,
+) -> dict:
     """Launch `meow Cargo.lock` and assert startup < 2s + clean exit."""
     cmd = [str(bin_path), "Cargo.lock"]
     env = dict(os.environ)
+    if headless_output is not None:
+        env["MEOW_QA_APP_ID"] = QA_APP_ID
     started = time.monotonic()
     # start_new_session=True isolates the child in its own process group.
     proc = subprocess.Popen(cmd, env=env, cwd=REPO_ROOT,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             start_new_session=True)
+    _ACTIVE_PROCS.append(proc)
     geometry = find_meow_window(proc.pid)
     startup_ms = (time.monotonic() - started) * 1000.0
     # meow is a GUI application that never exits on its own, so we do NOT
@@ -961,6 +1089,8 @@ def headless_startup_check(release: bool, bin_path: Path) -> dict:
     except subprocess.TimeoutExpired:
         pass  # Expected — GUI app keeps running.
     _terminate_proc_group(proc)
+    if proc in _ACTIVE_PROCS:
+        _ACTIVE_PROCS.remove(proc)
     # Read any remaining stderr for panic detection.
     stderr_text = b""
     if proc.stderr is not None:
@@ -996,9 +1126,21 @@ def headless_startup_check(release: bool, bin_path: Path) -> dict:
     }
 
 
+def _parse_only_filter(argv: list[str]) -> str | None:
+    for i, arg in enumerate(argv):
+        if arg.startswith("--only="):
+            return arg.split("=", 1)[1].strip()
+        if arg == "--only" and i + 1 < len(argv):
+            return argv[i + 1].strip()
+    return None
+
+
 def main() -> int:
     release = "--release" in sys.argv
     sync_docs = "--sync-docs" in sys.argv
+    onscreen = "--onscreen" in sys.argv
+    only_filter = _parse_only_filter(sys.argv[1:])
+
     clean_stale_screenshots()
     bin_path = ensure_binary(release)
 
@@ -1008,11 +1150,44 @@ def main() -> int:
     else:
         log(f"screenshot tool: {shot_tool}")
 
-    results: list[dict] = []
-    for name, cli_args, qa_action, capture in SCENARIOS:
-        results.append(run_scenario(name, cli_args, qa_action, capture, release, shot_tool, bin_path))
+    atexit.register(teardown_hyprland_headless)
 
-    results.append(headless_startup_check(release, bin_path))
+    def _on_signal(signum, _frame):
+        teardown_hyprland_headless()
+        sys.exit(128 + signum)
+
+    signal.signal(signal.SIGINT, _on_signal)
+    signal.signal(signal.SIGTERM, _on_signal)
+
+    scenarios = SCENARIOS
+    if only_filter:
+        needle = only_filter.lower()
+        scenarios = [s for s in SCENARIOS if needle in s[0].lower()]
+        log(f"--only={only_filter!r}: selected {len(scenarios)} scenario(s)")
+
+    headless_output = None if onscreen else setup_hyprland_headless()
+    results: list[dict] = []
+    try:
+        for name, cli_args, qa_action, capture in scenarios:
+            results.append(
+                run_scenario(
+                    name,
+                    cli_args,
+                    qa_action,
+                    capture,
+                    release,
+                    shot_tool,
+                    bin_path,
+                    headless_output=headless_output,
+                )
+            )
+
+        if not only_filter or "headless" in only_filter.lower():
+            results.append(
+                headless_startup_check(release, bin_path, headless_output=headless_output)
+            )
+    finally:
+        teardown_hyprland_headless()
 
     # Table.
     header = (

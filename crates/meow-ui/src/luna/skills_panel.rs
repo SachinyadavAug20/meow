@@ -53,7 +53,7 @@ fn render_skills_search(
     blink_on: bool,
 ) -> Div {
     let query = &view.luna_ui.skills_search;
-    let cursor = view.luna_ui.composer_cursor.min(query.chars().count());
+    let cursor = query.chars().count();
 
     let input = if query.is_empty() {
         render_skills_empty_input(focused, blink_on, theme)
@@ -81,9 +81,12 @@ fn render_skills_search(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
                 mut_cx.stop_propagation();
+                this.focus_stack
+                    .push(crate::focus_stack::UiLayer::LunaSkillsSearch);
                 this.luna_ui.focused_luna_field =
                     Some(crate::luna::state::LunaInputField::SkillsSearch);
                 this.luna_ui.composer_focused = false;
+                this.reset_composer_blink(mut_cx);
                 mut_cx.notify();
             }),
         )

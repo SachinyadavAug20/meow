@@ -8,7 +8,7 @@ use gpui::{Background, Div, ParentElement, Styled, div, px};
 
 use crate::canvas_painting::LEFT_PAD;
 use crate::theme::Theme;
-use crate::tokens::{SPACE_MD, SPACE_SM, SPACE_XS, TEXT_CHROME, TEXT_UI};
+use crate::tokens::{RAIL_W, SPACE_MD, SPACE_SM, SPACE_XS, STATUS_BAR_H, TEXT_CHROME, TEXT_UI};
 use crate::view::EditorView;
 
 /// Max width / height of the hover card.
@@ -37,20 +37,22 @@ pub fn render_hover_card(
         return None;
     }
 
-    let card_w = HOVER_CARD_MAX_W.min(win_w - 2.0 * SPACE_MD);
+    let card_w = HOVER_CARD_MAX_W.min((win_w - RAIL_W - 2.0 * SPACE_MD).max(200.0));
     let card_h = HOVER_CARD_MAX_H;
+    let max_bottom = (win_h - STATUS_BAR_H - SPACE_SM).max(card_h + SPACE_MD);
 
-    // Place below the anchor with a 4px gap; if it would run past the bottom
-    // edge, place above the anchor instead.
+    // Place below the anchor with a 4px gap; if it would run past the status
+    // bar, place above the anchor, clamped strictly inside the viewport.
     let mut y = anchor_y + cell_h + SPACE_XS;
-    if y + card_h > win_h && anchor_y > card_h + SPACE_SM {
+    if y + card_h > max_bottom && anchor_y > card_h + SPACE_SM {
         y = anchor_y - card_h - SPACE_SM;
     }
+    y = y.clamp(SPACE_MD, (max_bottom - card_h).max(SPACE_MD));
     let mut x = anchor_x;
-    if x + card_w > win_w {
-        x = (win_w - card_w).max(SPACE_MD);
+    if x + card_w > win_w - SPACE_MD {
+        x = (win_w - card_w - SPACE_MD).max(RAIL_W + SPACE_MD);
     }
-    x = x.max(SPACE_MD);
+    x = x.max(RAIL_W + SPACE_MD);
 
     let mut card = div()
         .absolute()
@@ -140,7 +142,9 @@ pub fn hover_anchor(
     let pos = buf.cursor_position();
     let line = hover.anchor_line.min(pos.line);
     let col = hover.anchor_col.min(pos.col);
-    let x = 44.0 + gutter_w + LEFT_PAD + col as f32 * cell_w;
-    let y = canvas_top + crate::canvas_painting::TOP_PAD + line as f32 * cell_h;
+    let scroll_top = view.session.workspace.scroll_top;
+    let rel_line = line.saturating_sub(scroll_top);
+    let x = RAIL_W + gutter_w + LEFT_PAD + col as f32 * cell_w;
+    let y = canvas_top + crate::canvas_painting::TOP_PAD + rel_line as f32 * cell_h;
     Some((x, y))
 }

@@ -2,14 +2,19 @@
 //! actions (`gd`, `K`, `]d`, `[d`, completion, format) set by the engine.
 
 use gpui::Context;
+use meow_engine::lsp_state::LspServerStatus;
 use meow_lsp::types::*;
 
+use crate::toast::ToastKind;
 use crate::view::EditorView;
 
 impl EditorView {
     /// Handle one `LspEvent` from the manager wake task.
     pub(crate) fn handle_lsp_event(&mut self, event: LspEvent, cx: &mut Context<Self>) {
         match event {
+            LspEvent::ServerStarting { language, .. } => {
+                self.session.lsp_state.set_server_starting(language);
+            }
             LspEvent::ServerReady {
                 language,
                 server_name,
@@ -19,10 +24,19 @@ impl EditorView {
                     .set_active_server(language, server_name);
             }
             LspEvent::ServerUnavailable { language, .. } => {
-                self.session.lsp_state.clear_active_server(&language);
+                self.session
+                    .lsp_state
+                    .set_server_status(language, LspServerStatus::Unavailable);
             }
             LspEvent::ServerExited { language, .. } => {
-                self.session.lsp_state.clear_active_server(&language);
+                self.session
+                    .lsp_state
+                    .set_server_status(language.clone(), LspServerStatus::Crashed);
+                self.push_toast(
+                    ToastKind::Warning,
+                    format!("LSP server ({language}) exited — click LSP status to restart"),
+                    cx,
+                );
             }
             LspEvent::Diagnostics { path, items } => {
                 let engine_items: Vec<meow_engine::lsp_state::EngineDiagnostic> = items

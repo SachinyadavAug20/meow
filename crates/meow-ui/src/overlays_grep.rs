@@ -10,7 +10,7 @@ use meow_engine::workspace::Workspace;
 
 use crate::icons::search_icon;
 use crate::modal_shell::{
-    close_modal, leading_icon, modal_list, query_text_div, result_count_badge, search_header,
+    close_modal, leading_icon, modal_list, picker_count_badge, query_text_div, search_header,
 };
 use crate::overlays_grep_preview::{preview_pane, read_preview_lines};
 use crate::overlays_grep_replace::render_replace_row;
@@ -76,9 +76,10 @@ pub fn render_grep(
                 theme,
                 leading_icon(search_icon(14.0, theme.accent)),
                 query_text_div(theme, &grep.query, "Grep workspace…"),
-                Some(result_count_badge(
-                    grep.selected + 1,
-                    &format!("/ {match_count} matches"),
+                Some(picker_count_badge(
+                    grep.selected,
+                    match_count,
+                    "matches",
                     theme.fg_muted,
                 )),
             ),

@@ -126,6 +126,11 @@ pub(crate) fn render_breadcrumbs_bar(
                                 this.session
                                     .workspace
                                     .set_status(format!("Copied path: {rel}"));
+                                this.push_toast(
+                                    crate::toast::ToastKind::Info,
+                                    format!("Copied path: {rel}"),
+                                    mut_cx,
+                                );
                                 mut_cx.notify();
                             }),
                         ),

@@ -50,9 +50,9 @@ impl EditorView {
                                 self.persist_workspace_session();
                             }
                             Err(e) => {
-                                self.session
-                                    .workspace
-                                    .set_status(format!("Save failed: {e}"));
+                                let msg = format!("Save failed: {e}");
+                                self.session.workspace.set_status(msg.clone());
+                                self.push_toast(crate::toast::ToastKind::Error, msg, cx);
                             }
                         }
                     }

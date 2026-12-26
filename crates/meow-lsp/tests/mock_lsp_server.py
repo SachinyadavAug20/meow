@@ -7,27 +7,38 @@ hover, definition, completion, rename, formatting, shutdown, exit.
 """
 
 import json
+import os
 import sys
 
 
 def read_frame(stdin):
     """Read one Content-Length-framed message from stdin."""
+    length = None
     while True:
         line = stdin.readline()
         if not line:
             return None
-        line = line.strip()
-        if not line:
-            break
-        if line.lower().startswith(b"content-length:"):
+        stripped = line.strip()
+        if not stripped:
+            if length is not None:
+                break
+            continue
+        if stripped.lower().startswith(b"content-length:"):
             try:
-                length = int(line.split(b":", 1)[1].strip())
+                length = int(stripped.split(b":", 1)[1].strip())
             except ValueError:
-                continue
-    body = stdin.read(length)
-    if not body:
+                return None
+    if length is None or length <= 0:
         return None
-    return json.loads(body.decode("utf-8"))
+    chunks = []
+    remaining = length
+    while remaining > 0:
+        chunk = stdin.read(remaining)
+        if not chunk:
+            return None
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return json.loads(b"".join(chunks).decode("utf-8"))
 
 
 def write_frame(stdout, msg):
@@ -39,11 +50,18 @@ def write_frame(stdout, msg):
 
 
 def main():
-    log = open("/tmp/mock_lsp_debug.log", "a")
-    log.write("[mock server] started\n")
-    log.flush()
+    debug_log = (
+        open("/tmp/mock_lsp_debug.log", "a")
+        if os.environ.get("MEOW_LSP_DEBUG")
+        else None
+    )
+    if debug_log:
+        debug_log.write("[mock server] started\n")
+        debug_log.flush()
+
     stdin = sys.stdin.buffer
     stdout = sys.stdout.buffer
+    opened_uri = "file:///test/main.c"
 
     while True:
         msg = read_frame(stdin)
@@ -52,8 +70,9 @@ def main():
 
         method = msg.get("method", "")
         msg_id = msg.get("id")
-        log.write(f"[mock server] received: {method} id={msg_id}\n")
-        log.flush()
+        if debug_log:
+            debug_log.write(f"[mock server] received: {method} id={msg_id}\n")
+            debug_log.flush()
 
         if method == "initialize":
             write_frame(stdout, {
@@ -70,14 +89,16 @@ def main():
                 },
             })
         elif method == "initialized":
-            pass  # notification, no response
+            pass
         elif method in ("textDocument/didOpen", "textDocument/didChange"):
-            # Publish diagnostics after document opens/changes.
+            td = msg.get("params", {}).get("textDocument", {})
+            if isinstance(td, dict) and td.get("uri"):
+                opened_uri = td["uri"]
             write_frame(stdout, {
                 "jsonrpc": "2.0",
                 "method": "textDocument/publishDiagnostics",
                 "params": {
-                    "uri": "file:///test/main.rs",
+                    "uri": opened_uri,
                     "diagnostics": [
                         {
                             "range": {
@@ -147,7 +168,7 @@ def main():
                 "id": msg_id,
                 "result": {
                     "changes": {
-                        "file:///test/main.rs": [
+                        opened_uri: [
                             {
                                 "range": {
                                     "start": {"line": 0, "character": 0},
@@ -173,9 +194,9 @@ def main():
             })
         elif method == "exit":
             break
-        else:
-            # Unknown method, ignore.
-            pass
+
+    if debug_log:
+        debug_log.close()
 
 
 if __name__ == "__main__":

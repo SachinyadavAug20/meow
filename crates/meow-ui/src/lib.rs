@@ -44,6 +44,7 @@ pub mod dialog_keys;
 pub mod find_replace_buttons;
 #[cfg(feature = "gpui")]
 pub mod find_widget;
+pub mod focus_stack;
 #[cfg(feature = "gpui")]
 pub mod git_sidebar;
 #[cfg(feature = "gpui")]
@@ -208,8 +209,6 @@ pub mod view_indent_detection;
 pub mod view_inline_edit;
 #[cfg(feature = "gpui")]
 pub mod view_input;
-#[cfg(feature = "gpui")]
-pub mod view_input_extra;
 #[cfg(feature = "gpui")]
 pub mod view_input_git;
 #[cfg(feature = "gpui")]

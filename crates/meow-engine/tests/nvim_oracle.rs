@@ -76,7 +76,7 @@ fn run_nvim(init_text: &str, keys: &str) -> Option<(Vec<String>, (usize, usize))
         ORACLE_COUNTER.fetch_add(1, Ordering::Relaxed)
     ));
     std::fs::write(&init_path, init_text).ok()?;
-    let lua = "local k=os.getenv('NVIM_ORACLE_KEYS');local t=vim.api.nvim_replace_termcodes(k,true,false,true);vim.api.nvim_command('normal! '..t);print('LINES_START');local n=vim.api.nvim_buf_line_count(0);for i=0,n-1 do local l=vim.api.nvim_buf_get_lines(0,i,i+1,false)[1];print(l and l or '') end;print('LINES_END');local c=vim.api.nvim_win_get_cursor(0);print('CURSOR '..c[1]..' '..c[2])";
+    let lua = "local k=os.getenv('NVIM_ORACLE_KEYS');local t=vim.api.nvim_replace_termcodes(k,true,false,true);vim.api.nvim_command('normal! '..t);io.stdout:write('LINES_START\\n');local n=vim.api.nvim_buf_line_count(0);for i=0,n-1 do local l=vim.api.nvim_buf_get_lines(0,i,i+1,false)[1] or '';io.stdout:write('L:'..l..'\\n') end;io.stdout:write('LINES_END\\n');local c=vim.api.nvim_win_get_cursor(0);io.stdout:write('CURSOR '..c[1]..' '..c[2]..'\\n');io.stdout:flush()";
     let child = Command::new("nvim")
         .args(["--headless", "-u", "NONE", "-n", init_path.to_str()?])
         .env("NVIM_ORACLE_INIT", init_path.to_str()?)
@@ -109,7 +109,7 @@ fn run_nvim(init_text: &str, keys: &str) -> Option<(Vec<String>, (usize, usize))
             continue;
         }
         if lines_section {
-            lines.push(ln.to_string());
+            lines.push(ln.strip_prefix("L:").unwrap_or(ln).to_string());
             continue;
         }
         if let Some(rest) = ln.strip_prefix("CURSOR ") {

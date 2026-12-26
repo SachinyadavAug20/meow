@@ -185,6 +185,11 @@ pub fn render_pending_diff_card(
                                     this.session
                                         .workspace
                                         .set_status(format!("Failed to write diff: {e}"));
+                                    this.push_toast(
+                                        crate::toast::ToastKind::Error,
+                                        format!("Failed to write diff: {e}"),
+                                        mut_cx,
+                                    );
                                     mut_cx.notify();
                                     return;
                                 }

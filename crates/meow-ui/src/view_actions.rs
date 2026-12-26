@@ -109,6 +109,7 @@ impl EditorView {
             return;
         }
         if self.session.workspace.close_buffer_at(idx) {
+            self.split.clamp_index(self.session.workspace.buffers.len());
             // Dismiss any completion popup that belonged to the closing buffer.
             self.session.completion_state.completion.dismiss();
             // Clear stale status message when switching to a surviving buffer.
@@ -126,8 +127,12 @@ impl EditorView {
     /// UI thread so the window never freezes and the overlay never panics on an
     /// empty query or zero matches.
     pub(crate) fn open_live_grep(&mut self, cx: &mut Context<Self>) {
+        self.close_all_modals();
         self.session.workspace.home_screen = false;
         self.session.vim.mode = meow_core::Mode::LiveGrep;
+        self.focus_stack.push(crate::focus_stack::UiLayer::Modal(
+            crate::focus_stack::ModalKind::LiveGrep,
+        ));
         self.start_live_grep(cx, "".to_string());
         cx.notify();
     }
@@ -222,6 +227,11 @@ impl EditorView {
         self.snippet_picker.open = false;
         self.recent_picker.open = false;
         self.session.grep = None;
+        self.focus_stack.clear_modals();
+        self.focus_stack
+            .remove(crate::focus_stack::UiLayer::InlineEdit);
+        self.focus_stack
+            .remove(crate::focus_stack::UiLayer::FindReplace);
     }
 }
 
