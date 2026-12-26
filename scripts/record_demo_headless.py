@@ -465,22 +465,30 @@ def ffprobe_duration(path: Path) -> float:
 
 
 def assemble_mp4(clips: list[Path], output_mp4: Path) -> None:
+    """Assemble clips with crisp dip-to-dark (#0d1117) transitions (zero text ghosting)."""
     durs = [ffprobe_duration(c) for c in clips]
+    dip_s = 0.08
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     for c in clips:
         cmd.extend(["-i", str(c)])
-    filters = [f"[{i}:v]fps={FPS},scale={TARGET_W}:{TARGET_H}:flags=lanczos,setsar=1,format=yuv420p[v{i}]" for i in range(len(clips))]
-    prev = "v0"
-    timeline = durs[0]
-    for i in range(1, len(clips)):
-        offset = max(0.0, timeline - FADE_S)
-        lbl = f"xf{i}" if i < len(clips) - 1 else "vout"
-        filters.append(f"[{prev}][v{i}]xfade=transition=fade:duration={FADE_S:.3f}:offset={offset:.3f}[{lbl}]")
-        prev = lbl
-        timeline += durs[i] - FADE_S
+    filters = []
+    for i, dur in enumerate(durs):
+        fades = []
+        if i > 0:
+            fades.append(f"fade=t=in:st=0:d={dip_s:.3f}:color=0x0d1117")
+        if i < len(clips) - 1:
+            out_st = max(0.0, dur - dip_s)
+            fades.append(f"fade=t=out:st={out_st:.3f}:d={dip_s:.3f}:color=0x0d1117")
+        fade_chain = ("," + ",".join(fades)) if fades else ""
+        filters.append(
+            f"[{i}:v]fps={FPS},scale={TARGET_W}:{TARGET_H}:flags=lanczos,setsar=1,format=yuv420p{fade_chain}[v{i}]"
+        )
+    inputs = "".join(f"[v{i}]" for i in range(len(clips)))
+    filters.append(f"{inputs}concat=n={len(clips)}:v=1:a=0[vout]")
+    timeline = sum(durs)
     cmd.extend([
         "-filter_complex", ";".join(filters),
-        "-map", f"[{prev}]",
+        "-map", "[vout]",
         "-r", str(FPS),
         "-c:v", "libx264", "-crf", "18", "-preset", "medium",
         "-pix_fmt", "yuv420p", "-color_range", "tv", "-movflags", "+faststart",

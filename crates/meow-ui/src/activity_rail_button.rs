@@ -121,6 +121,8 @@ pub fn rail_button(
             crate::activity_rail::RailDest::Git => {
                 this.git_sidebar.open = !this.git_sidebar.open;
                 if this.git_sidebar.open {
+                    this.session.workspace.sidebar_open = false;
+                    this.session.workspace.outline_open = false;
                     this.focus_git_commit(cx);
                     this.refresh_git_snapshot(cx);
                 } else {

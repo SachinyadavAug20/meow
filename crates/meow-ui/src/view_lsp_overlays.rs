@@ -165,7 +165,7 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
                     .text_color(if is_sel {
                         gpui::rgb(theme.accent_fg())
                     } else {
-                        gpui::rgb(theme.fg_muted)
+                        gpui::rgb(theme.fg_secondary)
                     })
                     .child(detail.clone()),
             );
@@ -186,7 +186,7 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
                 .h(px(22.0))
                 .px(px(8.0))
                 .text_size(px(10.0))
-                .text_color(gpui::rgb(theme.fg_muted))
+                .text_color(gpui::rgb(theme.fg_secondary))
                 .child(doc),
         );
     }

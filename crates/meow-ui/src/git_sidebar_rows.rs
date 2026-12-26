@@ -87,6 +87,8 @@ fn render_git_row(
     let path = entry.path.clone();
     let is_staged_flag = is_staged;
 
+    let (basename, parent_dir) = split_basename_and_dir(&path);
+
     div()
         .flex()
         .flex_row()
@@ -114,9 +116,28 @@ fn render_git_row(
                 .flex_1()
                 .min_w_0()
                 .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .child(path.clone()),
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(4.0))
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .whitespace_nowrap()
+                        .text_color(gpui::rgb(theme.fg_primary))
+                        .child(basename.to_string()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(px(TEXT_MICRO))
+                        .text_color(gpui::rgb(theme.fg_secondary))
+                        .child(parent_dir.to_string()),
+                ),
         )
         .child(
             div()
@@ -161,4 +182,27 @@ fn render_git_row(
                 mut_cx.stop_propagation();
             }),
         )
+}
+
+/// Split `crates/meow-ui/src/foo.rs` into `("foo.rs", "crates/meow-ui/src")`
+/// so Source Control rows always keep the filename readable.
+pub(crate) fn split_basename_and_dir(path: &str) -> (&str, &str) {
+    match path.rsplit_once('/') {
+        Some((dir, base)) => (base, dir),
+        None => (path, ""),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn split_basename_and_dir_preserves_filename() {
+        assert_eq!(
+            split_basename_and_dir("crates/meow-ui/src/overlays_grep.rs"),
+            ("overlays_grep.rs", "crates/meow-ui/src")
+        );
+        assert_eq!(split_basename_and_dir("Cargo.toml"), ("Cargo.toml", ""));
+    }
 }

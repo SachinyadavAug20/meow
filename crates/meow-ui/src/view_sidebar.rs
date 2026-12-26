@@ -16,6 +16,7 @@ impl EditorView {
         self.session.workspace.outline_open = next;
         self.session.workspace.sidebar_open = next;
         if next {
+            self.git_sidebar.open = false;
             self.session.vim.mode = Mode::Normal;
         }
         cx.notify();
@@ -44,6 +45,8 @@ impl EditorView {
         match (sidebar_open, already_focused) {
             // State 1 — closed: open, init explorer, focus it, reveal active file.
             (false, _) => {
+                self.git_sidebar.open = false;
+                self.session.workspace.outline_open = false;
                 self.session.workspace.toggle_sidebar();
                 if let Some(root) = self.session.workspace.root_dir.as_deref()
                     && self.session.explorer.is_none()

@@ -162,9 +162,10 @@ pub use crate::binary_discovery::find_binary_in_path;
 
 /// Find the workspace root by walking up from `file_path`'s parent directory
 /// looking for any of `markers`. Returns the directory containing the first
-/// marker found, or `None` if none is found (falls back to the file's parent).
+/// marker found, or falls back to the file's parent (absolutized when possible).
 pub fn find_workspace_root(file_path: &Path, markers: &[&str]) -> PathBuf {
-    let mut dir = file_path.parent().unwrap_or(Path::new("")).to_path_buf();
+    let abs = absolutize_path(file_path);
+    let mut dir = abs.parent().unwrap_or(Path::new("")).to_path_buf();
     // Normalize: if the path itself is a directory marker scenario, still walk.
     let mut seen = std::collections::HashSet::new();
     loop {
@@ -178,17 +179,32 @@ pub fn find_workspace_root(file_path: &Path, markers: &[&str]) -> PathBuf {
             break;
         }
     }
-    file_path.parent().unwrap_or(Path::new("")).to_path_buf()
+    abs.parent().unwrap_or(Path::new("")).to_path_buf()
+}
+
+/// Resolve a potentially relative path into an absolute path so LSP servers
+/// like `typescript-language-server` never receive invalid `file://rel/path` URIs.
+fn absolutize_path(path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        return path.to_path_buf();
+    }
+    if let Ok(canon) = path.canonicalize() {
+        return canon;
+    }
+    std::env::current_dir()
+        .map(|cwd| cwd.join(path))
+        .unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// Convert a local filesystem path to a `file://` URI with proper
 /// percent-encoding.
 pub fn path_to_file_uri(path: &Path) -> String {
-    let path = path.to_string_lossy();
+    let abs = absolutize_path(path);
+    let path_str = abs.to_string_lossy();
     // Use the `url` crate for correct percent-encoding and `file:` scheme.
-    match Url::from_file_path(path.as_ref()) {
+    match Url::from_file_path(path_str.as_ref()) {
         Ok(u) => u.to_string(),
-        Err(()) => format!("file://{}", path),
+        Err(()) => format!("file://{}", path_str),
     }
 }
 
@@ -266,5 +282,18 @@ mod tests {
     #[test]
     fn file_uri_rejects_non_file_scheme() {
         assert!(file_uri_to_path("https://example.com/").is_none());
+    }
+
+    #[test]
+    fn path_to_file_uri_absolutizes_relative_paths() {
+        let uri = path_to_file_uri(Path::new("tests/fixtures/languages/test.ts"));
+        assert!(
+            uri.starts_with("file:///"),
+            "URI must be absolute file:///, got {uri}"
+        );
+        assert!(
+            !uri.starts_with("file://tests/"),
+            "URI must not leave relative host segment: {uri}"
+        );
     }
 }

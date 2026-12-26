@@ -231,6 +231,7 @@ pub const MAX_FILE_BYTES: u64 = 512 * 1024;
 /// Names skipped when scanning directories.
 const IGNORED: &[&str] = &[
     ".git",
+    ".meow",
     "target",
     "node_modules",
     ".DS_Store",

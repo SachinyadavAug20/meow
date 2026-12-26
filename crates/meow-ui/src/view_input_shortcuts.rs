@@ -60,6 +60,8 @@ impl EditorView {
             "g" if shift => {
                 self.git_sidebar.open = !self.git_sidebar.open;
                 if self.git_sidebar.open {
+                    self.session.workspace.sidebar_open = false;
+                    self.session.workspace.outline_open = false;
                     self.focus_git_commit(cx);
                     self.refresh_git_snapshot(cx);
                 } else {
@@ -255,6 +257,8 @@ impl EditorView {
         if keystroke.key == "g" && ctrl && keystroke.modifiers.shift {
             self.git_sidebar.open = !self.git_sidebar.open;
             if self.git_sidebar.open {
+                self.session.workspace.sidebar_open = false;
+                self.session.workspace.outline_open = false;
                 self.focus_git_commit(cx);
                 self.refresh_git_snapshot(cx);
             } else {

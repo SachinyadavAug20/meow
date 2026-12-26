@@ -72,10 +72,11 @@ pub(crate) fn highlight_match(
         .whitespace_nowrap()
         .flex_row()
         .items_center();
+    let base_ink = snippet_base_ink(theme, is_sel);
     if !before.is_empty() {
         row = row.child(
             div()
-                .text_color(gpui::rgb(theme.row_file))
+                .text_color(gpui::rgb(base_ink))
                 .child(before.to_string()),
         );
     }
@@ -99,16 +100,32 @@ pub(crate) fn highlight_match(
     if !after.is_empty() {
         row = row.child(
             div()
-                .text_color(gpui::rgb(theme.row_file))
+                .text_color(gpui::rgb(base_ink))
                 .child(after.to_string()),
         );
     }
     row
 }
 
+/// Color token used for non-matched snippet spans.
+pub(crate) fn snippet_base_ink(theme: &Theme, is_sel: bool) -> u32 {
+    if is_sel {
+        theme.accent_fg()
+    } else {
+        theme.row_file
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selected_row_ink_uses_accent_fg() {
+        let theme = crate::theme::Theme::default();
+        assert_eq!(snippet_base_ink(&theme, true), theme.accent_fg());
+        assert_eq!(snippet_base_ink(&theme, false), theme.row_file);
+    }
 
     #[test]
     fn truncate_snippet_keeps_short_lines_untouched() {

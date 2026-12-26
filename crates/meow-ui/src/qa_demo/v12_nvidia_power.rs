@@ -180,9 +180,11 @@ pub(super) async fn run_v12_03_power_workflow(this: &WeakEntity<EditorView>, cx:
     });
     sleep_ms(cx, 300).await;
 
-    // 4. Source Control (GIT pill) + commit typing.
+    // 4. Source Control (GIT pill) + commit typing (single left sidebar).
     with_view(this, cx, |v, c| {
         v.split.enabled = false;
+        v.session.workspace.sidebar_open = false;
+        v.session.workspace.outline_open = false;
         v.git_sidebar.open = true;
         v.focus_git_commit(c);
         v.refresh_git_snapshot(c);

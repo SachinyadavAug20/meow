@@ -250,6 +250,8 @@ impl EditorView {
             }
             "git_panel" => {
                 self.qa_open_view_rs(cx);
+                self.session.workspace.sidebar_open = false;
+                self.session.workspace.outline_open = false;
                 self.git_sidebar.open = true;
                 self.focus_git_commit(cx);
                 self.refresh_git_snapshot(cx);
