@@ -5,6 +5,10 @@
 //! isolated headless `meow-qa` Wayland output — zero global input injection
 //! (`wtype`/`ydotool`), zero interference with the user's desktop.
 
+mod feat_git_lsp;
+mod feat_luna;
+mod feat_previews;
+mod feat_vim_nav;
 mod scenes_core;
 mod scenes_luna;
 
@@ -36,6 +40,14 @@ impl EditorView {
                 "scene2_search_theme" => scenes_core::run_scene2_search_theme(&this, cx).await,
                 "scene3_split_lsp" => scenes_core::run_scene3_split_lsp(&this, cx).await,
                 "scene4_luna" => scenes_luna::run_scene4_luna(&this, cx).await,
+                "feat_01_vim" => feat_vim_nav::run_feat_01_vim(&this, cx).await,
+                "feat_02_nav" => feat_vim_nav::run_feat_02_nav(&this, cx).await,
+                "feat_03_git_runner" => feat_git_lsp::run_feat_03_git_runner(&this, cx).await,
+                "feat_04_lsp" => feat_git_lsp::run_feat_04_lsp(&this, cx).await,
+                "feat_05_luna" => feat_luna::run_feat_05_luna(&this, cx).await,
+                "feat_06_previews_themes" => {
+                    feat_previews::run_feat_06_previews_themes(&this, cx).await
+                }
                 _ => {}
             }
         })

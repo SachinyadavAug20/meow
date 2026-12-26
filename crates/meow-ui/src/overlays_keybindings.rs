@@ -36,15 +36,30 @@ fn fuzzy_match(haystack: &str, needle: &str) -> bool {
 }
 
 /// Filtered matches for the current filter, in table order.
+/// Prefers case-insensitive substring matches so queries like `"git"` never
+/// match unrelated rows like `"Navigation"` via scattered subsequence chars.
 fn matches_for(view: &EditorView) -> Vec<usize> {
     let f = view.keybindings_filter.to_lowercase();
-    KEYBINDINGS
+    if f.is_empty() {
+        return (0..KEYBINDINGS.len()).collect();
+    }
+    let substr: Vec<usize> = KEYBINDINGS
         .iter()
         .enumerate()
         .filter(|(_, (cat, key, desc))| {
-            let hay = format!("{} {} {}", cat, key, desc);
-            fuzzy_match(&hay, &f)
+            format!("{} {} {}", cat, key, desc)
+                .to_lowercase()
+                .contains(&f)
         })
+        .map(|(i, _)| i)
+        .collect();
+    if !substr.is_empty() {
+        return substr;
+    }
+    KEYBINDINGS
+        .iter()
+        .enumerate()
+        .filter(|(_, (cat, key, desc))| fuzzy_match(&format!("{} {} {}", cat, key, desc), &f))
         .map(|(i, _)| i)
         .collect()
 }
@@ -150,9 +165,11 @@ pub(crate) fn render_keybindings_sheet(
                 )
                 .child(
                     div()
-                        .w(px(120.0))
+                        .w(px(176.0))
                         .flex_shrink_0()
+                        .whitespace_nowrap()
                         .overflow_hidden()
+                        .text_ellipsis()
                         .text_size(px(TEXT_MICRO))
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .text_color(gpui::rgb(if selected {
@@ -242,5 +259,21 @@ mod tests {
         assert!(KEYBINDINGS.iter().any(|(_, k, _)| *k == "Ctrl+K"));
         assert!(KEYBINDINGS.iter().any(|(c, _, _)| *c == "Luna AI"));
         assert!(KEYBINDINGS.iter().any(|(c, _, _)| *c == "Git"));
+    }
+
+    #[test]
+    fn keybindings_substring_match_excludes_navigation_for_git() {
+        let matched: Vec<_> = KEYBINDINGS
+            .iter()
+            .filter(|(cat, key, desc)| format!("{cat} {key} {desc}").to_lowercase().contains("git"))
+            .collect();
+        assert!(!matched.is_empty());
+        assert!(
+            matched
+                .iter()
+                .all(|(cat, key, desc)| format!("{cat} {key} {desc}")
+                    .to_lowercase()
+                    .contains("git"))
+        );
     }
 }

@@ -58,6 +58,16 @@ SCENES: list[tuple[str, list[str], float]] = [
     ("scene4_luna", ["."], 14.5),
 ]
 
+FEATURES_DIR = DEMO_DIR / "features"
+FEATURE_SCENES: list[tuple[str, str, list[str], float]] = [
+    ("01_vim_editing_and_motions", "feat_01_vim", ["."], 12.5),
+    ("02_navigation_and_search", "feat_02_nav", ["."], 12.5),
+    ("03_git_and_command_runner", "feat_03_git_runner", ["."], 12.0),
+    ("04_lsp_and_diagnostics", "feat_04_lsp", ["."], 10.5),
+    ("05_luna_ai_full_workflow", "feat_05_luna", ["."], 15.5),
+    ("06_previews_splits_and_themes", "feat_06_previews_themes", ["."], 12.5),
+]
+
 MOTION_SAMPLE_INTERVAL_S = 0.25
 MOTION_PIXEL_DELTA = 8
 MOTION_MIN_CHANGED_PIXELS = 20
@@ -339,7 +349,7 @@ def record_scene(
         client = _wait_for_qa_window()
         # Wait until the target file/layout is mounted & painted so cuts never
         # flash the Home screen between scenes.
-        time.sleep(0.55 if scene_id != "scene1_coding" else 0.45)
+        time.sleep(0.80 if scene_id.startswith("feat_") else (0.55 if scene_id != "scene1_coding" else 0.45))
         # Re-read settled window geometry strictly inside the meow frame
         # (excludes Hyprland's reserved OS top bar and border).
         fresh = _wait_for_qa_window()
@@ -525,7 +535,7 @@ def encode_preview_gif(scene_clips: list[Path], output_gif: Path) -> None:
         )
 
 
-def verify_motion_gate(mp4_path: Path) -> tuple[float, int, int]:
+def verify_motion_gate(mp4_path: Path, trim_end_s: float = END_CARD_DURATION_S + 0.5) -> tuple[float, int, int]:
     """Sample frames every 0.25s during active scenes and verify real motion.
 
     Counts a frame pair as moving when at least ``MOTION_MIN_CHANGED_PIXELS``
@@ -534,7 +544,7 @@ def verify_motion_gate(mp4_path: Path) -> tuple[float, int, int]:
     streaming are detected accurately while static slideshows fail.
     """
     total_dur = ffprobe_duration(mp4_path)
-    active_dur = max(1.0, total_dur - END_CARD_DURATION_S - 0.5)
+    active_dur = max(1.0, total_dur - trim_end_s)
     with tempfile.TemporaryDirectory(prefix="meow-motion-") as tmp:
         tmp_dir = Path(tmp)
         subprocess.run(
@@ -567,10 +577,95 @@ def verify_motion_gate(mp4_path: Path) -> tuple[float, int, int]:
         return ratio, moving_pairs, total_pairs
 
 
+def extract_keyframes(mp4_path: Path, out_dir: Path) -> list[Path]:
+    """Extract 6 evenly spaced keyframes (start, 20%, 40%, 60%, 80%, end)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dur = ffprobe_duration(mp4_path)
+    fracs = [0.02, 0.20, 0.40, 0.60, 0.80, 0.96]
+    paths: list[Path] = []
+    for i, f in enumerate(fracs):
+        t = max(0.05, min(dur - 0.1, dur * f))
+        dest = out_dir / f"k{i}.png"
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-ss", f"{t:.2f}", "-i", str(mp4_path),
+                "-frames:v", "1", str(dest),
+            ],
+            check=True,
+        )
+        paths.append(dest)
+    return paths
+
+
+def run_feature_suite(
+    bin_path: Path,
+    out_name: str,
+    backend: str,
+    only_scene: str | None,
+) -> int:
+    FEATURES_DIR.mkdir(parents=True, exist_ok=True)
+    selected = [
+        item for item in FEATURE_SCENES
+        if only_scene is None or only_scene in (item[0], item[1])
+    ]
+    if not selected:
+        raise RuntimeError(f"Unknown --scene filter: {only_scene}")
+
+    summary: list[dict] = []
+    failed = False
+    for out_stem, scene_id, cli_args, dur_s in selected:
+        dest_mp4 = FEATURES_DIR / f"{out_stem}.mp4"
+        frames_dir = FEATURES_DIR / "frames" / out_stem
+        with tempfile.TemporaryDirectory(prefix="meow-feat-tmp-") as tmp:
+            tmp_mp4 = Path(tmp) / "raw.mp4"
+            sample_png = Path(tmp) / "sample.png"
+            cap_fps = record_scene(
+                bin_path, out_name, backend, scene_id, cli_args, dur_s, tmp_mp4, sample_png
+            )
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", str(tmp_mp4),
+                    "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+                    "-pix_fmt", "yuv420p", "-color_range", "tv", "-movflags", "+faststart",
+                    str(dest_mp4),
+                ],
+                check=True,
+            )
+        ratio, moving, total = verify_motion_gate(dest_mp4, trim_end_s=0.1)
+        keyframes = extract_keyframes(dest_mp4, frames_dir)
+        actual_dur = ffprobe_duration(dest_mp4)
+        mb = dest_mp4.stat().st_size / (1024 * 1024)
+        ok = ratio >= MOTION_MIN_RATIO
+        if not ok:
+            failed = True
+        row = {
+            "video": dest_mp4.name,
+            "scene": scene_id,
+            "duration_s": round(actual_dur, 2),
+            "size_mb": round(mb, 2),
+            "capture_fps": round(cap_fps, 1),
+            "motion": f"{moving}/{total}",
+            "motion_ratio": round(ratio, 3),
+            "keyframes": len(keyframes),
+            "pass": ok,
+        }
+        summary.append(row)
+        log(f"FEATURE {dest_mp4.name}: {actual_dur:.2f}s | {mb:.2f} MB | {cap_fps:.1f} fps | motion={moving}/{total} ({ratio:.3f}) | {'PASS' if ok else 'FAIL'}")
+
+    report_path = FEATURES_DIR / "report.json"
+    report_path.write_text(json.dumps(summary, indent=2) + "\n")
+    log(f"wrote {report_path}")
+    return 1 if failed else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Record live-motion meow demo video.")
     parser.add_argument("--debug", action="store_true", help="Use target/debug/meow instead of release.")
     parser.add_argument("--no-build", action="store_true", help="Skip building meow.")
+    parser.add_argument("--feature-suite", action="store_true", help="Record the 6 dedicated feature videos.")
+    parser.add_argument("--scene", type=str, default=None, help="Record only one feature scene (name or id).")
     parser.add_argument("--out", type=Path, default=DEFAULT_MP4)
     parser.add_argument("--gif", type=Path, default=DEFAULT_GIF)
     args = parser.parse_args()
@@ -589,6 +684,10 @@ def main() -> int:
 
     DEMO_DIR.mkdir(parents=True, exist_ok=True)
     out_name, _ws_id = setup_headless_output()
+    if args.feature_suite or args.scene:
+        rc = run_feature_suite(bin_path, out_name, backend, args.scene)
+        teardown_headless()
+        return rc
     scene_clips: list[Path] = []
     scene_fps: dict[str, float] = {}
     with tempfile.TemporaryDirectory(prefix="meow-demo-scenes-") as tmp:

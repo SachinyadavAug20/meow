@@ -36,16 +36,16 @@ pub(crate) fn render_goto_line_modal(
             .flex()
             .flex_col()
             .gap(px(SPACE_SM))
-            .px(px(SPACE_SM))
-            .py(px(SPACE_SM))
+            .px(px(12.0))
+            .py(px(10.0))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(px(SPACE_SM))
-                    .child("∶")
+                    .child(":")
                     .text_size(px(TEXT_CHROME))
-                    .text_color(gpui::rgb(theme.fg_muted))
+                    .text_color(gpui::rgb(theme.accent))
                     .child(
                         div()
                             .flex_1()
@@ -277,7 +277,13 @@ fn parse_goto_input(input: &str, view: &EditorView) -> (usize, usize, String, bo
     let clamped_line = line.clamp(1, line_count);
     let preview = buf
         .and_then(|b| b.line_str(clamped_line.saturating_sub(1)))
-        .map(|t| format!("L{}: {}", clamped_line, t))
+        .map(|t| {
+            if t.trim().is_empty() {
+                format!("L{}: (empty line)", clamped_line)
+            } else {
+                format!("L{}: {}", clamped_line, t.trim())
+            }
+        })
         .unwrap_or_else(|| format!("L{}", clamped_line));
 
     let line_len = buf

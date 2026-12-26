@@ -71,6 +71,10 @@ pub(super) fn render_commit_box(
     let input_box = if commit_input.is_empty() {
         input_box.child(caret).child(
             div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
                 .text_color(gpui::rgb(theme.fg_muted))
                 .child("Type a commit message…"),
         )
@@ -78,6 +82,9 @@ pub(super) fn render_commit_box(
         input_box
             .child(
                 div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
                     .text_color(gpui::rgb(theme.fg_primary))
                     .child(commit_input.to_string()),
             )

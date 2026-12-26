@@ -172,9 +172,20 @@ impl EditorView {
             }
         };
 
+        let left_offset = crate::tokens::RAIL_W
+            + if self.session.workspace.sidebar_open || self.session.workspace.outline_open {
+                crate::tokens::SIDEBAR_W
+            } else {
+                0.0
+            }
+            + if self.git_sidebar.open {
+                crate::tokens::SIDEBAR_W
+            } else {
+                0.0
+            };
         div()
             .absolute()
-            .left(px(0.0))
+            .left(px(left_offset))
             .right(px(0.0))
             .bottom(px(26.0))
             .h(px(220.0))
