@@ -15,7 +15,7 @@ pkgbase = meow-bin
 	conflicts = meow
 	source = meow-0.1.0-x86_64-unknown-linux-gnu.tar.gz::https://github.com/SachinyadavAug20/Meow/releases/download/v0.1.0/meow-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
 	source = meow.desktop
-	sha256sums = SKIP
+	sha256sums = c73535b7aa8d85afb105683874391ba087c5dbb786cdbbd23d71fa4903446c5a
 	sha256sums = SKIP
 
 pkgname = meow-bin

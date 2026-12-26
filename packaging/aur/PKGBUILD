@@ -11,7 +11,7 @@ conflicts=('meow')
 depends=('gcc-libs' 'glibc' 'fontconfig' 'freetype2' 'libxcb' 'wayland')
 source=("meow-${pkgver}-x86_64-unknown-linux-gnu.tar.gz::https://github.com/SachinyadavAug20/Meow/releases/download/v${pkgver}/meow-v${pkgver}-x86_64-unknown-linux-gnu.tar.gz"
         "meow.desktop")
-sha256sums=('SKIP'
+sha256sums=('c73535b7aa8d85afb105683874391ba087c5dbb786cdbbd23d71fa4903446c5a'
             'SKIP')
 
 package() {
