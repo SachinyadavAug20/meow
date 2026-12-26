@@ -215,25 +215,6 @@ pub struct Task {
     pub description: String,
 }
 
-/// Asserts the built-in default theme is Meow Midnight.
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn default_theme_is_meow_midnight() {
-        let d = AppConfig::defaults();
-        assert_eq!(
-            d.theme.as_ref().unwrap().theme.as_deref(),
-            Some("meow-midnight")
-        );
-        assert_eq!(
-            d.theme.as_ref().unwrap().dark_theme.as_deref(),
-            Some("meow-midnight")
-        );
-    }
-}
-
 /// Collection of tasks loaded from `tasks.toml` files.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct TaskConfig {
@@ -271,5 +252,23 @@ impl KeymapConfig {
         let mut keymaps = base.keymaps.clone();
         keymaps.extend(overlay.keymaps.clone());
         KeymapConfig { keymaps }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_theme_is_meow_midnight() {
+        let d = AppConfig::defaults();
+        assert_eq!(
+            d.theme.as_ref().unwrap().theme.as_deref(),
+            Some("meow-midnight")
+        );
+        assert_eq!(
+            d.theme.as_ref().unwrap().dark_theme.as_deref(),
+            Some("meow-midnight")
+        );
     }
 }
