@@ -188,8 +188,6 @@ Unapproved diffs are **never** written to disk. Every accepted edit snapshots th
 
 ---
 
-## Quick Start & Installation
-
 ## Install
 
 Choose your preferred channel. Prebuilt binaries are published to GitHub
@@ -209,26 +207,42 @@ This downloads the latest release for your OS/arch, verifies SHA256 if
 
 ```bash
 cargo install meow-code
-# or, once a GitHub Release is published:
+```
+
+For instant prebuilt binaries on Linux/macOS, prefer `cargo binstall meow-code`
+or the quick-install script above — compiling from source on newer Linux
+toolchains requires a local `xattr 0.2.3` patch (gpui → xattr `ENOATTR`
+fallback) that is not published on crates.io.
+
+```bash
 cargo binstall meow-code
 ```
 
-### Arch Linux (AUR) — pending AUR push
+### Arch Linux (AUR registration pending)
+
+AUR package push is blocked on account registration. In the meantime, install
+via the one-liner script (pulls the `x86_64-unknown-linux-gnu` tarball from
+GitHub Releases `v0.1.0`) or build locally:
 
 ```bash
-yay -S meow-bin
+curl -fsSL https://raw.githubusercontent.com/SachinyadavAug20/Meow/main/install.sh | sh
 ```
-Pulls the `x86_64-unknown-linux-gnu` tarball directly from GitHub Releases
-`v0.1.0`. See `packaging/aur/PKGBUILD`.
 
-### Homebrew — pending tap push
+or
+
+```bash
+cd packaging/aur && makepkg -si
+```
+
+See `packaging/aur/PKGBUILD`.
+
+### Homebrew
 
 ```bash
 brew install SachinyadavAug20/tap/meow
 ```
 See `packaging/homebrew/meow.rb`. macOS (arm64 + x86_64) and Linux (x86_64)
-are supported; replace the placeholder `sha256` values with the real release
-checksums before tapping.
+are supported.
 
 ### From Source
 

@@ -28,8 +28,8 @@ gpui = ["meow-code-ui/gpui"]
 
 [package.metadata.binstall]
 # cargo binstall meow-code pulls the prebuilt binary from GitHub Releases.
-# The release.yml workflow publishes meow-<tag>-<target>.tar.gz/.zip archives.
-binstall = { url = "https://github.com/SachinyadavAug20/Meow/releases/download/{version}/meow-{version}-{target}.tar.gz" }
+# Release assets are tagged v0.1.0 and named meow-v0.1.0-<target>.tar.gz.
+binstall = { url = "https://github.com/SachinyadavAug20/Meow/releases/download/v{version}/meow-v{version}-{target}.tar.gz" }
 
 [lints]
 workspace = true
