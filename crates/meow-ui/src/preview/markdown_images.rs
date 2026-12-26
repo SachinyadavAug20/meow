@@ -19,6 +19,7 @@ pub(crate) fn render_image_block(
     alt: &str,
     src: &str,
     base_dir: Option<&Path>,
+    block_index: usize,
 ) -> Div {
     let resolved = resolve_image_path(src, base_dir);
     let is_remote = src.starts_with("http://") || src.starts_with("https://");
@@ -29,19 +30,25 @@ pub(crate) fn render_image_block(
     // dimensions and load asynchronously via gpui::img(). Dimensions are
     // prefetched asynchronously by [`EditorView::prefetch_image_dimensions`]
     // so subsequent renders use the correct size.
+    let has_cached_dims = view.image_dimensions_cache.contains_key(&resolved);
     let nat = view
         .image_dimensions_cache
         .get(&resolved)
         .copied()
-        .unwrap_or((IMAGE_MAX_WIDTH, IMAGE_MAX_WIDTH));
+        .unwrap_or((IMAGE_MAX_WIDTH, 420.0));
 
     let is_svg = resolved
         .extension()
         .and_then(|e| e.to_str())
         .map(|e| e.eq_ignore_ascii_case("svg"))
         .unwrap_or(false);
+    // Avoid synchronous multi-megabyte raster PNG decode for below-the-fold
+    // screenshots on initial document open so frame 1/2 stays non-blocking
+    // and Wayland completes full-window resize before offscreen assets load.
+    let scrolled = view.preview_scroll_handle.offset().y.to_f64() < -20.0;
+    let allow_raster = has_cached_dims && (scrolled || block_index <= 14);
 
-    let image_content: Div = if usable {
+    let image_content: Div = if usable && (is_svg || allow_raster) {
         // Preserve the natural aspect ratio: cap width at the column max and
         // derive height from the aspect ratio (no fixed short height that
         // clips or squashes the image).
@@ -53,6 +60,10 @@ pub(crate) fn render_image_block(
                 .h(px(display_h))
                 .object_fit(ObjectFit::Contain),
         )
+    } else if usable {
+        // First-frame placeholder while `prefetch_image_dimensions` resolves
+        // raster dimensions in the background, keeping frame 1 non-blocking.
+        image_fallback_chip(theme, alt, src)
     } else if is_remote && src.contains("shields.io") {
         // Remote shields.io badges are skipped entirely: never render a
         // placeholder rounded box for them.

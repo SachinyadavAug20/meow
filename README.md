@@ -8,7 +8,8 @@
     <a><img src="https://img.shields.io/badge/Rust-1.87+-8A2BE2?style=for-the-badge&logo=rust" alt="Rust"/></a>
     <a><img src="https://img.shields.io/badge/GPUI-0.2-blue?style=for-the-badge" alt="GPUI"/></a>
     <a><img src="https://img.shields.io/badge/Neovim%20Oracle-109%2F109-brightgreen?style=for-the-badge" alt="Neovim Oracle"/></a>
-    <a><img src="https://img.shields.io/badge/6--crate%20V2.9%2FV3.0-purple?style=for-the-badge" alt="Architecture"/></a>
+    <a><img src="https://img.shields.io/badge/Tests-1%2C199%20Passing-brightgreen?style=for-the-badge" alt="Workspace Tests"/></a>
+    <a><img src="https://img.shields.io/badge/6--crate%20V9.0-purple?style=for-the-badge" alt="Architecture"/></a>
     <a><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/></a>
   </p>
   <p align="center">
@@ -28,11 +29,11 @@
 
 ## Overview
 
-**meow** is a minimal, zero-bloat, native GUI text editor written in pure Rust using [GPUI](https://gpui.rs) for GPU-accelerated rendering. It delivers full Neovim-modal fidelity (verified against a `nvim --headless` oracle covering all 109 parity cases) with a 127 ms cold start, zero Electron, and a strict six-crate modular architecture.
+**meow** is a minimal, zero-bloat, native GUI text editor written in pure Rust using [GPUI](https://gpui.rs) for GPU-accelerated 120 FPS rendering. It delivers full Neovim-modal fidelity (verified against a `nvim --headless` oracle covering 109/109 parity cases across 1,199 workspace tests) with a 127 ms cold start, zero Electron, and a strict six-crate modular architecture (`<= 300 LOC` hard ceiling per `.rs` file).
 
-Designed as a daily-driver editor for developers who want a distraction-free, keyboard-first experience: a floating 3-panel shell (activity rail, file explorer, main canvas), soft line wrap, minimap, async multicore live grep, fuzzy finder, and 11 curated themes including VS Code `.json` theme import. Configuration lives in a lazy `.meow/` workspace directory (like `.vscode/`) plus a global XDG config — zero repository pollution.
+Designed as a daily-driver editor for developers who want a distraction-free, keyboard-first experience: a sharp 0px floating 3-panel shell (activity rail, file explorer, source control, split editor panes), unified `FocusStack` layer routing, non-blocking bottom-right toast stack, smart Nerd Font + UI sans pairing, soft line wrap, minimap, async multicore live grep, fuzzy finder, and 11 curated themes including VS Code `.json` theme import. Configuration lives in a lazy `.meow/` workspace directory plus a global XDG config — zero repository pollution.
 
-The editor ships with `meow-lsp`, a pure-Rust 12-language LSP client, and `meow-luna`, a BYOK AI agent powered by NVIDIA NIM (Nemotron 3.5 Super VL), OpenAI-compatible endpoints, Anthropic, Gemini, and Ollama — with inline quick-edit (Ctrl+K), the Luna dock (Ctrl+L), session history (Ctrl+H), context pills, async local Hybrid RAG, and atomic PendingDiff approval with one-command undo.
+The editor ships with `meow-lsp`, a pure-Rust 12-language LSP client, and `meow-luna`, a BYOK AI agent powered by NVIDIA NIM (Nemotron 3.5 Super VL), OpenAI-compatible endpoints, Anthropic, Gemini, and key-less Ollama — featuring a 50–50 dock split, OpenCode-style inline tool summaries, `@file` mention autocomplete, Skills Marketplace, context pills, async local Hybrid RAG, and atomic `PendingDiff` approval with one-command undo.
 
 ---
 
@@ -83,9 +84,39 @@ The editor ships with `meow-lsp`, a pure-Rust 12-language LSP client, and `meow-
     <td><img src="docs/screenshots/28_luna_diff.png" width="220" alt="Luna Diff Review"/></td>
     <td><img src="docs/screenshots/23_luna_plan.png" width="220" alt="Luna Plan"/></td>
   </tr>
+  <tr>
+    <td><b>Split Editor</b></td>
+    <td><b>Source Control</b></td>
+    <td><b>Problems & LSP</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/30_split_editor.png" width="220" alt="Split Editor"/></td>
+    <td><img src="docs/screenshots/33_git_panel.png" width="220" alt="Source Control"/></td>
+    <td><img src="docs/screenshots/31_problems_drawer.png" width="220" alt="Problems Drawer"/></td>
+  </tr>
+  <tr>
+    <td><b>Luna Tool Traces</b></td>
+    <td><b>Luna @File Picker</b></td>
+    <td><b>Luna Skills Marketplace</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/37_luna_chat_trace.png" width="220" alt="Luna Tool Traces"/></td>
+    <td><img src="docs/screenshots/38_luna_mention.png" width="220" alt="Luna File Mention"/></td>
+    <td><img src="docs/screenshots/39_luna_skills.png" width="220" alt="Luna Skills"/></td>
+  </tr>
+  <tr>
+    <td><b>LSP Hover</b></td>
+    <td><b>Find & Replace</b></td>
+    <td><b>Luna Light Theme</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/17_lsp_hover.png" width="220" alt="LSP Hover"/></td>
+    <td><img src="docs/screenshots/29_find_replace.png" width="220" alt="Find and Replace"/></td>
+    <td><img src="docs/screenshots/27_luna_light.png" width="220" alt="Luna Light Theme"/></td>
+  </tr>
 </table>
 
-Screenshots are auto-regenerated on every visual QA run via `python3 scripts/visual_qa.py --sync-docs`, so they always match the current build.
+Screenshots are auto-regenerated silently via isolated Hyprland headless capture (`python3 scripts/visual_qa.py --sync-docs`), and a clean 1080p silent launch demo can be rendered via `python3 scripts/record_demo_headless.py`.
 
 ---
 
@@ -100,7 +131,10 @@ Screenshots are auto-regenerated on every visual QA run via `python3 scripts/vis
 | **Fuzzy Finder** | Workspace-relative path matching so `ui/view` finds `crates/meow-ui/src/view.rs`; MRU file integration on the Home Screen. |
 | **Official language icons** | Brand-accurate 24×24 SVG glyphs for 35+ languages and 20+ file types, rendered crisply at 14–16px in Explorer, Tab Bar, Breadcrumb, and Status Bar. |
 | **11-Theme Engine** | Catppuccin Mocha, One Dark Pro, Dracula, Tokyo Night Storm, GitHub Dark, Nord, Gruvbox Dark, Rosé Pine Moon, GitHub Light, Solarized Light, Meow Midnight. Plus VS Code `.json` theme import and per-channel overrides. |
-| **Nerd Font defaults** | Auto-detects JetBrainsMono Nerd Font (and alternates) with dynamic font size (`Ctrl+=/-/0`) and line height. |
+| **Nerd Font + UI Sans pairing** | Auto-detects JetBrainsMono Nerd Font (`code_font`) paired cleanly with system UI sans (`ui_font`) across menus, prose, and Markdown previews, with dynamic zoom (`Ctrl+=/-/0`). |
+| **Unified `FocusStack` layer system** | Typed LIFO layer stack (`Editor`, `SplitSecondary`, `GitCommit`, `CommandRunner`, `ProblemsDrawer`, `LunaChat`, `LunaMention`, `LunaSkillsSearch`, `Modal`, `Dialog`). Active-layer status pill, 2px active-pane focus bar, and solid vs. 1px hollow editor cursor eliminate focus ambiguity. |
+| **Bottom-right Toast Stack** | Non-blocking `.rounded_none()` notifications (`Info`, `Success`, `Warning`, `Error`) with 2px semantic left stripe, clickable `×` dismiss, and 4s auto-expire for save errors, git commits, LSP crashes/restarts, and clipboard copies. |
+| **Zero-interruption Headless Visual QA** | Isolated Hyprland virtual output (`meow-qa`) captures 30+ Dark/Light scenarios silently via `grim` with zero focus steal, paired with `scripts/record_demo_headless.py` for silent 1080p demo assembly. |
 | **Lazy `.meow/` ecosystem** | Workspace-scoped `config.toml`, `tasks.toml`, `keymaps.toml`, `ignore` created only on explicit user action; global config at `~/.config/meow/config.toml`. |
 | **XDG session state** | MRU files and last workspace in `~/.local/state/meow/state.toml` — never inside the repo. |
 | **Built-in Neovim Tutor** | Full interactive tutor (Lessons 0–7) accessible via `<Space>T` or `:tutor`. |
@@ -143,7 +177,10 @@ Screenshots are auto-regenerated on every visual QA run via `python3 scripts/vis
 | **Context Pills** | `+File`, `+Sel`, `+Sym`, `+Diag` — attach bounded file, selection, enclosing-symbol, or diagnostic context (12 KiB cap). |
 | **Custom Slash Commands** | `.meow/commands/*.md` prompt templates auto-discovered; `/<name> <args>` expands `{{args}}`/`{{file}}` and runs in Controlled mode. |
 | **Async Hybrid RAG** | Local BM25 + vector index re-indexed in the background (`Luna: Re-index Workspace RAG`). |
-| **Providers** | NVIDIA NIM (`nvidia/nemotron-3.5-super-vl-120b-a12b` via `NVIDIA_API_KEY`, with multimodal vision), OpenAI-compatible, Anthropic, Gemini, Ollama. |
+| **50–50 Dock & Inline Traces** | `Ctrl+L` opens a crisp 50–50 Luna dock with smooth wheel scrolling, scroll-progress thumb, OpenCode-style single-line inline tool summaries (`+ 1 grep_search, 1 read`), and collapsible Markdown tables/code blocks. |
+| **`@file` Mention Picker** | Type `@` in the composer (`UiLayer::LunaMention`) to fuzzy-filter workspace files directly above the input with zero keystroke leaks. |
+| **Skills Marketplace** | Dedicated `Skills` tab with isolated search (`UiLayer::LunaSkillsSearch`), 1-click skill install, marketplace pull, and prompt injection. |
+| **Providers** | NVIDIA NIM (`nvidia/nemotron-3.5-super-vl-120b-a12b` via `NVIDIA_API_KEY`, with multimodal vision), OpenAI-compatible, Anthropic, Gemini, and key-less local Ollama. |
 
 ### Safety
 

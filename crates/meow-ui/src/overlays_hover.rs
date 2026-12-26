@@ -8,7 +8,7 @@ use gpui::{Background, Div, ParentElement, Styled, div, px};
 
 use crate::canvas_painting::LEFT_PAD;
 use crate::theme::Theme;
-use crate::tokens::{RAIL_W, SPACE_MD, SPACE_SM, SPACE_XS, STATUS_BAR_H, TEXT_CHROME, TEXT_UI};
+use crate::tokens::{RAIL_W, SPACE_MD, SPACE_SM, STATUS_BAR_H, TEXT_CHROME, TEXT_UI};
 use crate::view::EditorView;
 
 /// Max width / height of the hover card.
@@ -41,11 +41,15 @@ pub fn render_hover_card(
     let card_h = HOVER_CARD_MAX_H;
     let max_bottom = (win_h - STATUS_BAR_H - SPACE_SM).max(card_h + SPACE_MD);
 
-    // Place below the anchor with a 4px gap; if it would run past the status
-    // bar, place above the anchor, clamped strictly inside the viewport.
-    let mut y = anchor_y + cell_h + SPACE_XS;
-    if y + card_h > max_bottom && anchor_y > card_h + SPACE_SM {
-        y = anchor_y - card_h - SPACE_SM;
+    // Place cleanly below the cursor line (`anchor_y + cell_h + SPACE_SM`);
+    // flip above only when insufficient room below, clamped inside viewport.
+    let mut y = anchor_y + cell_h + SPACE_SM;
+    if y + card_h > max_bottom {
+        if anchor_y > card_h + SPACE_SM {
+            y = anchor_y - card_h - SPACE_SM;
+        } else {
+            y = (max_bottom - card_h).max(SPACE_MD);
+        }
     }
     y = y.clamp(SPACE_MD, (max_bottom - card_h).max(SPACE_MD));
     let mut x = anchor_x;

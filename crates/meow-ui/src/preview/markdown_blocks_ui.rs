@@ -237,7 +237,7 @@ pub(crate) fn render_block(
                 )),
         ),
         MarkdownBlock::Image { alt, src } => {
-            render_image_block(view, cx, theme, alt, src, base_dir)
+            render_image_block(view, cx, theme, alt, src, base_dir, block_index)
         }
         MarkdownBlock::ThematicBreak => div()
             .w_full()

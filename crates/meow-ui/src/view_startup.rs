@@ -168,6 +168,7 @@ impl EditorView {
         }
         self.reload_config_quiet(cx);
         self.apply_qa_action(cx);
+        self.schedule_qa_repaint_pulses(cx);
         self.reconcile_focus_stack();
         self.refresh_git_status(cx);
         self.load_keymaps(cx);
@@ -193,5 +194,29 @@ impl EditorView {
                 meow_engine::luna::load_project_rules(&root).map(|r| r.source_rel);
             self.start_workspace_watcher(&root);
         }
+    }
+
+    /// Emit post-map repaint pulses during headless/QA runs so unfocused
+    /// Wayland surfaces always commit fresh buffers after initial configure.
+    fn schedule_qa_repaint_pulses(&self, cx: &mut Context<Self>) {
+        if std::env::var_os("MEOW_QA_ACTION").is_none()
+            && std::env::var_os("MEOW_QA_APP_ID").is_none()
+        {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            for delay_ms in [250_u64, 500, 900, 1400, 2000, 2800, 3800] {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(delay_ms))
+                    .await;
+                let Some(view) = this.upgrade() else {
+                    return;
+                };
+                if view.update(cx, |_, cx| cx.notify()).is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
     }
 }

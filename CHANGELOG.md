@@ -5,6 +5,39 @@ All notable changes to meow are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [9.0.0] - Release Polish, Headless README Sync & Demo Pipeline
+
+### Added
+- **Headless Demo Video Pipeline** (`scripts/record_demo_headless.py`): silent, dark minimalist 1080p H.264 showcase (~60s, `lanczos` scaling + subtle 0.25s crossfades) recorded via isolated Hyprland `meow-qa` headless output with zero popups on the user's display.
+- **README & Screenshot Sync**: expanded `SCREENSHOT_SYNC_MAP` and synced all 31 Dark/Light screenshots (`30_split_editor`, `31_problems_drawer`, `33_git_panel`, `37_luna_chat_trace`, `38_luna_mention`, `39_luna_skills`, LSP hover/rename, etc.).
+
+### Fixed
+- **Markdown Preview initial frame (`11_markdown_preview`)**: deferred offscreen raster PNG decodes below the fold (`block_index > 14` until scroll) so opening `README.md` renders full-resolution non-blocking frames immediately without stalling Wayland resize.
+- **LSP Hover vertical offset (`17_lsp_hover`)**: anchored hover popups cleanly below the cursor line (`cursor_y + cell_h + SPACE_SM`), flipping above only near the bottom edge so the cursor line remains unobstructed.
+- **Headless capture reliability**: post-map QA repaint pulses and true per-channel spread detection in `_region_stats` (`scripts/visual_qa.py`) eliminate black/half-frame headless captures and avoid spurious reload toasts.
+
+## [8.0.0] - 120 FPS Frame-Budget Polish & All-6-Crates Hardening
+
+### Added
+- **Zero-blocking UI thread audit**: moved synchronous filesystem/git work off `render()`/`paint()`/`on_key_down()`, stabilized `ShapedLineCache`/`SyntaxCache`/`MinimapCache`, and bounded word-occurrence + diagnostic lookups to visible rows (`O(screen_rows)`).
+- **Hyprland Lua Headless Isolation**: `hyprctl output create headless meow-qa` + `hyprctl eval hl.*` rules keep QA captures offscreen with zero focus steal.
+
+### Fixed
+- **1,199/1,199 workspace tests** (including `109/109` `nvim_oracle` parity) passing across all 6 crates with `<= 300 LOC` cap per `.rs` file.
+
+## [7.0.0] - Unified FocusStack, Toast Stack, Split/Git/Modal Fixes & LSP Hardening
+
+### Added
+- **Unified `FocusStack` / `UiLayer` state machine** (`crates/meow-ui/src/focus_stack.rs`): single source of truth for keyboard dispatch, deterministic `Esc` pop, 2px active-pane bar, solid vs. 1px hollow editor cursor, and status-bar active-layer pill.
+- **Bottom-right Toast Stack** (`crates/meow-ui/src/toast.rs`): non-blocking `Info`/`Success`/`Warning`/`Error` toasts with 2px semantic stripe and 4s auto-expire.
+- **Live LSP status indicator** (`LSP · <server>` / `starting…` / `off`) and clickable `E:N W:N` Problems toggle in the status bar.
+
+### Fixed
+- Restored real interactive secondary pane in split editor (`view_split.rs`).
+- Fixed Source Control sidebar `"Loading..."` hang and commit button contrast (`git_sidebar/`).
+- Fixed modal `0` symbols off-by-one badge, upper-center sheet positioning, and selected-row WCAG contrast across Dark and Light themes.
+- Fixed Light-theme Luna composer bottom-pinning (`dock_stream.rs`) and `e2e_lsp_full_lifecycle` deterministic stdio flushing (`meow-lsp`).
+
 ## [Unreleased]
 
 ### Added

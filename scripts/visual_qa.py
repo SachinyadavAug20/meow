@@ -73,6 +73,11 @@ SCREENSHOT_SYNC_MAP = {
     "34_command_runner": "34_command_runner.png",
     "35_keybindings_sheet": "35_keybindings_sheet.png",
     "36_ws_symbols": "36_ws_symbols.png",
+    "17_lsp_hover": "17_lsp_hover.png",
+    "18_lsp_rename": "18_lsp_rename.png",
+    "37_luna_chat_trace": "37_luna_chat_trace.png",
+    "38_luna_mention": "38_luna_mention.png",
+    "39_luna_skills": "39_luna_skills.png",
 }
 
 # SVG source for the icon-only app logo (embedded in icon_assets.rs and
@@ -146,7 +151,7 @@ SCENARIOS = [
 ]
 
 STARTUP_TIMEOUT_S = 10.0
-FRAME_SETTLE_S = 3.0
+FRAME_SETTLE_S = 1.5
 TERM_GRACE_S = 1.5
 HEADLESS_STARTUP_BUDGET_MS = 2000
 # Cold-launch (01_home): poll up to 2.5s for the window to reach full size and
@@ -373,17 +378,20 @@ def teardown_hyprland_headless() -> None:
     for proc in list(_ACTIVE_PROCS):
         if proc.poll() is None:
             _terminate_proc_group(proc)
+        time.sleep(0.2)
     _ACTIVE_PROCS.clear()
 
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and shutil.which("hyprctl"):
         if _ACTIVE_HEADLESS_OUTPUT is not None:
             output_name = _ACTIVE_HEADLESS_OUTPUT
             _ACTIVE_HEADLESS_OUTPUT = None
-            _hypr_eval_ok('hl.window_rule({ name = "meow-qa-isolation", enabled = false })')
-            try:
-                subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=5)
-            except Exception:
-                pass
+            if _hypr_uses_lua():
+                _hypr_eval_ok('hl.window_rule({ name = "meow-qa-isolation", enabled = false })')
+            else:
+                try:
+                    subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=5)
+                except Exception:
+                    pass
             try:
                 subprocess.run(
                     ["hyprctl", "output", "remove", output_name],
@@ -408,16 +416,19 @@ def find_meow_window(pid: int, timeout_s: float = STARTUP_TIMEOUT_S) -> tuple[in
     return None
 
 
-def wait_for_settled_frame(pid: int) -> tuple[int, int, int, int] | None:
+def wait_for_settled_frame(
+    pid: int,
+    min_w: int = SETTLE_MIN_WIDTH,
+    min_h: int = SETTLE_MIN_HEIGHT,
+) -> tuple[int, int, int, int] | None:
     """Poll Hyprland until the meow client reports settled geometry.
 
     A window is considered settled when either:
-    * it reaches full-tile size (>= 1200x700), or
-    * its geometry is identical across two consecutive 100ms polls.
+    * it reaches full-tile size (`min_w` x `min_h`), or
+    * its geometry is identical across two consecutive 100ms polls after
+      at least `min_w` x `min_h` or timeout.
 
-    Returns (x, y, w, h) once settled, or None on timeout (3.0s). Applied to
-    every GUI scenario so we never capture a pre-tiled 954x516 frame or a
-    solid-black first buffer.
+    Returns (x, y, w, h) once settled, or None on timeout.
     """
     deadline = time.monotonic() + SETTLE_TIMEOUT_S
     prev_geo: tuple[int, int, int, int] | None = None
@@ -428,19 +439,27 @@ def wait_for_settled_frame(pid: int) -> tuple[int, int, int, int] | None:
             time.sleep(SETTLE_POLL_INTERVAL_S)
             continue
         _x, _y, w, h = geo
-        if w >= SETTLE_MIN_WIDTH and h >= SETTLE_MIN_HEIGHT:
+        if w >= min_w and h >= min_h:
+            time.sleep(0.25)
             return geo
         if prev_geo is not None and geo == prev_geo:
             stable_count += 1
-            if stable_count >= 2:
+            if stable_count >= 4 and w >= SETTLE_MIN_WIDTH and h >= SETTLE_MIN_HEIGHT:
                 return geo
         else:
             stable_count = 0
         prev_geo = geo
         time.sleep(SETTLE_POLL_INTERVAL_S)
-    # Return the last observed geometry even if not fully settled, so the
-    # capture can still proceed (and blank-frame re-capture handles black).
     return prev_geo
+
+
+def is_half_frame_void(path: Path) -> bool:
+    """Detect pre-resize half-frame screenshots where bottom-right quadrant is uniform."""
+    stats = _region_stats(path, 0.62, 0.62, 0.92, 0.92)
+    if stats is None:
+        return False
+    _r, _g, _b, cmin, cmax = stats
+    return (cmax - cmin) < 4.0
 
 
 def is_blank_frame(path: Path) -> bool:
@@ -763,7 +782,8 @@ def _region_stats(
                 maxc[2] = b
     if n == 0:
         return None
-    return (sr / n, sg / n, sb / n, min(minc), max(maxc))
+    spread = max(maxc[0] - minc[0], maxc[1] - minc[1], maxc[2] - minc[2])
+    return (sr / n, sg / n, sb / n, 0, spread)
 
 
 def _terminate_proc_group(proc: subprocess.Popen, grace_s: float = 1.5) -> None:
@@ -869,7 +889,9 @@ def run_scenario(
         if geometry is not None:
             x, y, w, h = geometry
             window_size = f"{w}x{h}"
-            settled = wait_for_settled_frame(pid)
+            min_w = 1800 if headless_output is not None else SETTLE_MIN_WIDTH
+            min_h = 1000 if headless_output is not None else SETTLE_MIN_HEIGHT
+            settled = wait_for_settled_frame(pid, min_w=min_w, min_h=min_h)
             if settled is not None:
                 x, y, w, h = settled
                 window_size = f"{w}x{h}"
@@ -891,11 +913,18 @@ def run_scenario(
                     except subprocess.CalledProcessError as exc:
                         log(f"  grim failed for {name}: {exc.stderr.decode(errors='ignore').strip()}")
                         break
-                    if not is_blank_frame(png_path):
+                    void_retry = (
+                        name in ("01_home", "02_home_explorer")
+                        and black_void_fraction(png_path) > BLACK_VOID_MAX_FRACTION
+                    ) or (name == "11_markdown_preview" and is_half_frame_void(png_path))
+                    if not is_blank_frame(png_path) and not void_retry:
                         captured = True
                         break
-                    log(f"  {name}: blank/solid frame on attempt {attempt}, re-capturing")
-                    time.sleep(BLANK_RECAPTURE_WAIT_S)
+                    if void_retry:
+                        log(f"  {name}: half-frame/void on attempt {attempt}, waiting and re-capturing")
+                    else:
+                        log(f"  {name}: blank/solid frame on attempt {attempt}, re-capturing")
+                    time.sleep(0.5 if void_retry else BLANK_RECAPTURE_WAIT_S)
             elif capture and shot_tool is not None:
                 log(f"  '{shot_tool}' capture not implemented; saving placeholder")
                 png_path.write_bytes(b"")
@@ -906,6 +935,7 @@ def run_scenario(
         # process group (isolated via start_new_session=True), never the
         # user's terminal.
         _terminate_proc_group(proc)
+        time.sleep(0.2)
 
         # Process is now terminated; read captured stderr for panic detection.
         stderr_text = ""
@@ -927,6 +957,7 @@ def run_scenario(
         # Always reap the child process group — never leave orphans that could
         # pile up and trigger the OOM killer on 7 GB RAM.
         _terminate_proc_group(proc)
+        time.sleep(0.2)
         if proc in _ACTIVE_PROCS:
             _ACTIVE_PROCS.remove(proc)
 
@@ -1278,16 +1309,23 @@ def main() -> int:
 
     # --- Sync verified screenshots to docs/screenshots/ ---
     if sync_docs:
-        sync_screenshots_to_docs()
+        sync_screenshots_to_docs(only_filter)
         export_cat_logo()
 
     return 0
 
 
-def sync_screenshots_to_docs() -> None:
+def sync_screenshots_to_docs(only_filter: str | None = None) -> None:
     """Copy freshly verified screenshots from ``tmp_qa/`` to ``docs/screenshots/``."""
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    terms = (
+        [t.strip().lower() for t in only_filter.split(",") if t.strip()]
+        if only_filter
+        else []
+    )
     for qa_name, docs_name in SCREENSHOT_SYNC_MAP.items():
+        if terms and not any(t in qa_name.lower() for t in terms):
+            continue
         src = QA_DIR / f"{qa_name}.png"
         dst = DOCS_DIR / docs_name
         if src.exists():
