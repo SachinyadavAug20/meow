@@ -37,6 +37,8 @@ impl EditorView {
         );
         self.luna.luna_mode = meow_engine::luna::LunaMode::DirectChat;
         self.luna_ui.luna_open = true;
+        self.luna_ui.tab = crate::luna::dock_tabs::LunaTab::Chat;
+        self.focus_luna_pane();
         send_luna_message(self, cx);
     }
 }

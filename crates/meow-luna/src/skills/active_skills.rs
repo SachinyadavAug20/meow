@@ -26,10 +26,14 @@ pub fn active_skills_section(skills: &SkillRegistry) -> String {
     for m in &enabled {
         let entry = format!("### {}\n{}\n\n", m.name, m.body);
         if used + entry.len() > BUDGET {
-            // Truncate the last entry to fit the budget.
+            // Truncate the last entry on a valid UTF-8 char boundary.
             let remaining = BUDGET.saturating_sub(used);
             if remaining > 0 {
-                out.push_str(&entry[..remaining.min(entry.len())]);
+                let mut end = remaining.min(entry.len());
+                while end > 0 && !entry.is_char_boundary(end) {
+                    end -= 1;
+                }
+                out.push_str(&entry[..end]);
             }
             break;
         }
@@ -37,4 +41,31 @@ pub fn active_skills_section(skills: &SkillRegistry) -> String {
         used = out.len();
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::skills::schema::{SkillManifest, SkillSource};
+
+    #[test]
+    fn active_skills_section_truncates_on_utf8_boundary() {
+        let mut reg = SkillRegistry::default();
+        // Multi-byte UTF-8 repeating body pushing total size over 4 KB.
+        let body = "é—→🚀".repeat(600);
+        reg.register(SkillManifest {
+            name: "utf8-heavy".to_string(),
+            version: "0.1.0".to_string(),
+            author: "test".to_string(),
+            description: "UTF-8 truncation test".to_string(),
+            tags: vec![],
+            globs: vec![],
+            body,
+            source: SkillSource::User,
+            enabled: true,
+        });
+        let section = active_skills_section(&reg);
+        assert!(section.len() <= 4096);
+        assert!(section.contains("## Active Skills"));
+    }
 }

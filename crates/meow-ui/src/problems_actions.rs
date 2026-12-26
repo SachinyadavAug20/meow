@@ -139,9 +139,10 @@ impl EditorView {
 
         self.luna_ui.chat_input = format!("Fix this diagnostic: {message}");
 
-        // Switch Luna to Controlled mode and open the dock.
+        // Switch Luna to Controlled mode and open the Chat tab.
         self.luna.luna_mode = LunaMode::Controlled;
         self.luna_ui.luna_open = true;
+        self.luna_ui.tab = crate::luna::dock_tabs::LunaTab::Chat;
         self.focus_luna_pane();
 
         crate::luna::composer_input::send_luna_message(self, cx);

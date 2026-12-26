@@ -98,6 +98,8 @@ pub(crate) fn handle_inline_edit_key(
         FieldKeyResult::Escape => {
             view.luna_ui.inline_edit_open = false;
             view.luna_ui.inline_edit_input.clear();
+            view.focus_stack
+                .remove(crate::focus_stack::UiLayer::InlineEdit);
             cx.notify();
             true
         }
@@ -108,6 +110,8 @@ pub(crate) fn handle_inline_edit_key(
             } else {
                 view.luna_ui.inline_edit_open = false;
                 view.luna_ui.inline_edit_input.clear();
+                view.focus_stack
+                    .remove(crate::focus_stack::UiLayer::InlineEdit);
                 cx.notify();
             }
             true
@@ -143,6 +147,8 @@ pub(crate) fn submit_inline_edit(
     view.luna_ui.chat_input = instruction;
     view.luna_ui.inline_edit_open = false;
     view.luna_ui.inline_edit_input.clear();
+    view.focus_stack
+        .remove(crate::focus_stack::UiLayer::InlineEdit);
     view.focus_luna_pane();
     send_luna_message(view, cx);
 }

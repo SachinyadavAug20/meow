@@ -133,6 +133,7 @@ pub(crate) fn render_inline_edit_bar(
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(move |this, _, _, mut_cx| {
+                                        mut_cx.stop_propagation();
                                         let instruction =
                                             this.luna_ui.inline_edit_input.trim().to_string();
                                         if !instruction.is_empty() {
