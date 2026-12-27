@@ -348,19 +348,18 @@ All verified screenshots captured from the isolated Hyprland `meow-qa` output li
   <img src="docs/media/meow_preview.gif" width="760" alt="meow live-motion QA preview" />
 </p>
 
-| Asset | Purpose |
-|-------|---------|
-| [meow_demo.mp4](docs/media/meow_demo.mp4) | Flagship 29.4s 1080p 30fps live-motion demo (dip-to-dark `#0d1117` transitions) |
-| [meow_preview.gif](docs/media/meow_preview.gif) | 800px 12fps animated preview GIF for documentation |
-| [01_smart_coding_and_multilang_lsp.mp4](docs/media/features/01_smart_coding_and_multilang_lsp.mp4) | Smart indentation, auto-pairs, LSP completion/hover/diagnostics, multi-language tabs |
-| [02_luna_ai_live_nvidia.mp4](docs/media/features/02_luna_ai_live_nvidia.mp4) | Real live NVIDIA NIM inference, `@focus` picker, thinking stream, Markdown table, Skills |
-| [03_power_workflow_git_grep_split_themes.mp4](docs/media/features/03_power_workflow_git_grep_split_themes.mp4) | Fuzzy Finder, dark-on-mint Live Grep, Split Editor, single-sidebar Source Control, Command Runner, Previews, Themes |
-| [01_vim_editing_and_motions.mp4](docs/media/features/01_vim_editing_and_motions.mp4) | Modal Vim motions, beam caret, yank/paste, undo/redo, `/` search, `:line` jump |
-| [02_navigation_and_search.mp4](docs/media/features/02_navigation_and_search.mp4) | Fuzzy Finder, Live Grep, File/Workspace Symbols, Go to Line, Keybindings sheet |
-| [03_git_and_command_runner.mp4](docs/media/features/03_git_and_command_runner.mp4) | Source Control commit input and bottom Command Runner / Problems / TODOs drawer |
-| [04_lsp_and_diagnostics.mp4](docs/media/features/04_lsp_and_diagnostics.mp4) | Diagnostics squiggles, Hover card, Rename prompt, Problems Drawer |
-| [05_luna_ai_full_workflow.mp4](docs/media/features/05_luna_ai_full_workflow.mp4) | Full Luna dock workflow: `@file`, tool traces, Markdown, `PendingDiff`, Skills, Settings |
-| [06_previews_splits_and_themes.mp4](docs/media/features/06_previews_splits_and_themes.mp4) | Split Editor focus bar, Markdown Preview, Image Preview, theme cycling |
+| Preview | Purpose & 1080p MP4 |
+|---------|---------------------|
+| <img src="docs/media/meow_preview.gif" width="380" alt="Flagship demo preview"/> | **Flagship Demo** — 29.4s 1080p 30fps live-motion demo (dip-to-dark `#0d1117` transitions).<br/>[meow_demo.mp4](docs/media/meow_demo.mp4) · [meow_preview.gif](docs/media/meow_preview.gif) |
+| <img src="docs/media/features/01_smart_coding_and_multilang_lsp.gif" width="380" alt="Smart coding and multi-language LSP"/> | Smart indentation, auto-pairs, LSP completion/hover/diagnostics, multi-language tabs.<br/>[01_smart_coding_and_multilang_lsp.mp4](docs/media/features/01_smart_coding_and_multilang_lsp.mp4) |
+| <img src="docs/media/features/02_luna_ai_live_nvidia.gif" width="380" alt="Luna AI live NVIDIA NIM"/> | Real live NVIDIA NIM inference, `@focus` picker, thinking stream, Markdown table, Skills.<br/>[02_luna_ai_live_nvidia.mp4](docs/media/features/02_luna_ai_live_nvidia.mp4) |
+| <img src="docs/media/features/03_power_workflow_git_grep_split_themes.gif" width="380" alt="Power workflow"/> | Fuzzy Finder, dark-on-mint Live Grep, Split Editor, single-sidebar Source Control, Command Runner, Previews, Themes.<br/>[03_power_workflow_git_grep_split_themes.mp4](docs/media/features/03_power_workflow_git_grep_split_themes.mp4) |
+| <img src="docs/media/features/01_vim_editing_and_motions.gif" width="380" alt="Vim editing and motions"/> | Modal Vim motions, beam caret, yank/paste, undo/redo, `/` search, `:line` jump.<br/>[01_vim_editing_and_motions.mp4](docs/media/features/01_vim_editing_and_motions.mp4) |
+| <img src="docs/media/features/02_navigation_and_search.gif" width="380" alt="Navigation and search"/> | Fuzzy Finder, Live Grep, File/Workspace Symbols, Go to Line, Keybindings sheet.<br/>[02_navigation_and_search.mp4](docs/media/features/02_navigation_and_search.mp4) |
+| <img src="docs/media/features/03_git_and_command_runner.gif" width="380" alt="Git and Command Runner"/> | Source Control commit input and bottom Command Runner / Problems / TODOs drawer.<br/>[03_git_and_command_runner.mp4](docs/media/features/03_git_and_command_runner.mp4) |
+| <img src="docs/media/features/04_lsp_and_diagnostics.gif" width="380" alt="LSP and diagnostics"/> | Diagnostics squiggles, Hover card, Rename prompt, Problems Drawer.<br/>[04_lsp_and_diagnostics.mp4](docs/media/features/04_lsp_and_diagnostics.mp4) |
+| <img src="docs/media/features/05_luna_ai_full_workflow.gif" width="380" alt="Luna AI full workflow"/> | Full Luna dock workflow: `@file`, tool traces, Markdown, `PendingDiff`, Skills, Settings.<br/>[05_luna_ai_full_workflow.mp4](docs/media/features/05_luna_ai_full_workflow.mp4) |
+| <img src="docs/media/features/06_previews_splits_and_themes.gif" width="380" alt="Previews, splits, and themes"/> | Split Editor focus bar, Markdown Preview, Image Preview, theme cycling.<br/>[06_previews_splits_and_themes.mp4](docs/media/features/06_previews_splits_and_themes.mp4) |
 
 ### Reference Screenshot Matrix (All 39 QA Captures + Brand Assets)
 

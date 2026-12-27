@@ -51,22 +51,22 @@ The editor ships with `meow-lsp`, a pure-Rust 12-language LSP client, and `meow-
 
 ### Full-Power Feature Recordings
 
-| Video | Focus |
-|-------|-------|
-| [01_smart_coding_and_multilang_lsp.mp4](docs/media/features/01_smart_coding_and_multilang_lsp.mp4) | Smart indentation (`Enter` inside `{}` and Python `:`), auto-pairs, LSP completion, hover, diagnostics, and multi-language tabs (Rust, Python, TypeScript, Go, C) |
-| [02_luna_ai_live_nvidia.mp4](docs/media/features/02_luna_ai_live_nvidia.mp4) | Live NVIDIA NIM (`nemotron-3.5-super-vl-120b-a12b`) turn with `@focus` picker, `+ Thought...`, streamed Markdown table, Rust code fence, and Skills filter |
-| [03_power_workflow_git_grep_split_themes.mp4](docs/media/features/03_power_workflow_git_grep_split_themes.mp4) | Fuzzy Finder, dark-on-mint Live Grep, Split Editor, single-sidebar Source Control with readable basenames, Command Runner, Markdown Preview, and Dark↔Light theme cycling |
+| Preview | Focus & 1080p MP4 |
+|---------|-------------------|
+| <img src="docs/media/features/01_smart_coding_and_multilang_lsp.gif" width="440" alt="Smart coding and multi-language LSP"/> | **Smart Coding & Multi-Language LSP**<br/>Smart indentation (`Enter` inside `{}` and Python `:`), auto-pairs, LSP completion, hover, diagnostics, and multi-language tabs (Rust, Python, TypeScript, Go, C).<br/>[Download 1080p MP4](docs/media/features/01_smart_coding_and_multilang_lsp.mp4) |
+| <img src="docs/media/features/02_luna_ai_live_nvidia.gif" width="440" alt="Luna AI live NVIDIA NIM"/> | **Luna AI — Live NVIDIA NIM**<br/>Live NVIDIA NIM (`nemotron-3.5-super-vl-120b-a12b`) turn with `@focus` picker, `+ Thought...`, streamed Markdown table, Rust code fence, and Skills filter.<br/>[Download 1080p MP4](docs/media/features/02_luna_ai_live_nvidia.mp4) |
+| <img src="docs/media/features/03_power_workflow_git_grep_split_themes.gif" width="440" alt="Power workflow: Git, Grep, Split, Themes"/> | **Power Workflow (Git, Grep, Split, Themes)**<br/>Fuzzy Finder, dark-on-mint Live Grep, Split Editor, single-sidebar Source Control with readable basenames, Command Runner, Markdown Preview, and Dark↔Light theme cycling.<br/>[Download 1080p MP4](docs/media/features/03_power_workflow_git_grep_split_themes.mp4) |
 
 ### Individual Feature Clips
 
-| Video | Focus |
-|-------|-------|
-| [01_vim_editing_and_motions.mp4](docs/media/features/01_vim_editing_and_motions.mp4) | Modal Vim motions, Insert mode beam caret, visual select/yank/paste, delete/undo/redo, live `/` search, and `:line` jump |
-| [02_navigation_and_search.mp4](docs/media/features/02_navigation_and_search.mp4) | Fuzzy Finder, Live Grep preview, File Symbols, Workspace Symbols, Go to Line, and Keybindings sheet |
-| [03_git_and_command_runner.mp4](docs/media/features/03_git_and_command_runner.mp4) | Source Control commit input + changed files and integrated Command Runner / Problems / TODOs drawer |
-| [04_lsp_and_diagnostics.mp4](docs/media/features/04_lsp_and_diagnostics.mp4) | Diagnostics squiggles, Hover card, `F2` / `grn` Rename prompt, and Problems drawer with **Fix with Luna** |
-| [05_luna_ai_full_workflow.mp4](docs/media/features/05_luna_ai_full_workflow.mp4) | End-to-end Luna AI dock: `@file` mentions, tool trace expansion, Markdown response, `PendingDiff` card, Skills, and Settings |
-| [06_previews_splits_and_themes.mp4](docs/media/features/06_previews_splits_and_themes.mp4) | Split Editor focus switching, full-viewport Markdown Preview scrolling, Image Preview, and multi-theme switching |
+| Preview | Focus & 1080p MP4 |
+|---------|-------------------|
+| <img src="docs/media/features/01_vim_editing_and_motions.gif" width="440" alt="Vim editing and motions"/> | **Vim Editing & Motions**<br/>Modal Vim motions, Insert mode beam caret, visual select/yank/paste, delete/undo/redo, live `/` search, and `:line` jump.<br/>[Download 1080p MP4](docs/media/features/01_vim_editing_and_motions.mp4) |
+| <img src="docs/media/features/02_navigation_and_search.gif" width="440" alt="Navigation and search"/> | **Navigation & Search**<br/>Fuzzy Finder, Live Grep preview, File Symbols, Workspace Symbols, Go to Line, and Keybindings sheet.<br/>[Download 1080p MP4](docs/media/features/02_navigation_and_search.mp4) |
+| <img src="docs/media/features/03_git_and_command_runner.gif" width="440" alt="Git and Command Runner"/> | **Source Control & Command Runner**<br/>Source Control commit input + changed files and integrated Command Runner / Problems / TODOs drawer.<br/>[Download 1080p MP4](docs/media/features/03_git_and_command_runner.mp4) |
+| <img src="docs/media/features/04_lsp_and_diagnostics.gif" width="440" alt="LSP and diagnostics"/> | **LSP & Diagnostics**<br/>Diagnostics squiggles, Hover card, `F2` / `grn` Rename prompt, and Problems drawer with **Fix with Luna**.<br/>[Download 1080p MP4](docs/media/features/04_lsp_and_diagnostics.mp4) |
+| <img src="docs/media/features/05_luna_ai_full_workflow.gif" width="440" alt="Luna AI full workflow"/> | **Luna AI Full Workflow**<br/>End-to-end Luna AI dock: `@file` mentions, tool trace expansion, Markdown response, `PendingDiff` card, Skills, and Settings.<br/>[Download 1080p MP4](docs/media/features/05_luna_ai_full_workflow.mp4) |
+| <img src="docs/media/features/06_previews_splits_and_themes.gif" width="440" alt="Previews, splits, and themes"/> | **Previews, Splits & Themes**<br/>Split Editor focus switching, full-viewport Markdown Preview scrolling, Image Preview, and multi-theme switching.<br/>[Download 1080p MP4](docs/media/features/06_previews_splits_and_themes.mp4) |
 
 ---
 
