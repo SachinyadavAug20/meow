@@ -75,6 +75,10 @@ pub(crate) fn try_preprocessor(
         j += 1;
     }
     let dir_start = j;
+    // No directive characters after `#` (e.g. bare `#` or `# ` at EOL).
+    if dir_start >= n {
+        return None;
+    }
     while j < n && (is_ident_cont(chars[j].1) || chars[j].1 == '_') {
         j += 1;
     }

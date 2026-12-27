@@ -165,3 +165,9 @@ pub(crate) fn is_ident_cont(ch: char) -> bool {
 
 #[cfg(test)]
 mod markdown_spec;
+
+#[cfg(test)]
+mod generic_tests;
+
+#[cfg(test)]
+mod generic_ops_tests;

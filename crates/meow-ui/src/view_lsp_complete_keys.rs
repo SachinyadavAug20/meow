@@ -3,10 +3,23 @@
 //! When the completion popup is open, navigation and acceptance keys are
 //! intercepted here *before* VimEngine sees them, so the popup never gets
 //! stuck and keyboard navigation (↑/↓, C-n/C-p, Tab/Enter) works.
+//!
+//! Statement punctuation (`;`, `,`, `(`, `)`, `{`, `}`, `[`, `]`, `=`, `:`,
+//! `Space`, `<`, `>`) dismisses the popup and falls through to VimEngine so
+//! the typed character is inserted directly into the buffer.
 
 use crate::view::EditorView;
 use gpui::{Context, KeyDownEvent};
 use meow_core::Mode;
+
+/// Statement punctuation that must dismiss the completion popup and insert
+/// the character directly into the buffer (never force-accept a completion).
+///
+/// Note: `:`, `.`, `/` are omitted here because they are completion trigger
+/// characters — they are dismissed by `handle_insert_autocomplete` instead
+/// (empty token → dismiss) so they don't immediately re-trigger a new popup.
+const COMPLETION_DISMISS_KEYS: &[&str] =
+    &[";", ",", "(", ")", "{", "}", "[", "]", "=", " ", "<", ">"];
 
 /// Handle completion-popup keys when the popup is open.
 ///
@@ -39,7 +52,18 @@ pub(crate) fn handle_completion_popup_keys(
         cx.notify();
         return true;
     }
+    // Statement punctuation dismisses the popup and lets VimEngine insert the
+    // character directly into the buffer — never force-accept a completion.
+    if COMPLETION_DISMISS_KEYS.contains(&key) {
+        view.session.completion_state.completion.dismiss();
+        cx.notify();
+        return false;
+    }
     if view.session.vim.mode == Mode::Insert && (key == "tab" || key == "enter") {
+        // `Tab` always accepts; `Enter` only after explicit navigation.
+        if key == "enter" && !view.session.completion_state.completion.explicitly_selected {
+            return false;
+        }
         let cur_col = view
             .get_buffer()
             .map(|b| b.cursor_position().col)

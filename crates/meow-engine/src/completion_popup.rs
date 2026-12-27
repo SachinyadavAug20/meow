@@ -46,6 +46,9 @@ pub struct CompletionPopupState {
     pub start_col: usize,
     pub prefix: String,
     pub from_lsp: bool,
+    /// Whether the user has explicitly navigated the list (↑/↓/C-n/C-p).
+    /// `Enter` only accepts when this is `true`; `Tab` always accepts.
+    pub explicitly_selected: bool,
 }
 
 impl CompletionPopupState {
@@ -70,6 +73,7 @@ impl CompletionPopupState {
         self.selected = 0;
         self.scroll_offset = 0;
         self.visible = true;
+        self.explicitly_selected = false;
         self.update_prefix(prefix);
     }
 
@@ -79,6 +83,7 @@ impl CompletionPopupState {
         self.filtered.clear();
         self.selected = 0;
         self.scroll_offset = 0;
+        self.explicitly_selected = false;
     }
 
     /// Is the popup currently open with at least one candidate?
@@ -91,12 +96,13 @@ impl CompletionPopupState {
     pub fn update_prefix(&mut self, prefix: String) {
         let p = prefix.to_ascii_lowercase();
         self.prefix = prefix;
+        self.explicitly_selected = false;
         self.filtered = self
             .items
             .iter()
             .enumerate()
             .filter(|(_, it)| {
-                let l = it.label.to_ascii_lowercase();
+                let l = clean_label(&it.label).to_ascii_lowercase();
                 p.is_empty() || l.starts_with(&p) || fuzzy_contains(&l, &p)
             })
             .map(|(i, _)| i)
@@ -121,6 +127,7 @@ impl CompletionPopupState {
             return;
         }
         self.selected = (self.selected + 1) % self.filtered.len();
+        self.explicitly_selected = true;
         self.clamp_scroll();
     }
 
@@ -130,6 +137,7 @@ impl CompletionPopupState {
             return;
         }
         self.selected = (self.selected + self.filtered.len() - 1) % self.filtered.len();
+        self.explicitly_selected = true;
         self.clamp_scroll();
     }
 
@@ -149,8 +157,15 @@ impl CompletionPopupState {
         let idx = self.filtered.get(self.selected)?;
         let item = &self.items[*idx];
         let text = item.insert_text.as_deref().unwrap_or(&item.label);
+        let text = clean_label(text);
         Some((self.start_col, strip_snippet_markers(text).to_string()))
     }
+}
+
+/// Strip leading `•` bullet and whitespace from LSP completion labels (e.g.
+/// `•EDESTADDRREQ` → `EDESTADDRREQ`) so they don't break filtering or insertion.
+fn clean_label(label: &str) -> &str {
+    label.trim_start_matches('•').trim_start()
 }
 
 /// Strip simple LSP snippet markers from insert text:
