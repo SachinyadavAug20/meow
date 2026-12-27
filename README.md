@@ -14,6 +14,7 @@
   </p>
   <p align="center">
     <a href="#overview">Overview</a> ·
+    <a href="#live-demo">Live Demo</a> ·
     <a href="#screenshots">Screenshots</a> ·
     <a href="#features">Features</a> ·
     <a href="#luna-ai-agent-byok">Luna AI Agent (BYOK)</a> ·
@@ -37,32 +38,66 @@ The editor ships with `meow-lsp`, a pure-Rust 12-language LSP client, and `meow-
 
 ---
 
+## Live Demo
+
+<p align="center">
+  <img src="docs/media/meow_preview.gif" width="800" alt="meow live-motion preview" />
+</p>
+
+<p align="center">
+  <b>Watch the full 1080p silent live-motion demo:</b>
+  <a href="docs/media/meow_demo.mp4"><code>docs/media/meow_demo.mp4</code></a> (29.4s · 1920×1080 · 30fps · H.264)
+</p>
+
+### Full-Power Feature Recordings
+
+| Video | Focus |
+|-------|-------|
+| [01_smart_coding_and_multilang_lsp.mp4](docs/media/features/01_smart_coding_and_multilang_lsp.mp4) | Smart indentation (`Enter` inside `{}` and Python `:`), auto-pairs, LSP completion, hover, diagnostics, and multi-language tabs (Rust, Python, TypeScript, Go, C) |
+| [02_luna_ai_live_nvidia.mp4](docs/media/features/02_luna_ai_live_nvidia.mp4) | Live NVIDIA NIM (`nemotron-3.5-super-vl-120b-a12b`) turn with `@focus` picker, `+ Thought...`, streamed Markdown table, Rust code fence, and Skills filter |
+| [03_power_workflow_git_grep_split_themes.mp4](docs/media/features/03_power_workflow_git_grep_split_themes.mp4) | Fuzzy Finder, dark-on-mint Live Grep, Split Editor, single-sidebar Source Control with readable basenames, Command Runner, Markdown Preview, and Dark↔Light theme cycling |
+
+### Individual Feature Clips
+
+| Video | Focus |
+|-------|-------|
+| [01_vim_editing_and_motions.mp4](docs/media/features/01_vim_editing_and_motions.mp4) | Modal Vim motions, Insert mode beam caret, visual select/yank/paste, delete/undo/redo, live `/` search, and `:line` jump |
+| [02_navigation_and_search.mp4](docs/media/features/02_navigation_and_search.mp4) | Fuzzy Finder, Live Grep preview, File Symbols, Workspace Symbols, Go to Line, and Keybindings sheet |
+| [03_git_and_command_runner.mp4](docs/media/features/03_git_and_command_runner.mp4) | Source Control commit input + changed files and integrated Command Runner / Problems / TODOs drawer |
+| [04_lsp_and_diagnostics.mp4](docs/media/features/04_lsp_and_diagnostics.mp4) | Diagnostics squiggles, Hover card, `F2` / `grn` Rename prompt, and Problems drawer with **Fix with Luna** |
+| [05_luna_ai_full_workflow.mp4](docs/media/features/05_luna_ai_full_workflow.mp4) | End-to-end Luna AI dock: `@file` mentions, tool trace expansion, Markdown response, `PendingDiff` card, Skills, and Settings |
+| [06_previews_splits_and_themes.mp4](docs/media/features/06_previews_splits_and_themes.mp4) | Split Editor focus switching, full-viewport Markdown Preview scrolling, Image Preview, and multi-theme switching |
+
+---
+
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/editor_dark.png" width="700" alt="Editor — Meow Midnight" />
+  <img src="docs/screenshots/editor_dark.png" width="760" alt="Editor — Meow Midnight" />
 </p>
+
+### Core Editor, Themes & Previews
 
 <table>
   <tr>
     <td><b>Home Screen</b></td>
-    <td><b>Editor — GitHub Light</b></td>
-    <td><b>Live Grep</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/home.png" width="220" alt="Home Screen"/></td>
-    <td><img src="docs/screenshots/editor_light.png" width="220" alt="Editor Light Theme"/></td>
-    <td><img src="docs/screenshots/live_grep.png" width="220" alt="Live Grep"/></td>
-  </tr>
-  <tr>
-    <td><b>Theme Picker</b></td>
-    <td><b>Command Palette</b></td>
     <td><b>Home Explorer</b></td>
+    <td><b>Editor — GitHub Light</b></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/theme_picker.png" width="220" alt="Theme Picker"/></td>
-    <td><img src="docs/screenshots/command_palette.png" width="220" alt="Command Palette"/></td>
-    <td><img src="docs/screenshots/home_explorer.png" width="220" alt="Home Explorer"/></td>
+    <td><img src="docs/screenshots/home.png" width="240" alt="Home Screen"/></td>
+    <td><img src="docs/screenshots/home_explorer.png" width="240" alt="Home Explorer"/></td>
+    <td><img src="docs/screenshots/editor_light.png" width="240" alt="Editor — GitHub Light"/></td>
+  </tr>
+  <tr>
+    <td><b>Visual Selection</b></td>
+    <td><b>Theme Picker</b></td>
+    <td><b>Light Command Palette</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/04_editor_visual.png" width="240" alt="Visual Selection"/></td>
+    <td><img src="docs/screenshots/theme_picker.png" width="240" alt="Theme Picker"/></td>
+    <td><img src="docs/screenshots/21_light_command_palette.png" width="240" alt="Light Command Palette"/></td>
   </tr>
   <tr>
     <td><b>Markdown Preview</b></td>
@@ -70,53 +105,128 @@ The editor ships with `meow-lsp`, a pure-Rust 12-language LSP client, and `meow-
     <td><b>Binary Preview</b></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/markdown_preview.png" width="220" alt="Markdown Preview"/></td>
-    <td><img src="docs/screenshots/image_preview.png" width="220" alt="Image Preview"/></td>
-    <td><img src="docs/screenshots/binary_preview.png" width="220" alt="Binary Preview"/></td>
+    <td><img src="docs/screenshots/markdown_preview.png" width="240" alt="Markdown Preview"/></td>
+    <td><img src="docs/screenshots/image_preview.png" width="240" alt="Image Preview"/></td>
+    <td><img src="docs/screenshots/binary_preview.png" width="240" alt="Binary Preview"/></td>
+  </tr>
+</table>
+
+### Navigation, Search, Git & Tooling
+
+<table>
+  <tr>
+    <td><b>Fuzzy File Finder</b></td>
+    <td><b>Live Grep</b></td>
+    <td><b>Command Palette</b></td>
   </tr>
   <tr>
-    <td><b>Luna Dock</b></td>
-    <td><b>Luna Diff Review</b></td>
-    <td><b>Luna Plan & Agents</b></td>
+    <td><img src="docs/screenshots/05_fuzzy_finder.png" width="240" alt="Fuzzy File Finder"/></td>
+    <td><img src="docs/screenshots/live_grep.png" width="240" alt="Live Grep"/></td>
+    <td><img src="docs/screenshots/command_palette.png" width="240" alt="Command Palette"/></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/luna_dock.png" width="220" alt="Luna Dock"/></td>
-    <td><img src="docs/screenshots/28_luna_diff.png" width="220" alt="Luna Diff Review"/></td>
-    <td><img src="docs/screenshots/23_luna_plan.png" width="220" alt="Luna Plan"/></td>
+    <td><b>Find & Replace</b></td>
+    <td><b>File Symbols</b></td>
+    <td><b>Workspace Symbols</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/29_find_replace.png" width="240" alt="Find & Replace"/></td>
+    <td><img src="docs/screenshots/32_symbols_sheet.png" width="240" alt="File Symbols"/></td>
+    <td><img src="docs/screenshots/36_ws_symbols.png" width="240" alt="Workspace Symbols"/></td>
   </tr>
   <tr>
     <td><b>Split Editor</b></td>
     <td><b>Source Control</b></td>
-    <td><b>Problems & LSP</b></td>
+    <td><b>Command Runner</b></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/30_split_editor.png" width="220" alt="Split Editor"/></td>
-    <td><img src="docs/screenshots/33_git_panel.png" width="220" alt="Source Control"/></td>
-    <td><img src="docs/screenshots/31_problems_drawer.png" width="220" alt="Problems Drawer"/></td>
+    <td><img src="docs/screenshots/30_split_editor.png" width="240" alt="Split Editor"/></td>
+    <td><img src="docs/screenshots/33_git_panel.png" width="240" alt="Source Control"/></td>
+    <td><img src="docs/screenshots/34_command_runner.png" width="240" alt="Command Runner"/></td>
   </tr>
   <tr>
-    <td><b>Luna Tool Traces</b></td>
-    <td><b>Luna @File Picker</b></td>
-    <td><b>Luna Skills Marketplace</b></td>
+    <td><b>Problems Drawer</b></td>
+    <td><b>Keybindings Sheet</b></td>
+    <td><b>Neovim Tutor</b></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/37_luna_chat_trace.png" width="220" alt="Luna Tool Traces"/></td>
-    <td><img src="docs/screenshots/38_luna_mention.png" width="220" alt="Luna File Mention"/></td>
-    <td><img src="docs/screenshots/39_luna_skills.png" width="220" alt="Luna Skills"/></td>
-  </tr>
-  <tr>
-    <td><b>LSP Hover</b></td>
-    <td><b>Find & Replace</b></td>
-    <td><b>Luna Light Theme</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/17_lsp_hover.png" width="220" alt="LSP Hover"/></td>
-    <td><img src="docs/screenshots/29_find_replace.png" width="220" alt="Find and Replace"/></td>
-    <td><img src="docs/screenshots/27_luna_light.png" width="220" alt="Luna Light Theme"/></td>
+    <td><img src="docs/screenshots/31_problems_drawer.png" width="240" alt="Problems Drawer"/></td>
+    <td><img src="docs/screenshots/35_keybindings_sheet.png" width="240" alt="Keybindings Sheet"/></td>
+    <td><img src="docs/screenshots/07_tutor.png" width="240" alt="Neovim Tutor"/></td>
   </tr>
 </table>
 
-Screenshots are auto-regenerated silently via isolated Hyprland headless capture (`python3 scripts/visual_qa.py --sync-docs`), and a clean 1080p silent launch demo can be rendered via `python3 scripts/record_demo_headless.py`.
+### LSP Intelligence & Dialogs
+
+<table>
+  <tr>
+    <td><b>LSP Diagnostics</b></td>
+    <td><b>LSP Completion</b></td>
+    <td><b>LSP Hover</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/15_lsp_diagnostics.png" width="240" alt="LSP Diagnostics"/></td>
+    <td><img src="docs/screenshots/16_lsp_completion.png" width="240" alt="LSP Completion"/></td>
+    <td><img src="docs/screenshots/17_lsp_hover.png" width="240" alt="LSP Hover"/></td>
+  </tr>
+  <tr>
+    <td><b>LSP Rename</b></td>
+    <td><b>Unsaved Changes Dialog</b></td>
+    <td><b>Save As Dialog</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/18_lsp_rename.png" width="240" alt="LSP Rename"/></td>
+    <td><img src="docs/screenshots/19_unsaved_dialog.png" width="240" alt="Unsaved Changes Dialog"/></td>
+    <td><img src="docs/screenshots/20_save_as_dialog.png" width="240" alt="Save As Dialog"/></td>
+  </tr>
+</table>
+
+### Luna AI Agent (BYOK)
+
+<table>
+  <tr>
+    <td><b>Luna Dock</b></td>
+    <td><b>Luna Tool Traces</b></td>
+    <td><b>Luna @File Picker</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/luna_dock.png" width="240" alt="Luna Dock"/></td>
+    <td><img src="docs/screenshots/37_luna_chat_trace.png" width="240" alt="Luna Tool Traces"/></td>
+    <td><img src="docs/screenshots/38_luna_mention.png" width="240" alt="Luna File Mention"/></td>
+  </tr>
+  <tr>
+    <td><b>Luna Diff Review</b></td>
+    <td><b>Luna Question Gate</b></td>
+    <td><b>Luna Plan DAG</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/28_luna_diff.png" width="240" alt="Luna Diff Review"/></td>
+    <td><img src="docs/screenshots/22_luna_gate.png" width="240" alt="Luna Question Gate"/></td>
+    <td><img src="docs/screenshots/23_luna_plan.png" width="240" alt="Luna Plan DAG"/></td>
+  </tr>
+  <tr>
+    <td><b>Luna Multi-Agent</b></td>
+    <td><b>Luna Skills Marketplace</b></td>
+    <td><b>Luna Human Voice</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/24_luna_agents.png" width="240" alt="Luna Multi-Agent"/></td>
+    <td><img src="docs/screenshots/39_luna_skills.png" width="240" alt="Luna Skills Marketplace"/></td>
+    <td><img src="docs/screenshots/25_luna_human.png" width="240" alt="Luna Human Voice"/></td>
+  </tr>
+  <tr>
+    <td><b>Luna Media Capture</b></td>
+    <td><b>Luna Light Theme</b></td>
+    <td><b>Brand Mark</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/26_luna_media.png" width="240" alt="Luna Media Capture"/></td>
+    <td><img src="docs/screenshots/27_luna_light.png" width="240" alt="Luna Light Theme"/></td>
+    <td align="center"><img src="docs/screenshots/logo.svg" width="96" alt="meow logo"/></td>
+  </tr>
+</table>
+
+Screenshots are auto-regenerated silently via isolated Hyprland headless capture (`python3 scripts/visual_qa.py --sync-docs`), and live-motion 1080p silent demos are rendered via `python3 scripts/record_v12_suite.py` / `python3 scripts/record_demo_headless.py`.
 
 ---
 
@@ -346,9 +456,6 @@ python3 scripts/visual_qa.py --sync-docs
 | Editor | `gp` | Git preview hunk at cursor |
 | Editor | `]c` / `[c` | Next / previous git change |
 | Editor | `za` / `zc` / `zo` | Toggle / close / open fold |
-| Editor | `<Space> ff` | Fuzzy file picker |
-| Editor | `<Space> fg` | Live grep |
-| Editor | `<Space> th` | Theme picker |
 | F1 | `F1` | Searchable keybindings reference sheet |
 | Luna | `/fix` / `/review` / `/compact` / `/test` | Luna slash commands in the composer |
 | Luna | `@file` | File mention in Luna chat (attaches bounded file context) |
