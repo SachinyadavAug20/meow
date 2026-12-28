@@ -28,6 +28,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Find & Replace polish**: `Ctrl+F`/`Ctrl+H` floating bar with match-case/whole-word/regex toggles, live `N of M` counter, Prev/Next/Replace/Replace All, `Esc` returns focus to canvas; invalid regex never panics (error border + inline indicator). Whole-word search added to `FindReplaceState`.
 - **Status bar**: clickable Errors/Warnings counter toggles the Problems drawer; `(N selected)` shown next to `Ln X, Col Y` when a selection is active, alongside indentation, encoding (`UTF-8`), and line ending (`LF`/`CRLF`).
 
+### Added — Wave 4: Explorer, Source Control, Runner & LSP/Problems Polish
+- **File Explorer**: full daily-driver workspace tree with header toolbar (New File / New Folder / Collapse All / Reveal Active File / Refresh), inline live tree filter with `×` clear and `Esc`-to-clear, right-click context menu (Open / Open to Side / New File / New Folder / Rename / Delete / Copy Path / Copy Relative Path), pure filename validation (unit-tested), and Git status decorations (`M`/`U`/`A`/`D`) with dirty-folder propagation to parent folders.
+- **Source Control**: commit subject live character counter highlighting `> 72` chars (`theme.warning`), distinct Staged / Changes sections with per-file Stage/Unstage/Discard/Open hover actions, and click-to-jump unified Diff views using semantic `theme.diff_*` tokens with line numbers and hunk headers.
+- **Command Runner**: toolbar with Run / Re-run / Stop / Clear and a status badge (`Running…` / `Exit 0` / `Exit N` with elapsed duration); pure, unit-tested `file:line[:col]` output link parser so clicking a compiler diagnostic jumps to that file, line, and column.
+- **LSP & Problems**: completion rows with crisp kind badges (`fn`, `struct`, `var`, `kw`, `mod`) and matched-prefix highlighting; viewport-clamped hover cards with signature header + body; Problems drawer with severity (`All`/`Errors`/`Warnings`/`Info`) and text filters, diagnostics grouped by file with `line:col` and source badges, click-to-jump, and a `No problems detected in workspace` empty state.
+
 ## [9.0.0] - Release Polish, Headless README Sync & Demo Pipeline
 
 ### Added

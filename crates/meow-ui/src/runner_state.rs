@@ -131,3 +131,145 @@ impl BottomDrawerTab {
         })
     }
 }
+
+/// Parse a compiler-style diagnostic link `path:line[:col]` from an output
+/// line, returning `(path, line, col)` where `col` is `None` when absent.
+///
+/// Only matches when the path has a file extension (so bare `foo:10` is not a
+/// link) and the line/column are non-negative integers. Works for Unix and
+/// Windows paths and is UTF-8 safe.
+#[allow(dead_code)]
+pub(crate) fn parse_output_link(line: &str) -> Option<(String, usize, Option<usize>)> {
+    // Scan colons left to right. A colon begins a link when what follows is a
+    // non-negative integer line number, optionally followed by `:col`. The
+    // first such colon whose preceding path has a file extension wins.
+    let mut colon_search = 0;
+    while let Some(colon) = line[colon_search..].find(':') {
+        let abs_colon = colon_search + colon;
+        let after = &line[abs_colon + 1..];
+        let digit_end = after.chars().take_while(|c| c.is_ascii_digit()).count();
+        if digit_end == 0 {
+            colon_search = abs_colon + 1;
+            continue;
+        }
+        let line_no: usize = after[..digit_end].parse().ok()?;
+        let rest = &after[digit_end..];
+        let col = if let Some(after_colon) = rest.strip_prefix(':') {
+            let col_digit_end = after_colon
+                .chars()
+                .take_while(|c| c.is_ascii_digit())
+                .count();
+            if col_digit_end == 0 {
+                // A colon after the line number without a column number is not
+                // a valid link; keep scanning.
+                colon_search = abs_colon + 1;
+                continue;
+            }
+            Some(after_colon[..col_digit_end].parse().ok()?)
+        } else {
+            None
+        };
+        let path = &line[..abs_colon];
+        if has_file_extension(path) {
+            return Some((path.to_string(), line_no, col));
+        }
+        colon_search = abs_colon + 1;
+    }
+    None
+}
+
+/// Whether `path` has a file extension (a `.` after the last path separator).
+#[allow(dead_code, clippy::manual_pattern_char_comparison)]
+fn has_file_extension(path: &str) -> bool {
+    let name = path
+        .rsplit(|c| c == '/' || c == '\\')
+        .next()
+        .unwrap_or(path);
+    name.contains('.') && !name.starts_with('.') && name != "."
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_output_link_unix_line_only() {
+        assert_eq!(
+            parse_output_link("src/main.rs:10"),
+            Some(("src/main.rs".to_string(), 10, None))
+        );
+    }
+
+    #[test]
+    fn parse_output_link_unix_line_and_col() {
+        assert_eq!(
+            parse_output_link("crates/meow-ui/src/runner_state.rs:42:7"),
+            Some((
+                "crates/meow-ui/src/runner_state.rs".to_string(),
+                42,
+                Some(7),
+            ))
+        );
+    }
+
+    #[test]
+    fn parse_output_link_zero_line() {
+        assert_eq!(
+            parse_output_link("main.rs:0"),
+            Some(("main.rs".to_string(), 0, None))
+        );
+    }
+
+    #[test]
+    fn parse_output_link_windows() {
+        assert_eq!(
+            parse_output_link(r#"C:\Users\foo\bar.rs:10"#),
+            Some((r#"C:\Users\foo\bar.rs"#.to_string(), 10, None))
+        );
+        assert_eq!(
+            parse_output_link(r#"C:/foo/bar.rs:3:4"#),
+            Some(("C:/foo/bar.rs".to_string(), 3, Some(4)))
+        );
+    }
+
+    #[test]
+    fn parse_output_link_utf8() {
+        assert_eq!(
+            parse_output_link("src/ファイル.rs:10"),
+            Some(("src/ファイル.rs".to_string(), 10, None))
+        );
+    }
+
+    #[test]
+    fn parse_output_link_rejects_no_extension() {
+        assert!(parse_output_link("foo:10").is_none());
+        assert!(parse_output_link("foo:10:5").is_none());
+        assert!(parse_output_link(".bashrc:10").is_none());
+    }
+
+    #[test]
+    fn parse_output_link_rejects_invalid_digits() {
+        assert!(parse_output_link("foo.bar:10:abc").is_none());
+        assert!(parse_output_link("foo.bar:abc").is_none());
+    }
+
+    #[test]
+    fn parse_output_link_rejects_non_links() {
+        assert!(parse_output_link("no link here").is_none());
+        assert!(parse_output_link("").is_none());
+        assert!(parse_output_link("version:1.0.0").is_none());
+    }
+
+    #[test]
+    fn parse_output_link_trailing_text() {
+        // Compiler diagnostics often have more text after the link.
+        assert_eq!(
+            parse_output_link("src/lib.rs:10:5: error: unused variable"),
+            Some(("src/lib.rs".to_string(), 10, Some(5)))
+        );
+        assert_eq!(
+            parse_output_link("src/lib.rs:10 warning: unused"),
+            Some(("src/lib.rs".to_string(), 10, None))
+        );
+    }
+}

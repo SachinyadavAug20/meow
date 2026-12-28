@@ -66,6 +66,7 @@ pub(crate) fn build_editor_view(
         theme_picker_selected: 0,
         theme_picker_filter: String::new(),
         explorer_scroll_handle: UniformListScrollHandle::new(),
+        explorer_panel: crate::explorer::ExplorerPanelState::new(),
         grep_scroll_handle: ScrollHandle::new(),
         palette_scroll_handle: ScrollHandle::new(),
         theme_picker_scroll_handle: ScrollHandle::new(),

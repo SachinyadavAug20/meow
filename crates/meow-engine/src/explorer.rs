@@ -39,6 +39,10 @@ pub struct FileExplorer {
     pub selected: usize,
     pub expanded: HashSet<PathBuf>,
     pub prompt: Option<ExplorerPrompt>,
+    /// Live inline tree filter. Non-empty strings filter visible entries to
+    /// those whose path contains the filter (case-insensitive), always keeping
+    /// ancestor folders of matching files so matches stay reachable.
+    pub filter: String,
 }
 
 impl FileExplorer {
@@ -51,6 +55,7 @@ impl FileExplorer {
             selected,
             expanded: HashSet::new(),
             prompt: None,
+            filter: String::new(),
         }
     }
 
@@ -165,6 +170,12 @@ impl FileExplorer {
 
     pub fn selected_item(&self) -> Option<&ExplorerItem> {
         self.items.get(self.selected)
+    }
+
+    /// Set the live inline tree filter and re-clamp the selection.
+    pub fn set_filter(&mut self, filter: String) {
+        self.filter = filter;
+        self.selected = self.selected.min(self.items.len().saturating_sub(1));
     }
 
     /// Returns `EditorCommand::OpenFile` for the selected file, or `None` for

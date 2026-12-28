@@ -60,6 +60,8 @@ pub struct EditorView {
     pub(crate) theme_picker_filter: String,
     /// Scroll handle for the explorer sidebar.
     pub(crate) explorer_scroll_handle: UniformListScrollHandle,
+    /// Wave 4 explorer panel UI state (filter, header, context menu).
+    pub(crate) explorer_panel: crate::explorer::ExplorerPanelState,
     pub(crate) grep_scroll_handle: ScrollHandle,
     pub(crate) palette_scroll_handle: ScrollHandle,
     pub(crate) theme_picker_scroll_handle: ScrollHandle,

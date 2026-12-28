@@ -34,6 +34,8 @@ pub mod canvas_word_occurrences;
 #[cfg(feature = "gpui")]
 pub mod dialog_keys;
 #[cfg(feature = "gpui")]
+pub mod explorer;
+#[cfg(feature = "gpui")]
 pub mod find_replace_buttons;
 #[cfg(feature = "gpui")]
 pub mod find_widget;

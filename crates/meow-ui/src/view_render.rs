@@ -26,6 +26,9 @@ impl Render for EditorView {
         }
         self.reconcile_focus_stack();
         let theme = self.theme.clone();
+        let sidebar_open = self.session.workspace.sidebar_open;
+        let outline_open = self.session.workspace.outline_open;
+        let zen_active = view_zen::zen_active(self);
         let top_layer = self.focus_stack.top();
         let is_layer_override = top_layer != crate::focus_stack::UiLayer::Editor;
         let (mode_label, mode_color) = if is_layer_override {
@@ -172,7 +175,7 @@ impl Render for EditorView {
                     .min_h_0()
                     .flex()
                     .flex_row()
-                    .child(if view_zen::zen_active(self) {
+                    .child(if zen_active {
                         div()
                     } else {
                         activity_rail::render_activity_rail(
@@ -194,28 +197,19 @@ impl Render for EditorView {
                     })
                     .child(if view_zen::zen_active(self) {
                         div()
-                    } else if self.session.workspace.outline_open {
+                    } else if outline_open {
                         outline_panel::render_outline_panel(
                             &self.session.workspace,
                             self,
                             &theme,
                             cx,
                         )
-                    } else if self.session.workspace.sidebar_open {
-                        view_layout::explorer_panel(
-                            self.sidebar_width,
-                            &self.session.workspace,
-                            self.session.explorer.as_ref(),
-                            &self.git_status,
-                            &theme,
-                            &self.explorer_scroll_handle,
-                            self.hovered_sidebar_btn,
-                            cx,
-                        )
+                    } else if sidebar_open {
+                        self.render_explorer_panel(self.sidebar_width, &self.git_status, &theme, cx)
                     } else {
                         div()
                     })
-                    .child(if view_zen::zen_active(self) || !self.git_sidebar.open {
+                    .child(if zen_active || !self.git_sidebar.open {
                         div()
                     } else {
                         self.render_git_sidebar(&theme, cx)
@@ -235,7 +229,7 @@ impl Render for EditorView {
                 )
             })
             // Status Bar row: continuous from x = 44 to window_width.
-            .when(!view_zen::zen_active(self), |this| {
+            .when(!zen_active, |this| {
                 this.child(
                     div()
                         .h(px(status_bar::STATUS_BAR_HEIGHT))

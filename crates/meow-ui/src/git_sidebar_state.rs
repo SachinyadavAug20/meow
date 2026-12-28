@@ -247,3 +247,42 @@ impl EditorView {
         }
     }
 }
+
+/// Length of the commit subject line (the first line of the message), used to
+/// highlight subjects longer than 72 characters in the commit box.
+#[allow(dead_code)]
+pub(crate) fn commit_subject_length(message: &str) -> usize {
+    message.lines().next().unwrap_or("").chars().count()
+}
+
+/// Whether the commit subject line exceeds the 72-character guideline.
+#[allow(dead_code)]
+pub(crate) fn commit_subject_over_limit(message: &str) -> bool {
+    commit_subject_length(message) > 72
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn commit_subject_length_counts_first_line() {
+        assert_eq!(commit_subject_length("Fix a bug\n\nbody"), 8);
+        assert_eq!(commit_subject_length("short"), 5);
+        assert_eq!(commit_subject_length(""), 0);
+    }
+
+    #[test]
+    fn commit_subject_length_ignores_subsequent_lines() {
+        let msg =
+            "a very long subject line that definitely exceeds seventy two characters here\n\nbody";
+        assert!(commit_subject_length(msg) > 72);
+    }
+
+    #[test]
+    fn commit_subject_over_limit_72_chars() {
+        assert!(!commit_subject_over_limit("a".repeat(72).as_str()));
+        assert!(commit_subject_over_limit("a".repeat(73).as_str()));
+        assert!(!commit_subject_over_limit("short\n\nbody"));
+    }
+}
