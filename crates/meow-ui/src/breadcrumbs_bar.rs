@@ -89,6 +89,7 @@ pub(crate) fn render_breadcrumbs_bar(
     // Path segments: dir › subdir › file.rs
     if !segments.is_empty() {
         let last = segments.len() - 1;
+        let mut accumulated: Vec<&str> = Vec::new();
         for (i, seg) in segments.iter().enumerate() {
             if i > 0 {
                 bar = bar.child(
@@ -102,6 +103,8 @@ pub(crate) fn render_breadcrumbs_bar(
                         .child(chevron_right_icon(ICON_XS, theme.fg_muted)),
                 );
             }
+            accumulated.push(seg);
+            let parent_path = accumulated.join("/");
             if i == last {
                 // Filename: clickable, copies the relative path.
                 bar = bar.child(
@@ -136,11 +139,33 @@ pub(crate) fn render_breadcrumbs_bar(
                         ),
                 );
             } else {
-                // Parent directory: muted, non-clickable.
+                // Parent directory: clickable — copies the path up to this
+                // folder and reveals it in the explorer / Quick Open.
                 bar = bar.child(
                     div()
-                        .text_color(gpui::rgb(theme.fg_muted))
-                        .child(seg.clone()),
+                        .text_color(gpui::rgb(theme.accent))
+                        .font_weight(FontWeight::MEDIUM)
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(gpui::rgb(theme.fg_primary)))
+                        .child(seg.clone())
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, mut_cx| {
+                                mut_cx.stop_propagation();
+                                mut_cx.write_to_clipboard(ClipboardItem::new_string(
+                                    parent_path.clone(),
+                                ));
+                                this.session
+                                    .workspace
+                                    .set_status(format!("Copied path: {parent_path}"));
+                                this.push_toast(
+                                    crate::toast::ToastKind::Info,
+                                    format!("Copied path: {parent_path}"),
+                                    mut_cx,
+                                );
+                                mut_cx.notify();
+                            }),
+                        ),
                 );
             }
         }

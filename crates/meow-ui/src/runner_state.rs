@@ -31,6 +31,14 @@ pub(crate) struct RunnerState {
     pub(crate) focused_input: bool,
     /// Whether a command is currently executing.
     pub(crate) running: bool,
+    /// Current bottom drawer height, clamped to [BOTTOM_DRAWER_MIN_H, BOTTOM_DRAWER_MAX_H].
+    pub(crate) drawer_height: f32,
+    /// Whether the drawer top-edge resizer sash is currently being dragged.
+    pub(crate) dragging_drawer: bool,
+    /// Screen y where the drawer drag began (for computing delta).
+    pub(crate) drawer_drag_origin_y: f32,
+    /// Drawer height when the drag began.
+    pub(crate) drawer_drag_origin_h: f32,
     /// Ring-capped output lines (max 400).
     pub(crate) output_lines: Vec<String>,
     /// Exit code of the last finished command, if any.
@@ -63,6 +71,10 @@ impl RunnerState {
             input: String::new(),
             focused_input: false,
             running: false,
+            drawer_height: crate::tokens::BOTTOM_DRAWER_DEFAULT_H,
+            dragging_drawer: false,
+            drawer_drag_origin_y: 0.0,
+            drawer_drag_origin_h: 0.0,
             output_lines: Vec::new(),
             exit_code: None,
             cancel: None,

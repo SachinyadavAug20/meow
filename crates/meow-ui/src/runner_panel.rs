@@ -183,12 +183,17 @@ impl EditorView {
             } else {
                 0.0
             };
+        let drawer_h = self.runner.drawer_height.clamp(
+            crate::tokens::BOTTOM_DRAWER_MIN_H,
+            crate::tokens::BOTTOM_DRAWER_MAX_H,
+        );
+
         div()
             .absolute()
             .left(px(left_offset))
             .right(px(0.0))
             .bottom(px(26.0))
-            .h(px(220.0))
+            .h(px(drawer_h))
             .bg(Background::from(gpui::rgb(theme.bg_panel)))
             .border_t_1()
             .border_color(gpui::rgb(theme.border_strong))
@@ -197,6 +202,13 @@ impl EditorView {
             .flex_col()
             .child(header)
             .child(body)
+            .child(crate::drawer_resizer::render_drawer_resizer(
+                left_offset,
+                drawer_h,
+                &self.runner,
+                theme,
+                cx,
+            ))
     }
 
     /// A single bottom-drawer tab button: `Runner` or `Problems({count})`.

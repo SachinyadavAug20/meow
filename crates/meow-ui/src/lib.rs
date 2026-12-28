@@ -41,6 +41,8 @@ pub mod canvas_word_occurrences;
 #[cfg(feature = "gpui")]
 pub mod dialog_keys;
 #[cfg(feature = "gpui")]
+pub mod drawer_resizer;
+#[cfg(feature = "gpui")]
 pub mod find_replace_buttons;
 #[cfg(feature = "gpui")]
 pub mod find_widget;
@@ -159,6 +161,11 @@ pub mod status_bar_encoding;
 pub mod syntax_cache;
 #[cfg(feature = "gpui")]
 pub mod tab_bar;
+#[cfg(feature = "gpui")]
+pub mod tab_bar_right_slot;
+pub mod tab_disambiguation;
+#[cfg(feature = "gpui")]
+pub mod tab_label;
 #[cfg(feature = "gpui")]
 pub mod theme;
 #[cfg(feature = "gpui")]
@@ -279,6 +286,8 @@ pub mod view_session_persist;
 #[cfg(feature = "gpui")]
 pub mod view_settings;
 pub mod view_sidebar;
+#[cfg(feature = "gpui")]
+pub mod view_sidebar_resizer;
 pub mod view_smart_indent;
 #[cfg(feature = "gpui")]
 pub mod view_snapshot;

@@ -104,6 +104,14 @@ pub struct EditorView {
     /// Screen x-coordinate of the split resizer sash (set during render so
     /// drag deltas can be computed in screen space).
     pub(crate) split_resizer_x: f32,
+    /// Whether the left sidebar resizer sash is currently being dragged.
+    pub(crate) dragging_sidebar: bool,
+    /// Screen x where the sidebar drag began.
+    pub(crate) sidebar_drag_origin_x: f32,
+    /// Sidebar width when the drag began.
+    pub(crate) sidebar_drag_origin_w: f32,
+    /// Current left sidebar width, clamped to [180.0, 480.0] via the resizer.
+    pub(crate) sidebar_width: f32,
     /// Command Palette modal state.
     pub(crate) palette_open: bool,
     pub(crate) palette_selected: usize,

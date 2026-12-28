@@ -15,6 +15,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - **Hardcoded color audit**: migrated remaining UI chrome colors onto `theme.*` tokens; zero hardcoded hex colors remain in meow-ui chrome code.
 
+### Added — Wave 2: Workbench, Tabs, Canvas & Status Bar UX parity
+- **Draggable bottom drawer & sidebar resizers**: `1px` visual / `4px` hit-target sashes on the bottom drawer top edge and the left sidebar right edge, clamped to `[BOTTOM_DRAWER_MIN_H, BOTTOM_DRAWER_MAX_H]` and `[180, 480]`, highlighting to `theme.accent` while dragged. Keyboard toggles: `Ctrl+J` (bottom drawer) and `Ctrl+B` (sidebar).
+- **Breadcrumbs bar clickable parents**: parent directory segments in the breadcrumbs strip are now clickable (copy the cumulative path to the clipboard + status toast).
+- **Smart tab bar**: duplicate-basename disambiguation (shortest unique dimmed parent path, e.g. `mod.rs  meow-ui/src/`), dirty dot → close `×` on hover, middle-click to close, and pinned tabs sorted to the left with a pin indicator.
+- **Tab disambiguation helper**: pure, unit-tested `tab_disambiguation::disambiguate` for computing the shortest unique parent path of duplicate basenames.
+
 ## [9.0.0] - Release Polish, Headless README Sync & Demo Pipeline
 
 ### Added

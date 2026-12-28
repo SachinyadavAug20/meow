@@ -134,6 +134,21 @@ impl EditorView {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Bottom drawer resizer drag: adjust `drawer_height` from the mouse
+        // delta relative to the drag origin screen y. Dragging up increases
+        // height; dragging down decreases it, clamped to [MIN, MAX].
+        if self.runner.dragging_drawer {
+            let mouse_y = event.position.y.to_f64() as f32;
+            let new_h = (self.runner.drawer_drag_origin_h
+                + (self.runner.drawer_drag_origin_y - mouse_y))
+                .clamp(
+                    crate::tokens::BOTTOM_DRAWER_MIN_H,
+                    crate::tokens::BOTTOM_DRAWER_MAX_H,
+                );
+            self.runner.drawer_height = new_h;
+            cx.notify();
+            return;
+        }
         // Split-pane resizer drag: adjust `split_ratio` from the mouse delta
         // relative to the resizer's screen x position.
         if let Some(origin_ratio) = self.split_drag_origin {
@@ -180,6 +195,10 @@ impl EditorView {
     ) {
         if self.mouse_drag_start.is_some() {
             self.mouse_drag_start = None;
+            cx.notify();
+        }
+        if self.runner.dragging_drawer {
+            self.runner.dragging_drawer = false;
             cx.notify();
         }
     }

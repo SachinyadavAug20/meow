@@ -146,7 +146,6 @@ impl Render for EditorView {
         } else {
             self.session.lsp_state.server_status(&lang_id)
         };
-
         // Line-ending indicator computed from the active buffer's first lines.
         let line_ending = crate::view_indent_detection::compute_line_ending(self);
 
@@ -154,8 +153,7 @@ impl Render for EditorView {
         // bar indentation cell stays current (Spaces: 4 / Tabs: 4, etc.).
         crate::view_indent_detection::auto_detect_indent_style(self);
 
-        // Root shell: top row (rail | explorer | main panel) plus a continuous
-        // Status Bar row below it (spans x = 44..W).
+        // Root shell: top row plus a continuous Status Bar row below it.
         div()
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::handle_key_down))
@@ -213,6 +211,7 @@ impl Render for EditorView {
                         )
                     } else if self.session.workspace.sidebar_open {
                         view_layout::explorer_panel(
+                            self.sidebar_width,
                             &self.session.workspace,
                             self.session.explorer.as_ref(),
                             &self.git_status,
@@ -231,9 +230,19 @@ impl Render for EditorView {
                     })
                     .child(self.render_main_panel(window, cx, &theme, main_panel_content)),
             )
-            // Status Bar row: continuous from x = 44 (right of Activity Rail) to
-            // x = window_width, directly below the Explorer + Editor + Dock.
-            // Hidden in Zen Mode (including its 44px RAIL_W spacer).
+            // Left sidebar resizer sash between sidebar and main panel.
+            .when(self.session.workspace.sidebar_open, |top| {
+                top.child(
+                    crate::view_sidebar_resizer::render_sidebar_resizer(
+                        self.sidebar_width,
+                        self.dragging_sidebar,
+                        &theme,
+                        cx,
+                    )
+                    .unwrap_or_else(|| div()),
+                )
+            })
+            // Status Bar row: continuous from x = 44 to window_width.
             .when(!view_zen::zen_active(self), |this| {
                 this.child(
                     div()

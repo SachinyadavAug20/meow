@@ -19,6 +19,9 @@ pub struct Buffer {
     pub preview_mode: PreviewMode,
     pub rope: Rope,
     pub dirty: bool,
+    /// Whether this buffer's tab is pinned (sorted to the left, excluded from
+    /// `Close Others` / `Close Saved`).
+    pub pinned: bool,
     pub cursor: Position,
     /// Optional override for the buffer's tab/display title. When `Some`,
     /// `title()` returns this instead of the file name (used for the `Tutor`
@@ -58,6 +61,7 @@ impl Buffer {
             preview_mode: PreviewMode::Code,
             rope: Rope::new(),
             dirty: false,
+            pinned: false,
             cursor: Position::origin(),
             display_title: None,
             revision: 0,
@@ -98,6 +102,7 @@ impl Buffer {
             preview_mode: kind.default_preview_mode(),
             rope,
             dirty: false,
+            pinned: false,
             cursor: Position::origin(),
             display_title: None,
             revision: 0,

@@ -39,7 +39,9 @@ pub fn rail_active(
 }
 
 /// Floating explorer panel (collapsible sibling of the main panel).
+#[allow(clippy::too_many_arguments)]
 pub fn explorer_panel(
+    sidebar_width: f32,
     workspace: &Workspace,
     explorer: Option<&FileExplorer>,
     git_status: &meow_engine::git_status::GitStatus,
@@ -48,8 +50,9 @@ pub fn explorer_panel(
     hovered_sidebar_btn: Option<&'static str>,
     cx: &mut Context<EditorView>,
 ) -> Div {
+    let sidebar_w = sidebar_width.clamp(180.0, 480.0);
     div()
-        .w(px(sidebar::SIDEBAR_WIDTH))
+        .w(px(sidebar_w))
         .h_full()
         .flex_shrink_0()
         .bg(Background::from(gpui::rgb(theme.bg_panel)))

@@ -3,13 +3,10 @@
 //!
 //! Each method handles a coherent group of global chords and returns `true`
 //! when the keystroke was consumed.
-
 use crate::{focus_stack::UiLayer, view::EditorView};
 use gpui::{Context, Keystroke, Window};
-
 impl EditorView {
-    /// Global chords: font zoom, quick open, toggles, git, navigation, file
-    /// ops. Returns `true` if the keystroke was consumed.
+    /// Global chords: font zoom, quick open, toggles, git, nav, file ops.
     pub(crate) fn handle_global_chords(
         &mut self,
         keystroke: &Keystroke,
@@ -23,9 +20,7 @@ impl EditorView {
             || self.handle_nav_chords(keystroke, window, cx)
             || self.handle_file_chords(keystroke, cx)
     }
-
-    /// Safe panel-toggle chords allowed even when a side pane input (Luna,
-    /// Git commit, Command Runner, Find) owns keyboard focus.
+    /// Safe panel-toggle chords allowed even with a side pane input focused.
     pub(crate) fn handle_pane_escape_chords(
         &mut self,
         keystroke: &Keystroke,
@@ -90,7 +85,6 @@ impl EditorView {
             _ => false,
         }
     }
-    /// Font zoom: Ctrl+= / Ctrl+- / Ctrl+0.
     pub(crate) fn handle_font_zoom_chords(
         &mut self,
         keystroke: &gpui::Keystroke,
@@ -98,8 +92,6 @@ impl EditorView {
     ) -> bool {
         keystroke.modifiers.control && self.handle_font_zoom(keystroke, cx)
     }
-
-    /// Quick Open / Go to Line / Go to Symbol: Ctrl+P, Ctrl+g, Ctrl+Shift+O.
     pub(crate) fn handle_quick_open_chords(
         &mut self,
         keystroke: &gpui::Keystroke,
@@ -153,9 +145,7 @@ impl EditorView {
         }
         false
     }
-
-    /// Toggles: Ctrl+`, Ctrl+\, Ctrl+Shift+M, Ctrl+Shift+R, Ctrl+T, Ctrl+f,
-    /// Ctrl+l, Ctrl+Shift+V.
+    /// Toggles: Ctrl+`, Ctrl+\, Ctrl+J, Ctrl+B, Ctrl+Shift+M/R/T/f/l/V.
     pub(crate) fn handle_toggle_chords(
         &mut self,
         keystroke: &gpui::Keystroke,
@@ -174,6 +164,19 @@ impl EditorView {
             cx.notify();
             return true;
         }
+        // Ctrl+J / Cmd+J -> collapse or restore the bottom drawer.
+        if keystroke.key == "j" && ctrl {
+            if self.runner.open {
+                self.runner.open = false;
+                self.runner.focused_input = false;
+                self.focus_editor_pane();
+            } else {
+                self.runner.open = true;
+                self.focus_command_runner(cx);
+            }
+            cx.notify();
+            return true;
+        }
         // Ctrl+\ -> toggle the vertical split editor.
         if keystroke.key == "\\" && ctrl {
             let current_idx = self.session.workspace.active_buffer;
@@ -181,6 +184,15 @@ impl EditorView {
             self.split.toggle(current_idx, buffer_count);
             if !self.split.enabled {
                 self.focus_editor_pane();
+            }
+            cx.notify();
+            return true;
+        }
+        // Ctrl+B / Cmd+B -> toggle the left sidebar (File Explorer).
+        if keystroke.key == "b" && ctrl {
+            self.session.workspace.sidebar_open = !self.session.workspace.sidebar_open;
+            if self.session.workspace.sidebar_open {
+                self.session.workspace.outline_open = false;
             }
             cx.notify();
             return true;
@@ -239,9 +251,6 @@ impl EditorView {
         }
         false
     }
-
-    /// Git chords: Ctrl+Shift+B (branch), Ctrl+Shift+G (source control),
-    /// Ctrl+Shift+H (live grep replace).
     pub(crate) fn handle_git_chords(
         &mut self,
         keystroke: &gpui::Keystroke,
