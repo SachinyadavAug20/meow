@@ -104,6 +104,14 @@ impl EditorView {
                     self.handle_explorer_key(&event.keystroke, cx);
                 }
             }
+            UiLayer::TabContextMenu => {
+                if event.keystroke.key.as_str() == "escape" {
+                    self.tab_context_menu = None;
+                    self.focus_stack.remove(UiLayer::TabContextMenu);
+                } else {
+                    let _ = self.handle_global_chords(&event.keystroke, window, cx);
+                }
+            }
             UiLayer::Editor | UiLayer::SplitSecondary => {
                 self.handle_editor_layer_key(top == UiLayer::SplitSecondary, event, window, cx);
             }

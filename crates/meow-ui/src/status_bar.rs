@@ -43,6 +43,7 @@ pub fn render_status_bar(
     preview_meta: Option<&str>,
     errors: usize,
     warnings: usize,
+    selected_chars: usize,
     server_name: Option<&str>,
     lsp_status: Option<LspServerStatus>,
     has_lsp_spec: bool,
@@ -127,7 +128,13 @@ pub fn render_status_bar(
         // Only render cursor/encoding/wrap/language cells when a buffer is
         // active. On the Home Screen (no buffer), these would show bogus
         // "UTF-8 | WRAP | Text" metadata.
-        right.push(status_cursor_cell(line, col, line_count, theme));
+        right.push(status_cursor_cell(
+            line,
+            col,
+            line_count,
+            selected_chars,
+            theme,
+        ));
         right.push(status_encoding_cell(theme));
         right.push(status_line_ending_cell(line_ending, theme));
         right.push(status_indent_cell(indent_style, cx, theme));

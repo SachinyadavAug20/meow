@@ -1,5 +1,5 @@
 use crate::{
-    canvas, canvas_row, canvas_text, minimap, minimap_layout,
+    canvas, canvas_row, canvas_text, minimap, minimap_layout, scrollbar,
     view::{CanvasHitBox, EditorView},
 };
 use gpui::{
@@ -205,12 +205,12 @@ impl EditorView {
                 show_relative: self.session.workspace.show_relative_numbers,
                 show_line_numbers: self.session.workspace.number,
                 theme: theme.clone(),
-                search_pattern,
+                search_pattern: search_pattern.clone(),
                 font,
                 font_size: self.font_size,
                 line_height: self.line_height,
                 editor_active: opts.editor_active,
-                diagnostics,
+                diagnostics: diagnostics.clone(),
                 git_changes: self.git_gutter.git_changes.clone(),
                 active_path: buf_path,
                 column_ruler: self.column_ruler,
@@ -251,6 +251,18 @@ impl EditorView {
                 cx,
             ));
         }
+        editor_area = editor_area.child(scrollbar::render_overview_scrollbar(
+            theme,
+            opts.scroll_top,
+            s.line_count,
+            self.screen_rows,
+            self.cell_h,
+            s.cursor_pos.line,
+            &diagnostics,
+            &s.visible_texts,
+            search_pattern.as_deref(),
+            cx,
+        ));
         editor_area
     }
 

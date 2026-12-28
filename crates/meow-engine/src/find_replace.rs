@@ -33,6 +33,8 @@ pub struct FindReplaceState {
     pub case_sensitive: bool,
     /// Treat query as a regular expression.
     pub use_regex: bool,
+    /// Match only whole words (bounded by non-word characters or string ends).
+    pub whole_word: bool,
     /// All matches in the buffer (sorted by position).
     pub matches: Vec<MatchSpan>,
     /// Index of the currently active match, if any.
@@ -53,6 +55,7 @@ impl FindReplaceState {
             replacement: String::new(),
             case_sensitive: false,
             use_regex: false,
+            whole_word: false,
             matches: Vec::new(),
             active_index: None,
         }
@@ -142,7 +145,36 @@ impl FindReplaceState {
             }
         }
 
-        out
+        Self::filter_whole_word(line, out, self.whole_word)
+    }
+
+    /// Returns `true` if `c` is a word character (alphanumeric or underscore),
+    /// used for whole-word boundary detection.
+    fn is_word_char(c: char) -> bool {
+        c.is_alphanumeric() || c == '_'
+    }
+
+    /// Filter matches to whole words only when `whole_word` is set: a match is
+    /// a whole word when the characters immediately before and after it (if
+    /// any) are not word characters.
+    fn filter_whole_word(
+        line: &str,
+        matches: Vec<(usize, usize, String)>,
+        whole_word: bool,
+    ) -> Vec<(usize, usize, String)> {
+        if !whole_word {
+            return matches;
+        }
+        matches
+            .into_iter()
+            .filter(|(start, end, _)| {
+                let before_ok =
+                    *start == 0 || !Self::is_word_char(line[..*start].chars().next_back().unwrap());
+                let after_ok =
+                    *end == line.len() || !Self::is_word_char(line[*end..].chars().next().unwrap());
+                before_ok && after_ok
+            })
+            .collect()
     }
 
     /// Move the active index to the next match (wrapping around).

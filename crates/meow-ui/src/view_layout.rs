@@ -4,7 +4,10 @@ use meow_engine::explorer::FileExplorer;
 use meow_engine::workspace::Workspace;
 use meow_engine::workspace_search::{find_from, smart_case};
 
-use crate::{activity_rail, breadcrumbs_bar, home_screen, sidebar, theme::Theme, view::EditorView};
+use crate::{
+    activity_rail, breadcrumb::breadcrumbs_bar, home_screen, sidebar, theme::Theme,
+    view::EditorView,
+};
 
 /// Which rail destination is active, derived from the vim mode plus workspace
 /// state (sidebar open, whether the active buffer is the Tutor buffer).

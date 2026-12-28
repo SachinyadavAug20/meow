@@ -4,7 +4,7 @@ use gpui::{
 };
 
 use crate::icons::plus_icon;
-use crate::tab_label::render_tab;
+use crate::tabs::tab_label::render_tab;
 use crate::theme::Theme;
 use crate::tokens::ICON_MD;
 use crate::view::EditorView;
@@ -61,7 +61,7 @@ pub fn render_tab_bar(
         .iter()
         .map(|b| b.path.as_deref().unwrap_or(std::path::Path::new("")))
         .collect();
-    let disambiguation = crate::tab_disambiguation::disambiguate(&paths);
+    let disambiguation = crate::tabs::tab_disambiguation::disambiguate(&paths);
 
     // Scrollable tab strip: tabs flex and scroll horizontally on narrow
     // windows; the `+` new-tab button stays pinned outside (flex_shrink_0).
@@ -105,6 +105,27 @@ pub fn render_tab_bar(
                 this.close_buffer_at(i, cx);
                 cx.stop_propagation();
             }),
+        );
+        // Right-click on the tab: open the tab context menu anchored at the
+        // cursor position, clamped/positioned by the caller (view_render).
+        tab.interactivity().on_mouse_down(
+            MouseButton::Right,
+            cx.listener(
+                move |this: &mut EditorView,
+                      event: &gpui::MouseDownEvent,
+                      _,
+                      mut_cx: &mut Context<EditorView>| {
+                    mut_cx.stop_propagation();
+                    this.tab_context_menu =
+                        Some(crate::tabs::tab_context_menu::TabContextMenuState {
+                            tab_idx: i,
+                            anchor: event.position,
+                        });
+                    this.focus_stack
+                        .push(crate::focus_stack::UiLayer::TabContextMenu);
+                    mut_cx.notify();
+                },
+            ),
         );
 
         tab_strip = tab_strip.child(tab);

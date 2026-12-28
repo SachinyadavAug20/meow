@@ -9,6 +9,53 @@ use meow_core::Language;
 use meow_core::buffer_kind::{BufferKind, PreviewMode};
 use std::path::Path;
 
+/// Number of selected characters (or selected lines for a multi-line
+/// selection) for the status bar `(N selected)` indicator. Returns `0` when
+/// the selection is empty.
+/// LSP/status-bar diagnostics info for the active buffer.
+///
+/// Returns `(errors, warnings, lang_id, has_lsp_spec, line_ending)`.
+pub(crate) fn status_bar_lsp_info(view: &EditorView) -> (usize, usize, String, bool, &'static str) {
+    let (errors, warnings) = view
+        .get_buffer()
+        .and_then(|buf| buf.path.as_ref())
+        .map(|path| view.session.lsp_state.counts_for(path))
+        .unwrap_or((0, 0));
+    let lang_id = view
+        .get_buffer()
+        .map(|buf| crate::view_lsp::language_id_string(buf.language))
+        .unwrap_or_default();
+    let has_lsp_spec =
+        !lang_id.is_empty() && meow_lsp::registry::spec_for_language(&lang_id).is_some();
+    let line_ending = crate::view_indent_detection::compute_line_ending(view);
+    (errors, warnings, lang_id, has_lsp_spec, line_ending)
+}
+
+pub(crate) fn selection_char_count(view: &EditorView) -> usize {
+    let sel = view.session.selection;
+    if sel.is_empty() {
+        return 0;
+    }
+    let start = sel.start();
+    let end = sel.end();
+    if start.line == end.line {
+        view.get_buffer()
+            .and_then(|buf| buf.line_str(start.line))
+            .map(|t| {
+                let n = t.chars().count();
+                let a = start.col.min(n);
+                let c = end.col.min(n);
+                t.char_indices()
+                    .nth(a)
+                    .map_or(0, |(i, _)| i)
+                    .abs_diff(t.char_indices().nth(c).map_or(t.len(), |(i, _)| i))
+            })
+            .unwrap_or(0)
+    } else {
+        end.line.saturating_sub(start.line) + 1
+    }
+}
+
 /// Compute status-bar metadata from the active buffer snapshot.
 ///
 /// Returns `(filename, dirty, line, col, line_count, language, preview_meta)`.

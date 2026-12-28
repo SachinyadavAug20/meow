@@ -194,6 +194,43 @@ fn replace_current_eol_boundary() {
     assert_eq!(buf.line_str(0).as_deref(), Some("hi"));
 }
 
+#[test]
+fn find_all_whole_word() {
+    let buf = test_buffer("cat cats cat");
+    let mut state = FindReplaceState {
+        query: "cat".into(),
+        whole_word: true,
+        ..Default::default()
+    };
+    assert_eq!(state.find_all(&buf), 2);
+    assert_eq!(state.matches[0].text, "cat");
+    assert_eq!(state.matches[1].text, "cat");
+}
+
+#[test]
+fn find_all_whole_word_no_partial() {
+    let buf = test_buffer("cats");
+    let mut state = FindReplaceState {
+        query: "cat".into(),
+        whole_word: true,
+        ..Default::default()
+    };
+    assert_eq!(state.find_all(&buf), 0);
+}
+
+#[test]
+fn find_all_whole_word_boundaries() {
+    let buf = test_buffer("cat_cat cat");
+    let mut state = FindReplaceState {
+        query: "cat".into(),
+        whole_word: true,
+        ..Default::default()
+    };
+    // "cat" in "cat_cat" is not a whole word (undrscore is a word char);
+    // the standalone "cat" is.
+    assert_eq!(state.find_all(&buf), 1);
+}
+
 /// Multi-byte UTF-8 in the middle of text must not cause byte-offset panics.
 #[test]
 fn find_replace_multibyte_utf8() {

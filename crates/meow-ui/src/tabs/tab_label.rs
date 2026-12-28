@@ -13,7 +13,7 @@ use gpui::{
 };
 
 use crate::icons::{book_open_icon, render_file_icon};
-use crate::tab_bar_right_slot::{render_close_right_slot, render_dirty_right_slot};
+use crate::tabs::tab_bar_right_slot::{render_close_right_slot, render_dirty_right_slot};
 use crate::theme::Theme;
 use crate::tokens::{CELL_PAD_X, ICON_MD, TEXT_MICRO, TEXT_UI};
 use crate::view::EditorView;

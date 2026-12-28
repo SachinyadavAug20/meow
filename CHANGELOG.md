@@ -21,6 +21,13 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Smart tab bar**: duplicate-basename disambiguation (shortest unique dimmed parent path, e.g. `mod.rs  meow-ui/src/`), dirty dot → close `×` on hover, middle-click to close, and pinned tabs sorted to the left with a pin indicator.
 - **Tab disambiguation helper**: pure, unit-tested `tab_disambiguation::disambiguate` for computing the shortest unique parent path of duplicate basenames.
 
+### Added — Wave 3: LOC Cleanup, Tab Context Menu, Overview Ruler, Fuzzy Highlight & Find/Replace Polish
+- **Tab right-click context menu**: Close / Close Others / Close to the Right / Close Saved / Pin-Unpin / Split Right / Copy Relative Path / Reveal in Explorer, rendered as a crisp `0px`-corner `1px`-bordered floating menu anchored at the cursor and dismissed on click-outside or `Esc`. Pure tab-closing/sorting index logic is unit-tested.
+- **Overview ruler vertical scrollbar**: thin `2px` tick marks inside the scrollbar track for LSP errors (`theme.error`), warnings (`theme.warning`), find matches (`theme.accent`), and the cursor line, plus a draggable thumb; pure line-to-ratio mapping is unit-tested for `0`, `1`, and `100_000+` lines.
+- **Fuzzy match substring highlighting**: UTF-8 char-boundary-safe span splitting for command palette / quick-open rows, with category prefixes (`File:`, `View:`, `Git:`, `LSP:`, `Theme:`) and right-aligned keybinding hints; supports `:line[:col]` quick jump.
+- **Find & Replace polish**: `Ctrl+F`/`Ctrl+H` floating bar with match-case/whole-word/regex toggles, live `N of M` counter, Prev/Next/Replace/Replace All, `Esc` returns focus to canvas; invalid regex never panics (error border + inline indicator). Whole-word search added to `FindReplaceState`.
+- **Status bar**: clickable Errors/Warnings counter toggles the Problems drawer; `(N selected)` shown next to `Ln X, Col Y` when a selection is active, alongside indentation, encoding (`UTF-8`), and line ending (`LF`/`CRLF`).
+
 ## [9.0.0] - Release Polish, Headless README Sync & Demo Pipeline
 
 ### Added

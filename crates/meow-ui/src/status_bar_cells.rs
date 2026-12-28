@@ -137,7 +137,13 @@ pub(crate) fn status_file_cell(filename: &str, dirty: bool, theme: &Theme) -> Di
     el
 }
 
-pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, theme: &Theme) -> Div {
+pub(crate) fn status_cursor_cell(
+    line: usize,
+    col: usize,
+    line_count: usize,
+    selected_chars: usize,
+    theme: &Theme,
+) -> Div {
     div()
         .h_full()
         .px(px(CELL_PAD_X))
@@ -153,7 +159,11 @@ pub(crate) fn status_cursor_cell(line: usize, col: usize, line_count: usize, the
                 .text_size(px(TEXT_CHROME))
                 .font_family(theme.code_font.clone())
                 .child(if line_count > 0 {
-                    format!("Ln {}, Col {}", line, col)
+                    if selected_chars > 0 {
+                        format!("Ln {}, Col {} ({selected_chars} selected)", line, col)
+                    } else {
+                        format!("Ln {}, Col {}", line, col)
+                    }
                 } else {
                     String::new()
                 }),

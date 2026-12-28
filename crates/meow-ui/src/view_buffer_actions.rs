@@ -1,6 +1,7 @@
 //! Buffer lifecycle actions (switch, close, open file), split out of
 //! `view_actions.rs` to stay under the 300 LOC cap.
 
+use crate::focus_stack::UiLayer;
 use crate::view::EditorView;
 use gpui::Context;
 use meow_core::Mode;
@@ -120,6 +121,85 @@ impl EditorView {
         self.focus_stack.push(crate::focus_stack::UiLayer::Modal(
             crate::focus_stack::ModalKind::FuzzyFinder,
         ));
+        cx.notify();
+    }
+
+    /// Apply a tab context-menu action to the buffer at `tab_idx`.
+    pub(crate) fn apply_tab_menu_action(
+        &mut self,
+        action: crate::tabs::tab_context_menu::TabMenuAction,
+        tab_idx: usize,
+        cx: &mut Context<Self>,
+    ) {
+        // Close the menu first so subsequent buffer mutations don't fight the
+        // open overlay.
+        self.tab_context_menu = None;
+        self.focus_stack.remove(UiLayer::TabContextMenu);
+        let buffer_count = self.session.workspace.buffers.len();
+        if tab_idx >= buffer_count {
+            return;
+        }
+        match action {
+            crate::tabs::tab_context_menu::TabMenuAction::Close => {
+                self.close_buffer_at(tab_idx, cx);
+            }
+            crate::tabs::tab_context_menu::TabMenuAction::CloseOthers => {
+                let mut to_close: Vec<usize> = (0..buffer_count)
+                    .filter(|&i| i != tab_idx && !self.session.workspace.buffers[i].pinned)
+                    .collect();
+                // Close high-to-low so indices stay valid; skip dirty tabs to
+                // avoid stacking multiple save dialogs.
+                to_close.retain(|&i| !self.session.workspace.buffers[i].dirty);
+                for &i in to_close.iter().rev() {
+                    self.close_buffer_at(i, cx);
+                }
+            }
+            crate::tabs::tab_context_menu::TabMenuAction::CloseToRight => {
+                for i in (tab_idx + 1..buffer_count).rev() {
+                    let b = &self.session.workspace.buffers[i];
+                    if !b.pinned && !b.dirty {
+                        self.close_buffer_at(i, cx);
+                    }
+                }
+            }
+            crate::tabs::tab_context_menu::TabMenuAction::CloseSaved => {
+                for i in (0..buffer_count).rev() {
+                    if i == tab_idx {
+                        continue;
+                    }
+                    let b = &self.session.workspace.buffers[i];
+                    if !b.pinned && !b.dirty {
+                        self.close_buffer_at(i, cx);
+                    }
+                }
+            }
+            crate::tabs::tab_context_menu::TabMenuAction::Pin
+            | crate::tabs::tab_context_menu::TabMenuAction::Unpin => {
+                if let Some(b) = self.session.workspace.buffers.get_mut(tab_idx) {
+                    b.pinned = !b.pinned;
+                }
+            }
+            crate::tabs::tab_context_menu::TabMenuAction::SplitRight => {
+                self.split.toggle(tab_idx, buffer_count);
+                if let Some(sec) = self.split.secondary_buffer_idx {
+                    self.split.secondary_buffer_idx = Some(tab_idx.min(sec));
+                }
+                self.split.enabled = true;
+                self.focus_editor_pane();
+            }
+            crate::tabs::tab_context_menu::TabMenuAction::CopyRelativePath => {
+                if let Some(p) = self.session.workspace.buffers[tab_idx].path.as_deref() {
+                    let rel = p.to_str().unwrap_or("").to_string();
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(rel.clone()));
+                    self.push_toast(crate::toast::ToastKind::Info, format!("Copied: {rel}"), cx);
+                }
+            }
+            crate::tabs::tab_context_menu::TabMenuAction::RevealInExplorer => {
+                self.session.workspace.sidebar_open = true;
+                self.session.workspace.outline_open = false;
+                self.focus_editor_pane();
+            }
+        }
         cx.notify();
     }
 }

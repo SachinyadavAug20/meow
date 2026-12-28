@@ -1,7 +1,7 @@
-use crate::view_lsp::language_id_string;
 use crate::{
     activity_rail, canvas_painting, outline_panel, overlays_git_hunk, overlays_keybindings,
-    status_bar, tab_bar, view::EditorView, view_layout, view_scroll, view_status_meta, view_zen,
+    status_bar, tabs::tab_bar, view::EditorView, view_layout, view_scroll, view_status_meta,
+    view_zen,
 };
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -58,7 +58,7 @@ impl Render for EditorView {
         let win_h = win_bounds.size.height.to_f64() as f32;
         let win_w = win_bounds.size.width.to_f64() as f32;
         self.canvas_width = win_w;
-        let breadcrumb_h = crate::breadcrumbs_bar::breadcrumb_height(self);
+        let breadcrumb_h = crate::breadcrumb::breadcrumbs_bar::breadcrumb_height(self);
         let chrome_h: f32 = tab_bar::TAB_BAR_HEIGHT + breadcrumb_h + status_bar::STATUS_BAR_HEIGHT;
         // Single source of truth for (cell_w, cell_h): measure from active
         // font size + line height, cached by (font_size_bits, code_font,
@@ -125,17 +125,8 @@ impl Render for EditorView {
         ) = view_status_meta::status_bar_metadata(self, window, &theme);
 
         // Diagnostic counts and active LSP server name for the status bar.
-        let (status_errors, status_warnings) = self
-            .get_buffer()
-            .and_then(|buf| buf.path.as_ref())
-            .map(|path| self.session.lsp_state.counts_for(path))
-            .unwrap_or((0, 0));
-        let lang_id = self
-            .get_buffer()
-            .map(|buf| language_id_string(buf.language))
-            .unwrap_or_default();
-        let has_lsp_spec =
-            !lang_id.is_empty() && meow_lsp::registry::spec_for_language(&lang_id).is_some();
+        let (status_errors, status_warnings, lang_id, has_lsp_spec, line_ending) =
+            crate::view_status_meta::status_bar_lsp_info(self);
         let status_server = if lang_id.is_empty() {
             None
         } else {
@@ -146,14 +137,15 @@ impl Render for EditorView {
         } else {
             self.session.lsp_state.server_status(&lang_id)
         };
-        // Line-ending indicator computed from the active buffer's first lines.
-        let line_ending = crate::view_indent_detection::compute_line_ending(self);
 
         // Auto-detect the indentation style of the active buffer so the status
         // bar indentation cell stays current (Spaces: 4 / Tabs: 4, etc.).
         crate::view_indent_detection::auto_detect_indent_style(self);
 
         // Root shell: top row plus a continuous Status Bar row below it.
+        // Pre-compute the tab context menu (borrow of `self` ends here so the
+        // returned owned `Div` can be stored and added to the chain below).
+        let tab_menu = crate::tabs::tab_context_menu::tab_menu_div(self, &theme, cx);
         div()
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::handle_key_down))
@@ -233,7 +225,7 @@ impl Render for EditorView {
             // Left sidebar resizer sash between sidebar and main panel.
             .when(self.session.workspace.sidebar_open, |top| {
                 top.child(
-                    crate::view_sidebar_resizer::render_sidebar_resizer(
+                    crate::resizers::view_sidebar_resizer::render_sidebar_resizer(
                         self.sidebar_width,
                         self.dragging_sidebar,
                         &theme,
@@ -254,8 +246,10 @@ impl Render for EditorView {
                         // status bar content starts at x = 44 and runs flush to the
                         // right window edge.
                         .child(div().w(px(crate::tokens::RAIL_W)).flex_shrink_0())
-                        .child(
+                        .child({
                             // Status bar content spanning x = 44..W.
+                            let selected_chars =
+                                crate::view_status_meta::selection_char_count(self);
                             status_bar::render_status_bar(
                                 &mode_label,
                                 mode_color,
@@ -271,6 +265,7 @@ impl Render for EditorView {
                                 status_preview_meta.as_deref(),
                                 status_errors,
                                 status_warnings,
+                                selected_chars,
                                 status_server.as_deref(),
                                 status_lsp_status,
                                 has_lsp_spec,
@@ -280,8 +275,8 @@ impl Render for EditorView {
                                 &theme,
                                 cx,
                             )
-                            .flex_1(),
-                        ),
+                            .flex_1()
+                        }),
                 )
             })
             // Transient overlays: command bar, search, find, picker, grep, palette, toasts, dialogs, hover card.
@@ -296,5 +291,7 @@ impl Render for EditorView {
             .child(overlays_keybindings::render_keybindings_sheet(
                 self, cx, &theme,
             ))
+            // Tab right-click context menu — floats above everything.
+            .child(tab_menu)
     }
 }

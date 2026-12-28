@@ -221,6 +221,7 @@ impl EditorView {
                     && self.luna_ui.tab == LunaTab::Skills
                     && self.luna_ui.focused_luna_field == Some(LunaInputField::SkillsSearch)
             }
+            UiLayer::TabContextMenu => self.tab_context_menu.is_some(),
             UiLayer::InlineEdit => self.luna_ui.inline_edit_open,
             UiLayer::Modal(kind) => self.modal_active(kind),
             UiLayer::Dialog(DialogKind::LspRename) => self.session.completion_state.rename.visible,
