@@ -31,6 +31,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "theme.select" => {
             view.theme_picker_open(cx);
         }
+        "settings.open" => {
+            crate::view_settings::open_settings(view, cx);
+        }
         "file.open-file" => {
             view.open_file_picker(cx);
         }

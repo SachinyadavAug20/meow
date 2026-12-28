@@ -11,6 +11,7 @@ use crate::minimap::MinimapCache;
 use crate::syntax_cache::SyntaxCache;
 use crate::theme::{Theme, ThemeEngine};
 use crate::view::{CanvasHitBox, EditorView};
+use crate::view_settings::lsp::default_settings_lsp;
 use gpui::{Context, ScrollHandle, UniformListScrollHandle, Window};
 use meow_engine::{
     EditorSession, luna::LunaEngine, luna::MultiAgentCoordinator, palette::PaletteRegistry,
@@ -68,6 +69,14 @@ pub(crate) fn build_editor_view(
         grep_scroll_handle: ScrollHandle::new(),
         palette_scroll_handle: ScrollHandle::new(),
         theme_picker_scroll_handle: ScrollHandle::new(),
+        settings_open: false,
+        settings_selected: 0,
+        settings_theme_preview: String::new(),
+        settings_scroll_handle: ScrollHandle::new(),
+        settings_tab_size: 4,
+        settings_expand_tab: true,
+        settings_format_on_save: true,
+        settings_lsp: default_settings_lsp(),
         file_picker_scroll_handle: ScrollHandle::new(),
         keybindings_scroll_handle: ScrollHandle::new(),
         preview_scroll_handle: ScrollHandle::new(),
@@ -77,6 +86,9 @@ pub(crate) fn build_editor_view(
         last_click_time: None,
         last_click_pos: None,
         is_grep_searching: false,
+        split_drag_origin: None,
+        hovered_split_resizer: false,
+        split_resizer_x: 0.0,
         palette_open: false,
         palette_selected: 0,
         palette_filter: String::new(),

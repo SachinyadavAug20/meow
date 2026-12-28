@@ -213,6 +213,8 @@ impl EditorView {
     pub(crate) fn close_all_modals(&mut self) {
         self.palette_open = false;
         self.theme_picker_open = false;
+        self.settings_open = false;
+        self.settings_theme_preview.clear();
         self.keybindings_open = false;
         self.find_replace_open = false;
         self.luna_ui.inline_edit_open = false;

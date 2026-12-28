@@ -276,6 +276,8 @@ pub mod view_render_overlays;
 pub mod view_scroll;
 pub mod view_search_match;
 pub mod view_session_persist;
+#[cfg(feature = "gpui")]
+pub mod view_settings;
 pub mod view_sidebar;
 pub mod view_smart_indent;
 #[cfg(feature = "gpui")]

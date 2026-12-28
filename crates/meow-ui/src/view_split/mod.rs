@@ -1,7 +1,8 @@
 //! Split panel and Luna dock layout for the editor view.
 //!
-//! Supports either a 50/50 vertical editor split (primary pane | secondary
-//! pane), a 50/50 editor/Luna split, or a single full-width editor pane.
+//! Supports either a vertical editor split (primary pane | secondary pane)
+//! sized by [`SplitState::split_ratio`] with a draggable resizer sash, a
+//! 50/50 editor/Luna split, or a single full-width editor pane.
 
 mod pane;
 
@@ -11,11 +12,18 @@ use gpui::{
 };
 
 use crate::theme::Theme;
+use crate::tokens::RESIZER_HIT_W;
 use crate::view::EditorView;
 
 impl EditorView {
     /// Render the main content area: vertical editor split, editor/Luna
     /// split, or full-width editor.
+    ///
+    /// When a vertical editor split is active, the primary and secondary panes
+    /// are sized by [`SplitState::split_ratio`] (default 50/50, clamped to
+    /// `[25%, 75%]`) and separated by a draggable `1px` visual / `4px` hit
+    /// target resizer sash. Dragging updates the ratio live and persists it
+    /// with session state.
     pub(crate) fn render_main_panel(
         &mut self,
         window: &mut Window,
@@ -26,6 +34,18 @@ impl EditorView {
         if self.split.enabled && !self.luna_ui.luna_open {
             let left_focused = self.editor_has_focus();
             let secondary = self.render_secondary_pane(window, cx, theme);
+            let win_w = self.canvas_width;
+            let sidebar_w = if self.session.workspace.sidebar_open {
+                crate::sidebar::SIDEBAR_WIDTH + 6.0
+            } else {
+                0.0
+            };
+            let editor_w = (win_w - 44.0 - sidebar_w).max(80.0);
+            let left_w = (editor_w * self.split.primary_ratio()).max(40.0);
+            // Remember the resizer's screen x so drag deltas can be resolved in
+            // `handle_mouse_move` (rail 44 + sidebar + left pane width).
+            self.split_resizer_x = 44.0 + sidebar_w + left_w;
+            let right_w = (editor_w - left_w - RESIZER_HIT_W).max(40.0);
             div()
                 .flex()
                 .flex_row()
@@ -35,9 +55,10 @@ impl EditorView {
                 .h_full()
                 .child(
                     div()
+                        .w(px(left_w))
+                        .flex_shrink_0()
                         .flex()
                         .flex_col()
-                        .flex_1()
                         .min_w_0()
                         .min_h_0()
                         .h_full()
@@ -59,13 +80,18 @@ impl EditorView {
                                 .child(main_panel_content),
                         ),
                 )
+                .child(self.render_split_resizer(cx, theme, true))
                 .child(
                     div()
-                        .w(px(1.0))
+                        .w(px(right_w))
                         .flex_shrink_0()
-                        .bg(Background::from(gpui::rgb(theme.border_subtle))),
+                        .flex()
+                        .flex_col()
+                        .min_w_0()
+                        .min_h_0()
+                        .h_full()
+                        .child(secondary),
                 )
-                .child(secondary)
         } else if self.luna_ui.luna_open {
             let code_focused = self.editor_has_focus();
             div()
@@ -116,6 +142,61 @@ impl EditorView {
                 .h_full()
                 .child(main_panel_content)
         }
+    }
+
+    /// Draggable split-pane resizer sash: `1px` visual stripe with a `4px`
+    /// hit target, shown between the primary and secondary split panes.
+    ///
+    /// Click+drag horizontally adjusts [`SplitState::split_ratio`]; the sash
+    /// highlights on hover and while dragging. The resizer is only interactive
+    /// when the split is enabled.
+    fn render_split_resizer(
+        &mut self,
+        cx: &mut Context<Self>,
+        theme: &Theme,
+        is_split: bool,
+    ) -> impl IntoElement {
+        let dragging = self.split_drag_origin.is_some();
+        let hover = self.hovered_split_resizer;
+        let active = dragging || hover;
+        div()
+            .id("split-resizer")
+            .w(px(RESIZER_HIT_W))
+            .flex_shrink_0()
+            .h_full()
+            .min_h_0()
+            .bg(if active {
+                Background::from(gpui::rgb(theme.accent))
+            } else {
+                Background::from(gpui::rgb(theme.border_subtle))
+            })
+            .cursor_pointer()
+            .rounded_none()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, mut_cx| {
+                    if is_split {
+                        mut_cx.stop_propagation();
+                    }
+                    this.split_drag_origin = Some(this.split.primary_ratio());
+                    this.hovered_split_resizer = false;
+                    mut_cx.notify();
+                }),
+            )
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, mut_cx| {
+                    if this.split_drag_origin.is_some() {
+                        this.split_drag_origin = None;
+                        this.hovered_split_resizer = false;
+                        mut_cx.notify();
+                    }
+                }),
+            )
+            .on_mouse_move(cx.listener(|this, _, _, mut_cx| {
+                this.hovered_split_resizer = true;
+                mut_cx.notify();
+            }))
     }
 }
 

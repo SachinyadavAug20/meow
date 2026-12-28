@@ -93,6 +93,7 @@ impl EditorView {
             ModalKind::Snippets => self.snippet_picker.open,
             ModalKind::GotoLine => self.goto_line_input.is_some(),
             ModalKind::RecentWorkspaces => self.recent_picker.open,
+            ModalKind::Settings => self.settings_open,
         }
     }
 

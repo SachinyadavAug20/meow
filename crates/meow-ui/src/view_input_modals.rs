@@ -62,6 +62,10 @@ impl EditorView {
             UiLayer::Modal(ModalKind::Snippets) => self.snippet_picker.open = false,
             UiLayer::Modal(ModalKind::GotoLine) => self.goto_line_input = None,
             UiLayer::Modal(ModalKind::RecentWorkspaces) => self.recent_picker.open = false,
+            UiLayer::Modal(ModalKind::Settings) => {
+                self.settings_open = false;
+                self.settings_theme_preview.clear();
+            }
             UiLayer::Dialog(DialogKind::UnsavedChanges | DialogKind::SaveAs) => {
                 self.session.dialog_cancel();
             }
@@ -124,6 +128,9 @@ impl EditorView {
             }
             ModalKind::RecentWorkspaces => {
                 let _ = self.handle_recent_picker_key(&event.keystroke, cx);
+            }
+            ModalKind::Settings => {
+                let _ = crate::view_settings::handle_settings_key(self, event, cx);
             }
         }
     }

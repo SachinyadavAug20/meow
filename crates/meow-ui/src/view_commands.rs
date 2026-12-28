@@ -125,6 +125,9 @@ impl EditorView {
             "theme" => {
                 self.theme_picker_open(cx);
             }
+            "settings" => {
+                crate::view_settings::open_settings(self, cx);
+            }
             "config" => {
                 self.open_config_file(meow_engine::config::global_config_path(), cx);
             }

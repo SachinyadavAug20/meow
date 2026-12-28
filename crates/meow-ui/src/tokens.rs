@@ -93,6 +93,20 @@ pub const STATUS_BAR_H: f32 = 26.0;
 pub const EXPLORER_ROW_H: f32 = 26.0;
 pub const OVERLAY_ROW_H: f32 = 30.0;
 pub const MODAL_ROW_H: f32 = 30.0;
+
+/// ┌──────────────────────────────────────────────────────────────────────┐
+/// │ Bottom Drawer (integrated runner / problems / todos) geometry.       │
+/// │ Default height `220px`, resizable `120px..520px`.                    │
+/// └──────────────────────────────────────────────────────────────────────┘
+pub const BOTTOM_DRAWER_DEFAULT_H: f32 = 220.0;
+pub const BOTTOM_DRAWER_MIN_H: f32 = 120.0;
+pub const BOTTOM_DRAWER_MAX_H: f32 = 520.0;
+
+/// ┌──────────────────────────────────────────────────────────────────────┐
+/// │ Panel resizer geometry: 1px visual sash with a 4px hit target.       │
+/// └──────────────────────────────────────────────────────────────────────┘
+pub const RESIZER_VISUAL_W: f32 = 1.0;
+pub const RESIZER_HIT_W: f32 = 4.0;
 /// Minimap width (mirrors `crate::minimap::MINIMAP_WIDTH`).
 pub const MINIMAP_W: f32 = 56.0;
 /// Modal search/command header — one fixed height across all four modals.

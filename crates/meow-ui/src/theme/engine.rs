@@ -34,11 +34,11 @@ pub struct ThemeEngine {
 }
 
 impl ThemeEngine {
-    /// Create a new engine with the ten built-in themes, defaulting to
-    /// Meow Midnight (the signature default theme, first in `all_presets()`).
+    /// Create a new engine with the built-in themes, defaulting to Meow
+    /// Corporate Dark (the signature default theme).
     pub fn new() -> Self {
         let available = all_presets();
-        let default_id = "meow-midnight";
+        let default_id = "meow-corporate-dark";
         let active = ThemeDef::find_by_id(&available, default_id)
             .cloned()
             .unwrap_or_else(|| available[0].clone());
@@ -103,11 +103,11 @@ impl ThemeEngine {
     }
 
     /// Switch to the theme matching the given `ThemeKind`'s default
-    /// (dark → meow-midnight, light → github-light).
+    /// (dark → meow-corporate-dark, light → meow-corporate-light).
     pub fn switch_to_kind(&mut self, kind: ThemeKind) {
         let id = match kind {
-            ThemeKind::Dark => "meow-midnight",
-            ThemeKind::Light => "github-light",
+            ThemeKind::Dark => "meow-corporate-dark",
+            ThemeKind::Light => "meow-corporate-light",
         };
         self.switch(id);
     }

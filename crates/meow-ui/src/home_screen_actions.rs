@@ -10,11 +10,10 @@ use crate::icons::{plus_icon, render_folder_icon};
 use crate::theme::Theme;
 use crate::tokens::{ICON_MD, KEYCAP_FONT, KEYCAP_H, TEXT_CHROME, TEXT_UI};
 use crate::view::EditorView;
-use meow_engine::config::global_config_path;
 
-/// Open the global (user) settings config file in a new tab.
+/// Open the Preferences modal.
 fn view_open_settings(this: &mut EditorView, cx: &mut Context<EditorView>) {
-    this.open_config_file(global_config_path(), cx);
+    crate::view_settings::open_settings(this, cx);
 }
 
 /// Primary button: Open Folder (mint fill, dark semibold text).

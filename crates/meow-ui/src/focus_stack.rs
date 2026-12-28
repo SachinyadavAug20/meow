@@ -21,6 +21,7 @@ pub enum ModalKind {
     Snippets,
     GotoLine,
     RecentWorkspaces,
+    Settings,
 }
 
 /// Blocking or inline confirmation / input dialogs.
@@ -171,6 +172,7 @@ impl FocusStack {
             UiLayer::Modal(ModalKind::Snippets) => "SNIPPETS",
             UiLayer::Modal(ModalKind::GotoLine) => "GOTO",
             UiLayer::Modal(ModalKind::RecentWorkspaces) => "RECENT",
+            UiLayer::Modal(ModalKind::Settings) => "SETTINGS",
             UiLayer::Dialog(DialogKind::UnsavedChanges) => "CONFIRM",
             UiLayer::Dialog(DialogKind::SaveAs) => "SAVE AS",
             UiLayer::Dialog(DialogKind::LspRename) => "RENAME",

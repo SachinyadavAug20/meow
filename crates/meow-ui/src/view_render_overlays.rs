@@ -161,6 +161,11 @@ impl EditorView {
             } else {
                 div()
             })
+            .child(if self.settings_open {
+                crate::view_settings::render_settings_modal(self, cx, theme, &self.theme_engine)
+            } else {
+                div()
+            })
             .child(if self.palette_open {
                 crate::overlays_palette::render_command_palette(
                     &self.palette,

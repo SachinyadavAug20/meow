@@ -63,6 +63,23 @@ pub struct EditorView {
     pub(crate) grep_scroll_handle: ScrollHandle,
     pub(crate) palette_scroll_handle: ScrollHandle,
     pub(crate) theme_picker_scroll_handle: ScrollHandle,
+    /// Settings modal state.
+    pub(crate) settings_open: bool,
+    /// Index of the selected settings section row.
+    pub(crate) settings_selected: usize,
+    /// Live-previewed theme id while the settings modal is open.
+    pub(crate) settings_theme_preview: String,
+    pub(crate) settings_scroll_handle: ScrollHandle,
+    /// Working copy of the tab size edited in the Settings modal (saved on
+    /// close). Bound to `[editor] tab_size`.
+    pub(crate) settings_tab_size: usize,
+    /// Working copy of "expand tabs" edited in the Settings modal.
+    pub(crate) settings_expand_tab: bool,
+    /// Working copy of "format on save" edited in the Settings modal.
+    pub(crate) settings_format_on_save: bool,
+    /// Per-language LSP enabled working copy edited in the Settings modal
+    /// (language_id, enabled). Initialized with all known servers enabled.
+    pub(crate) settings_lsp: Vec<(String, bool)>,
     pub(crate) file_picker_scroll_handle: ScrollHandle,
     pub(crate) keybindings_scroll_handle: ScrollHandle,
     /// Scroll handle for the active preview viewport.
@@ -79,6 +96,14 @@ pub struct EditorView {
     pub(crate) last_click_pos: Option<Position>,
     /// `true` while a debounced live-grep search task is in flight.
     pub(crate) is_grep_searching: bool,
+    /// Split-pane drag origin: the `split_ratio` when a resize drag began,
+    /// or `None` when no split resize is in progress.
+    pub(crate) split_drag_origin: Option<f32>,
+    /// Whether the mouse is currently over the split resizer sash.
+    pub(crate) hovered_split_resizer: bool,
+    /// Screen x-coordinate of the split resizer sash (set during render so
+    /// drag deltas can be computed in screen space).
+    pub(crate) split_resizer_x: f32,
     /// Command Palette modal state.
     pub(crate) palette_open: bool,
     pub(crate) palette_selected: usize,
