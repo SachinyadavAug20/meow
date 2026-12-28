@@ -267,7 +267,7 @@ mod tests {
 
     #[test]
     fn commit_subject_length_counts_first_line() {
-        assert_eq!(commit_subject_length("Fix a bug\n\nbody"), 8);
+        assert_eq!(commit_subject_length("Fix a bug\n\nbody"), 9);
         assert_eq!(commit_subject_length("short"), 5);
         assert_eq!(commit_subject_length(""), 0);
     }

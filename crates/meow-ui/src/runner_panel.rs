@@ -146,7 +146,11 @@ impl EditorView {
                             .output_lines
                             .iter()
                             .enumerate()
-                            .map(|(i, line)| div().id(("runner-line", i)).child(line.clone())),
+                            .map(|(i, line)| {
+                                crate::runner::link_parser::render_runner_output_line(
+                                    self, theme, cx, i, line,
+                                )
+                            }),
                     );
                 let input_row = render_runner_input_row(self, theme, cx);
                 div()

@@ -23,6 +23,15 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added — Wave 3: LOC Cleanup, Tab Context Menu, Overview Ruler, Fuzzy Highlight & Find/Replace Polish
 - **Tab right-click context menu**: Close / Close Others / Close to the Right / Close Saved / Pin-Unpin / Split Right / Copy Relative Path / Reveal in Explorer, rendered as a crisp `0px`-corner `1px`-bordered floating menu anchored at the cursor and dismissed on click-outside or `Esc`. Pure tab-closing/sorting index logic is unit-tested.
+
+### Added — Wave 4: Explorer, Source Control, Runner & LSP/Problems Polish
+- **File Explorer**: header toolbar (New File / New Folder / Collapse All / Reveal Active File / Refresh), inline live tree filter with clear button and `Esc`-to-clear, right-click context menu, pure filename validation (unit-tested), Git status decorations with dirty-folder propagation.
+- **Source Control**: commit subject live character counter (`> 72` highlighted with `theme.warning`), Staged / Changes sections with Stage / Unstage / Discard / Open File hover actions, click-to-jump unified Diff views.
+- **Command Runner**: `file:line[:col]` output link parser (unit-tested) rendering clickable diagnostic links that jump to file, line, and column; Run / Re-run / Stop / Clear toolbar with exit-code + elapsed-time status badge.
+
+### Added — Wave 5: Interactive Wiring, LSP/Problems Polish, Shortcuts, Live Theme Preview & Zen Mode
+- **Command Runner clickable diagnostics**: `file:line[:col]` matches in runner output render as underlined accent-colored clickable spans that open the target file at `(line, col)`.
+- **Command Runner status badge**: crisp exit-code + elapsed-time badge (`Running…`, `Exit 0`, `Exit N`) in the drawer header.
 - **Overview ruler vertical scrollbar**: thin `2px` tick marks inside the scrollbar track for LSP errors (`theme.error`), warnings (`theme.warning`), find matches (`theme.accent`), and the cursor line, plus a draggable thumb; pure line-to-ratio mapping is unit-tested for `0`, `1`, and `100_000+` lines.
 - **Fuzzy match substring highlighting**: UTF-8 char-boundary-safe span splitting for command palette / quick-open rows, with category prefixes (`File:`, `View:`, `Git:`, `LSP:`, `Theme:`) and right-aligned keybinding hints; supports `:line[:col]` quick jump.
 - **Find & Replace polish**: `Ctrl+F`/`Ctrl+H` floating bar with match-case/whole-word/regex toggles, live `N of M` counter, Prev/Next/Replace/Replace All, `Esc` returns focus to canvas; invalid regex never panics (error border + inline indicator). Whole-word search added to `FindReplaceState`.

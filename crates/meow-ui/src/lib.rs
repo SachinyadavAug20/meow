@@ -132,6 +132,7 @@ pub mod problems_actions;
 #[cfg(feature = "gpui")]
 pub mod problems_panel;
 pub mod resizers;
+pub mod runner;
 pub mod runner_buttons;
 pub mod runner_commands;
 pub mod runner_panel;
