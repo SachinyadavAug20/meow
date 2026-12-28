@@ -198,3 +198,31 @@ fn collect_names(root: &Path, entry: &meow_engine::workspace::FileEntry) -> Vec<
     }
     out
 }
+
+#[test]
+fn write_config_writes_atomically_and_creates_parents() {
+    use meow_engine::config::write_config;
+
+    let root = temp_dir("atomic");
+    let target = root.join("nested").join("dir").join("config.toml");
+
+    // Parent directories do not exist yet; write_config must create them.
+    let result = write_config(&target, "[theme]\ntheme = \"meow-corporate-dark\"\n");
+    assert!(result.is_ok(), "write_config should succeed: {result:?}");
+
+    // The target file now exists with the full contents (no partial write).
+    let contents = fs::read_to_string(&target).expect("target file should exist");
+    assert_eq!(contents, "[theme]\ntheme = \"meow-corporate-dark\"\n");
+
+    // No stray temp file should remain next to the target.
+    let mut tmp_found = false;
+    if let Some(dir) = target.parent() {
+        for entry in fs::read_dir(dir).expect("parent dir readable") {
+            let name = entry.expect("entry readable").file_name();
+            if name.to_string_lossy().contains(".tmp") {
+                tmp_found = true;
+            }
+        }
+    }
+    assert!(!tmp_found, "no temp file should remain after atomic write");
+}

@@ -10,6 +10,12 @@ use crate::icons::{plus_icon, render_folder_icon};
 use crate::theme::Theme;
 use crate::tokens::{ICON_MD, KEYCAP_FONT, KEYCAP_H, TEXT_CHROME, TEXT_UI};
 use crate::view::EditorView;
+use meow_engine::config::global_config_path;
+
+/// Open the global (user) settings config file in a new tab.
+fn view_open_settings(this: &mut EditorView, cx: &mut Context<EditorView>) {
+    this.open_config_file(global_config_path(), cx);
+}
 
 /// Primary button: Open Folder (mint fill, dark semibold text).
 pub(crate) fn open_folder_button(theme: &Theme, cx: &mut Context<EditorView>) -> impl IntoElement {
@@ -126,6 +132,8 @@ pub(crate) enum HomeShortcut {
     FindFile,
     LiveGrep,
     Tutor,
+    Settings,
+    KeyboardShortcuts,
 }
 
 /// Direct-access shortcut badge: mini keycap chip matching the unified
@@ -189,6 +197,14 @@ pub(crate) fn shortcut_badge(
                 this.session.workspace.home_screen = false;
                 this.session.vim.mode = meow_core::Mode::Normal;
                 this.open_tutor_buffer(cx);
+            }
+            HomeShortcut::Settings => {
+                this.session.workspace.home_screen = false;
+                view_open_settings(this, cx);
+            }
+            HomeShortcut::KeyboardShortcuts => {
+                this.session.workspace.home_screen = false;
+                crate::overlays_keybindings::open_keybindings_sheet(this, cx);
             }
         }
         cx.stop_propagation();

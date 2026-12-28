@@ -79,13 +79,27 @@ pub fn resolve_config(root: &Path) -> AppConfig {
     merge(&merged, &workspace)
 }
 
-/// Write a config TOML string to a path, creating parent directories as needed.
-/// Returns an error if the write fails.
+/// Write a config TOML string to a path atomically, creating parent
+/// directories as needed.
+///
+/// The contents are written to a temporary sibling file and then renamed over
+/// the target, so a crash mid-write never leaves a partially-written config.
+/// Returns an error if the write or rename fails.
 pub fn write_config(path: &Path, contents: &str) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(path, contents)
+    let mut tmp = path.with_extension("tmp.meow");
+    tmp.set_file_name(format!(
+        ".{}.{}.tmp",
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("config"),
+        std::process::id()
+    ));
+    std::fs::write(&tmp, contents)?;
+    std::fs::rename(&tmp, path)?;
+    Ok(())
 }
 
 /// Global tasks path: `$XDG_CONFIG_HOME/meow/tasks.toml`.

@@ -99,7 +99,15 @@ fn main() -> Result<()> {
         .run(move |cx: &mut App| {
             // Detect the best available coding font and apply it to the theme.
             let available_fonts = cx.text_system().all_font_names();
-            let mut theme = Theme::from_def(&meow_core::theme::all_presets()[0]);
+            // Default to the corporate dark theme; fall back to the first
+            // preset if it is somehow missing.
+            let presets = meow_core::theme::all_presets();
+            let default_def = presets
+                .iter()
+                .find(|t| t.id == "meow-corporate-dark")
+                .cloned()
+                .unwrap_or_else(|| presets[0].clone());
+            let mut theme = Theme::from_def(&default_def);
             theme.code_font = Theme::detect_code_font(
                 &available_fonts,
                 config.font.as_ref().and_then(|f| f.font_family.as_deref()),

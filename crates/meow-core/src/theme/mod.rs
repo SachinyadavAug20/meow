@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+mod presets_corporate;
 mod presets_dark;
 mod presets_dark_extended;
 mod presets_light;
@@ -111,10 +112,10 @@ impl ThemeDef {
     }
 }
 
-/// Built-in theme registry. Returns all ten curated themes (8 dark, 2 light).
+/// Built-in theme registry. Returns all curated themes.
 ///
-/// Meow Midnight is listed first so it is the signature default theme
-/// (`main.rs` uses `all_presets()[0]`).
+/// `main.rs` selects `meow-corporate-dark` as the signature default theme,
+/// falling back to the first preset if it is missing.
 pub fn all_presets() -> Vec<ThemeDef> {
     let mut themes = Vec::new();
     // Meow Midnight first (signature default).
@@ -131,9 +132,42 @@ pub fn all_presets() -> Vec<ThemeDef> {
     );
     themes.extend(presets_dark_extended::all());
     themes.extend(presets_light::all());
+    themes.extend(presets_corporate::all());
     themes
 }
 
+pub use presets_corporate::all as presets_corporate_all;
 pub use presets_dark::all as presets_dark_all;
 pub use presets_dark_extended::all as presets_dark_extended_all;
 pub use presets_light::all as presets_light_all;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn corporate_themes_are_registered() {
+        let themes = all_presets();
+        assert!(themes.iter().any(|t| t.id == "meow-corporate-dark"));
+        assert!(themes.iter().any(|t| t.id == "meow-corporate-light"));
+        let dark = themes
+            .iter()
+            .find(|t| t.id == "meow-corporate-dark")
+            .expect("meow-corporate-dark registered");
+        assert_eq!(dark.kind, ThemeKind::Dark);
+        let light = themes
+            .iter()
+            .find(|t| t.id == "meow-corporate-light")
+            .expect("meow-corporate-light registered");
+        assert_eq!(light.kind, ThemeKind::Light);
+    }
+
+    #[test]
+    fn theme_ids_are_unique() {
+        let themes = all_presets();
+        let mut ids: Vec<&str> = themes.iter().map(|t| t.id.as_str()).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), themes.len(), "duplicate theme id detected");
+    }
+}

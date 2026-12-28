@@ -5,6 +5,16 @@ All notable changes to meow are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - Corporate-Grade Visual System & Production Hardening
+
+### Added
+- **Corporate theme pair** (`meow-corporate-dark`, `meow-corporate-light`): neutral slate/graphite surfaces with a calm slate-blue accent, high-contrast WCAG AA text, sharp 0px grid, and crisp 1px structural dividers. `meow-corporate-dark` is now the signature default theme.
+- **Home Screen quick actions**: added Settings and Keyboard Shortcuts chips alongside Open Folder / New File, plus a Version & Docs footer.
+- **Atomic config writes**: `meow_engine::config::write_config` now writes to a temp sibling and renames, so a crash never leaves a partially-written config.
+
+### Fixed
+- **Hardcoded color audit**: migrated remaining UI chrome colors onto `theme.*` tokens; zero hardcoded hex colors remain in meow-ui chrome code.
+
 ## [9.0.0] - Release Polish, Headless README Sync & Demo Pipeline
 
 ### Added

@@ -70,6 +70,7 @@ pub fn render_home_screen(
                 .child(left_column(theme, cx))
                 .child(right_column(workspace, recent, theme, cx)),
         )
+        .child(version_footer(theme))
 }
 
 /// Left Branding & Action Column (290px).
@@ -143,8 +144,42 @@ fn left_column(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
                     "T",
                     "Tutor",
                     HomeShortcut::Tutor,
+                ))
+                .child(shortcut_badge(
+                    theme,
+                    cx,
+                    "home-chip-settings",
+                    ",",
+                    "Settings",
+                    HomeShortcut::Settings,
+                ))
+                .child(shortcut_badge(
+                    theme,
+                    cx,
+                    "home-chip-keybindings",
+                    "K",
+                    "Keyboard Shortcuts",
+                    HomeShortcut::KeyboardShortcuts,
                 )),
         )
+}
+
+/// Version & Docs footer strip shown at the bottom of the Home Screen.
+fn version_footer(theme: &Theme) -> Div {
+    div()
+        .mt(px(SPACE_LG))
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(SPACE_SM))
+        .text_size(px(TEXT_CHROME))
+        .text_color(gpui::rgb(theme.fg_muted))
+        .child("meow")
+        .child(env!("CARGO_PKG_VERSION"))
+        .child("·")
+        .child("Docs")
+        .child("·")
+        .child("Changelog")
 }
 
 /// Right Workspace History Column (flexible, min 360px).

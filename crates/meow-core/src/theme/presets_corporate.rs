@@ -1,0 +1,123 @@
+use crate::theme::{ThemeDef, ThemeKind};
+
+pub fn all() -> Vec<ThemeDef> {
+    vec![
+        // Meow Corporate Dark — enterprise dark theme for daily-driver use.
+        // Neutral slate/graphite surfaces with a calm slate-blue accent and
+        // high-contrast WCAG AA text for code, breadcrumbs, status bar, and
+        // modals. Sharp 0px grid, crisp 1px structural dividers, no bubbly
+        // curves or playful colors.
+        // Tier 0 #0F1115 (canvas), Tier 1 #14171D (chrome/sidebar),
+        // Tier 2 #191D24 (elevated/hover), Tier 3 #252B36 (active/selection).
+        // Hairline dividers #2A313E. Accent #6E93D8 (calm slate blue).
+        ThemeDef {
+            id: "meow-corporate-dark".into(),
+            name: "Meow Corporate Dark".into(),
+            kind: ThemeKind::Dark,
+            description: "Enterprise dark theme — neutral slate/graphite surfaces, calm slate-blue accent, high-contrast text."
+                .into(),
+            bg_app: 0x0F1115,
+            bg_panel: 0x14171D,
+            bg_rail: 0x101319,
+            bg_sidebar: 0x14171D,
+            bg_elevated: 0x191D24,
+            bg_hover: 0x1E242E,
+            bg_active: 0x252B36,
+            bg_selection: 0x252B36,
+            bg_cursor_line: 0x14171D,
+            bg_search_match: 0x252B36,
+            diff_add_bg: 0x1E3B2E,
+            diff_del_bg: 0x4A1A1E,
+            border_subtle: 0x2A313E,
+            border_active: 0x6E93D8,
+            indent_guide: 0x242932,
+            fg_primary: 0xE8ECF2,
+            fg_secondary: 0xB9C2CE,
+            fg_muted: 0x7D8898,
+            fg_line_number: 0x5A657C,
+            fg_line_number_active: 0xE8ECF2,
+            accent: 0x6E93D8,
+            cursor: 0x6E93D8,
+            cursor_text: 0x0F1115,
+            mode_normal: 0x6E93D8,
+            mode_insert: 0x4ADE80,
+            mode_visual: 0xC084FC,
+            mode_command: 0xF59E0B,
+            status_git: 0x6E93D8,
+            error: 0xF87171,
+            warning: 0xFBBF24,
+            success: 0x4ADE80,
+            syn_keyword: 0xC4B5FD,
+            syn_string: 0xFDE68A,
+            syn_comment: 0x64748B,
+            syn_function: 0x6E93D8,
+            syn_type: 0x7DD3FC,
+            syn_number: 0xFCA5A5,
+            syn_operator: 0x7E8AA2,
+            syn_variable: 0xE8ECF2,
+            syn_constant: 0xFCA5A5,
+            syn_punctuation: 0x7E8AA2,
+            syn_attribute: 0xF9A8D4,
+            code_font: "JetBrainsMono Nerd Font".into(),
+            ui_font: "Inter".into(),
+        },
+        // Meow Corporate Light — enterprise light theme for daily-driver use.
+        // Neutral slate/graphite surfaces with a calm slate-blue accent and
+        // high-contrast WCAG AA text for code, breadcrumbs, status bar, and
+        // modals. Sharp 0px grid, crisp 1px structural dividers.
+        // Tier 0 #F5F7FA (canvas), Tier 1 #E7ECF2 (chrome/sidebar),
+        // Tier 2 #D8DEE7 (elevated/hover), Tier 3 #B9C2CE (active/selection).
+        // Hairline dividers #D0D7DE. Accent #2563EB (enterprise blue).
+        ThemeDef {
+            id: "meow-corporate-light".into(),
+            name: "Meow Corporate Light".into(),
+            kind: ThemeKind::Light,
+            description: "Enterprise light theme — neutral slate/graphite surfaces, calm slate-blue accent, high-contrast text."
+                .into(),
+            bg_app: 0xF5F7FA,
+            bg_panel: 0xE7ECF2,
+            bg_rail: 0xF1F4F9,
+            bg_sidebar: 0xE7ECF2,
+            bg_elevated: 0xFFFFFF,
+            bg_hover: 0xD8DEE7,
+            bg_active: 0xB9C2CE,
+            bg_selection: 0xB9C2CE,
+            bg_cursor_line: 0xF1F4F9,
+            bg_search_match: 0xFDE68A,
+            diff_add_bg: 0x1E3B2E,
+            diff_del_bg: 0x4A1A1E,
+            border_subtle: 0xD0D7DE,
+            border_active: 0x2563EB,
+            indent_guide: 0xD0D7DE,
+            fg_primary: 0x1F2328,
+            fg_secondary: 0x57606A,
+            fg_muted: 0x59636E,
+            fg_line_number: 0x6E7781,
+            fg_line_number_active: 0x1F2328,
+            accent: 0x2563EB,
+            cursor: 0x2563EB,
+            cursor_text: 0xFFFFFF,
+            mode_normal: 0x2563EB,
+            mode_insert: 0x1A7F37,
+            mode_visual: 0x8250DF,
+            mode_command: 0x9A6D00,
+            status_git: 0x2563EB,
+            error: 0xCF222E,
+            warning: 0x9A6D00,
+            success: 0x1A7F37,
+            syn_keyword: 0xCF222E,
+            syn_string: 0x0A3069,
+            syn_comment: 0x57606A,
+            syn_function: 0x8250DF,
+            syn_type: 0x953800,
+            syn_number: 0x0550AE,
+            syn_operator: 0x0969DA,
+            syn_variable: 0x1F2328,
+            syn_constant: 0x0550AE,
+            syn_punctuation: 0x1F2328,
+            syn_attribute: 0x0550AE,
+            code_font: "JetBrainsMono Nerd Font".into(),
+            ui_font: "Inter".into(),
+        },
+    ]
+}
