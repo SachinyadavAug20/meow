@@ -205,6 +205,38 @@ impl EditorView {
                 cx.notify();
                 true
             }
+            "ai.copy-usage-summary" => {
+                let summary = meow_engine::luna::load_summary();
+                let mut text = String::new();
+                text.push_str("AI Usage Summary\n");
+                text.push_str(&format!(
+                    "  Total turns: {}\n  Prompt tokens: {}\n  Completion tokens: {}\n  Secrets redacted: {}\n",
+                    summary.total_turns,
+                    summary.total_prompt_tokens,
+                    summary.total_completion_tokens,
+                    summary.total_secrets_redacted,
+                ));
+                if !summary.by_provider_model.is_empty() {
+                    text.push_str("\nBy provider / model:\n");
+                    for (provider_model, s) in &summary.by_provider_model {
+                        text.push_str(&format!(
+                            "  {provider_model}: {} turns, {} prompt / {} completion tokens, {} redacted\n",
+                            s.total_turns,
+                            s.total_prompt_tokens,
+                            s.total_completion_tokens,
+                            s.total_secrets_redacted,
+                        ));
+                    }
+                }
+                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                self.last_clipboard_write = Some(text);
+                self.session
+                    .workspace
+                    .set_status("AI usage summary copied to clipboard");
+                self.push_toast(crate::toast::ToastKind::Info, "AI usage summary copied", cx);
+                cx.notify();
+                true
+            }
             _ => false,
         }
     }

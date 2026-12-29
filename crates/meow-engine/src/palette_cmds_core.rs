@@ -173,6 +173,12 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         Some("Ctrl+K"),
     ),
     (
+        "ai.copy-usage-summary",
+        "AI: Copy Usage Summary",
+        "AI",
+        None,
+    ),
+    (
         "luna.toggle-mode",
         "Luna: Toggle Controlled / Direct Chat",
         "Luna",

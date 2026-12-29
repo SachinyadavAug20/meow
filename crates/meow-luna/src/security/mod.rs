@@ -6,6 +6,8 @@
 //! Never auto-creates `.meow/` or `.meowignore`; only reads what already
 //! exists.
 
+pub mod policy;
+
 use std::path::Path;
 
 /// Built-in sensitive path patterns blocked by default from AI context.

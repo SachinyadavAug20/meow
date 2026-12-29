@@ -73,7 +73,7 @@ pub(crate) fn perform_handshake(
                 "documentFormatting": { "dynamicRegistration": true },
             },
         },
-        "clientInfo": { "name": "meow", "version": "0.1.0" },
+        "clientInfo": { "name": "meow", "version": env!("CARGO_PKG_VERSION") },
     });
     let msg = serde_json::json!({
         "jsonrpc": "2.0",

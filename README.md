@@ -9,7 +9,7 @@
     <a><img src="https://img.shields.io/badge/GPUI-0.2-blue?style=for-the-badge" alt="GPUI"/></a>
     <a><img src="https://img.shields.io/badge/Neovim%20Oracle-109%2F109-brightgreen?style=for-the-badge" alt="Neovim Oracle"/></a>
     <a><img src="https://img.shields.io/badge/Tests-1%2C235%20Passing-brightgreen?style=for-the-badge" alt="Workspace Tests"/></a>
-    <a><img src="https://img.shields.io/badge/6--crate%20V9.0-purple?style=for-the-badge" alt="Architecture"/></a>
+    <a><img src="https://img.shields.io/badge/6--crate%20v0.2.0-purple?style=for-the-badge" alt="Architecture"/></a>
     <a><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/></a>
   </p>
   <p align="center">
@@ -340,6 +340,10 @@ Screenshots are auto-regenerated silently via isolated Hyprland headless capture
 
 Unapproved diffs are **never** written to disk. Every accepted edit snapshots the pre-edit file contents so `Luna: Undo Last Edit` restores them exactly. Native OpenAI-compatible function calling (`"tools"` + streamed `delta.tool_calls`) is used where the provider supports it, with prompt-injected JSON lines kept as a fallback.
 
+### Enterprise `policy.toml` guardrail
+
+An optional, read-only `~/.config/meow/policy.toml` (never auto-created) applies corporate guardrails on top of the user's BYOK settings: `force_local_only` (loopback-only networking), `allowed_providers` (provider allowlist), and `disable_ai` (cleanly disables outbound AI with a corporate notice). Permissive by default when the file is absent or malformed; a `POLICY` lock badge appears in the Luna dock header when a policy is active.
+
 ---
 
 ## Install
@@ -376,7 +380,7 @@ cargo binstall meow-code
 
 AUR package push is blocked on account registration. In the meantime, install
 via the one-liner script (pulls the `x86_64-unknown-linux-gnu` tarball from
-GitHub Releases `v0.1.0`) or build locally:
+GitHub Releases `v0.2.0`) or build locally:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/SachinyadavAug20/Meow/main/install.sh | sh

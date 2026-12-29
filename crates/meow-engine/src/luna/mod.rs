@@ -21,6 +21,7 @@ pub mod engine_undo;
 mod engine_loop_tests;
 
 pub use engine::{LunaEngine, LunaMode, StreamEvent, ToolTraceEntry};
+pub use meow_luna::Policy;
 pub use meow_luna::agents::{
     AgentId, AgentRole, ArbitrateVerdict, DomainPolicy, FileLockTable, LockDeniedReason, LockEntry,
     MultiAgentCoordinator, WorkerEvent, WorkerState, WorkerStatus,

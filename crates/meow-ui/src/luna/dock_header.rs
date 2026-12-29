@@ -1,6 +1,7 @@
 //! Luna dock header: single clean row with title, mode pill, model shortcut,
 //! and right-side action buttons — all on the sharp `0px` grid.
 
+use gpui::prelude::FluentBuilder;
 use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
 use crate::{
@@ -10,6 +11,7 @@ use crate::{
     tokens::*,
     view::EditorView,
 };
+use meow_engine::luna::Policy;
 
 /// Header: one calm, airy `36px` row.
 ///
@@ -87,7 +89,27 @@ pub(crate) fn render_luna_header(
                                         mut_cx.notify();
                                     }),
                                 ),
-                        ),
+                        )
+                        // Corporate policy lock badge: shown only when a
+                        // policy.toml is active (force_local_only /
+                        // allowed_providers / disable_ai).
+                        .when(Policy::load().is_active(), |this| {
+                            this.child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(SPACE_XS))
+                                    .px(px(SPACE_XS))
+                                    .py(px(SPACE_XS))
+                                    .bg(gpui::Background::from(gpui::rgb(theme.bg_hover)))
+                                    .border_1()
+                                    .border_color(gpui::rgb(theme.border_subtle))
+                                    .rounded_none()
+                                    .text_size(px(TEXT_MICRO))
+                                    .text_color(gpui::rgb(theme.fg_secondary))
+                                    .child("POLICY"),
+                            )
+                        }),
                 )
                 .child(
                     // Right: icon buttons — always visible, never clipped.

@@ -1,6 +1,6 @@
 [package]
 name = "meow-code-luna"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 description = "Provider-agnostic BYOK AI agent for meow: LLM providers (OpenAI-compatible / NVIDIA NIM, Anthropic, Gemini, Ollama), agent loop runner, tool executor, RAG index and session store."

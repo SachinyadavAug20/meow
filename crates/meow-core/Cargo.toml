@@ -1,6 +1,6 @@
 [package]
 name = "meow-code-core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 description = "Pure data model for the meow editor: Buffer, Position, Mode, EditorCommand, Language, SyntaxHighlighter, undo/redo and cursor motion. Zero GUI dependencies."

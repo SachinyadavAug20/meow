@@ -70,6 +70,7 @@ pub use rag::{
 pub use redaction::redact_secrets;
 pub use runtime::LunaRuntime;
 pub use security::ContextShield;
+pub use security::policy::{Policy, effective_local_only};
 pub use session_store::{
     DecisionLogEntry, LunaSession, SerializableMessage, SerializableTokenUsage,
 };

@@ -5,159 +5,97 @@ All notable changes to meow are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] - Corporate-Grade Visual System & Production Hardening
+## [0.2.0] - 2026-12-29
 
 ### Added
-- **Corporate theme pair** (`meow-corporate-dark`, `meow-corporate-light`): neutral slate/graphite surfaces with a calm slate-blue accent, high-contrast WCAG AA text, sharp 0px grid, and crisp 1px structural dividers. `meow-corporate-dark` is now the signature default theme.
-- **Home Screen quick actions**: added Settings and Keyboard Shortcuts chips alongside Open Folder / New File, plus a Version & Docs footer.
-- **Atomic config writes**: `meow_engine::config::write_config` now writes to a temp sibling and renames, so a crash never leaves a partially-written config.
-
-### Added — Wave 7: Session Restore, Project Search & Replace, Document Outline & Code Folding
-- **Session Restore**: crash-safe workspace sessions stored under the XDG state dir (`$XDG_STATE_HOME/meow/sessions/<workspace_hash>.json`, never inside the project folder) via atomic temp-sibling write + rename. Restores ordered open tabs, active tab index, per-buffer cursor/scroll clamped to buffer bounds, split ratio, sidebar width/open state, and bottom drawer height/open state; missing files are skipped gracefully. Auto-saved on clean exit and tab/layout changes.
-- **Project Search & Replace**: pure engine planner (`Ctrl+Shift+F`/`Ctrl+Shift+H`) with match case, whole word, regex (invalid regex returns a structured error — zero panics), include/exclude globs, `.gitignore` awareness, binary skipping, a dry-run planner reporting `N replacements across M files`, atomic per-file writes, `Replace in File`/`Replace All` gated by a `0px`-corner confirmation modal, and open-buffer sync after replacement.
-- **Document Outline**: pure-Rust fallback symbol extractor (Rust `fn`/`struct`/`enum`/`trait`/`impl`/`mod`, JS/TS `function`/`class`/`interface`/`type`, Python `def`/`class`, C/C++, Go, Markdown headings) with `enclosing_symbol` resolution; Outline sidebar panel with kind badges, filter input, active-symbol highlight, and single-click jump; enclosing symbol appended to the breadcrumbs bar.
-- **Code Folding & Word Wrap**: foldable brace/indentation ranges with `FoldState` (`toggle_fold`/`fold_all`/`unfold_all`, zero panics), Vim `za`/`zM`/`zR` keys, Command Palette fold entries, gutter chevrons, and `View: Toggle Word Wrap` (`Alt+Z`).
-
-### Fixed
-- **Hardcoded color audit**: migrated remaining UI chrome colors onto `theme.*` tokens; zero hardcoded hex colors remain in meow-ui chrome code.
-
-### Added — Wave 9: Enterprise BYOK Configuration & Smart AI Workflows
-- **BYOK Control Center**: dedicated `AI & BYOK` section in Settings plus the Luna dock settings panel — provider selector (NVIDIA NIM, OpenAI, Anthropic, Google Gemini, Ollama, Custom OpenAI-Compatible), editable endpoint + model ID, secure API key entry with Show/Hide toggle and Clear, masked-key display (`sk-…1234`, never the full key), env-var fallback badge (`Using env: OPENAI_API_KEY`), and a non-blocking "Test Connection" reporting status + latency.
-- **Secure key storage**: BYOK keys persisted only to user-private XDG config (`~/.config/meow/luna.toml`) via atomic temp-sibling write + rename with `0600` Unix permissions — never in `.meow/`, never logged or shown raw.
-- **Local-Only Mode**: toggle that enforces at the provider/client boundary that only loopback hosts (`localhost`, `127.0.0.1`, `::1`) are reachable, blocking remote outbound requests with a clear message before any network call.
-- **Smart AI Actions**: `AI: Explain Selection`, `AI: Refactor Selection`, `AI: Fix Diagnostics at Cursor`, and `AI: Generate Unit Tests` — bounded, UTF-8-safe prompts built from selection/diagnostics and reviewed via `PendingDiff` (Accept / Reject / Undo).
-- **AI Commit Message**: "Draft with Luna" in the Source Control panel reads the staged `git diff` and builds a conventional-commit prompt (`<type>: <subject>`, `<= 72` char subject) via `commit_message_prompt`.
-- **Context chips & telemetry footer**: removable context chips above the AI composer showing exactly what will be sent (`File:`, `Selection:`, `Diagnostics:`, `Symbol:`), plus a dock footer strip with provider/model, `LOCAL ONLY` lock badge, and session token count.
-- **Calm AI empty state**: replaced the harsh "API key not configured" banner with a calm empty state and a single "Configure BYOK Provider" action button.
-
-### Added — Wave 10: AI Differentiation & Reliability Hardening
-- **Outbound Secret Redaction + `.meowignore` Shield**: secrets (OpenAI `sk-...`, AWS `AKIA...`, GitHub `ghp_`/`github_pat_...`, Bearer tokens, JWTs, PEM private keys) are redacted to `[REDACTED_SECRET]` from outbound AI payloads inside `start_turn` before any provider call, with a `N secrets redacted` warning badge in the dock footer. Sensitive files (`.env`, `*.pem`, `*.key`, `id_rsa`, `credentials.json`, `*secret*`, plus user `.meowignore` patterns) are blocked from AI context attachment with a "Blocked by AI Context Shield" notice. Nothing is auto-created in `.meow/`; only what already exists is read.
-- **Inline `Ctrl+K` AI Edit + Slash Prompt Library**: `Ctrl+K` opens a sharp floating edit bar with a slash-prompt picker (built-ins `/review`, `/security`, `/refactor`, `/tests`, `/docs` plus team-custom `.meow/prompts/*.md`) that inserts rendered prompts into the instruction and dispatches through Luna for atomic `PendingDiff` accept/reject review.
-- **Quick Model Switcher**: the dock footer provider/model badge is clickable and cycles among configured BYOK profiles, persisting the selection to `~/.config/meow/luna.toml`.
-- **Zero-Content Usage Ledger**: one JSONL record per completed turn appended to `~/.local/state/meow/ai_usage.jsonl` (`0600` perms) with only `timestamp_utc`, `provider`, `model`, `local_only`, `prompt_tokens`, `completion_tokens`, `latency_ms`, `secrets_redacted` — never prompt text, files, or keys. `AI: Copy Usage Summary` aggregates turns, tokens by provider/model, and total secrets redacted.
-
-### Added — Wave 8: Project Search & Replace UI, Multi-Cursor UX & Panel Consistency
-- **Project Search & Replace UI**: wired `crates/meow-engine/src/project_search/` into the Search sidebar (`Ctrl+Shift+F` / `Ctrl+Shift+H`) under `meow-ui/src/project_search_ui/` with match case / whole word / regex toggles (invalid regex shows a `theme.error` inline error — zero panics), include/exclude glob inputs, collapsible per-file result groups with match-count badges, line numbers, UTF-8-safe highlighted match spans, and single-click jump to `(file, line, col)`; `Replace in File` / `Replace All` run through a dry-run planner into a crisp `0px`-corner confirmation modal (`Replace N occurrences across M files?`), execute atomic per-file writes, reload open buffers, and surface a toast summary.
-- **Multi-Cursor UX**: `Ctrl+D` (add next occurrence), `Ctrl+Shift+L` (select all occurrences), and `Alt+Click` (toggle cursor at clicked position) in the engine with UTF-8-safe word boundaries and overlap deduplication; secondary cursors render as dimmed blocks on the canvas and the status bar shows `[N cursors]` when multi-cursor is active; `Esc` collapses to the single primary cursor.
-- **Empty-state & FocusStack sweep**: uniform corporate single-line empty states for Explorer / Project Search / Source Control / Problems / Command Runner / Outline using `theme.text_muted`; every modal (Settings, Keybindings, Theme Picker, Command Palette, Tab Context Menu, Explorer Context Menu, Explorer Delete, Git Discard, Project Replace, Find/Replace) dismisses cleanly on `Esc` and restores focus to the editor canvas.
+- **Corporate Sharp-Grid visual system**: `meow-corporate-dark`/`meow-corporate-light` theme pair (neutral slate/graphite, slate-blue accent, WCAG AA text), strict `0px` corners (`.rounded_none()`), crisp `1px` dividers, zero hardcoded hex/RGB colors in meow-ui chrome. `meow-corporate-dark` is the signature default theme.
+- **Home Screen quick actions**: Settings and Keyboard Shortcuts chips alongside Open Folder / New File, plus a Version & Docs footer using `env!("CARGO_PKG_VERSION")`.
+- **Atomic config writes**: `meow_engine::config::write_config` writes to a temp sibling and renames, so a crash never leaves a partially-written config.
 
 ### Added — Wave 2: Workbench, Tabs, Canvas & Status Bar UX parity
-- **Draggable bottom drawer & sidebar resizers**: `1px` visual / `4px` hit-target sashes on the bottom drawer top edge and the left sidebar right edge, clamped to `[BOTTOM_DRAWER_MIN_H, BOTTOM_DRAWER_MAX_H]` and `[180, 480]`, highlighting to `theme.accent` while dragged. Keyboard toggles: `Ctrl+J` (bottom drawer) and `Ctrl+B` (sidebar).
-- **Breadcrumbs bar clickable parents**: parent directory segments in the breadcrumbs strip are now clickable (copy the cumulative path to the clipboard + status toast).
-- **Smart tab bar**: duplicate-basename disambiguation (shortest unique dimmed parent path, e.g. `mod.rs  meow-ui/src/`), dirty dot → close `×` on hover, middle-click to close, and pinned tabs sorted to the left with a pin indicator.
-- **Tab disambiguation helper**: pure, unit-tested `tab_disambiguation::disambiguate` for computing the shortest unique parent path of duplicate basenames.
+- **Draggable bottom drawer & sidebar resizers**: `1px` visual / `4px` hit-target sashes, clamped and highlighting to `theme.accent` while dragged. Keyboard toggles: `Ctrl+J` (bottom drawer) and `Ctrl+B` (sidebar).
+- **Breadcrumbs bar clickable parents**: parent segments copy the cumulative path to the clipboard + status toast.
+- **Smart tab bar**: duplicate-basename disambiguation, dirty dot → close `×` on hover, middle-click to close, pinned tabs sorted left with a pin indicator. Pure `tab_disambiguation::disambiguate` helper unit-tested.
+- **Tab right-click context menu**: Close / Close Others / Close to the Right / Close Saved / Pin-Unpin / Split Right / Copy Relative Path / Reveal in Explorer, crisp `0px`-corner `1px`-bordered floating menu (unit-tested).
 
-### Added — Wave 3: LOC Cleanup, Tab Context Menu, Overview Ruler, Fuzzy Highlight & Find/Replace Polish
-- **Tab right-click context menu**: Close / Close Others / Close to the Right / Close Saved / Pin-Unpin / Split Right / Copy Relative Path / Reveal in Explorer, rendered as a crisp `0px`-corner `1px`-bordered floating menu anchored at the cursor and dismissed on click-outside or `Esc`. Pure tab-closing/sorting index logic is unit-tested.
-
-### Added — Wave 4: Explorer, Source Control, Runner & LSP/Problems Polish
-- **File Explorer**: header toolbar (New File / New Folder / Collapse All / Reveal Active File / Refresh), inline live tree filter with clear button and `Esc`-to-clear, right-click context menu, pure filename validation (unit-tested), Git status decorations with dirty-folder propagation.
-- **Source Control**: commit subject live character counter (`> 72` highlighted with `theme.warning`), Staged / Changes sections with Stage / Unstage / Discard / Open File hover actions, click-to-jump unified Diff views.
-- **Command Runner**: `file:line[:col]` output link parser (unit-tested) rendering clickable diagnostic links that jump to file, line, and column; Run / Re-run / Stop / Clear toolbar with exit-code + elapsed-time status badge.
-
-### Added — Wave 5: Interactive Wiring, LSP/Problems Polish, Shortcuts, Live Theme Preview & Zen Mode
-- **Command Runner clickable diagnostics**: `file:line[:col]` matches in runner output render as underlined accent-colored clickable spans that open the target file at `(line, col)`.
-- **Command Runner status badge**: crisp exit-code + elapsed-time badge (`Running…`, `Exit 0`, `Exit N`) in the drawer header.
-- **Overview ruler vertical scrollbar**: thin `2px` tick marks inside the scrollbar track for LSP errors (`theme.error`), warnings (`theme.warning`), find matches (`theme.accent`), and the cursor line, plus a draggable thumb; pure line-to-ratio mapping is unit-tested for `0`, `1`, and `100_000+` lines.
-- **Fuzzy match substring highlighting**: UTF-8 char-boundary-safe span splitting for command palette / quick-open rows, with category prefixes (`File:`, `View:`, `Git:`, `LSP:`, `Theme:`) and right-aligned keybinding hints; supports `:line[:col]` quick jump.
-- **Find & Replace polish**: `Ctrl+F`/`Ctrl+H` floating bar with match-case/whole-word/regex toggles, live `N of M` counter, Prev/Next/Replace/Replace All, `Esc` returns focus to canvas; invalid regex never panics (error border + inline indicator). Whole-word search added to `FindReplaceState`.
-- **Status bar**: clickable Errors/Warnings counter toggles the Problems drawer; `(N selected)` shown next to `Ln X, Col Y` when a selection is active, alongside indentation, encoding (`UTF-8`), and line ending (`LF`/`CRLF`).
+### Added — Wave 3: LOC Cleanup, Overview Ruler, Fuzzy Highlight & Find/Replace Polish
+- **Overview ruler vertical scrollbar**: thin `2px` tick marks for LSP errors/warnings/find matches/cursor line, plus draggable thumb; pure line-to-ratio mapping unit-tested.
+- **Fuzzy match substring highlighting**: UTF-8 char-boundary-safe span splitting with category prefixes and right-aligned keybinding hints; `:line[:col]` quick jump.
+- **Find & Replace polish**: `Ctrl+F`/`Ctrl+H` bar with match-case/whole-word/regex toggles, live `N of M` counter, invalid-regex safety (never panics).
+- **Status bar**: clickable Errors/Warnings counter, `(N selected)` next to `Ln X, Col Y`, indentation, encoding (`UTF-8`), line ending (`LF`/`CRLF`).
+- **Breadcrumbs bar, bracket matcher, indent detection & conversion, column ruler (`Alt+R`), Luna `/explain`, prompt history, smart `o`/`O` auto-indent, Go-to-Line (`Ctrl+G`/`Alt+G`), Ex-command suggestions, which-key pending-chord popup.**
 
 ### Added — Wave 4: Explorer, Source Control, Runner & LSP/Problems Polish
-- **File Explorer**: full daily-driver workspace tree with header toolbar (New File / New Folder / Collapse All / Reveal Active File / Refresh), inline live tree filter with `×` clear and `Esc`-to-clear, right-click context menu (Open / Open to Side / New File / New Folder / Rename / Delete / Copy Path / Copy Relative Path), pure filename validation (unit-tested), and Git status decorations (`M`/`U`/`A`/`D`) with dirty-folder propagation to parent folders.
-- **Source Control**: commit subject live character counter highlighting `> 72` chars (`theme.warning`), distinct Staged / Changes sections with per-file Stage/Unstage/Discard/Open hover actions, and click-to-jump unified Diff views using semantic `theme.diff_*` tokens with line numbers and hunk headers.
-- **Command Runner**: toolbar with Run / Re-run / Stop / Clear and a status badge (`Running…` / `Exit 0` / `Exit N` with elapsed duration); pure, unit-tested `file:line[:col]` output link parser so clicking a compiler diagnostic jumps to that file, line, and column.
-- **LSP & Problems**: completion rows with crisp kind badges (`fn`, `struct`, `var`, `kw`, `mod`) and matched-prefix highlighting; viewport-clamped hover cards with signature header + body; Problems drawer with severity (`All`/`Errors`/`Warnings`/`Info`) and text filters, diagnostics grouped by file with `line:col` and source badges, click-to-jump, and a `No problems detected in workspace` empty state.
+- **File Explorer**: header toolbar, inline live tree filter, right-click context menu, pure filename validation, Git status decorations with dirty-folder propagation.
+- **Source Control**: commit subject live counter (`> 72` highlighted), Staged / Changes sections with Stage/Unstage/Discard/Open hover actions, click-to-jump unified Diff views with `theme.diff_*` tokens.
+- **Command Runner**: `file:line[:col]` output link parser (unit-tested), Run / Re-run / Stop / Clear toolbar with exit-code + elapsed-time badge.
+- **LSP & Problems**: completion kind badges + matched-prefix highlighting, viewport-clamped hover cards, Problems drawer with severity/text filters, diagnostics grouped by file, click-to-jump, `No problems detected` empty state.
 
-## [9.0.0] - Release Polish, Headless README Sync & Demo Pipeline
+### Added — Wave 5: Interactive Wiring, Shortcuts, Live Theme Preview & Zen Mode
+- **Command Runner clickable diagnostics** and status badge in the drawer header.
+- **Zen Mode** (`F11`): hides all chrome and centers the canvas, restoring exact prior visibility on exit.
+- **Git branch switcher** (`Ctrl+Shift+B`), Git stash, code snippets, LF/CRLF toggle.
+- **Live Config Hot-Reload**: `:reloadconfig` / Command Palette reloads `meow.toml` and `luna.toml` without restarting.
 
-### Added
-- **Headless Demo Video Pipeline** (`scripts/record_demo_headless.py`): silent, dark minimalist 1080p H.264 showcase (~60s, `lanczos` scaling + subtle 0.25s crossfades) recorded via isolated Hyprland `meow-qa` headless output with zero popups on the user's display.
-- **README & Screenshot Sync**: expanded `SCREENSHOT_SYNC_MAP` and synced all 31 Dark/Light screenshots (`30_split_editor`, `31_problems_drawer`, `33_git_panel`, `37_luna_chat_trace`, `38_luna_mention`, `39_luna_skills`, LSP hover/rename, etc.).
+### Added — Wave 6: Final Interactive Polish (Explorer CRUD, Problems Filters, LSP Popups)
+- **Explorer live inline create/rename/delete**: `a`/`A`/`r` with live validation; `d` opens a FocusStack delete confirmation naming the exact entry.
+- **Problems drawer filters**: severity toggles (`All`/`Errors`/`Warnings`/`Info`) plus text substring filter, all pure and unit-tested.
+- **Source Control discard confirmation** before `git restore`; unified diff click-through.
+- **LSP completion popup & hover card polish**: kind badges, UTF-8-safe prefix highlight, viewport clamping.
 
-### Fixed
-- **Markdown Preview initial frame (`11_markdown_preview`)**: deferred offscreen raster PNG decodes below the fold (`block_index > 14` until scroll) so opening `README.md` renders full-resolution non-blocking frames immediately without stalling Wayland resize.
-- **LSP Hover vertical offset (`17_lsp_hover`)**: anchored hover popups cleanly below the cursor line (`cursor_y + cell_h + SPACE_SM`), flipping above only near the bottom edge so the cursor line remains unobstructed.
-- **Headless capture reliability**: post-map QA repaint pulses and true per-channel spread detection in `_region_stats` (`scripts/visual_qa.py`) eliminate black/half-frame headless captures and avoid spurious reload toasts.
+### Added — Wave 7: Session Restore, Project Search & Replace, Document Outline & Code Folding
+- **Session Restore**: crash-safe XDG state sessions (`$XDG_STATE_HOME/meow/sessions/`, never inside the project) via atomic temp-sibling write + rename. Restores tabs, cursor/scroll, split ratio, sidebar/drawer state; missing files skipped gracefully.
+- **Project Search & Replace**: match case/whole word/regex (no panics), include/exclude globs, `.gitignore` awareness, binary skipping, dry-run planner, atomic per-file writes, confirmation modal, open-buffer sync.
+- **Document Outline**: pure-Rust symbol extractor with `enclosing_symbol` resolution, Outline sidebar with kind badges, filter, active-symbol highlight, single-click jump.
+- **Code Folding & Word Wrap**: `FoldState` (`toggle_fold`/`fold_all`/`unfold_all`), Vim `za`/`zM`/`zR`, gutter chevrons, `View: Toggle Word Wrap` (`Alt+Z`).
 
-## [8.0.0] - 120 FPS Frame-Budget Polish & All-6-Crates Hardening
+### Added — Wave 8: Project Search & Replace UI, Multi-Cursor UX & Panel Consistency
+- **Project Search & Replace UI**: Search sidebar wiring with match case/whole word/regex toggles, glob inputs, per-file result groups with match badges, line numbers, highlighted match spans, single-click jump; `Replace in File`/`Replace All` via dry-run planner + confirmation modal.
+- **Multi-Cursor UX**: `Ctrl+D`/`Ctrl+Shift+L`/`Alt+Click` with UTF-8-safe boundaries and deduplication; `[N cursors]` in the status bar; `Esc` collapses to primary.
+- **Empty-state & FocusStack sweep**: uniform corporate empty states; every modal dismisses on `Esc` and restores focus.
 
-### Added
-- **Zero-blocking UI thread audit**: moved synchronous filesystem/git work off `render()`/`paint()`/`on_key_down()`, stabilized `ShapedLineCache`/`SyntaxCache`/`MinimapCache`, and bounded word-occurrence + diagnostic lookups to visible rows (`O(screen_rows)`).
-- **Hyprland Lua Headless Isolation**: `hyprctl output create headless meow-qa` + `hyprctl eval hl.*` rules keep QA captures offscreen with zero focus steal.
+### Added — Wave 9: Enterprise BYOK Configuration & Smart AI Workflows
+- **BYOK Control Center**: `AI & BYOK` Settings section — provider selector (NVIDIA NIM, OpenAI, Anthropic, Gemini, Ollama, Custom), editable endpoint/model, secure masked key entry, env-var fallback badge, non-blocking "Test Connection".
+- **Secure key storage**: BYOK keys only in XDG config (`~/.config/meow/luna.toml`), atomic write + rename, `0600` permissions — never in `.meow/`, never logged or shown raw.
+- **Local-Only Mode**: enforces loopback-only (`localhost`/`127.0.0.1`/`::1`) at the provider/client boundary before any network call.
+- **Smart AI Actions**: Explain / Refactor / Fix Diagnostics / Generate Unit Tests — bounded UTF-8-safe prompts reviewed via `PendingDiff` (Accept / Reject / Undo).
+- **AI Commit Message**: "Draft with Luna" builds a conventional-commit prompt from the staged `git diff` (`<type>: <subject>`, `<= 72` chars).
+- **Context chips & telemetry footer**: removable context chips, provider/model badge, `LOCAL ONLY` lock badge, session token count.
 
-### Fixed
-- **1,199/1,199 workspace tests** (including `109/109` `nvim_oracle` parity) passing across all 6 crates with `<= 300 LOC` cap per `.rs` file.
-
-## [7.0.0] - Unified FocusStack, Toast Stack, Split/Git/Modal Fixes & LSP Hardening
-
-### Added
-- **Unified `FocusStack` / `UiLayer` state machine** (`crates/meow-ui/src/focus_stack.rs`): single source of truth for keyboard dispatch, deterministic `Esc` pop, 2px active-pane bar, solid vs. 1px hollow editor cursor, and status-bar active-layer pill.
-- **Bottom-right Toast Stack** (`crates/meow-ui/src/toast.rs`): non-blocking `Info`/`Success`/`Warning`/`Error` toasts with 2px semantic stripe and 4s auto-expire.
-- **Live LSP status indicator** (`LSP · <server>` / `starting…` / `off`) and clickable `E:N W:N` Problems toggle in the status bar.
-
-### Fixed
-- Restored real interactive secondary pane in split editor (`view_split.rs`).
-- Fixed Source Control sidebar `"Loading..."` hang and commit button contrast (`git_sidebar/`).
-- Fixed modal `0` symbols off-by-one badge, upper-center sheet positioning, and selected-row WCAG contrast across Dark and Light themes.
-- Fixed Light-theme Luna composer bottom-pinning (`dock_stream.rs`) and `e2e_lsp_full_lifecycle` deterministic stdio flushing (`meow-lsp`).
-
-## [Unreleased]
-
-### Added
-
-- **Breadcrumbs bar**: compact 22px path + enclosing-symbol strip beneath the tab bar (`dir › subdir › file.rs › [fn] symbol_name`). Clicking the filename copies the workspace-relative path; clicking the symbol opens Go-to-Symbol. Hidden in Zen Mode and on the Home Screen. Toggle via "View: Toggle Breadcrumbs" in the Command Palette. Default enabled. (`breadcrumbs_bar.rs`, `meow_core::breadcrumbs`)
-- **Pure-Rust bracket matcher** (`meow_core::brackets`): `find_matching_bracket` / `find_adjacent_bracket_match` with `()` `[]` `{}` recognition, string/comment skipping, 2000-line scan cap. `%` motion wired to the Vim engine; active-pair highlight painted on the editor canvas (`canvas_brackets.rs`).
-- **Indentation detection & conversion** (`meow_core::indent_detection`): `detect_indent` (Spaces/Tabs with width, GCD-based width estimation), `convert_indentation` (bidirectional Spaces↔Tabs), `status_label`. Status-bar indentation cell (`Spaces: 4` / `Tabs: 4`) that cycles on click. Palette commands: "Edit: Convert Indentation to Spaces (4/2)", "Edit: Convert Indentation to Tabs".
-- **Column ruler** (`Alt+R`): cycles `None → 80 → 100 → 120 → None`, drawn as a crisp 1px vertical guide in the editor canvas.
-- **Luna +Sym context pill**: attaches the enclosing symbol at the cursor (name + line range + source snippet capped at 160 lines) as a `Sym` context pill. Falls back gracefully with "No enclosing symbol at cursor" status when no symbol is found.
-- **Luna `/explain` slash command**: attaches the current selection or enclosing symbol and asks Luna for a concise technical explanation.
-- **Luna composer prompt history** (`meow_core::prompt_history`): Up/Down navigate up to 50 recent non-empty prompts with consecutive deduplication, draft preservation on first Up, and draft restore when Down runs past the newest entry.
-- **Smart o / O auto-indentation** (`view_smart_indent.rs`): copies the previous line's leading whitespace and adds one indent level when the line ends with an opener (`{`, `:`, `(`, `[`), preserving 109/109 nvim_oracle parity.
-- **Go-to-Line** (`Ctrl+G` / `Alt+G`): opens a clean, empty Go-to-Line modal (`overlays_goto_line.rs`) instead of prefiling the FilePicker with `:`.
-- **Live : Ex-command suggestion engine** (`ex_suggestions.rs`, `overlays_ex_suggest.rs`): prefix/substring scoring with Up/Down/Tab navigation for live Ex commands.
-- **which-key pending-chord popup** (`which_key.rs`, `overlays_which_key.rs`): shows pending chord suggestions for `<Space>`, `g`, `gr`, `z`, `Z`, `[`, `]`, `gc`, text objects, marks, registers, and macros.
+### Added — Wave 10: AI Differentiation & Reliability Hardening
+- **Outbound Secret Redaction + `.meowignore` Shield**: secrets (`sk-`, `AKIA`, `ghp_`, Bearer, JWT, PEM) redacted to `[REDACTED_SECRET]` in `start_turn` before any provider call; sensitive files blocked from AI context with "Blocked by AI Context Shield" notice. Nothing auto-created in `.meow/`.
+- **Inline `Ctrl+K` AI Edit + Slash Prompt Library**: floating edit bar with `/review`, `/security`, `/refactor`, `/tests`, `/docs` plus custom `.meow/prompts/*.md`, dispatched through Luna for `PendingDiff` accept/reject.
+- **Quick Model Switcher**: clickable dock footer provider/model badge cycling BYOK profiles, persisted to `luna.toml`.
+- **Zero-Content Usage Ledger**: one JSONL record per turn to `~/.local/state/meow/ai_usage.jsonl` (`0600`) with only `timestamp_utc`, `provider`, `model`, `local_only`, `prompt_tokens`, `completion_tokens`, `latency_ms`, `secrets_redacted`. `AI: Copy Usage Summary` aggregates turns, tokens by provider/model, and total secrets redacted.
 
 ### Changed
-
-- `view_input_extra.rs` LOC debt cleared: extracted `view_input_shortcuts.rs`, `view_input_shortcuts_nav.rs` (all global chord handlers), reducing the file from 301 to 38 LOC.
-- `view_palette_actions.rs` reduced by extracting `view_palette_actions_view.rs` (view/config/help command handlers).
+- `view_input_extra.rs` LOC debt cleared (extracted shortcuts submodules, 301 → 38 LOC).
+- `view_palette_actions.rs` reduced by extracting `view_palette_actions_view.rs`.
 - Canvas text-row painting extracted to `canvas_painting::paint_text_rows`.
-- `brackets`, `breadcrumbs`, `indent_detection` tests moved to integration test files to keep source modules under the 300 LOC cap.
+- `brackets`, `breadcrumbs`, `indent_detection` tests moved to integration test files (300 LOC cap).
+- LSP `clientInfo` version now uses `env!("CARGO_PKG_VERSION")`.
 
 ### Fixed
-
-- **Global mouse click/drag offset** via the painted `CanvasHitBox` (`Rc<Cell<...>>`), plus an 8px gutter breathing gap synced with hit-testing so the Normal-mode block cursor never crowds the gutter divider.
-- **Stuck completion popup** (active buffer instead of Buffer #0, prose auto-trigger disabled) and `start_col` duplication on accept.
-- **Wayland/Hyprland punctuation key mappings** (`;`, `,`, `.`, etc.) and `<lt>` / multi-byte UTF-8 character handling (`.chars().count() == 1` instead of `.len() == 1`).
-- **Theme-unified syntax colors** across editor, minimap, and Markdown code blocks (`theme.syntax_color(kind)`); C/C++ token priority (types > keywords, `std::` qualifiers, multi-char operators, preprocessor directives).
+- **Hardcoded color audit**: migrated remaining UI chrome onto `theme.*` tokens; zero hardcoded hex colors remain in meow-ui chrome.
+- **Global mouse click/drag offset** via `CanvasHitBox` + 8px gutter breathing gap.
+- **Stuck completion popup** and `start_col` duplication on accept.
+- **Wayland/Hyprland punctuation key mappings** and multi-byte UTF-8 handling (`.chars().count()`).
+- **Theme-unified syntax colors** across editor, minimap, Markdown code blocks; C/C++ token priority.
 - **Dirty indicator cleared on clean disk reload**; stale status bar messages cleared on tab switch.
-- **Explorer New file: prompt Ctrl+W/Ctrl+T modifier hijack**: `explorer_prompt_consumes_key()` rejects Ctrl/Alt chords so they route to global chords (e.g. closing a scratch tab); prompt auto-dismisses on tab switch and canvas click; pinned placement below the PROJECT header with focus stripe, hint, and × button; `vim.mode = Mode::FileExplorer` sync when opening the prompt.
-- **Root container `.size_full().min_w_0().overflow_hidden().bg(theme.bg_editor)`** so Wayland/Hyprland tiling resizes never reveal unpainted grey margins.
-- **Hover-to-close on dirty tabs** (18×18 fixed slot, zero layout shift) and **hover tooltips + status feedback** on explorer header buttons.
-- **Outline panel** (`Alt+O`), **word occurrence highlight**, **text transforms**, **Go-to-Line** (`Ctrl+G` / `Alt+G`), **Luna `/diff`**, and **+Sym context pill** organized from prior [Unreleased] entries.
-- **Security & reliability audit fixes** (V4.3A/B: UTF-8 panics, slash commands, LLM streaming SSE/token accounting, policy gates, session path traversal, secret redaction).
+- **Explorer New file prompt**: rejects Ctrl/Alt modifier hijack, auto-dismisses on tab switch/canvas click.
+- **Root container** `.size_full().min_w_0().overflow_hidden().bg(theme.bg_editor)` so tiling resizes never reveal grey margins.
+- **Hover-to-close on dirty tabs**; hover tooltips + status feedback on explorer header buttons.
+- **Panic-path hardening**: byte/char-index fixes in `redaction_patterns.rs` and `local_complete.rs` (no panics on multi-byte UTF-8).
+- **Large-file guards**: `MAX_HIGHLIGHT_LINE_LEN` / `MAX_WORD_LINE_LEN` caps at 10,000.
+- **LSP resilience**: `ServerExited` event on process death; stale-buffer completion ignored; popup dismissed on buffer close.
+- **UTF-8 byte/char sweep**: `match_glob_str` uses `chars()`/`len_utf8()` (no panics on `café`, `→`, emoji).
+- **Explorer filesystem guards**: rejects path traversal (`..`), NUL bytes, empty/whitespace-only names.
 
-### Fixed (V5.2)
-
-- **Panic-path hardening**: Replaced byte/char-index mismatches in `redaction_patterns.rs` (`find()` byte index used as `chars().nth()` char index) and `local_complete.rs` (char index compared to byte length and used as byte slice) — both panicked on multi-byte UTF-8 input. Added regression tests.
-- **Large-file smoothness guards**: `MAX_HIGHLIGHT_LINE_LEN = 10_000` cap in syntax highlighting (lines beyond render as plain text); `MAX_WORD_LINE_LEN = 10_000` cap in `word_at_cursor` (returns `None` beyond cap). Extracted `find_visible_occurrences` to `word_occurrence_scanner.rs` and `current_token` to `current_token.rs` to stay under LOC cap.
-- **LSP resilience**: `ServerExited` event emitted when an LSP server process dies (stdout EOF), so the UI clears stale diagnostics/completion state. Completion responses for closed/stale buffers are ignored. Completion popup dismissed on buffer close (`close_buffer` / `close_buffer_at`).
-
-### Fixed (V5.3)
-
-- **UTF-8 byte/char sweep**: `match_glob_str` (Luna agent scope + glob skill) now uses `chars()` / `len_utf8()` instead of `split_at(1)` / byte slicing, eliminating panics on multi-byte UTF-8 glob patterns and target strings (`café`, `→`, `₹`, emoji). Extracted to `glob_matching.rs` with regression tests.
-- **Atomic session writes**: Workspace session (`.meow/session.json`) and Luna sessions (`.meow/sessions/*.json`) already use temp-file + rename; corrupt/truncated JSON on startup falls back gracefully (no panic).
-- **Explorer filesystem guards**: `prompt_confirm` rejects path traversal (`..` segments) and NUL bytes (`\0`) in New file / Rename names, and rejects empty/whitespace-only names. Regression tests in `explorer_tests.rs`.
-
-### Added — Wave 6: Final Interactive Polish (Explorer CRUD, Problems Filters, LSP Popups & Git Diff/Discard)
-- **Explorer live inline create/rename**: `a`/`A` (new file/folder) and `r` (rename) open a live-validated inline input row in the header, validated against `explorer_validate` (empty, separators, `.`/`..`, NUL, reserved DOS names, sibling collisions) with a `theme.error` border + reason; `Enter` is blocked until valid, `Esc` cancels. New files open in the active pane on confirm.
-- **Explorer safe-delete modal**: `d` (key or context menu) opens a crisp `0px`-corner, `1px`-bordered FocusStack confirmation naming the exact file/folder, with `Cancel` (default) and `Delete` (`theme.error` accent). Uses `delete_explorer_entry` so I/O errors surface via toast instead of panicking; tree refreshes and toasts on success.
-- **Problems drawer filters**: severity toggles (`All` / `Errors` / `Warnings` / `Info`) with live counts plus a compact text substring filter (path, message, code), all pure and unit-tested (`filter_diagnostics`, `group_by_file`, `counts_by_severity`). Click-to-jump and the compact `No problems detected in workspace` empty state preserved.
-- **Source Control discard confirmation**: clicking `↺` on an unstaged change opens a FocusStack confirmation before `git restore`, never discarding silently.
-- **Unified diff click-through**: clicking any modified file in Staged/Changes opens a read-only unified diff with line numbers, hunk headers, and `theme.diff_*` add/del tints.
-- **LSP completion popup polish**: crisp kind badges (`fn`/`struct`/`var`/`kw`/`mod`/`type`), UTF-8-safe matched-prefix highlight, right-aligned type/detail, and a pure viewport clamp so the popup never overflows right or bottom edges.
-- **LSP hover card polish**: crisp `0px`-corner, `1px`-bordered scrollable popup with a signature header, `1px` divider, and clean body, clamped inside viewport bounds via the same pure clamp helper.
+### Security
+- **Enterprise `policy.toml` guardrail**: optional read-only `~/.config/meow/policy.toml` (never auto-created) with `force_local_only`, `allowed_providers`, and `disable_ai`; permissive default when missing/malformed; `POLICY` lock badge in the Luna dock header when active; enforced in `start_turn` before any network call.
+- **Secret redaction expanded**: covers `Authorization: Bearer <token>`, PEM private key blocks, `.env`-style assignments, and JWTs across slash commands, context pills, session export, and session store persistence.
+- **SessionStore path traversal guards**: rejects empty IDs and IDs containing `/`, `\`, `..`, or `\0`; `save` redacts title, plan graph, and decision log.
+- **Verification policy**: `run_verification` gates through `validate_verification_command`, allows only explicit (program, subcommand) pairs, rejects shell metacharacters and blocked pairs.
 
 ## [1.3.1] - Audit & Hardening
 
