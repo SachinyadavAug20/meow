@@ -1,3 +1,4 @@
+use crate::focus_stack::UiLayer;
 use crate::view::CanvasHitBox;
 use crate::view_mouse_math::{canvas_contains_pure, hit_test_coords_pure};
 use gpui::{Context, MouseButton, Pixels, Point, Window};
@@ -22,6 +23,12 @@ impl EditorView {
     ) {
         if event.button != MouseButton::Left {
             return;
+        }
+        // Clicking away dismisses an open tab context menu.
+        if self.tab_context_menu.is_some() {
+            self.tab_context_menu = None;
+            self.focus_stack.remove(UiLayer::TabContextMenu);
+            cx.notify();
         }
         let pos = event.position;
         if let Some((line, col)) = self.hit_test_secondary_canvas(pos) {
@@ -50,6 +57,14 @@ impl EditorView {
         let Some(buf) = self.get_buffer() else {
             return;
         };
+        // Alt+Click: toggle a secondary cursor at the clicked position without
+        // disturbing the primary selection or starting a drag.
+        if event.modifiers.alt {
+            let pos = buf.clamp_pos(meow_core::Position { line, col }, true);
+            self.session.multi_cursor_toggle_at(pos);
+            cx.notify();
+            return;
+        }
         let pos = buf.clamp_pos(meow_core::Position { line, col }, true);
         if let Some(b) = self.session.workspace.active_buffer_mut() {
             b.set_cursor_position(pos);

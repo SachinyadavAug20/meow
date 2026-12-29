@@ -97,6 +97,7 @@ pub(crate) fn build_editor_view(
         palette_open: false,
         palette_selected: 0,
         palette_filter: String::new(),
+        problems_filter: crate::problems_panel::ProblemsFilter::default(),
         palette: PaletteRegistry::default(),
         custom_keymaps: Vec::new(),
         state_store: meow_engine::state_store::StateStore::load(),
@@ -128,6 +129,7 @@ pub(crate) fn build_editor_view(
         grep_replace_open: false,
         grep_replace_query: String::new(),
         grep_replace_focused: false,
+        project_search: crate::project_search_ui::state::ProjectSearchState::default(),
         folds: crate::view_folds::FoldViewState::new(),
         jump_list: meow_engine::jump_list::JumpList::default(),
         jump_marks: std::collections::HashMap::new(),
@@ -149,6 +151,7 @@ pub(crate) fn build_editor_view(
         show_word_occurrences: false,
         goto_line_input: None,
         ex_suggest_idx: 0,
+        tab_context_menu: None,
     };
     view.init_startup(window, cx, should_restore_session);
     view

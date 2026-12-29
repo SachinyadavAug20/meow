@@ -260,6 +260,7 @@ impl Render for EditorView {
                                 status_errors,
                                 status_warnings,
                                 selected_chars,
+                                self.session.multi_cursor().map(|m| m.len()).unwrap_or(1),
                                 status_server.as_deref(),
                                 status_lsp_status,
                                 has_lsp_spec,

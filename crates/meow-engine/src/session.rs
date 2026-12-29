@@ -1,5 +1,3 @@
-use meow_core::{EditorCommand, KeyInput, Mode, Position, Selection};
-
 use crate::completion_state::CompletionState;
 use crate::explorer::FileExplorer;
 use crate::explorer_cmd::handle_explorer_key;
@@ -9,9 +7,9 @@ use crate::session_dialog::DialogState;
 use crate::session_viewport::ensure_cursor_visible_with_scrolloff;
 use crate::vim::VimEngine;
 use crate::workspace::Workspace;
+use meow_core::{EditorCommand, KeyInput, Mode, Position, Selection};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-
 /// The single entry point for all key handling in the editor.
 ///
 /// Owning both the workspace and the Vim engine in one struct eliminates the
@@ -26,6 +24,9 @@ pub struct EditorSession {
     pub explorer: Option<FileExplorer>,
     /// The live project grep (`Mode::LiveGrep`), if open.
     pub grep: Option<LiveGrep>,
+    /// Multi-cursor state (`Ctrl+D`, `Ctrl+Shift+L`, `Alt+Click`). `None`
+    /// means a single primary cursor.
+    pub multi_cursor: Option<meow_core::multi_cursor::MultiCursor>,
     /// Open confirmation dialog (unsaved changes, save-as, external
     /// conflict). `None` when no dialog is open.
     pub dialog_state: DialogState,
@@ -41,7 +42,6 @@ pub struct EditorSession {
     /// next frame.
     pub close_blocked_flag: Arc<AtomicBool>,
 }
-
 #[derive(Debug, Clone, Default)]
 pub struct SessionOutcome {
     /// Whether the application should quit.
@@ -61,7 +61,6 @@ pub struct SessionOutcome {
     /// A buffer was just saved to disk; refresh derived state (git badges).
     pub saved: bool,
 }
-
 impl EditorSession {
     pub fn new(workspace: Workspace) -> Self {
         // Eagerly initialize the file explorer whenever a workspace root exists
@@ -73,6 +72,7 @@ impl EditorSession {
             vim: VimEngine::new(),
             explorer,
             grep: None,
+            multi_cursor: None,
             dialog_state: DialogState::default(),
             lsp_state: LspState::default(),
             completion_state: CompletionState::default(),
@@ -80,7 +80,6 @@ impl EditorSession {
             close_blocked_flag: Arc::new(AtomicBool::new(false)),
         }
     }
-
     /// Process a single key input, returning a `SessionOutcome` describing the
     /// tiny UI-level side effects.
     pub fn handle_key(&mut self, mut key: KeyInput) -> SessionOutcome {
@@ -88,7 +87,6 @@ impl EditorSession {
         // Sync workspace settings to the vim engine.
         self.vim.autopairs = self.workspace.autopairs;
         let is_recording = self.vim.recording_macro.is_some();
-
         // `Space` is the <Leader> key in Normal/Visual/VisualLine mode, but in
         // every character-input mode (Insert/Replace/Command/Search/Picker/
         // LiveGrep) it must insert a literal space character. `to_key_input()`
@@ -194,7 +192,18 @@ impl EditorSession {
         } else if self.vim.mode == Mode::Replace {
             self.handle_replace_key(&key)
         } else {
-            self.vim.process_key(key.clone())
+            // Multi-cursor gestures (Ctrl+D, Ctrl+Shift+L, Alt+Click is
+            // handled in the UI layer) in Normal/Visual mode; otherwise
+            // delegate to the Vim engine.
+            if matches!(self.vim.mode, Mode::Normal | Mode::Visual) {
+                if let Some(cmds) = Self::handle_multi_cursor_key(self, &key) {
+                    cmds
+                } else {
+                    self.vim.process_key(key.clone())
+                }
+            } else {
+                self.vim.process_key(key.clone())
+            }
         };
 
         self.execute_commands(cmds, &mut outcome);

@@ -47,6 +47,25 @@ impl EditorView {
             UiLayer::Dialog(DialogKind::LspRename) => {
                 self.handle_rename_dialog_key(event, cx);
             }
+            UiLayer::Dialog(DialogKind::DeleteConfirm) => {
+                let key = event.keystroke.key.as_str();
+                match key {
+                    "escape" => {
+                        self.explorer_panel.delete_confirm = None;
+                        self.git_sidebar.discard_confirm = None;
+                        self.focus_stack.pop();
+                        cx.notify();
+                    }
+                    "enter" => {
+                        if self.explorer_panel.delete_confirm.is_some() {
+                            self.execute_delete_confirm(cx);
+                        } else if self.git_sidebar.discard_confirm.is_some() {
+                            self.confirm_discard(cx);
+                        }
+                    }
+                    _ => {}
+                }
+            }
             UiLayer::Modal(kind) => {
                 self.handle_modal_layer_key(kind, event, window, cx);
             }
@@ -84,9 +103,10 @@ impl EditorView {
                 }
             }
             UiLayer::ProblemsDrawer => {
-                if event.keystroke.key.as_str() == "escape" {
+                let key = event.keystroke.key.as_str();
+                if key == "escape" {
                     self.pop_top_focus_layer(cx);
-                } else {
+                } else if !self.handle_problems_filter_key(&event.keystroke, cx) {
                     let _ = self.handle_global_chords(&event.keystroke, window, cx);
                 }
             }
@@ -113,7 +133,11 @@ impl EditorView {
                 }
             }
             UiLayer::Editor | UiLayer::SplitSecondary => {
-                self.handle_editor_layer_key(top == UiLayer::SplitSecondary, event, window, cx);
+                if self.session.workspace.search_panel_open {
+                    let _ = self.handle_search_key(&event.keystroke, window, cx);
+                } else {
+                    self.handle_editor_layer_key(top == UiLayer::SplitSecondary, event, window, cx);
+                }
             }
         }
 
@@ -152,6 +176,9 @@ impl EditorView {
                 }
             }
             cx.notify();
+            return;
+        }
+        if crate::project_search_ui::keys::handle_global_search_chords(self, &event.keystroke, cx) {
             return;
         }
         if self.handle_global_chords(&event.keystroke, window, cx) {

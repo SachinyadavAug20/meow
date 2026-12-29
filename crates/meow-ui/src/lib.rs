@@ -134,6 +134,7 @@ pub mod problems_panel;
 #[cfg(feature = "gpui")]
 pub mod problems_panel_header;
 pub mod problems_panel_rows;
+pub mod project_search_ui;
 pub mod resizers;
 pub mod runner;
 pub mod runner_buttons;
@@ -297,4 +298,3 @@ pub mod view_workspace_actions;
 pub mod view_workspace_switch;
 #[cfg(feature = "gpui")]
 pub mod view_zen;
-pub use keymap::to_key_input;

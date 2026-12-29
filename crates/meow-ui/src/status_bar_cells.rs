@@ -142,6 +142,7 @@ pub(crate) fn status_cursor_cell(
     col: usize,
     line_count: usize,
     selected_chars: usize,
+    cursor_count: usize,
     theme: &Theme,
 ) -> Div {
     div()
@@ -159,11 +160,15 @@ pub(crate) fn status_cursor_cell(
                 .text_size(px(TEXT_CHROME))
                 .font_family(theme.code_font.clone())
                 .child(if line_count > 0 {
-                    if selected_chars > 0 {
+                    let mut label = if selected_chars > 0 {
                         format!("Ln {}, Col {} ({selected_chars} selected)", line, col)
                     } else {
                         format!("Ln {}, Col {}", line, col)
+                    };
+                    if cursor_count > 1 {
+                        label.push_str(&format!("  [{cursor_count} cursors]"));
                     }
+                    label
                 } else {
                     String::new()
                 }),

@@ -35,6 +35,7 @@ pub struct Workspace {
     pub file_tree: Vec<FileEntry>,
     pub sidebar_open: bool,
     pub outline_open: bool,
+    pub search_panel_open: bool,
     pub show_relative_numbers: bool,
     pub scroll_top: usize,
     pub scroll_left: usize,
@@ -59,7 +60,6 @@ pub struct Workspace {
     pub viewport_rows: usize,
     /// Set when ViewportScroll explicitly updates `viewport_top`.
     pub viewport_scroll_dirty: bool,
-    /// Resolved git branch name (read once from `.git/HEAD` on workspace open).
     pub git_branch: Option<String>,
     pub status_message: Option<String>,
     /// When true, the Home Screen is shown instead of an editor buffer.
@@ -93,6 +93,7 @@ impl Workspace {
             file_tree: Vec::new(),
             sidebar_open: false,
             outline_open: false,
+            search_panel_open: false,
             show_relative_numbers: true,
             scroll_top: 0,
             scroll_left: 0,

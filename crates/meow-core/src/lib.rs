@@ -29,6 +29,7 @@ pub mod markdown_blocks;
 pub mod markdown_html;
 pub mod markdown_inline;
 pub mod mode;
+pub mod multi_cursor;
 pub mod plugin;
 pub mod position;
 pub mod prompt_history;

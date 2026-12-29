@@ -7,13 +7,20 @@
 //! 0px corporate grid and `theme.*` tokens — zero hardcoded hex colors.
 
 mod context_menu;
+mod delete_modal;
 mod filter;
 mod header;
+mod inline_input;
 mod rows;
 
 use crate::{
-    explorer::context_menu::ExplorerContextMenu, explorer::filter::FilterState,
-    explorer::header::HeaderState, explorer::rows::render_explorer_rows, theme::Theme,
+    explorer::context_menu::ExplorerContextMenu,
+    explorer::delete_modal::{DeleteConfirm, render_delete_confirm_modal},
+    explorer::filter::FilterState,
+    explorer::header::HeaderState,
+    explorer::rows::render_explorer_rows,
+    project_search_ui::view::render_search_panel,
+    theme::Theme,
     view::EditorView,
 };
 use gpui::{
@@ -34,6 +41,8 @@ pub struct ExplorerPanelState {
     pub header: HeaderState,
     /// Open context menu, if any.
     pub context_menu: Option<ExplorerContextMenu>,
+    /// Open delete-confirmation modal, if any.
+    pub delete_confirm: Option<DeleteConfirm>,
     /// Scroll handle for the tree list.
     pub scroll: ScrollHandle,
 }
@@ -45,6 +54,7 @@ impl ExplorerPanelState {
             filter: FilterState::new(),
             header: HeaderState::new(),
             context_menu: None,
+            delete_confirm: None,
             scroll: ScrollHandle::new(),
         }
     }
@@ -63,6 +73,11 @@ impl EditorView {
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> Div {
+        // Project Search panel takes over the sidebar slot when open.
+        if self.session.workspace.search_panel_open {
+            return render_search_panel(self, theme, cx);
+        }
+
         let sidebar_w = sidebar_width.clamp(180.0, 480.0);
         let workspace = &self.session.workspace;
 
@@ -90,6 +105,10 @@ impl EditorView {
 
         let header = EditorView::render_explorer_header(theme, cx, &self.explorer_panel.header);
 
+        // Inline create/rename input row (shown when an explorer prompt is
+        // active), validated live via `explorer_validate`.
+        let inline_input = EditorView::render_explorer_inline_input(self, theme);
+
         let filter = EditorView::render_explorer_filter(theme, cx, &self.explorer_panel.filter);
 
         let tree = render_explorer_rows(
@@ -110,6 +129,7 @@ impl EditorView {
             .track_scroll(&self.explorer_panel.scroll)
             .bg(Background::from(gpui::rgb(theme.bg_panel)))
             .child(filter)
+            .child(inline_input)
             .children(tree);
 
         let mut panel = div()
@@ -130,6 +150,11 @@ impl EditorView {
         // Context menu overlay (FocusStack layered, viewport-clamped).
         if let Some(menu) = &self.explorer_panel.context_menu {
             panel = panel.child(EditorView::render_explorer_context_menu(theme, cx, menu));
+        }
+
+        // Delete confirmation modal overlay (FocusStack layered).
+        if let Some(confirm) = &self.explorer_panel.delete_confirm {
+            panel = panel.child(render_delete_confirm_modal(theme, cx, confirm));
         }
 
         panel

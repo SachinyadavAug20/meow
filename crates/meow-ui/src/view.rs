@@ -118,6 +118,8 @@ pub struct EditorView {
     pub(crate) palette_open: bool,
     pub(crate) palette_selected: usize,
     pub(crate) palette_filter: String,
+    /// Problems drawer severity + text filter state.
+    pub(crate) problems_filter: crate::problems_panel::ProblemsFilter,
     /// Built-in Command Palette command registry.
     pub(crate) palette: PaletteRegistry,
     /// Loaded custom keymaps from `.meow/keymaps.toml` files.
@@ -179,6 +181,8 @@ pub struct EditorView {
     pub(crate) grep_replace_query: String,
     /// Whether the Replace input currently has focus.
     pub(crate) grep_replace_focused: bool,
+    /// Project Search & Replace panel state (`Ctrl+Shift+F` / `Ctrl+Shift+H`).
+    pub(crate) project_search: crate::project_search_ui::state::ProjectSearchState,
     /// Per-buffer code folding state.
     pub(crate) folds: crate::view_folds::FoldViewState,
     /// Cross-file jump list (`Ctrl-o` back / `Ctrl-i` forward).
@@ -214,6 +218,21 @@ pub struct EditorView {
     pub(crate) goto_line_input: Option<String>,
     /// Selected index in the live ex-command suggestion dropdown.
     pub(crate) ex_suggest_idx: usize,
+    /// Open tab context menu: target tab index + anchor screen position.
+    pub(crate) tab_context_menu: Option<crate::tabs::tab_context_menu::TabContextMenuState>,
+}
+
+/// Route keys to the Project Search panel when it is open (query input,
+/// navigation, replace toggles).
+impl EditorView {
+    pub(crate) fn handle_search_key(
+        &mut self,
+        keystroke: &gpui::Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        crate::project_search_ui::keys::handle_search_key(self, keystroke, window, cx)
+    }
 }
 
 impl EditorView {

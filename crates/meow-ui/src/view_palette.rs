@@ -1,4 +1,4 @@
-use crate::to_key_input;
+use crate::keymap::to_key_input;
 use crate::view::EditorView;
 use crate::view_palette_actions::palette_execute;
 use gpui::{Context, KeyDownEvent};

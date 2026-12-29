@@ -44,6 +44,7 @@ pub fn render_status_bar(
     errors: usize,
     warnings: usize,
     selected_chars: usize,
+    cursor_count: usize,
     server_name: Option<&str>,
     lsp_status: Option<LspServerStatus>,
     has_lsp_spec: bool,
@@ -133,6 +134,7 @@ pub fn render_status_bar(
             col,
             line_count,
             selected_chars,
+            cursor_count,
             theme,
         ));
         right.push(status_encoding_cell(theme));

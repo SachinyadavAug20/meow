@@ -447,6 +447,10 @@ python3 scripts/visual_qa.py --sync-docs
 | Editor | `Ctrl+`` | Toggle Command Runner drawer |
 | Editor | `Ctrl+Shift+M` | Toggle Problems panel (bottom drawer) |
 | Editor | `Ctrl+Shift+H` | Search & Replace in Workspace |
+| Editor | `Ctrl+D` | Multi-cursor: add next occurrence of the current word/selection |
+| Editor | `Ctrl+Shift+L` | Multi-cursor: select every occurrence of the current word/selection |
+| Editor | `Alt+Click` | Multi-cursor: toggle a secondary cursor at the clicked position |
+| Editor | `Esc` | Multi-cursor: collapse to the single primary cursor |
 | Editor | `Ctrl+O` / `Ctrl+I` | Jump List back / forward |
 | Editor | `Ctrl+/` / `gcc` | Toggle line comment (Smart Pairs aware) |
 | Editor | `Alt+Up` / `Alt+Down` | Move current line or selection up / down |
