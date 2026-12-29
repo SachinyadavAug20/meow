@@ -33,6 +33,11 @@ pub(crate) fn handle_view_command(view: &mut EditorView, cx: &mut Context<Editor
             view.show_word_occurrences = !view.show_word_occurrences;
             cx.notify();
         }
+        "view.toggle-word-wrap" => {
+            let ws = &mut view.session.workspace;
+            ws.wrap = !ws.wrap;
+            cx.notify();
+        }
         _ => {}
     }
 }

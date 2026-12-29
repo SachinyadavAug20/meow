@@ -217,13 +217,11 @@ impl EditorView {
             self.toggle_sidebar(cx);
             return true;
         }
-        // Ctrl+l -> toggle the Luna AI dock.
         if keystroke.key == "l" && ctrl {
             crate::luna::toggle_luna(self);
             cx.notify();
             return true;
         }
-        // Ctrl+Shift+V -> toggle preview mode for Markdown / SVG buffer.
         if keystroke.key == "v" && ctrl && keystroke.modifiers.shift {
             self.cycle_preview_mode(cx);
             return true;
@@ -236,6 +234,11 @@ impl EditorView {
                 Some(100) => Some(120),
                 _ => None,
             };
+            cx.notify();
+            return true;
+        }
+        if keystroke.modifiers.alt && keystroke.key == "z" {
+            self.session.workspace.wrap = !self.session.workspace.wrap;
             cx.notify();
             return true;
         }
@@ -257,12 +260,10 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) -> bool {
         let ctrl = keystroke.modifiers.control;
-        // Ctrl+Shift+B -> open the Git branch switcher sheet.
         if keystroke.key == "b" && ctrl && keystroke.modifiers.shift {
             self.open_branch_picker(cx);
             return true;
         }
-        // Ctrl+Shift+G -> toggle the Source Control sidebar.
         if keystroke.key == "g" && ctrl && keystroke.modifiers.shift {
             self.git_sidebar.open = !self.git_sidebar.open;
             if self.git_sidebar.open {
@@ -276,7 +277,6 @@ impl EditorView {
             cx.notify();
             return true;
         }
-        // Ctrl+Shift+H -> toggle Live Grep with Replace mode.
         if keystroke.key == "h" && ctrl && keystroke.modifiers.shift {
             self.session.workspace.home_screen = false;
             self.session.vim.mode = meow_core::Mode::LiveGrep;

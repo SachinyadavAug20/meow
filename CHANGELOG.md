@@ -12,6 +12,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Home Screen quick actions**: added Settings and Keyboard Shortcuts chips alongside Open Folder / New File, plus a Version & Docs footer.
 - **Atomic config writes**: `meow_engine::config::write_config` now writes to a temp sibling and renames, so a crash never leaves a partially-written config.
 
+### Added — Wave 7: Session Restore, Project Search & Replace, Document Outline & Code Folding
+- **Session Restore**: crash-safe workspace sessions stored under the XDG state dir (`$XDG_STATE_HOME/meow/sessions/<workspace_hash>.json`, never inside the project folder) via atomic temp-sibling write + rename. Restores ordered open tabs, active tab index, per-buffer cursor/scroll clamped to buffer bounds, split ratio, sidebar width/open state, and bottom drawer height/open state; missing files are skipped gracefully. Auto-saved on clean exit and tab/layout changes.
+- **Project Search & Replace**: pure engine planner (`Ctrl+Shift+F`/`Ctrl+Shift+H`) with match case, whole word, regex (invalid regex returns a structured error — zero panics), include/exclude globs, `.gitignore` awareness, binary skipping, a dry-run planner reporting `N replacements across M files`, atomic per-file writes, `Replace in File`/`Replace All` gated by a `0px`-corner confirmation modal, and open-buffer sync after replacement.
+- **Document Outline**: pure-Rust fallback symbol extractor (Rust `fn`/`struct`/`enum`/`trait`/`impl`/`mod`, JS/TS `function`/`class`/`interface`/`type`, Python `def`/`class`, C/C++, Go, Markdown headings) with `enclosing_symbol` resolution; Outline sidebar panel with kind badges, filter input, active-symbol highlight, and single-click jump; enclosing symbol appended to the breadcrumbs bar.
+- **Code Folding & Word Wrap**: foldable brace/indentation ranges with `FoldState` (`toggle_fold`/`fold_all`/`unfold_all`, zero panics), Vim `za`/`zM`/`zR` keys, Command Palette fold entries, gutter chevrons, and `View: Toggle Word Wrap` (`Alt+Z`).
+
 ### Fixed
 - **Hardcoded color audit**: migrated remaining UI chrome colors onto `theme.*` tokens; zero hardcoded hex colors remain in meow-ui chrome code.
 

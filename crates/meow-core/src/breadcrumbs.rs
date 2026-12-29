@@ -237,6 +237,7 @@ fn symbol_kind_str(kind: SymbolKind) -> &'static str {
         SymbolKind::Enum => "enum",
         SymbolKind::Trait => "trait",
         SymbolKind::Impl => "impl",
+        SymbolKind::Mod => "mod",
         SymbolKind::Class => "class",
         SymbolKind::Interface => "interface",
         SymbolKind::Const => "const",
@@ -258,6 +259,7 @@ fn is_block_opener(kind: SymbolKind) -> bool {
             | SymbolKind::Enum
             | SymbolKind::Interface
             | SymbolKind::Heading
+            | SymbolKind::Mod
     )
 }
 

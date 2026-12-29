@@ -14,6 +14,7 @@ pub enum SymbolKind {
     Enum,
     Trait,
     Impl,
+    Mod,
     Class,
     Interface,
     Const,
@@ -29,6 +30,7 @@ impl SymbolKind {
             SymbolKind::Enum => "en",
             SymbolKind::Trait => "tr",
             SymbolKind::Impl => "im",
+            SymbolKind::Mod => "mo",
             SymbolKind::Class => "cl",
             SymbolKind::Interface => "if",
             SymbolKind::Const => "co",
@@ -119,6 +121,13 @@ fn extract_rust(line: &str, line_idx: usize) -> Option<DocumentSymbol> {
         return Some(DocumentSymbol {
             name: identifier(name),
             kind: SymbolKind::Impl,
+            line: line_idx,
+        });
+    }
+    if let Some(name) = take_after(body, "mod ") {
+        return Some(DocumentSymbol {
+            name: identifier(name),
+            kind: SymbolKind::Mod,
             line: line_idx,
         });
     }
@@ -273,4 +282,17 @@ pub(crate) fn identifier(s: &str) -> String {
         .find(|c: char| !c.is_alphanumeric() && c != '_' && c != '$')
         .unwrap_or(s.len());
     s[..end].trim().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_mod_symbol() {
+        let text = "mod foo {\n    mod bar {}\n}\nfn baz() {}\n";
+        let syms = extract_symbols(text, Language::Rust);
+        let names: Vec<(usize, &str)> = syms.iter().map(|s| (s.line, s.name.as_str())).collect();
+        assert_eq!(names, vec![(0, "foo"), (1, "bar"), (3, "baz")]);
+    }
 }

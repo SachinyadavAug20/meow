@@ -104,6 +104,11 @@ pub(crate) const KEYBINDINGS: &[Keybind] = &[
     ),
     (
         "View",
+        "View: Toggle Word Wrap",
+        "Show/hide soft line wrapping (Alt+Z)",
+    ),
+    (
+        "View",
         "Alt+R",
         "Toggle column ruler (80 / 100 / 120 / off)",
     ),

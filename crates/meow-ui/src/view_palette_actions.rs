@@ -92,6 +92,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "view.toggle-word-occurrences" | "view.toggle-outline" => {
             crate::view_palette_actions_view::handle_view_command(view, cx, id);
         }
+        "view.toggle-word-wrap" => {
+            crate::view_palette_actions_view::handle_view_command(view, cx, id);
+        }
         "config.open-global" => {
             crate::view_palette_actions_view::handle_config_command(view, cx, "config.open-global");
         }
