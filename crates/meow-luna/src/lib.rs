@@ -18,6 +18,7 @@ pub mod human;
 pub mod loop_runner;
 pub mod media;
 pub mod project_rules;
+pub mod prompts;
 pub mod provider;
 pub mod provider_anthropic;
 pub mod provider_anthropic_tools;
@@ -36,6 +37,7 @@ pub mod redaction_patterns;
 pub mod runtime;
 #[cfg(test)]
 mod runtime_tests;
+pub mod security;
 pub mod session_store;
 #[cfg(test)]
 mod session_store_tests;
@@ -44,6 +46,7 @@ pub mod sse;
 pub mod tools;
 pub mod types;
 pub mod url_validation;
+pub mod usage;
 
 pub use ai_actions::{mask_secret, truncate_context};
 pub use config::{LunaConfig, ProviderKind};
@@ -58,6 +61,7 @@ pub use media::{
     CaptureError, CaptureKind, CapturedAsset, RecordingSession, capture_screenshot, start_recording,
 };
 pub use project_rules::{ProjectRules, load_project_rules};
+pub use prompts::{CustomPrompt, Prompt, builtin_prompts, discover_custom, render_prompt};
 pub use provider_profile::ProviderProfile;
 pub use proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use rag::{
@@ -65,6 +69,7 @@ pub use rag::{
 };
 pub use redaction::redact_secrets;
 pub use runtime::LunaRuntime;
+pub use security::ContextShield;
 pub use session_store::{
     DecisionLogEntry, LunaSession, SerializableMessage, SerializableTokenUsage,
 };
@@ -75,6 +80,7 @@ pub use types::{
     CancelToken, ChatMessage, ChatRequest, ChatSession, ContentPart, Role, StreamChunk, TokenUsage,
     ToolCall,
 };
+pub use usage::{UsageRecord, append_record, load_summary};
 
 /// A plugin that receives editor lifecycle events and can mount a panel.
 ///

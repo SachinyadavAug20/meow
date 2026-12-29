@@ -1,28 +1,19 @@
 //! Ctrl+K inline quick-edit bar.
-//!
-//! A top-centered, sharp `0px` floating bar that appears when the user presses
-//! `Ctrl+K`. The user types an edit instruction there; pressing Enter (or Run)
-//! snapshots the active selection as a `Sel` context pill, opens the Luna dock
-//! in Controlled chat mode, and dispatches the instruction live via
-//! `send_luna_message`.
-//!
 //! Zero decorative animations. Sharp `0px` grid throughout.
-
-use gpui::{Context, Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
-
 use crate::{theme::Theme, tokens::*, view::EditorView};
-
-/// Render the Ctrl+K inline quick-edit bar. Returns an empty `div()` when
-/// closed.
+use gpui::{
+    Background, Context, Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px,
+};
+use meow_engine::luna::{builtin_prompts, discover_custom};
+/// Render the Ctrl+K inline quick-edit bar (empty when closed).
 pub(crate) fn render_inline_edit_bar(
-    view: &EditorView,
+    view: &mut EditorView,
     cx: &mut Context<EditorView>,
     theme: &Theme,
 ) -> Div {
     if !view.luna_ui.inline_edit_open {
         return div();
     }
-
     let instruction = &view.luna_ui.inline_edit_input;
     let blink_on = view.luna_ui.composer_blink_on;
     let target = inline_edit_target(view);
@@ -36,7 +27,6 @@ pub(crate) fn render_inline_edit_bar(
         } else {
             gpui::Background::from(gpui::transparent_black())
         });
-
     div()
         .absolute()
         .inset_0()
@@ -70,6 +60,39 @@ pub(crate) fn render_inline_edit_bar(
                                 .gap(px(SPACE_XS))
                                 .text_color(gpui::rgb(theme.fg_secondary))
                                 .child("Inline Edit (Luna)"),
+                        )
+                        // Slash-prompt library picker button.
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .cursor_pointer()
+                                .rounded_none()
+                                .px(px(SPACE_XS))
+                                .py(px(0.0))
+                                .text_size(px(TEXT_CHROME))
+                                .text_color(gpui::rgb(theme.accent_fg()))
+                                .bg(if view.luna_ui.prompt_picker_open {
+                                    Background::from(gpui::rgb(theme.accent))
+                                } else {
+                                    Background::from(gpui::rgb(theme.bg_panel))
+                                })
+                                .border_1()
+                                .border_color(gpui::rgb(theme.border_subtle))
+                                .child(if view.luna_ui.prompt_picker_open {
+                                    "▲ Prompts"
+                                } else {
+                                    "/ Prompts"
+                                })
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, mut_cx| {
+                                        this.luna_ui.prompt_picker_open =
+                                            !this.luna_ui.prompt_picker_open;
+                                        this.luna_ui.prompt_picker_selected = 0;
+                                        mut_cx.notify();
+                                    }),
+                                ),
                         )
                         .child(
                             div()
@@ -154,10 +177,9 @@ pub(crate) fn render_inline_edit_bar(
                         ),
                 ),
         )
+        .child(render_prompt_picker(view, cx, theme))
 }
-
-/// Target badge text: `{filename}:{start}-{end}` for the active buffer, or
-/// `<buffer>` when no file is open.
+/// Target badge text for the active buffer (`{name}:{line}` or `<buffer>`).
 fn inline_edit_target(view: &EditorView) -> String {
     let active_buf = view.session.workspace.active_buffer();
     let name = active_buf
@@ -171,4 +193,103 @@ fn inline_edit_target(view: &EditorView) -> String {
         format!(":{}", line.saturating_add(1))
     };
     format!("{name}{range}")
+}
+/// Render the slash-prompt picker dropdown (empty when closed).
+pub(crate) fn render_prompt_picker(
+    view: &mut EditorView,
+    cx: &mut Context<EditorView>,
+    theme: &Theme,
+) -> Div {
+    if !view.luna_ui.prompt_picker_open {
+        return div();
+    }
+    let root = view.session.workspace.root_dir.clone().unwrap_or_default();
+    let mut items: Vec<(String, String)> = builtin_prompts()
+        .iter()
+        .map(|p| (p.label.to_string(), p.template.to_string()))
+        .collect();
+    for custom in discover_custom(&root) {
+        items.push((custom.label.clone(), custom.body.clone()));
+    }
+    let selected = view
+        .luna_ui
+        .prompt_picker_selected
+        .min(items.len().saturating_sub(1));
+    let rows: Vec<Div> = items
+        .iter()
+        .enumerate()
+        .map(|(i, (label, body))| {
+            let row_selected = i == selected;
+            let label = label.clone();
+            let body = body.clone();
+            let mut row = div()
+                .flex()
+                .items_center()
+                .gap(px(SPACE_XS))
+                .cursor_pointer()
+                .rounded_none()
+                .px(px(SPACE_XS))
+                .py(px(SPACE_XS))
+                .text_size(px(TEXT_CHROME))
+                .text_color(if row_selected {
+                    gpui::rgb(theme.accent_fg())
+                } else {
+                    gpui::rgb(theme.fg_primary)
+                })
+                .bg(if row_selected {
+                    Background::from(gpui::rgb(theme.accent))
+                } else {
+                    Background::from(gpui::rgb(theme.bg_panel))
+                })
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .child(label)
+                .child(" · ")
+                .child(truncate_preview(&body, 38));
+            row = row.on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, mut_cx| {
+                    let active_file = this
+                        .session
+                        .workspace
+                        .active_buffer()
+                        .and_then(|b| b.path.as_ref())
+                        .and_then(|p| p.to_str())
+                        .map(|s| s.to_string())
+                        .unwrap_or_default();
+                    let rendered = body.replace("{args}", "").replace("{file}", &active_file);
+                    this.luna_ui.inline_edit_input = rendered;
+                    this.luna_ui.prompt_picker_open = false;
+                    mut_cx.notify();
+                }),
+            );
+            row
+        })
+        .collect();
+    div()
+        .absolute()
+        .top(px(78.0))
+        .left(px(0.0))
+        .right(px(0.0))
+        .flex()
+        .flex_col()
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .border_1()
+        .border_color(gpui::rgb(theme.border_active))
+        .rounded_none()
+        .children(rows)
+}
+/// Truncate a string to at most `max` characters for a short preview.
+fn truncate_preview(s: &str, max: usize) -> String {
+    let mut out = String::new();
+    for (i, c) in s.char_indices() {
+        if i >= max {
+            break;
+        }
+        out.push(c);
+    }
+    if s.chars().count() > max {
+        out.push('\u{2026}');
+    }
+    out
 }

@@ -161,6 +161,10 @@ pub struct LunaUiState {
     pub inline_edit_open: bool,
     /// Instruction text typed into the inline quick-edit bar.
     pub inline_edit_input: String,
+    /// Whether the slash-prompt picker dropdown is open in the inline edit bar.
+    pub prompt_picker_open: bool,
+    /// Selected row index within the slash-prompt picker.
+    pub prompt_picker_selected: usize,
     /// A `PendingDiff` awaiting user approval in the Luna dock. When `Some`,
     /// the diff review card is rendered and the loop runner is blocked until
     /// the user accepts or rejects.
@@ -235,6 +239,8 @@ impl LunaUiState {
             rag_chunk_count: 0,
             inline_edit_open: false,
             inline_edit_input: String::new(),
+            prompt_picker_open: false,
+            prompt_picker_selected: 0,
             pending_diff: None,
             history_open: false,
             saved_sessions: Vec::new(),

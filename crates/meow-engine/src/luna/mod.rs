@@ -49,12 +49,16 @@ pub use meow_luna::media::{
     start_recording,
 };
 pub use meow_luna::project_rules::{ProjectRules, load_project_rules};
+pub use meow_luna::prompts::{
+    CustomPrompt, Prompt, builtin_prompts, discover_custom, render_prompt,
+};
 pub use meow_luna::provider_profile::ProviderProfile;
 pub use meow_luna::proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use meow_luna::rag::{
     BM25Index, Chunk, ChunkId, ChunkKind, HybridIndex, Snippet, chunk, embed, tokenize,
 };
 pub use meow_luna::redaction::redact_secrets as redact_secrets_tool;
+pub use meow_luna::security::ContextShield;
 pub use meow_luna::session_store::LunaSession;
 pub use meow_luna::skills::schema::{SkillManifest, SkillMatch, SkillSource};
 pub use meow_luna::skills::{
@@ -66,4 +70,5 @@ pub use meow_luna::tools::{
     RunVerificationArgs, SearchWorkspaceArgs, ToolExecutor, VerificationOutcome,
 };
 pub use meow_luna::types::{ChatMessage, ChatSession, ContentPart, Role};
+pub use meow_luna::usage::{UsageRecord, append_record, load_summary};
 pub use meow_luna::{LunaConfig, LunaError};

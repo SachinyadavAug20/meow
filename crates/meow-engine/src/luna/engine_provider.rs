@@ -7,12 +7,14 @@
 use crate::luna::engine::{LunaEngine, LunaMode};
 use meow_luna::event::WakeCallback;
 use meow_luna::provider::{AnthropicProvider, GeminiProvider, LlmProvider, OpenAiCompatProvider};
-use meow_luna::types::{ChatMessage, Role};
+use meow_luna::redact_secrets;
+use meow_luna::types::{ChatMessage, ContentPart, Role};
+use std::time::Instant;
 
 /// Begin a turn: push the user message + an assistant placeholder, resolve the
 /// provider (honoring the test-only override), then route to Controlled (live
 /// loop) or DirectChat (single-turn). `start_stream` delegates here.
-pub fn start_turn(engine: &mut LunaEngine, user_msg: ChatMessage, wake: WakeCallback) {
+pub fn start_turn(engine: &mut LunaEngine, mut user_msg: ChatMessage, wake: WakeCallback) {
     // Stop any in-flight stream first so a new turn cleanly cancels it.
     engine.stop_stream();
     engine.error = None;
@@ -23,6 +25,19 @@ pub fn start_turn(engine: &mut LunaEngine, user_msg: ChatMessage, wake: WakeCall
     engine.loop_handle = None;
     engine.loop_cancel = None;
     engine.request_id = None;
+
+    // Redact secrets from the outbound user message before any provider call so
+    // credentials never leave the machine attached to an AI turn.
+    let mut secrets_redacted = 0usize;
+    for part in &mut user_msg.parts {
+        if let ContentPart::Text(text) = part {
+            let (sanitized, c) = redact_secrets(text);
+            *text = sanitized;
+            secrets_redacted += c;
+        }
+    }
+    engine.secrets_redacted = secrets_redacted;
+    engine.turn_start = Some(Instant::now());
 
     let profile = match engine.config.profile().cloned() {
         Some(p) => p,

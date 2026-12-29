@@ -52,6 +52,11 @@ pub struct LunaEngine {
     /// Accumulated token usage from SSE provider streams (falls back to
     /// char/4 estimate when providers don't report usage).
     pub usage: TokenUsage,
+    /// Secrets redacted from the in-flight turn's outbound payload, written to
+    /// the zero-content usage ledger when the turn completes.
+    pub secrets_redacted: usize,
+    /// Wall-clock when `start_turn` began this turn; used for ledger latency.
+    pub turn_start: Option<std::time::Instant>,
     /// Live agent loop handle (Controlled mode only).
     pub loop_handle: Option<LoopHandle>,
     /// Cancellation token shared with the live loop.
@@ -104,6 +109,8 @@ impl LunaEngine {
             tool_executor: ToolExecutor::new().expect("workspace root accessible"),
             tool_traces: Vec::new(),
             usage: TokenUsage::default(),
+            secrets_redacted: 0,
+            turn_start: None,
             loop_handle: None,
             loop_cancel: None,
             pending_diff: None,
@@ -161,6 +168,8 @@ impl LunaEngine {
         }
         // Clean up stream state so a new turn can start cleanly.
         self.streaming = false;
+        self.turn_start = None;
+        self.secrets_redacted = 0;
         self.rx = None;
         self.wake_rx = None;
         self.loop_handle = None;

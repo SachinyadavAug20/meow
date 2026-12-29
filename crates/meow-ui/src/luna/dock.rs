@@ -5,7 +5,6 @@
 //! Off-white `#F1F4F8` foreground, Slate `#929BAA` muted, 1px `border_subtle`,
 //! zero-radius panels, 4px spacing grid.
 
-use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Div, InteractiveElement, MouseButton, ParentElement, StatefulInteractiveElement,
     Styled, div, px,
@@ -14,12 +13,12 @@ use gpui::{
 use crate::{
     luna::{
         agents_panel::render_luna_agents, diff_review::render_pending_diff_card,
-        dock_header::render_luna_header, dock_modified::render_modified_session_files,
-        dock_plan::render_luna_plan, dock_questions::render_luna_questions,
-        dock_stream::render_luna_stream, dock_tabs::LunaTab, history_drawer::render_history_drawer,
-        human_panel::render_human_panel, media_panel::render_media_panel,
-        mention_picker::render_mention_picker, settings_panel::render_settings_panel,
-        skills_panel::render_skills_panel,
+        dock_footer::render_luna_footer, dock_header::render_luna_header,
+        dock_modified::render_modified_session_files, dock_plan::render_luna_plan,
+        dock_questions::render_luna_questions, dock_stream::render_luna_stream, dock_tabs::LunaTab,
+        history_drawer::render_history_drawer, human_panel::render_human_panel,
+        media_panel::render_media_panel, mention_picker::render_mention_picker,
+        settings_panel::render_settings_panel, skills_panel::render_skills_panel,
     },
     theme::Theme,
     tokens::*,
@@ -154,7 +153,7 @@ pub(crate) fn render_luna_dock(
         .child(render_modified_session_files(cx, view, theme))
         .child(render_settings_panel(view, cx, theme))
         // Telemetry footer: provider + model + Local-Only lock + token count.
-        .child(render_luna_footer(view, theme))
+        .child(render_luna_footer(view, cx, theme))
 }
 
 /// 2px top focus bar for the Luna dock: accent when focused, border_subtle otherwise.
@@ -232,53 +231,4 @@ fn render_context_chips(
         .px(px(SPACE_SM))
         .py(px(SPACE_XS))
         .children(chips)
-}
-
-/// Telemetry footer: provider + model badge, Local-Only lock, token count.
-fn render_luna_footer(view: &EditorView, theme: &Theme) -> Div {
-    let profile = view.luna.config.profile().cloned().unwrap_or_default();
-    let tokens = view.luna.effective_total_tokens();
-    let local_only = view.luna.config.is_local_only();
-    div()
-        .h(px(22.0))
-        .flex_shrink_0()
-        .border_t_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
-        .flex()
-        .items_center()
-        .gap(px(SPACE_SM))
-        .px(px(SPACE_SM))
-        .text_size(px(TEXT_MICRO))
-        .text_color(gpui::rgb(theme.fg_muted))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(SPACE_XS))
-                .text_size(px(TEXT_CHROME))
-                .text_color(gpui::rgb(theme.fg_primary))
-                .child(profile.kind.label())
-                .child("/")
-                .child(profile.model.clone()),
-        )
-        .when(local_only, |this| {
-            this.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(SPACE_XS))
-                    .px(px(SPACE_XS))
-                    .py(px(0.0))
-                    .rounded_none()
-                    .bg(Background::from(gpui::rgb(theme.bg_hover)))
-                    .border_1()
-                    .border_color(gpui::rgb(theme.border_subtle))
-                    .text_size(px(TEXT_MICRO))
-                    .text_color(gpui::rgb(theme.fg_secondary))
-                    .child("LOCAL ONLY"),
-            )
-        })
-        .child(div().flex_1())
-        .child(format!("{tokens} tokens"))
 }

@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::workspace_root::absolutize_path;
+pub use crate::workspace_root::find_workspace_root;
 use url::Url;
 
 /// Specification for a single language server.
@@ -159,43 +161,6 @@ pub fn spec_for_language(language_id: &str) -> Option<&'static ServerSpec> {
 }
 
 pub use crate::binary_discovery::find_binary_in_path;
-
-/// Find the workspace root by walking up from `file_path`'s parent directory
-/// looking for any of `markers`. Returns the directory containing the first
-/// marker found, or falls back to the file's parent (absolutized when possible).
-pub fn find_workspace_root(file_path: &Path, markers: &[&str]) -> PathBuf {
-    let abs = absolutize_path(file_path);
-    let mut dir = abs.parent().unwrap_or(Path::new("")).to_path_buf();
-    // Normalize: if the path itself is a directory marker scenario, still walk.
-    let mut seen = std::collections::HashSet::new();
-    loop {
-        if !seen.insert(dir.clone()) {
-            break;
-        }
-        if markers.iter().any(|m| dir.join(m).exists()) {
-            return dir;
-        }
-        if !dir.pop() {
-            break;
-        }
-    }
-    abs.parent().unwrap_or(Path::new("")).to_path_buf()
-}
-
-/// Resolve a potentially relative path into an absolute path so LSP servers
-/// like `typescript-language-server` never receive invalid `file://rel/path` URIs.
-fn absolutize_path(path: &Path) -> PathBuf {
-    if path.is_absolute() {
-        return path.to_path_buf();
-    }
-    if let Ok(canon) = path.canonicalize() {
-        return canon;
-    }
-    std::env::current_dir()
-        .map(|cwd| cwd.join(path))
-        .unwrap_or_else(|_| path.to_path_buf())
-}
-
 /// Convert a local filesystem path to a `file://` URI with proper
 /// percent-encoding.
 pub fn path_to_file_uri(path: &Path) -> String {
@@ -254,7 +219,7 @@ mod tests {
         let spec = spec_for_language("rust").unwrap();
         let root = std::env::current_dir().unwrap();
         let file = root.join("Cargo.toml");
-        let found = find_workspace_root(&file, spec.root_markers);
+        let found = find_workspace_root(&file, spec.root_markers, None);
         // The file's own dir contains Cargo.toml -> root is that dir.
         assert_eq!(found, file.parent().unwrap());
     }
@@ -266,7 +231,7 @@ mod tests {
         let file = tmp.join("deep").join("nested").join("file.rs");
         let _ = std::fs::create_dir_all(file.parent().unwrap());
         let _ = std::fs::write(&file, "");
-        let found = find_workspace_root(&file, &["Cargo.toml", ".git"]);
+        let found = find_workspace_root(&file, &["Cargo.toml", ".git"], Some(&tmp));
         assert_eq!(found, file.parent().unwrap());
     }
 

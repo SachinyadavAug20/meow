@@ -40,6 +40,7 @@ pub mod manager;
 pub mod registry;
 pub mod transport;
 pub mod types;
+pub mod workspace_root;
 
 pub use binary_discovery::find_binary_in_path;
 pub use client::LspClient;

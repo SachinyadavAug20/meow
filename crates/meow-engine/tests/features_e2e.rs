@@ -362,7 +362,8 @@ fn e2e_workspace_root_relative_cli_path() {
     // and a bare relative filename is passed.
     let orig_cwd = std::env::current_dir().expect("cwd must exist");
     std::env::set_current_dir(&project_root).expect("chdir to project root");
-    let root = Workspace::resolve_workspace_root(Some(std::path::Path::new("Cargo.toml")));
+    let root =
+        Workspace::resolve_workspace_root_unbounded(Some(std::path::Path::new("Cargo.toml")));
     std::env::set_current_dir(&orig_cwd).expect("restore cwd");
 
     assert!(root.is_absolute());

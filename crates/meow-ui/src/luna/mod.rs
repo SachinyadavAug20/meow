@@ -21,6 +21,7 @@ pub mod diff_review;
 pub mod dock;
 pub mod dock_empty_state;
 pub mod dock_error_banner;
+pub mod dock_footer;
 pub mod dock_header;
 pub mod dock_header_pills;
 pub mod dock_modified;

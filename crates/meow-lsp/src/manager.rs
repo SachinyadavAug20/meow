@@ -265,7 +265,7 @@ impl LspManager {
     }
 
     fn root_for(&self, path: &Path, spec: &crate::registry::ServerSpec) -> PathBuf {
-        find_workspace_root(path, spec.root_markers)
+        find_workspace_root(path, spec.root_markers, None)
     }
 }
 

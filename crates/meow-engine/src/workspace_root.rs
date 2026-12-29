@@ -12,10 +12,15 @@ impl Workspace {
     ///   Directories are returned as-is; files (or non-existent paths) fall back
     ///   to their parent directory, or `cwd` when there is no usable parent.
     ///
+    /// `boundary` (when `Some`) stops the upward marker walk at that directory
+    /// so a stray project marker outside the test fixture (e.g. `/tmp/Cargo.toml`)
+    /// cannot hijack the result. Production callers pass `None` to walk all the
+    /// way to the filesystem root.
+    ///
     /// The result is always absolute and never an empty `OsStr`, so
     /// `fs::read_dir(root)` and `Path::parent()` on CLI filenames like
     /// `Cargo.toml` (whose parent is `""`) never silently fail.
-    pub fn resolve_workspace_root(cli_path: Option<&Path>) -> PathBuf {
+    pub fn resolve_workspace_root(cli_path: Option<&Path>, boundary: Option<&Path>) -> PathBuf {
         let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let Some(cli_path) = cli_path else {
             return cwd;
@@ -45,6 +50,9 @@ impl Workspace {
             if cur.join(".git").exists() {
                 return cur;
             }
+            if boundary.is_some_and(|b| cur == b) {
+                break;
+            }
             match cur.parent() {
                 Some(parent) if !parent.as_os_str().is_empty() => cur = parent.to_path_buf(),
                 _ => break,
@@ -59,12 +67,21 @@ impl Workspace {
             if cur.join("Cargo.toml").exists() {
                 return cur;
             }
+            if boundary.is_some_and(|b| cur == b) {
+                break;
+            }
             match cur.parent() {
                 Some(parent) if !parent.as_os_str().is_empty() => cur = parent.to_path_buf(),
                 _ => break,
             }
         }
         dir
+    }
+
+    /// Backwards-compatible wrapper that walks all the way to the filesystem
+    /// root (no boundary). Used by production code such as `main.rs`.
+    pub fn resolve_workspace_root_unbounded(cli_path: Option<&Path>) -> PathBuf {
+        Self::resolve_workspace_root(cli_path, None)
     }
 }
 
@@ -84,7 +101,7 @@ mod tests {
         let deep_file = root.join("crates/sub/src/lib.rs");
         std::fs::File::create(&deep_file).unwrap();
 
-        let result = Workspace::resolve_workspace_root(Some(&deep_file));
+        let result = Workspace::resolve_workspace_root_unbounded(Some(&deep_file));
         assert_eq!(result, root, "should resolve to the repo root (.git wins)");
     }
 
@@ -97,11 +114,13 @@ mod tests {
         let deep_file = root.join("crates/sub/src/lib.rs");
         std::fs::File::create(&deep_file).unwrap();
 
-        let result = Workspace::resolve_workspace_root(Some(&deep_file));
+        // Boundary the walk at the test fixture root so a stray project marker
+        // above it (e.g. /tmp/Cargo.toml) cannot hijack the result.
+        let result = Workspace::resolve_workspace_root(Some(&deep_file), Some(&root));
         assert_eq!(
             result,
             root.join("crates/sub"),
-            "should resolve to the deepest Cargo.toml ancestor"
+            "should resolve to the deepest Cargo.toml ancestor within the boundary"
         );
     }
 
@@ -109,7 +128,7 @@ mod tests {
     fn resolve_workspace_root_directory_returns_as_is() {
         let root = std::env::temp_dir().join(format!("meow-dir-test-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
-        let result = Workspace::resolve_workspace_root(Some(&root));
+        let result = Workspace::resolve_workspace_root_unbounded(Some(&root));
         assert_eq!(result, root, "directory input returned as-is");
     }
 }

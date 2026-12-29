@@ -8,6 +8,7 @@ use crate::luna::engine::LunaEngine;
 use crate::luna::engine_undo::{is_tool_result_ok, truncate};
 use meow_luna::tools::PendingDiff;
 use meow_luna::types::{ChatMessage, Role, TokenUsage};
+use meow_luna::{UsageRecord, append_record};
 use serde_json;
 use std::path::PathBuf;
 
@@ -176,6 +177,25 @@ impl LunaEngine {
                     self.wake_rx = None;
                     self.loop_handle = None;
                     self.loop_cancel = None;
+                    // Write one zero-content usage record to the local ledger
+                    // when a turn completes. Never stores prompt text, files,
+                    // or keys.
+                    if let (Some(profile), Some(start)) =
+                        (self.config.profile(), self.turn_start.take())
+                    {
+                        let latency_ms = start.elapsed().as_millis() as u64;
+                        let record = UsageRecord::new(
+                            profile.kind.label(),
+                            &self.session.model,
+                            self.config.is_local_only(),
+                            self.usage.prompt,
+                            self.usage.completion,
+                            latency_ms,
+                            self.secrets_redacted as u32,
+                        );
+                        append_record(&record);
+                    }
+                    self.secrets_redacted = 0;
                     if !self.session.messages.is_empty() {
                         let _ = self.save_current_session();
                     }

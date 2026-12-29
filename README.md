@@ -312,6 +312,7 @@ Screenshots are auto-regenerated silently via isolated Hyprland headless capture
 | **Secure key storage** | Persisted only to user-private XDG config (`~/.config/meow/luna.toml`) via atomic temp-sibling write + rename with `0600` permissions — never in `.meow/`. |
 | **Local-Only Mode** | Toggle enforcing that only loopback hosts (`localhost`, `127.0.0.1`, `::1`) are reachable — remote outbound requests are blocked with a clear message before any network call. |
 | **Test Connection** | Non-blocking button reporting `Connected · <latency>` or a concise actionable error, never leaking keys. |
+| **Quick Model Switcher** | Click the provider/model badge in the Luna dock footer to cycle among configured BYOK profiles (NVIDIA NIM, OpenAI, Anthropic, Gemini, Ollama, Custom); selection is persisted to `~/.config/meow/luna.toml`. |
 
 ### Smart AI Workflows
 
@@ -323,7 +324,17 @@ Screenshots are auto-regenerated silently via isolated Hyprland headless capture
 | **AI: Generate Unit Tests** | Idiomatic unit tests for the selected function/module. |
 | **Draft Commit** | Source Control "Draft with Luna" reads the staged `git diff` and builds a conventional-commit prompt (`<type>: <subject>`, `<= 72` char subject). |
 | **Context chips** | Above the composer: `File:`, `Selection: Lx–y`, `Diagnostics:`, `Symbol:` chips with `×` to remove before sending. |
-| **Telemetry footer** | Provider/model badge, `LOCAL ONLY` lock badge, last-request latency, session token count. |
+| **Telemetry footer** | Provider/model badge, `LOCAL ONLY` lock badge, last-request latency, session token count, plus a `N secrets redacted` warning badge when DLP redacts a turn. |
+| **Inline `Ctrl+K` AI Edit** | `Ctrl+K` opens a sharp floating edit bar anchored to the selection; pick a slash prompt or type an instruction, then review the resulting edit as an atomic `PendingDiff` (Accept / Reject / Undo). |
+| **Slash Prompt Library** | `/review`, `/security`, `/refactor`, `/tests`, `/docs` built-ins plus team-custom `.meow/prompts/*.md`, available in the AI composer and the `Ctrl+K` bar. |
+
+### Data Loss Prevention (DLP)
+
+| Capability | Behavior |
+|------------|----------|
+| **Outbound secret redaction** | OpenAI `sk-...`, AWS `AKIA...`, GitHub `ghp_`/`github_pat_...`, Bearer tokens, JWTs, and PEM private keys are redacted to `[REDACTED_SECRET]` from outbound AI payloads before any provider call (enforced in `start_turn`). |
+| **`.meowignore` Context Shield** | Sensitive files (`.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa`, `id_ed25519`, `credentials.json`, `*secret*`, plus user `.meowignore` patterns) are blocked from AI context attachment with a "Blocked by AI Context Shield" notice. Nothing under `.meow/` is auto-created — only what already exists is read. |
+| **Zero-content usage ledger** | One JSONL record per completed turn to `~/.local/state/meow/ai_usage.jsonl` (`0600`) with only `timestamp_utc`, `provider`, `model`, `local_only`, `prompt_tokens`, `completion_tokens`, `latency_ms`, `secrets_redacted` — never prompt text, file names, or keys. `AI: Copy Usage Summary` aggregates turns, tokens by provider/model, and secrets redacted. |
 
 ### Safety
 

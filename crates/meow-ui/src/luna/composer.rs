@@ -13,6 +13,7 @@ use crate::luna::composer_send_stop::render_send_stop_button;
 use crate::{theme::Theme, tokens::*, view::EditorView};
 use meow_core::breadcrumbs;
 use meow_core::luna::{ContextPill, ContextPillKind};
+use meow_engine::luna::ContextShield;
 
 /// Render the composer strip (context pills, toolbar, input + Send/Stop).
 pub(crate) fn render_luna_composer(
@@ -216,6 +217,16 @@ fn context_micro_button(
                 let Some(path) = buf.path.clone() else {
                     return;
                 };
+                // AI Context Shield: block sensitive paths from being attached
+                // as outbound AI context, surfacing a crisp muted notice.
+                let root = this.session.workspace.root_dir.clone().unwrap_or_default();
+                if let Some(blocked) = ContextShield::load(&root).is_blocked(&path) {
+                    this.session
+                        .workspace
+                        .set_status(format!("Blocked by AI Context Shield: {}", blocked.name));
+                    mut_cx.notify();
+                    return;
+                }
                 this.luna_ui.context.push(ContextPill {
                     path: path.to_string_lossy().to_string(),
                     line_range: None,

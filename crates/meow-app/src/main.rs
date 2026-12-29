@@ -37,7 +37,7 @@ fn main() -> Result<()> {
     // Resolve the canonical workspace root from the CLI workspace or first file.
     let first_path = cli_files.first().map(|ft| ft.path.as_path());
     let cli_path = cli_workspace.as_deref().or(first_path);
-    let root = Workspace::resolve_workspace_root(cli_path);
+    let root = Workspace::resolve_workspace_root_unbounded(cli_path);
     let mut workspace = Workspace::new();
     workspace.root_dir = Some(root.clone());
     workspace.build_file_tree();
