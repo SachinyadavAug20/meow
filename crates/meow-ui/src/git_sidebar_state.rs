@@ -233,9 +233,7 @@ impl EditorView {
         }
 
         self.git_sidebar.error = None;
-        self.luna_ui.chat_input = format!(
-            "Write a concise Conventional Commit message (subject <= 72 chars) for this staged diff:\n\n{diff}"
-        );
+        self.luna_ui.chat_input = meow_engine::luna::commit_message_prompt(&diff);
         self.luna.luna_mode = meow_engine::luna::LunaMode::DirectChat;
         self.luna_ui.luna_open = true;
         self.luna_ui.tab = crate::luna::dock_tabs::LunaTab::Chat;

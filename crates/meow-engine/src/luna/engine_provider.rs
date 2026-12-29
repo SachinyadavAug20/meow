@@ -36,6 +36,16 @@ pub fn start_turn(engine: &mut LunaEngine, user_msg: ChatMessage, wake: WakeCall
     engine.session.provider = profile.kind.label().to_string();
     engine.session.model = profile.model.clone();
 
+    // Local-Only Mode: refuse any remote base URL before any network call is
+    // attempted. Only loopback hosts (localhost, 127.0.0.1, ::1) are allowed.
+    if engine.config.is_local_only()
+        && let Err(msg) = meow_luna::url_validation::validate_loopback_url(profile.base_url())
+    {
+        engine.error = Some(msg);
+        engine.streaming = false;
+        return;
+    }
+
     // Validate the API key and construct the provider BEFORE pushing the user
     // message and assistant placeholder, so a config error never leaves
     // Validate the API key and construct the provider BEFORE pushing the user

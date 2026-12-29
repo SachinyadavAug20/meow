@@ -13,6 +13,7 @@
 //!   not-found status.
 
 mod appearance;
+mod byok;
 mod editing;
 mod helpers;
 pub(crate) mod lsp;
@@ -24,6 +25,7 @@ use crate::theme::ThemeEngine;
 use crate::tokens::{PICKER_LIST_H, SPACE_LG};
 use crate::view::EditorView;
 use appearance::render_appearance_row;
+use byok::render_byok_row;
 use editing::render_editing_row;
 use gpui::{
     Background, Context, Div, InteractiveElement, ParentElement, StatefulInteractiveElement,
@@ -104,6 +106,7 @@ fn settings_row_views(
                 }
                 SettingsRow::Editing(r) => render_editing_row(view, theme, *r, is_sel),
                 SettingsRow::Lsp(r) => render_lsp_row(view, theme, *r, is_sel),
+                SettingsRow::Byok(r) => render_byok_row(view, theme, *r, is_sel),
             }
         })
         .collect()

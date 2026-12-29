@@ -173,6 +173,7 @@ pub(crate) fn handle_luna_settings_input(
             0 => &view.luna_ui.settings_model,
             1 => &view.luna_ui.settings_base_url,
             2 => &view.luna_ui.settings_api_key_env,
+            3 => &view.luna_ui.settings_api_key,
             _ => "",
         };
         if !value.is_empty() {
@@ -187,6 +188,7 @@ pub(crate) fn handle_luna_settings_input(
         0 => &mut view.luna_ui.settings_model,
         1 => &mut view.luna_ui.settings_base_url,
         2 => &mut view.luna_ui.settings_api_key_env,
+        3 => &mut view.luna_ui.settings_api_key,
         _ => return false,
     };
     match apply_field_key(buf, event, clipboard, false) {

@@ -14,6 +14,7 @@ exclude = ["target/", "docs/", "screenshots/", "tmp_qa/"]
 serde = { workspace = true }
 serde_json = { workspace = true }
 toml = { workspace = true }
+url = { workspace = true }
 ureq = { workspace = true, features = ["tls", "native-certs"] }
 
 [lib]

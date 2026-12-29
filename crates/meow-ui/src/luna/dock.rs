@@ -5,9 +5,10 @@
 //! Off-white `#F1F4F8` foreground, Slate `#929BAA` muted, 1px `border_subtle`,
 //! zero-radius panels, 4px spacing grid.
 
+use gpui::prelude::FluentBuilder;
 use gpui::{
-    Div, InteractiveElement, MouseButton, ParentElement, StatefulInteractiveElement, Styled, div,
-    px,
+    Background, Div, InteractiveElement, MouseButton, ParentElement, StatefulInteractiveElement,
+    Styled, div, px,
 };
 
 use crate::{
@@ -21,8 +22,10 @@ use crate::{
         skills_panel::render_skills_panel,
     },
     theme::Theme,
+    tokens::*,
     view::EditorView,
 };
+use meow_core::luna::ContextPillKind;
 
 /// Toggle the Luna dock open/closed.
 pub(crate) fn toggle_luna(view: &mut EditorView) {
@@ -125,6 +128,9 @@ pub(crate) fn render_luna_dock(
                     // above the composer card (never overlapping the composer
                     // or Send button). Empty when closed.
                     .child(render_mention_picker(view, cx, theme))
+                    // Context chips: exactly what will be sent to the provider,
+                    // each with a removable `×`. Enterprise context visibility.
+                    .child(render_context_chips(cx, view, theme))
                     .child(crate::luna::composer::render_luna_composer(view, cx, theme)),
                 // All other tabs scroll independently so tall content never
                 // overflows the dock.
@@ -147,6 +153,8 @@ pub(crate) fn render_luna_dock(
         })
         .child(render_modified_session_files(cx, view, theme))
         .child(render_settings_panel(view, cx, theme))
+        // Telemetry footer: provider + model + Local-Only lock + token count.
+        .child(render_luna_footer(view, theme))
 }
 
 /// 2px top focus bar for the Luna dock: accent when focused, border_subtle otherwise.
@@ -156,4 +164,121 @@ fn render_luna_focus_bar(focused: bool, theme: &Theme) -> Div {
     } else {
         gpui::Background::from(gpui::rgb(theme.border_subtle))
     })
+}
+
+/// Context chips above the composer: each context pill with a removable `×`.
+/// Gives enterprise users 100% visibility into outbound context before send.
+fn render_context_chips(
+    cx: &mut gpui::Context<EditorView>,
+    view: &EditorView,
+    theme: &Theme,
+) -> Div {
+    if view.luna_ui.context.is_empty() {
+        return div();
+    }
+    let chips: Vec<Div> = view
+        .luna_ui
+        .context
+        .iter()
+        .enumerate()
+        .map(|(i, pill)| {
+            let label = match pill.kind {
+                ContextPillKind::File => format!("File: {}", pill.path),
+                ContextPillKind::Sel => match pill.line_range {
+                    Some((s, e)) => format!("Selection: {} L{}-{}", pill.path, s, e),
+                    None => format!("Selection: {}", pill.path),
+                },
+                ContextPillKind::Diag => format!("Diagnostics: {}", pill.path),
+                ContextPillKind::Sym => format!("Symbol: {}", pill.path),
+            };
+            div()
+                .h(px(20.0))
+                .flex()
+                .items_center()
+                .gap(px(SPACE_XS))
+                .px(px(SPACE_SM))
+                .rounded_none()
+                .bg(Background::from(gpui::rgb(theme.bg_hover)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .text_size(px(TEXT_MICRO))
+                .text_color(gpui::rgb(theme.fg_secondary))
+                .child(label)
+                .child(
+                    div()
+                        .w(px(16.0))
+                        .h(px(16.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .cursor_pointer()
+                        .rounded_none()
+                        .child("×")
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, mut_cx| {
+                                mut_cx.stop_propagation();
+                                this.luna_ui.context.remove(i);
+                                mut_cx.notify();
+                            }),
+                        ),
+                )
+        })
+        .collect();
+    div()
+        .flex()
+        .flex_row()
+        .gap(px(SPACE_XS))
+        .px(px(SPACE_SM))
+        .py(px(SPACE_XS))
+        .children(chips)
+}
+
+/// Telemetry footer: provider + model badge, Local-Only lock, token count.
+fn render_luna_footer(view: &EditorView, theme: &Theme) -> Div {
+    let profile = view.luna.config.profile().cloned().unwrap_or_default();
+    let tokens = view.luna.effective_total_tokens();
+    let local_only = view.luna.config.is_local_only();
+    div()
+        .h(px(22.0))
+        .flex_shrink_0()
+        .border_t_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .bg(Background::from(gpui::rgb(theme.bg_panel)))
+        .flex()
+        .items_center()
+        .gap(px(SPACE_SM))
+        .px(px(SPACE_SM))
+        .text_size(px(TEXT_MICRO))
+        .text_color(gpui::rgb(theme.fg_muted))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(SPACE_XS))
+                .text_size(px(TEXT_CHROME))
+                .text_color(gpui::rgb(theme.fg_primary))
+                .child(profile.kind.label())
+                .child("/")
+                .child(profile.model.clone()),
+        )
+        .when(local_only, |this| {
+            this.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(SPACE_XS))
+                    .px(px(SPACE_XS))
+                    .py(px(0.0))
+                    .rounded_none()
+                    .bg(Background::from(gpui::rgb(theme.bg_hover)))
+                    .border_1()
+                    .border_color(gpui::rgb(theme.border_subtle))
+                    .text_size(px(TEXT_MICRO))
+                    .text_color(gpui::rgb(theme.fg_secondary))
+                    .child("LOCAL ONLY"),
+            )
+        })
+        .child(div().flex_1())
+        .child(format!("{tokens} tokens"))
 }

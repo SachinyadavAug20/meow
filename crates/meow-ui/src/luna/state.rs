@@ -54,8 +54,25 @@ pub struct LunaUiState {
     pub settings_model: String,
     pub settings_base_url: String,
     pub settings_api_key_env: String,
+    /// User-entered API key buffer. Only populated transiently in the UI; the
+    /// full value is never logged. Displayed masked unless revealed.
+    pub settings_api_key: String,
+    /// Whether the API key buffer is currently masked (hidden).
+    pub settings_api_key_hidden: bool,
+    /// Set when the user explicitly clears the API key, so Save wipes the
+    /// persisted key instead of leaving it unchanged.
+    pub settings_api_key_cleared: bool,
     /// Transient inline feedback shown after Save ("Saved" or an error message).
     pub settings_status: Option<String>,
+    /// Whether Local-Only Mode is enabled (only loopback hosts reachable).
+    pub settings_local_only: bool,
+    /// Set once the settings buffers have been populated from config on open;
+    /// reset when the panel closes so the next open re-populates.
+    pub settings_populated: bool,
+    /// Transient result of the last "Test Connection" attempt.
+    pub settings_connection_status: Option<String>,
+    /// Whether a connection test is currently in flight.
+    pub settings_connection_testing: bool,
     /// Current active tab inside the Luna dock.
     pub tab: LunaTab,
     /// User-supplied answers keyed by clarifying-question id.
@@ -171,7 +188,14 @@ impl LunaUiState {
             settings_model: String::new(),
             settings_base_url: String::new(),
             settings_api_key_env: String::new(),
+            settings_api_key: String::new(),
+            settings_api_key_hidden: true,
+            settings_api_key_cleared: false,
             settings_status: None,
+            settings_local_only: false,
+            settings_populated: false,
+            settings_connection_status: None,
+            settings_connection_testing: false,
             tab: LunaTab::Chat,
             answers: HashMap::new(),
             custom_qid: None,

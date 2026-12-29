@@ -1,8 +1,10 @@
 //! BYOK Settings panel for the Luna dock.
 //!
 //! Inline drawer toggled from the header gear icon. Edits provider profile
-//! (model, base URL, API key env var) and persists to `~/.config/meow/luna.toml`.
-//! Sharp `0px` architectural grid everywhere (`rounded_none`).
+//! (model, base URL, API key env var + persisted key) and persists to
+//! `~/.config/meow/luna.toml` with `0600` permissions. Sharp `0px`
+//! architectural grid everywhere (`rounded_none`). Never displays or logs a
+//! raw API key — only a masked form (`sk-…1234`).
 
 use gpui::prelude::FluentBuilder;
 use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
@@ -14,8 +16,6 @@ use crate::{
     tokens::*,
     view::EditorView,
 };
-use meow_engine::luna::{ProviderKind, ProviderProfile};
-
 /// Render the inline BYOK settings panel inside the Luna dock.
 /// Returns an empty div when `settings_open` is false.
 pub(crate) fn render_settings_panel(
@@ -27,8 +27,33 @@ pub(crate) fn render_settings_panel(
         return div();
     }
 
-    let _profile = view.luna.config.profile().cloned().unwrap_or_default();
+    // Populate the editable buffers from config exactly once when the panel
+    // opens, so the user sees their current provider/model/key state.
+    if !view.luna_ui.settings_populated {
+        populate_settings_buffers(view);
+        view.luna_ui.settings_populated = true;
+    }
+
+    let config = &view.luna.config;
+    let profile = config.profile().cloned().unwrap_or_default();
     let settings_status = view.luna_ui.settings_status.as_deref();
+    let is_local_only = view.luna_ui.settings_local_only;
+
+    let env_badge = if profile.api_key.is_none()
+        && config
+            .profile()
+            .and_then(|p| p.resolved_api_key())
+            .is_some()
+    {
+        let env = profile
+            .api_key_env
+            .as_deref()
+            .unwrap_or(profile.kind.env_var())
+            .to_string();
+        Some(format!("Using env: {env}"))
+    } else {
+        None
+    };
 
     div()
         .flex()
@@ -71,8 +96,7 @@ pub(crate) fn render_settings_panel(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, mut_cx| {
                                 mut_cx.stop_propagation();
-                                this.luna_ui.settings_open = false;
-                                mut_cx.notify();
+                                close_settings(this, mut_cx);
                             }),
                         ),
                 ),
@@ -98,105 +122,32 @@ pub(crate) fn render_settings_panel(
             1,
             view.luna_ui.settings_focus == 1,
         ))
-        .child(render_settings_field(
-            cx,
-            theme,
-            view,
-            "API Key Env Var",
-            &view.luna_ui.settings_api_key_env,
-            Some("e.g. OPENAI_API_KEY"),
-            2,
-            view.luna_ui.settings_focus == 2,
+        .child(crate::luna::settings_panel_fields::render_api_key_field(
+            cx, theme, view,
         ))
+        .when(env_badge.is_some(), |this| {
+            this.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(SPACE_XS))
+                    .px(px(SPACE_SM))
+                    .py(px(SPACE_XS))
+                    .text_size(px(TEXT_MICRO))
+                    .text_color(gpui::rgb(theme.fg_muted))
+                    .child(env_badge.unwrap()),
+            )
+        })
         .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(SPACE_SM))
-                .px(px(SPACE_SM))
-                .py(px(SPACE_XS))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(SPACE_XS))
-                        .cursor_pointer()
-                        .rounded_none()
-                        .px(px(SPACE_MD))
-                        .py(px(SPACE_XS))
-                        .text_size(px(11.0))
-                        .text_color(gpui::rgb(theme.accent_fg()))
-                        .bg(gpui::Background::from(gpui::rgb(theme.accent)))
-                        .border_1()
-                        .border_color(gpui::rgb(theme.border_subtle))
-                        .child("Save")
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |this, _, _, mut_cx| {
-                                mut_cx.stop_propagation();
-                                let mut config = this.luna.config.clone();
-                                let mut profile = ProviderProfile::new(
-                                    match this.luna_ui.settings_provider_idx {
-                                        0 => ProviderKind::OpenAiCompat,
-                                        1 => ProviderKind::Anthropic,
-                                        2 => ProviderKind::Gemini,
-                                        3 => ProviderKind::Ollama,
-                                        4 => ProviderKind::Nvidia,
-                                        _ => ProviderKind::OpenAiCompat,
-                                    },
-                                    this.luna_ui.settings_model.clone(),
-                                );
-                                profile.base_url = if this.luna_ui.settings_base_url.is_empty() {
-                                    None
-                                } else {
-                                    Some(this.luna_ui.settings_base_url.clone())
-                                };
-                                profile.api_key_env =
-                                    if this.luna_ui.settings_api_key_env.is_empty() {
-                                        None
-                                    } else {
-                                        Some(this.luna_ui.settings_api_key_env.clone())
-                                    };
-                                config.set_profile("default".to_string(), profile);
-                                if let Err(e) = config.save() {
-                                    this.luna.error = Some(format!("failed to save: {e}"));
-                                    this.luna_ui
-                                        .settings_status
-                                        .replace(format!("Save failed: {e}"));
-                                } else {
-                                    // Hot-reload: rebuild the engine's profile.
-                                    this.luna.config = config;
-                                    this.luna_ui.settings_status.replace("Saved".to_string());
-                                }
-                                mut_cx.notify();
-                            }),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(SPACE_XS))
-                        .cursor_pointer()
-                        .rounded_none()
-                        .px(px(SPACE_MD))
-                        .py(px(SPACE_XS))
-                        .text_size(px(11.0))
-                        .text_color(gpui::rgb(theme.fg_secondary))
-                        .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-                        .border_1()
-                        .border_color(gpui::rgb(theme.border_subtle))
-                        .child("Cancel")
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |this, _, _, mut_cx| {
-                                mut_cx.stop_propagation();
-                                this.luna_ui.settings_open = false;
-                                mut_cx.notify();
-                            }),
-                        ),
-                ),
+            crate::luna::settings_panel_fields::render_local_only_toggle(
+                cx,
+                theme,
+                view,
+                is_local_only,
+            ),
         )
+        .child(crate::luna::settings_panel_fields::render_test_connection_button(cx, theme, view))
+        .child(render_save_cancel(cx, theme, view))
         // Inline "Saved" / error feedback shown after a save attempt.
         .when(settings_status.is_some(), |this| {
             let status = settings_status.unwrap_or("");
@@ -216,4 +167,91 @@ pub(crate) fn render_settings_panel(
                     .child(status.to_string()),
             )
         })
+}
+
+/// Close the settings panel and reset population state so the next open
+/// re-populates from config.
+fn close_settings(this: &mut EditorView, mut_cx: &mut gpui::Context<EditorView>) {
+    this.luna_ui.settings_open = false;
+    this.luna_ui.settings_populated = false;
+    this.luna_ui.settings_connection_status = None;
+    mut_cx.stop_propagation();
+    mut_cx.notify();
+}
+
+/// Populate editable settings buffers from the active config profile.
+fn populate_settings_buffers(view: &mut EditorView) {
+    let config = &view.luna.config;
+    let profile = config.profile().cloned().unwrap_or_default();
+    view.luna_ui.settings_model = profile.model.clone();
+    view.luna_ui.settings_base_url = profile.base_url().to_string();
+    view.luna_ui.settings_api_key_env = profile
+        .api_key_env
+        .clone()
+        .unwrap_or_else(|| profile.kind.env_var().to_string());
+    view.luna_ui.settings_api_key = profile.api_key.clone().unwrap_or_default();
+    view.luna_ui.settings_api_key_hidden = true;
+    view.luna_ui.settings_api_key_cleared = false;
+    view.luna_ui.settings_local_only = config.local_only;
+}
+
+/// Save / Cancel row. Persists the profile (incl. persisted API key and
+/// Local-Only Mode) to `~/.config/meow/luna.toml` with `0600` permissions.
+fn render_save_cancel(
+    cx: &mut gpui::Context<EditorView>,
+    theme: &Theme,
+    _view: &EditorView,
+) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(SPACE_SM))
+        .px(px(SPACE_SM))
+        .py(px(SPACE_XS))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(SPACE_XS))
+                .cursor_pointer()
+                .rounded_none()
+                .px(px(SPACE_MD))
+                .py(px(SPACE_XS))
+                .text_size(px(11.0))
+                .text_color(gpui::rgb(theme.accent_fg()))
+                .bg(gpui::Background::from(gpui::rgb(theme.accent)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .child("Save")
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, mut_cx| {
+                        mut_cx.stop_propagation();
+                        crate::luna::settings_panel_save::save_settings(this, mut_cx);
+                    }),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(SPACE_XS))
+                .cursor_pointer()
+                .rounded_none()
+                .px(px(SPACE_MD))
+                .py(px(SPACE_XS))
+                .text_size(px(11.0))
+                .text_color(gpui::rgb(theme.fg_secondary))
+                .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
+                .border_1()
+                .border_color(gpui::rgb(theme.border_subtle))
+                .child("Cancel")
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, mut_cx| {
+                        mut_cx.stop_propagation();
+                        close_settings(this, mut_cx);
+                    }),
+                ),
+        )
 }

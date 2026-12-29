@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use crate::provider_profile::ProviderProfile;
+
 pub use crate::config_defaults::{
     NVIDIA_DEFAULT_BASE_URL, OPENAI_DEFAULT_BASE_URL, ProviderDefaults,
 };
@@ -67,75 +69,6 @@ impl ProviderKind {
     }
 }
 
-/// A single named provider profile.
-#[derive(Clone, Serialize, Deserialize)]
-pub struct ProviderProfile {
-    pub kind: ProviderKind,
-    pub model: String,
-    /// Base URL override for OpenAI-compatible / Ollama endpoints.
-    pub base_url: Option<String>,
-    pub temperature: f32,
-    pub max_tokens: u32,
-    /// Env var name supplying the API key (defaults to `kind.env_var()`).
-    pub api_key_env: Option<String>,
-}
-
-impl std::fmt::Debug for ProviderProfile {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ProviderProfile")
-            .field("kind", &self.kind)
-            .field("model", &self.model)
-            .field("base_url", &self.base_url)
-            .field("temperature", &self.temperature)
-            .field("max_tokens", &self.max_tokens)
-            .field("api_key_env", &self.api_key_env.as_deref().map(|_| "***"))
-            .finish()
-    }
-}
-
-impl ProviderProfile {
-    pub fn new(kind: ProviderKind, model: impl Into<String>) -> Self {
-        Self {
-            kind,
-            model: model.into(),
-            base_url: ProviderDefaults::base_url(kind).map(|s| s.to_string()),
-            temperature: ProviderDefaults::temperature(kind),
-            max_tokens: ProviderDefaults::max_tokens(kind),
-            api_key_env: None,
-        }
-    }
-
-    /// Resolve the API key from `api_key_env` (or the kind default), falling
-    /// back to the provider's canonical env var. Returns `None` when unset.
-    /// Ollama is allowed to run with no key (defaults to `""`).
-    pub fn api_key(&self) -> Option<String> {
-        let var = self.api_key_env.as_deref().unwrap_or(self.kind.env_var());
-        match std::env::var(var) {
-            Ok(s) if !s.trim().is_empty() => Some(s),
-            // Ollama works without an API key.
-            _ if self.kind == ProviderKind::Ollama => Some("".to_string()),
-            _ => None,
-        }
-    }
-
-    /// Effective base URL (defaults per kind).
-    pub fn base_url(&self) -> &str {
-        self.base_url
-            .as_deref()
-            .or_else(|| ProviderDefaults::base_url(self.kind))
-            .unwrap_or("")
-    }
-}
-
-impl Default for ProviderProfile {
-    fn default() -> Self {
-        Self::new(
-            ProviderKind::OpenAiCompat,
-            ProviderKind::OpenAiCompat.default_model(),
-        )
-    }
-}
-
 /// Top-level runtime config loaded from `luna.toml` + env fallbacks.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct LunaConfig {
@@ -145,6 +78,11 @@ pub struct LunaConfig {
     pub active: Option<String>,
     /// Named profiles. `"default"` is always present.
     pub profiles: HashMap<String, ProviderProfile>,
+    /// When `true`, only loopback hosts (`localhost`, `127.0.0.1`, `::1`) may
+    /// be contacted. Enforced at the provider/client boundary before any
+    /// network call is attempted (Local-Only / offline Ollama mode).
+    #[serde(default)]
+    pub local_only: bool,
 }
 
 impl Default for LunaConfig {
@@ -158,6 +96,7 @@ impl Default for LunaConfig {
         Self {
             active: None,
             profiles,
+            local_only: false,
         }
     }
 }
@@ -203,17 +142,24 @@ impl LunaConfig {
         cfg
     }
 
-    /// Resolve the active profile's API key from the environment. Never
-    /// returned by any `Debug`/`Display` impl.
+    /// Resolve the active profile's API key: persisted key takes precedence,
+    /// then the environment variable. Never returned by any `Debug`/`Display`
+    /// impl.
     pub fn api_key(&self) -> Option<String> {
         self.profiles
             .get(self.active.as_deref().unwrap_or("default"))
-            .and_then(|p| p.api_key())
+            .and_then(|p| p.resolved_api_key())
     }
 
-    /// Masked key for UI display, e.g. `sk-…1234`.
+    /// Masked key for UI display, e.g. `sk-…1234` or `••••`. Never returns the
+    /// full key.
     pub fn api_key_masked(&self) -> Option<String> {
         self.api_key().as_deref().map(Self::mask_key)
+    }
+
+    /// Whether the active profile has any usable API key (persisted or env).
+    pub fn is_configured(&self) -> bool {
+        self.api_key().is_some()
     }
 
     fn mask_key(key: &str) -> String {
@@ -257,9 +203,22 @@ impl LunaConfig {
                 .as_nanos();
             let temp = parent.join(format!(".luna.toml.{pid}.{n}.tmp"));
             std::fs::write(&temp, &contents)?;
+            // Restrict to owner read/write only (0600 on Unix) so a
+            // persisted BYOK key is not readable by other users.
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&temp, std::fs::Permissions::from_mode(0o600))?;
+            }
             std::fs::rename(&temp, &path)?;
         }
         Ok(())
+    }
+
+    /// Whether Local-Only Mode is enabled: only loopback hosts may be
+    /// contacted. Enforced at the provider/client boundary.
+    pub fn is_local_only(&self) -> bool {
+        self.local_only
     }
 
     /// Add or replace a named profile.
@@ -278,6 +237,7 @@ mod tests {
         assert_eq!(cfg.active.as_deref(), None);
         assert!(cfg.profiles.contains_key("default"));
         assert!(cfg.profiles.contains_key("nvidia"));
+        assert!(!cfg.local_only);
     }
 
     #[test]
@@ -295,5 +255,13 @@ mod tests {
         assert!(masked.starts_with("sk-"));
         assert!(masked.ends_with("cdef"));
         assert_eq!(LunaConfig::mask_key("abc"), "••••");
+    }
+
+    #[test]
+    fn persisted_key_takes_precedence_over_env() {
+        let mut p = ProviderProfile::new(ProviderKind::OpenAiCompat, "gpt-4o-mini");
+        p.api_key = Some("sk-livedkey1234".to_string());
+        assert_eq!(p.resolved_api_key().as_deref(), Some("sk-livedkey1234"));
+        assert_eq!(p.api_key_masked().as_deref(), Some("sk-l…1234"));
     }
 }

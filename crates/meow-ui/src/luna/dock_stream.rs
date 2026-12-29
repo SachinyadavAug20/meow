@@ -178,7 +178,10 @@ fn render_stream_children(
     children
 }
 
-/// Setup card shown when no API key is configured for the selected provider.
+/// Calm empty state shown when no API key is configured for the selected
+/// provider. Replaces the old harsh "API key not configured" error banner
+/// with a soft corporate empty state and a single crisp "Configure BYOK
+/// Provider" action button.
 /// Always expands with `.flex_1().min_h_0()` so the composer stays pinned at
 /// the bottom of the dock in both Dark and Light themes.
 fn render_setup_card(cx: &mut gpui::Context<EditorView>, theme: &Theme) -> Div {
@@ -200,13 +203,15 @@ fn render_setup_card(cx: &mut gpui::Context<EditorView>, theme: &Theme) -> Div {
                 .text_size(px(13.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(gpui::rgb(theme.foreground))
-                .child("API key not configured"),
+                .child("AI not configured yet"),
         )
         .child(
             div()
                 .text_size(px(12.0))
-                .text_color(gpui::rgb(theme.fg_secondary))
-                .child("Set NVIDIA_API_KEY / OPENAI_API_KEY or configure a provider in Settings."),
+                .text_color(gpui::rgb(theme.fg_muted))
+                .child(
+                    "Add a BYOK provider key or configure a provider to start chatting with Luna.",
+                ),
         )
         .child(
             div()
@@ -225,7 +230,7 @@ fn render_setup_card(cx: &mut gpui::Context<EditorView>, theme: &Theme) -> Div {
                 .text_color(gpui::rgb(theme.accent_fg()))
                 .cursor_pointer()
                 .hover(|s| s.opacity(0.9))
-                .child("Open Luna Settings")
+                .child("Configure BYOK Provider")
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, mut_cx| {

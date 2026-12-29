@@ -4,6 +4,7 @@ use crate::view::EditorView;
 use crate::view_settings::{
     LspRow,
     appearance::{AppearanceRow, adjust_appearance_number, toggle_appearance},
+    byok::{ByokRow, toggle_byok},
     editing::{EditingRow, adjust_editing_number, toggle_editing},
     lsp::toggle_lsp,
 };
@@ -16,6 +17,7 @@ pub(crate) enum SettingsRow {
     Appearance(AppearanceRow),
     Editing(EditingRow),
     Lsp(LspRow),
+    Byok(ByokRow),
 }
 
 /// Build the flattened list of settings rows.
@@ -39,6 +41,11 @@ pub(crate) fn settings_rows(
         crate::view_settings::lsp::lsp_rows(view)
             .into_iter()
             .map(SettingsRow::Lsp),
+    );
+    rows.extend(
+        crate::view_settings::byok::byok_rows(view)
+            .into_iter()
+            .map(SettingsRow::Byok),
     );
     rows
 }
@@ -189,6 +196,7 @@ fn settings_toggle_selected(view: &mut EditorView, cx: &mut Context<EditorView>)
             SettingsRow::Appearance(r) => toggle_appearance(view, cx, *r),
             SettingsRow::Editing(r) => toggle_editing(view, cx, *r),
             SettingsRow::Lsp(r) => toggle_lsp(view, cx, *r),
+            SettingsRow::Byok(r) => toggle_byok(view, cx, *r),
         }
     }
 }
@@ -209,6 +217,7 @@ fn settings_adjust_number(view: &mut EditorView, delta: isize, cx: &mut Context<
             SettingsRow::Appearance(r) => adjust_appearance_number(view, cx, *r, delta),
             SettingsRow::Editing(r) => adjust_editing_number(view, cx, *r, delta),
             SettingsRow::Lsp(_) => {}
+            SettingsRow::Byok(_) => {}
         }
     }
 }

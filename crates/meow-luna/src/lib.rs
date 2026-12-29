@@ -7,6 +7,7 @@
 //! endpoint — because the provider is selected by config, not compiled in.
 
 pub mod agents;
+pub mod ai_actions;
 pub mod config;
 pub mod config_defaults;
 pub mod control;
@@ -27,6 +28,7 @@ pub mod provider_gemini;
 pub mod provider_openai;
 pub mod provider_openai_bodies;
 mod provider_openai_tools;
+pub mod provider_profile;
 pub mod proxy;
 pub mod rag;
 pub mod redaction;
@@ -41,8 +43,10 @@ pub mod skills;
 pub mod sse;
 pub mod tools;
 pub mod types;
+pub mod url_validation;
 
-pub use config::{LunaConfig, ProviderKind, ProviderProfile};
+pub use ai_actions::{mask_secret, truncate_context};
+pub use config::{LunaConfig, ProviderKind};
 pub use custom_commands::{CustomSlashCommand, load_custom_commands, render_custom_command};
 pub use error::LunaError;
 pub use event::{Counters, LunaEvent, WakeCallback};
@@ -54,6 +58,7 @@ pub use media::{
     CaptureError, CaptureKind, CapturedAsset, RecordingSession, capture_screenshot, start_recording,
 };
 pub use project_rules::{ProjectRules, load_project_rules};
+pub use provider_profile::ProviderProfile;
 pub use proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use rag::{
     BM25Index, BM25Result, Chunk, ChunkId, ChunkKind, Doc, HybridIndex, Snippet, chunk, tokenize,

@@ -300,6 +300,31 @@ Screenshots are auto-regenerated silently via isolated Hyprland headless capture
 | **Skills Marketplace** | Dedicated `Skills` tab with isolated search (`UiLayer::LunaSkillsSearch`), 1-click skill install, marketplace pull, and prompt injection. |
 | **Providers** | NVIDIA NIM (`nvidia/nemotron-3.5-super-vl-120b-a12b` via `NVIDIA_API_KEY`, with multimodal vision), OpenAI-compatible, Anthropic, Gemini, and key-less local Ollama. |
 
+### BYOK Control Center & Enterprise Security
+
+| Capability | Entry |
+|------------|-------|
+| **BYOK Settings** | Settings → **AI & BYOK**, or the Luna dock header gear → "Configure BYOK Provider". |
+| **Provider selector** | NVIDIA NIM, OpenAI, Anthropic, Google Gemini, Ollama (Local), Custom OpenAI-Compatible (Azure, LiteLLM, vLLM, Bedrock gateways, corporate proxies). |
+| **Editable endpoint + model** | Base URL pre-filled per provider, editable for enterprise gateways; Model ID selector/input with per-provider defaults. |
+| **Secure API key entry** | Masked input (`••••••••a1b2`) with Show/Hide toggle and Clear; never logged or shown raw. |
+| **Env-var fallback** | `NVIDIA_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` — shows a `Using env: …` badge so keys never need to be saved to disk. |
+| **Secure key storage** | Persisted only to user-private XDG config (`~/.config/meow/luna.toml`) via atomic temp-sibling write + rename with `0600` permissions — never in `.meow/`. |
+| **Local-Only Mode** | Toggle enforcing that only loopback hosts (`localhost`, `127.0.0.1`, `::1`) are reachable — remote outbound requests are blocked with a clear message before any network call. |
+| **Test Connection** | Non-blocking button reporting `Connected · <latency>` or a concise actionable error, never leaking keys. |
+
+### Smart AI Workflows
+
+| Capability | Entry |
+|------------|-------|
+| **AI: Explain Selection** | Concise explanation of selected code / current symbol in the AI panel. |
+| **AI: Refactor Selection** | Clean improvements proposed as a `PendingDiff` (Accept / Reject / Undo). |
+| **AI: Fix Diagnostics at Cursor** | Packages the active file snippet + exact LSP error/warning into a targeted fix `PendingDiff`. |
+| **AI: Generate Unit Tests** | Idiomatic unit tests for the selected function/module. |
+| **Draft Commit** | Source Control "Draft with Luna" reads the staged `git diff` and builds a conventional-commit prompt (`<type>: <subject>`, `<= 72` char subject). |
+| **Context chips** | Above the composer: `File:`, `Selection: Lx–y`, `Diagnostics:`, `Symbol:` chips with `×` to remove before sending. |
+| **Telemetry footer** | Provider/model badge, `LOCAL ONLY` lock badge, last-request latency, session token count. |
+
 ### Safety
 
 Unapproved diffs are **never** written to disk. Every accepted edit snapshots the pre-edit file contents so `Luna: Undo Last Edit` restores them exactly. Native OpenAI-compatible function calling (`"tools"` + streamed `delta.tool_calls`) is used where the provider supports it, with prompt-injected JSON lines kept as a fallback.

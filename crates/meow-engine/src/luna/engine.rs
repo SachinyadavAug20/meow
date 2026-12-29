@@ -190,6 +190,30 @@ impl LunaEngine {
         self.config.profile().and_then(|p| p.api_key()).is_some()
     }
 
+    /// Validate the BYOK connection config (Local-Only loopback + API key
+    /// present) without sending a chat request. Returns a fast status message
+    /// or an actionable error. Non-blocking: no network I/O.
+    pub fn test_connection(&self) -> Result<String, String> {
+        let profile = self
+            .config
+            .profile()
+            .cloned()
+            .ok_or_else(|| "no provider profile configured".to_string())?;
+        if self.config.is_local_only() {
+            meow_luna::url_validation::validate_loopback_url(profile.base_url())
+                .map_err(|e| format!("connection test failed: {e}"))?;
+        }
+        if profile.resolved_api_key().is_none()
+            && profile.kind != meow_luna::config::ProviderKind::Ollama
+        {
+            return Err(format!(
+                "no API key configured (set {})",
+                profile.kind.env_var()
+            ));
+        }
+        Ok("config valid".to_string())
+    }
+
     /// Context budget (max tokens) for the configured model.
     ///
     /// Defaults: 128_000 for Nemotron / GPT-4o / Claude / Gemini class models,

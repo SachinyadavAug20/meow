@@ -25,7 +25,11 @@ pub use meow_luna::agents::{
     AgentId, AgentRole, ArbitrateVerdict, DomainPolicy, FileLockTable, LockDeniedReason, LockEntry,
     MultiAgentCoordinator, WorkerEvent, WorkerState, WorkerStatus,
 };
-pub use meow_luna::config::{ProviderKind, ProviderProfile};
+pub use meow_luna::ai_actions::{
+    commit_message_prompt, explain_prompt, fix_diagnostics_prompt, generate_tests_prompt,
+    mask_secret, refactor_prompt, truncate_context,
+};
+pub use meow_luna::config::ProviderKind;
 pub use meow_luna::control::{
     AgentPhase, ClarifyingQuestion, ControlError, ControlMachine, ControlResult, NodeStatus,
     PlanGraph, PlanNode, Watchdog, WatchdogVerdict,
@@ -45,6 +49,7 @@ pub use meow_luna::media::{
     start_recording,
 };
 pub use meow_luna::project_rules::{ProjectRules, load_project_rules};
+pub use meow_luna::provider_profile::ProviderProfile;
 pub use meow_luna::proxy::{CompiledPrompt, ProxyBundle, ProxyError, compile};
 pub use meow_luna::rag::{
     BM25Index, Chunk, ChunkId, ChunkKind, HybridIndex, Snippet, chunk, embed, tokenize,
