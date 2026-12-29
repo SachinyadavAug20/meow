@@ -4,8 +4,9 @@
 use gpui::{Background, Div, ParentElement, Styled, div, px};
 
 use crate::canvas_painting::{LEFT_PAD, TOP_PAD};
-use crate::overlays_hover::editor_left_offset;
+use crate::overlays_hover::{anchor_x_for_offset, editor_left_offset};
 use crate::theme::Theme;
+use crate::tokens::STATUS_BAR_H;
 use crate::view::EditorView;
 use crate::view_lsp_overlays::LayoutCtx;
 
@@ -104,4 +105,91 @@ pub(crate) fn render_signature_help(
         );
     }
     Some(card)
+}
+
+/// Sharp `0px` rename prompt pre-filled with the identifier under the cursor.
+///
+/// Anchored below the cursor line and clamped inside canvas bounds so it never
+/// overlaps the Signature Help bar above.
+pub(crate) fn render_rename_prompt(
+    view: &EditorView,
+    theme: &Theme,
+    ctx: LayoutCtx,
+) -> Option<Div> {
+    let rename = &view.session.completion_state.rename;
+    if !rename.visible {
+        return None;
+    }
+    let scroll_top = view.session.workspace.scroll_top;
+    let rel_line = rename.line.saturating_sub(scroll_top);
+    let left_offset = editor_left_offset(view);
+    let raw_x = anchor_x_for_offset(left_offset, ctx.gutter_w, rename.col, ctx.cell_w);
+    let x = raw_x.clamp(
+        left_offset + 8.0,
+        (ctx.win_w - 232.0).max(left_offset + 8.0),
+    );
+    let y = ctx.canvas_top + TOP_PAD + rel_line as f32 * ctx.cell_h;
+    const PROMPT_H: f32 = 64.0;
+    let max_bottom = (ctx.win_h - STATUS_BAR_H - 6.0).max(ctx.canvas_top + PROMPT_H);
+    let y = (y + ctx.cell_h + 6.0).clamp(
+        ctx.canvas_top + TOP_PAD,
+        (max_bottom - PROMPT_H).max(ctx.canvas_top + TOP_PAD),
+    );
+    Some(
+        div()
+            .absolute()
+            .left(px(x))
+            .top(px(y))
+            .w(px(220.0))
+            .bg(Background::from(gpui::rgb(theme.bg_panel)))
+            .border_1()
+            .border_color(gpui::rgb(theme.accent))
+            .rounded_none()
+            .overflow_hidden()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .px(px(8.0))
+            .py(px(4.0))
+            .child(
+                div()
+                    .text_size(px(10.0))
+                    .text_color(gpui::rgb(theme.fg_muted))
+                    .child("Rename"),
+            )
+            .child(
+                div()
+                    .h(px(20.0))
+                    .overflow_hidden()
+                    .bg(Background::from(gpui::rgb(theme.bg_editor)))
+                    .border_1()
+                    .border_color(gpui::rgb(theme.accent))
+                    .flex()
+                    .items_center()
+                    .gap(px(2.0))
+                    .px(px(6.0))
+                    .text_color(gpui::rgb(theme.fg_primary))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .child(rename.input.clone()),
+                    )
+                    .child(
+                        div()
+                            .w(px(2.0))
+                            .h(px(13.0))
+                            .flex_shrink_0()
+                            .rounded_none()
+                            .bg(Background::from(gpui::rgb(theme.accent))),
+                    ),
+            )
+            .child(
+                div()
+                    .text_size(px(10.0))
+                    .text_color(gpui::rgb(theme.fg_muted))
+                    .child("Enter to confirm · Esc to cancel"),
+            ),
+    )
 }

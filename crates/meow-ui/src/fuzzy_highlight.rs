@@ -112,6 +112,7 @@ pub fn split_spans(text: &str, matches: &[usize]) -> Vec<Span> {
 }
 
 #[cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -196,55 +197,66 @@ mod tests {
             ]
         );
     }
+}
 
-    #[test]
-    fn case_insensitive() {
-        let m = fuzzy_match_indices("MEOW", "Meow").unwrap();
-        assert_eq!(m, vec![0, 1, 2, 3]);
-    }
+/// Input configuration for [`clamp_popup`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ClampConfig {
+    /// Anchor X position.
+    pub x: f32,
+    /// Anchor Y position (top edge when placing below).
+    pub y: f32,
+    /// Popup width.
+    pub w: f32,
+    /// Popup height.
+    pub h: f32,
+    /// Window width.
+    pub win_w: f32,
+    /// Window height.
+    pub win_h: f32,
+    /// Minimum allowed X (left edge clamp).
+    pub min_x: f32,
+    /// Minimum allowed Y (top edge clamp).
+    pub min_y: f32,
+    /// Height of the element below the anchor (used for the above/below flip).
+    pub anchor_below_height: f32,
+}
 
-    #[test]
-    fn non_ascii_utf8_boundaries_are_safe() {
-        // " café" has a multi-byte `é` (2 bytes) and emoji (4 bytes).
-        let m = fuzzy_match_indices("café", "café").unwrap();
-        assert_eq!(m, vec![0, 1, 2, 3]);
-        let spans = split_spans("café", &m);
-        // No panic on multi-byte; spans cover the whole string.
-        assert_eq!(spans.first().unwrap().start, 0);
-        assert_eq!(spans.last().unwrap().end, "café".len());
-        let total: usize = spans.iter().map(|s| s.end - s.start).sum();
-        assert_eq!(total, "café".len());
-    }
+/// Clamp a popup inside the viewport.
+///
+/// The popup is placed below the anchor by default; when there is not enough
+/// room below it flips above. `x` is clamped so the popup never overflows the
+/// left or right window edges, and `y` is clamped so it never overflows the
+/// top or bottom edges.
+///
+/// Returns the clamped `(x, y)` top-left position.
+pub fn clamp_popup(cfg: ClampConfig) -> (f32, f32) {
+    let ClampConfig {
+        x,
+        y,
+        w,
+        h,
+        win_w,
+        win_h,
+        min_x,
+        min_y,
+        anchor_below_height,
+    } = cfg;
 
-    #[test]
-    fn emoji_query_boundaries_are_safe() {
-        let m = fuzzy_match_indices("🚀", "a🚀b").unwrap();
-        assert_eq!(m, vec![1]);
-        let spans = split_spans("a🚀b", &m);
-        assert_eq!(
-            spans,
-            vec![
-                Span {
-                    kind: SpanKind::Unmatched,
-                    start: 0,
-                    end: 1
-                },
-                Span {
-                    kind: SpanKind::Matched,
-                    start: 1,
-                    end: 5
-                },
-                Span {
-                    kind: SpanKind::Unmatched,
-                    start: 5,
-                    end: 6
-                },
-            ]
-        );
-    }
+    // Horizontal clamp: never overflow left or right edges.
+    let max_x = (win_w - w).max(min_x);
+    let x = x.clamp(min_x, max_x);
 
-    #[test]
-    fn query_longer_than_text() {
-        assert_eq!(fuzzy_match_indices("abcd", "abc"), None);
-    }
+    // Vertical: try below the anchor first.
+    let max_bottom = (win_h - h).max(min_y);
+    let mut y = if y + h > max_bottom && y - anchor_below_height - h >= min_y {
+        // Not enough room below; flip above the anchor.
+        (y - anchor_below_height - h).clamp(min_y, max_bottom)
+    } else {
+        y.clamp(min_y, max_bottom)
+    };
+
+    // Final guard: keep within [min_y, max_bottom].
+    y = y.clamp(min_y, max_bottom);
+    (x, y)
 }

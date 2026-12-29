@@ -3,14 +3,13 @@
 //! Holds the git panel snapshot (branch + staged/unstaged files), the commit
 //! message input, and async refresh state. Pure UI state — all git process
 //! calls live in `meow_engine::git_panel`.
-
-use gpui::ScrollHandle;
-use gpui::prelude::*;
-
 use crate::focus_stack::UiLayer;
+use crate::luna::composer_input::send_luna_message;
 use crate::toast::ToastKind;
 use crate::view::EditorView;
-use meow_engine::git_panel::GitPanelSnapshot;
+use gpui::ScrollHandle;
+use gpui::prelude::*;
+use meow_engine::git_panel::{self, GitPanelSnapshot};
 
 /// State for the Source Control sidebar (`Ctrl+Shift+G`).
 pub(crate) struct GitSidebarState {
@@ -30,8 +29,17 @@ pub(crate) struct GitSidebarState {
     pub(crate) error: Option<String>,
     /// Scroll handle for the file list.
     pub(crate) scroll: ScrollHandle,
+    /// Whether a file diff view is currently open.
+    pub(crate) diff_open: bool,
+    /// Path whose diff is being shown.
+    pub(crate) diff_path: Option<String>,
+    /// Whether the open diff is the staged diff (true) or working-tree diff.
+    pub(crate) diff_staged: bool,
+    /// Cached diff text for the open diff view.
+    pub(crate) diff_text: String,
+    /// Path pending discard confirmation, if any.
+    pub(crate) discard_confirm: Option<String>,
 }
-
 impl GitSidebarState {
     pub(crate) fn new() -> Self {
         Self {
@@ -43,10 +51,14 @@ impl GitSidebarState {
             focused_commit: false,
             error: None,
             scroll: ScrollHandle::new(),
+            diff_open: false,
+            diff_path: None,
+            diff_staged: false,
+            diff_text: String::new(),
+            discard_confirm: None,
         }
     }
 }
-
 impl Default for GitSidebarState {
     fn default() -> Self {
         Self::new()
@@ -56,7 +68,7 @@ impl Default for GitSidebarState {
 impl EditorView {
     /// Resolve the workspace root for git commands, falling back to the active
     /// buffer's parent directory or current working directory.
-    fn git_root_dir(&self) -> Option<std::path::PathBuf> {
+    pub(crate) fn git_root_dir(&self) -> Option<std::path::PathBuf> {
         self.session
             .workspace
             .root_dir
@@ -199,6 +211,38 @@ impl EditorView {
         }
     }
 
+    /// Open the unified diff view for a file (staged or working-tree).
+    /// Draft a Conventional Commit message from the staged diff using Luna.
+    pub(crate) fn draft_commit_with_luna(&mut self, cx: &mut Context<Self>) {
+        let Some(root) = self.git_root_dir() else {
+            return;
+        };
+        let diff = match git_panel::git_staged_diff_truncated(&root, 6_000) {
+            Ok(d) => d,
+            Err(e) => {
+                let msg = format!("diff failed: {e}");
+                self.git_sidebar.error = Some(msg.clone());
+                self.push_toast(ToastKind::Error, msg, cx);
+                return;
+            }
+        };
+        if diff.trim().is_empty() {
+            self.git_sidebar.error = Some("No staged changes to draft a commit from".to_string());
+            cx.notify();
+            return;
+        }
+
+        self.git_sidebar.error = None;
+        self.luna_ui.chat_input = format!(
+            "Write a concise Conventional Commit message (subject <= 72 chars) for this staged diff:\n\n{diff}"
+        );
+        self.luna.luna_mode = meow_engine::luna::LunaMode::DirectChat;
+        self.luna_ui.luna_open = true;
+        self.luna_ui.tab = crate::luna::dock_tabs::LunaTab::Chat;
+        self.focus_luna_pane();
+        send_luna_message(self, cx);
+    }
+
     /// Handle keyboard input in the commit box while the git sidebar is open.
     pub(crate) fn handle_git_commit_input(
         &mut self,
@@ -245,44 +289,5 @@ impl EditorView {
             }
             _ => false,
         }
-    }
-}
-
-/// Length of the commit subject line (the first line of the message), used to
-/// highlight subjects longer than 72 characters in the commit box.
-#[allow(dead_code)]
-pub(crate) fn commit_subject_length(message: &str) -> usize {
-    message.lines().next().unwrap_or("").chars().count()
-}
-
-/// Whether the commit subject line exceeds the 72-character guideline.
-#[allow(dead_code)]
-pub(crate) fn commit_subject_over_limit(message: &str) -> bool {
-    commit_subject_length(message) > 72
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn commit_subject_length_counts_first_line() {
-        assert_eq!(commit_subject_length("Fix a bug\n\nbody"), 9);
-        assert_eq!(commit_subject_length("short"), 5);
-        assert_eq!(commit_subject_length(""), 0);
-    }
-
-    #[test]
-    fn commit_subject_length_ignores_subsequent_lines() {
-        let msg =
-            "a very long subject line that definitely exceeds seventy two characters here\n\nbody";
-        assert!(commit_subject_length(msg) > 72);
-    }
-
-    #[test]
-    fn commit_subject_over_limit_72_chars() {
-        assert!(!commit_subject_over_limit("a".repeat(72).as_str()));
-        assert!(commit_subject_over_limit("a".repeat(73).as_str()));
-        assert!(!commit_subject_over_limit("short\n\nbody"));
     }
 }

@@ -41,7 +41,7 @@ pub mod find_replace_buttons;
 pub mod find_widget;
 pub mod focus_stack;
 pub mod fuzzy_highlight;
-#[cfg(feature = "gpui")]
+pub mod git_diff_view;
 pub mod git_sidebar;
 #[cfg(feature = "gpui")]
 pub mod git_sidebar_actions;
@@ -131,6 +131,9 @@ pub mod preview;
 pub mod problems_actions;
 #[cfg(feature = "gpui")]
 pub mod problems_panel;
+#[cfg(feature = "gpui")]
+pub mod problems_panel_header;
+pub mod problems_panel_rows;
 pub mod resizers;
 pub mod runner;
 pub mod runner_buttons;

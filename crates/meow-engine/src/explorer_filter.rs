@@ -92,7 +92,9 @@ mod tests {
     ///   other.txt
     /// ```
     fn make_tree_explorer() -> FileExplorer {
-        let dir = std::env::temp_dir().join("meow-explorer-filter-test");
+        static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("meow-explorer-filter-test-{n}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub/deep")).unwrap();
         std::fs::File::create(dir.join("alpha.rs")).unwrap();

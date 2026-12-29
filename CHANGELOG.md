@@ -124,6 +124,15 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Atomic session writes**: Workspace session (`.meow/session.json`) and Luna sessions (`.meow/sessions/*.json`) already use temp-file + rename; corrupt/truncated JSON on startup falls back gracefully (no panic).
 - **Explorer filesystem guards**: `prompt_confirm` rejects path traversal (`..` segments) and NUL bytes (`\0`) in New file / Rename names, and rejects empty/whitespace-only names. Regression tests in `explorer_tests.rs`.
 
+### Added — Wave 6: Final Interactive Polish (Explorer CRUD, Problems Filters, LSP Popups & Git Diff/Discard)
+- **Explorer live inline create/rename**: `a`/`A` (new file/folder) and `r` (rename) open a live-validated inline input row in the header, validated against `explorer_validate` (empty, separators, `.`/`..`, NUL, reserved DOS names, sibling collisions) with a `theme.error` border + reason; `Enter` is blocked until valid, `Esc` cancels. New files open in the active pane on confirm.
+- **Explorer safe-delete modal**: `d` (key or context menu) opens a crisp `0px`-corner, `1px`-bordered FocusStack confirmation naming the exact file/folder, with `Cancel` (default) and `Delete` (`theme.error` accent). Uses `delete_explorer_entry` so I/O errors surface via toast instead of panicking; tree refreshes and toasts on success.
+- **Problems drawer filters**: severity toggles (`All` / `Errors` / `Warnings` / `Info`) with live counts plus a compact text substring filter (path, message, code), all pure and unit-tested (`filter_diagnostics`, `group_by_file`, `counts_by_severity`). Click-to-jump and the compact `No problems detected in workspace` empty state preserved.
+- **Source Control discard confirmation**: clicking `↺` on an unstaged change opens a FocusStack confirmation before `git restore`, never discarding silently.
+- **Unified diff click-through**: clicking any modified file in Staged/Changes opens a read-only unified diff with line numbers, hunk headers, and `theme.diff_*` add/del tints.
+- **LSP completion popup polish**: crisp kind badges (`fn`/`struct`/`var`/`kw`/`mod`/`type`), UTF-8-safe matched-prefix highlight, right-aligned type/detail, and a pure viewport clamp so the popup never overflows right or bottom edges.
+- **LSP hover card polish**: crisp `0px`-corner, `1px`-bordered scrollable popup with a signature header, `1px` divider, and clean body, clamped inside viewport bounds via the same pure clamp helper.
+
 ## [1.3.1] - Audit & Hardening
 
 ### Security

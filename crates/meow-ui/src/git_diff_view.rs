@@ -1,0 +1,98 @@
+//! Read-only unified diff view for Source Control file changes.
+//!
+//! Renders a `git diff` (staged or working tree) with line numbers, hunk
+//! headers, and `theme.diff_add_bg` / `theme.diff_del_bg` tints. Sharp `0px`
+//! grid, `theme.*` tokens throughout, zero hardcoded hex colors.
+
+use crate::theme::Theme;
+use crate::tokens::{SPACE_MD, TEXT_MICRO};
+use gpui::{
+    Background, Div, FontWeight, InteractiveElement, ParentElement, Stateful,
+    StatefulInteractiveElement, Styled, div, px,
+};
+
+/// Render a read-only unified diff.
+///
+/// `diff` is the raw unified-diff text. Returns a scrollable container with
+/// line numbers on the left and add/remove line tinting.
+pub(crate) fn render_diff_view(diff: &str, theme: &Theme) -> Stateful<Div> {
+    let lines: Vec<&str> = diff.lines().collect();
+    let mut row_divs: Vec<Div> = Vec::new();
+
+    for (i, line) in lines.iter().enumerate() {
+        let line_no = i + 1;
+        let is_hunk = line.starts_with("@@");
+        let is_file_header =
+            line.starts_with("diff --git") || line.starts_with("--- ") || line.starts_with("+++ ");
+        let is_add = line.starts_with('+') && !is_file_header;
+        let is_del = line.starts_with('-') && !is_file_header;
+
+        let (bg, text_color) = if is_add {
+            (Some(theme.diff_add_bg), theme.fg_primary)
+        } else if is_del {
+            (Some(theme.diff_del_bg), theme.fg_primary)
+        } else if is_hunk || is_file_header {
+            (None, theme.fg_muted)
+        } else {
+            (None, theme.fg_secondary)
+        };
+
+        let mut row = div()
+            .flex()
+            .flex_row()
+            .w_full()
+            .min_w_0()
+            .px(px(SPACE_MD))
+            .py(px(1.0))
+            .text_size(px(TEXT_MICRO))
+            .font_family(theme.code_font.clone())
+            .text_color(gpui::rgb(text_color));
+
+        if let Some(bg) = bg {
+            row = row.bg(Background::from(gpui::rgb(bg)));
+        }
+
+        let display = if is_hunk || is_file_header {
+            line.to_string()
+        } else if is_add || is_del {
+            // Strip the leading +/- sign, keep a gutter marker.
+            line[1..].to_string()
+        } else {
+            line.to_string()
+        };
+
+        row = row
+            .child(
+                div()
+                    .w(px(22.0))
+                    .flex_shrink_0()
+                    .text_size(px(TEXT_MICRO))
+                    .text_color(gpui::rgb(theme.fg_line_number))
+                    .child(format!("{line_no:>4}")),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(display),
+            );
+
+        if is_hunk {
+            row = row.font_weight(FontWeight::BOLD);
+        }
+        row_divs.push(row);
+    }
+
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .id("git-diff-view")
+        .overflow_y_scroll()
+        .bg(Background::from(gpui::rgb(theme.background)))
+        .children(row_divs)
+}

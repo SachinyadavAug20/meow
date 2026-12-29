@@ -5,12 +5,13 @@
 //! pixel-inspect anchoring, padding, and contrast with zero external server.
 //! Kept in its own module so `view_render_overlays.rs stays under the 300 LOC
 //! cap.
-
-use crate::canvas_painting::TOP_PAD;
-use crate::overlays_hover::{anchor_x_for_offset, editor_left_offset};
+use crate::fuzzy_highlight::{
+    ClampConfig, SpanKind, clamp_popup, fuzzy_match_indices, split_spans,
+};
+use crate::overlays_hover::editor_left_offset;
 use crate::theme::Theme;
 use crate::view::EditorView;
-use crate::view_lsp_signature::{cursor_anchor, render_signature_help};
+use crate::view_lsp_signature::{cursor_anchor, render_rename_prompt, render_signature_help};
 use gpui::{Background, Div, FontWeight, ParentElement, Styled, div, px, transparent_black};
 
 /// Layout context shared by the LSP intelliSense overlay renderers so each
@@ -24,7 +25,6 @@ pub(crate) struct LayoutCtx {
     pub(crate) win_w: f32,
     pub(crate) win_h: f32,
 }
-
 /// Render LSP intelliSense overlays when their engine state is present.
 ///
 /// The layer is `.absolute().inset_0().size_full()` so every child that uses
@@ -52,14 +52,13 @@ pub(crate) fn render_lsp_overlays(view: &EditorView, theme: &Theme, ctx: LayoutC
     {
         layer = layer.child(bar);
     }
-    if let Some(prompt) = render_rename_prompt(view, theme, &ctx) {
+    if let Some(prompt) = render_rename_prompt(view, theme, ctx) {
         layer = layer.child(prompt);
     }
     layer
 }
-
-/// IntelliSense autocomplete popup: 8 items with kind badges, labels,
-/// right-aligned details, active-row highlight, and a 1-line doc footer.
+/// IntelliSense autocomplete popup: kind badges, matched-prefix highlight,
+/// right-aligned detail, active-row highlight, and a 1-line doc footer.
 fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> Option<Div> {
     let comp = &view.session.completion_state.completion;
     if !comp.is_open() {
@@ -74,13 +73,8 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
         44.0
     };
     let w = 340.0_f32.min((ctx.win_w - left_offset - 16.0).max(200.0));
-    let mut x = x;
-    let mut y = y + cell_h; // below the cursor line
     let min_x = left_offset + ctx.gutter_w;
-    if x + w > ctx.win_w - 12.0 {
-        x = (ctx.win_w - w - 12.0).max(min_x);
-    }
-    x = x.max(left_offset + 8.0);
+    let selected = comp.selected;
     let rows_h = comp.filtered.len().min(8) as f32 * 26.0;
     let has_doc = comp
         .filtered
@@ -90,17 +84,25 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
         .and_then(|i| i.documentation.as_deref())
         .is_some_and(|d| !d.is_empty());
     let total_h = rows_h + if has_doc { 24.0 } else { 2.0 };
-    let max_bottom = (ctx.win_h - crate::tokens::STATUS_BAR_H - 6.0).max(canvas_top + total_h);
-    if y + total_h > max_bottom && y - cell_h - total_h >= canvas_top {
-        y = y - cell_h - total_h;
-    }
-    y = y.clamp(canvas_top, (max_bottom - total_h).max(canvas_top));
-
+    // Pure viewport clamp: never overflow right or bottom edges.
+    let below = y + cell_h;
+    let (x, y) = clamp_popup(ClampConfig {
+        x,
+        y: below,
+        w,
+        h: total_h,
+        win_w: ctx.win_w,
+        win_h: ctx.win_h,
+        min_x,
+        min_y: canvas_top,
+        anchor_below_height: cell_h,
+    });
+    let x = x.max(left_offset + 8.0);
     let mut card = div()
         .absolute()
         .left(px(x))
         .top(px(y))
-        .w(px(340.0))
+        .w(px(w))
         .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .border_1()
         .border_color(gpui::rgb(theme.border))
@@ -108,11 +110,15 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
         .overflow_hidden()
         .flex()
         .flex_col();
-
-    let selected = comp.selected;
+    let prefix = &comp.prefix;
     for (i, &idx) in comp.filtered.iter().enumerate().take(8) {
         let item = &comp.items[idx];
         let is_sel = i == selected;
+        let ink = if is_sel {
+            gpui::rgb(theme.accent_fg())
+        } else {
+            gpui::rgb(theme.fg_secondary)
+        };
         let mut row = div()
             .h(px(26.0))
             .flex()
@@ -124,17 +130,13 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
                 Background::from(gpui::rgb(theme.accent))
             } else {
                 Background::from(transparent_black())
-            })
-            .text_color(if is_sel {
-                gpui::rgb(theme.accent_fg())
-            } else {
-                gpui::rgb(theme.fg_secondary)
             });
-        let ink = if is_sel {
-            gpui::rgb(theme.accent_fg())
+        row = row.child(div().w(px(2.0)).flex_shrink_0().bg(if is_sel {
+            Background::from(gpui::rgb(theme.accent_fg()))
         } else {
-            gpui::rgb(theme.fg_secondary)
-        };
+            Background::from(transparent_black())
+        }));
+        // Kind badge.
         row = row.child(
             div()
                 .w(px(24.0))
@@ -149,18 +151,22 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
                 })
                 .child(item.kind.badge_label().to_string()),
         );
+        // Label with matched-prefix highlight, flex_1 so it ellipsizes.
         row = row.child(
             div()
                 .flex_1()
                 .min_w_0()
                 .overflow_hidden()
-                .text_ellipsis()
-                .text_color(ink)
-                .child(item.label.clone()),
+                .flex()
+                .flex_row()
+                .items_center()
+                .child(render_completion_label(&item.label, prefix, theme, ink)),
         );
+        // Right-aligned type/detail.
         if let Some(detail) = &item.detail {
             row = row.child(
                 div()
+                    .flex_shrink_0()
                     .text_size(px(10.0))
                     .text_color(if is_sel {
                         gpui::rgb(theme.accent_fg())
@@ -175,7 +181,7 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
     // 1-line doc footer for the selected item.
     let doc = comp
         .filtered
-        .get(selected)
+        .get(comp.selected)
         .copied()
         .and_then(|idx| comp.items.get(idx))
         .and_then(|i| i.documentation.clone())
@@ -193,86 +199,102 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
     Some(card)
 }
 
-/// Sharp `0px` `grn` Rename prompt pre-filled with the identifier under the
-/// cursor.
+/// Render a completion label with the matched prefix highlighted.
 ///
-/// Anchored **below** the cursor line (`cursor_y + cell_h + 6.0`), clamped
-/// inside canvas bounds so it never overlaps the Signature Help bar above.
-fn render_rename_prompt(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) -> Option<Div> {
-    let rename = &view.session.completion_state.rename;
-    if !rename.visible {
-        return None;
+/// The matched characters (case-insensitive subsequence of `prefix`) are
+/// painted in `theme.accent` with a bold weight; unmatched characters use the
+/// default `ink`. UTF-8-safe via `crate::fuzzy_highlight`.
+fn render_completion_label(label: &str, prefix: &str, theme: &Theme, ink: gpui::Rgba) -> Div {
+    let mut row = div().flex().flex_row().items_center();
+    if prefix.is_empty() {
+        row = row.child(div().text_color(ink).child(label.to_string()));
+        return row;
     }
-    let scroll_top = view.session.workspace.scroll_top;
-    let rel_line = rename.line.saturating_sub(scroll_top);
-    let left_offset = editor_left_offset(view);
-    let raw_x = anchor_x_for_offset(left_offset, ctx.gutter_w, rename.col, ctx.cell_w);
-    let x = raw_x.clamp(
-        left_offset + 8.0,
-        (ctx.win_w - 232.0).max(left_offset + 8.0),
-    );
-    let y = ctx.canvas_top + TOP_PAD + rel_line as f32 * ctx.cell_h;
-    const PROMPT_H: f32 = 64.0;
-    let max_bottom = (ctx.win_h - crate::tokens::STATUS_BAR_H - 6.0).max(ctx.canvas_top + PROMPT_H);
-    let y = (y + ctx.cell_h + 6.0).clamp(
-        ctx.canvas_top + TOP_PAD,
-        (max_bottom - PROMPT_H).max(ctx.canvas_top + TOP_PAD),
-    );
-    Some(
-        div()
-            .absolute()
-            .left(px(x))
-            .top(px(y))
-            .w(px(220.0))
-            .bg(Background::from(gpui::rgb(theme.bg_panel)))
-            .border_1()
-            .border_color(gpui::rgb(theme.accent))
-            .rounded_none()
-            .overflow_hidden()
-            .flex()
-            .flex_col()
-            .gap(px(4.0))
-            .px(px(8.0))
-            .py(px(4.0))
-            .child(
-                div()
-                    .text_size(px(10.0))
-                    .text_color(gpui::rgb(theme.fg_muted))
-                    .child("Rename"),
-            )
-            .child(
-                div()
-                    .h(px(20.0))
-                    .overflow_hidden()
-                    .bg(Background::from(gpui::rgb(theme.bg_editor)))
-                    .border_1()
-                    .border_color(gpui::rgb(theme.accent))
-                    .flex()
-                    .items_center()
-                    .gap(px(2.0))
-                    .px(px(6.0))
-                    .text_color(gpui::rgb(theme.fg_primary))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .child(rename.input.clone()),
-                    )
-                    .child(
-                        div()
-                            .w(px(2.0))
-                            .h(px(13.0))
-                            .flex_shrink_0()
-                            .rounded_none()
-                            .bg(Background::from(gpui::rgb(theme.accent))),
-                    ),
-            )
-            .child(
-                div()
-                    .text_size(px(10.0))
-                    .text_color(gpui::rgb(theme.fg_muted))
-                    .child("Enter to confirm · Esc to cancel"),
-            ),
-    )
+    if let Some(indices) = fuzzy_match_indices(prefix, label) {
+        for span in split_spans(label, &indices) {
+            let text = &label[span.start..span.end];
+            let mut tdiv = div().text_color(if span.kind == SpanKind::Matched {
+                gpui::rgb(theme.accent)
+            } else {
+                ink
+            });
+            if span.kind == SpanKind::Matched {
+                tdiv = tdiv.font_weight(FontWeight::BOLD);
+            }
+            row = row.child(tdiv.child(text.to_string()));
+        }
+    } else {
+        row = row.child(div().text_color(ink).child(label.to_string()));
+    }
+    row
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clamp_popup_below_anchor_when_room() {
+        let (_x, y) = clamp_popup(ClampConfig {
+            x: 100.0,
+            y: 100.0,
+            w: 200.0,
+            h: 100.0,
+            win_w: 800.0,
+            win_h: 600.0,
+            min_x: 0.0,
+            min_y: 0.0,
+            anchor_below_height: 22.0,
+        });
+        assert_eq!(y, 100.0);
+    }
+
+    #[test]
+    fn clamp_popup_clamp_right_edge() {
+        let (x, _y) = clamp_popup(ClampConfig {
+            x: 700.0,
+            y: 100.0,
+            w: 200.0,
+            h: 100.0,
+            win_w: 800.0,
+            win_h: 600.0,
+            min_x: 0.0,
+            min_y: 0.0,
+            anchor_below_height: 22.0,
+        });
+        assert_eq!(x, 600.0);
+    }
+
+    #[test]
+    fn clamp_popup_clamps_bottom_edge() {
+        let (x, y) = clamp_popup(ClampConfig {
+            x: 100.0,
+            y: 580.0,
+            w: 200.0,
+            h: 100.0,
+            win_w: 800.0,
+            win_h: 600.0,
+            min_x: 0.0,
+            min_y: 0.0,
+            anchor_below_height: 22.0,
+        });
+        assert_eq!(x, 100.0);
+        assert_eq!(y, 458.0);
+    }
+
+    #[test]
+    fn clamp_popup_zero_size_viewport_guard() {
+        let (x, y) = clamp_popup(ClampConfig {
+            x: 50.0,
+            y: 50.0,
+            w: 100.0,
+            h: 100.0,
+            win_w: 0.0,
+            win_h: 0.0,
+            min_x: 0.0,
+            min_y: 0.0,
+            anchor_below_height: 22.0,
+        });
+        assert_eq!((x, y), (0.0, 0.0));
+    }
 }
