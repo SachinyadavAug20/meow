@@ -17,6 +17,34 @@ pub(crate) fn handle_vim_engine_key(
     cx: &mut Context<EditorView>,
 ) {
     if let Some(key_input) = crate::keymap::to_key_input(event) {
+        // FIM ghost-completion keys (Insert mode only, only when a ghost is
+        // active). These take priority so a ghost can be accepted/dismissed
+        // before vim inserts the character.
+        if view.session.vim.mode == Mode::Insert && view.luna.fim_ghost.is_some() {
+            let key = event.keystroke.key.as_str();
+            match key {
+                "tab" => {
+                    if let Some(buf) = view.session.workspace.active_buffer_mut() {
+                        view.luna.accept_fim(buf);
+                    }
+                    cx.notify();
+                    return;
+                }
+                "ctrl+right" => {
+                    if let Some(buf) = view.session.workspace.active_buffer_mut() {
+                        view.luna.accept_fim_word(buf);
+                    }
+                    cx.notify();
+                    return;
+                }
+                "escape" => {
+                    view.luna.dismiss_fim();
+                    cx.notify();
+                    return;
+                }
+                _ => {}
+            }
+        }
         // Rename dialog: confirm on Enter, dismiss on Esc (before vim sees
         // the key so no newline is inserted).
         if view.session.completion_state.rename.visible {
@@ -115,6 +143,36 @@ pub(crate) fn handle_vim_engine_key(
         // Leaving Insert mode must never leave a ghost completion popup.
         if view.session.vim.mode != Mode::Insert {
             view.session.completion_state.completion.dismiss();
+            view.luna.dismiss_fim();
+        }
+        // Debounced FIM request on Insert-mode typing: request a ghost
+        // suggestion after the user pauses typing (debounce), only when FIM is
+        // opted in and no ghost is already active.
+        if view.session.vim.mode == Mode::Insert
+            && view.settings_fim_enabled
+            && view.luna.fim_ghost.is_none()
+        {
+            let now = std::time::Instant::now();
+            let paused = view.luna.fim_should_request(now);
+            view.luna.fim_last_change = Some(now);
+            if paused && let Some(buf) = view.session.workspace.active_buffer_mut() {
+                let pos = buf.cursor_position();
+                let line_text = buf.line_str(pos.line).unwrap_or_default();
+                let prefix = line_text[..pos.col.min(line_text.len())].to_string();
+                let suffix = line_text[pos.col.min(line_text.len())..].to_string();
+                let language = "rust"; // TODO: derive from buffer language
+                let _ = view.luna.request_fim(
+                    std::path::Path::new(""), // path guard not available here
+                    view.settings_fim_enabled,
+                    &prefix,
+                    &suffix,
+                    language,
+                    120,
+                    0, // buffer_id placeholder
+                    pos.line,
+                    pos.col,
+                );
+            }
         }
         // Keep the shared dirty flag in sync for the OS window-close
         // handler (checked by `on_window_should_close`).

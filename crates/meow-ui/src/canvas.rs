@@ -58,6 +58,9 @@ pub struct CanvasProps {
     /// `(logical_line, start_char, end_char)` in absolute char columns.
     /// Empty when word occurrence highlighting is off.
     pub word_occurrences: Vec<(usize, usize, usize)>,
+    /// Height of the sticky-scroll header strip pinned at the canvas top,
+    /// subtracted from hit-test Y so clicks map to the correct buffer line.
+    pub sticky_header_h: f32,
 }
 
 /// Build the editor canvas element from the given props.
@@ -86,6 +89,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
         active_path,
         column_ruler,
         word_occurrences,
+        sticky_header_h,
     } = props;
 
     gpui::canvas(
@@ -115,6 +119,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 active_path.clone(),
                 column_ruler,
                 word_occurrences,
+                sticky_header_h,
                 canvas_hitbox.clone(),
             )
         },
@@ -142,6 +147,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
             active_path,
             column_ruler,
             word_occurrences,
+            sticky_header_h,
             canvas_hitbox,
         ),
               window,
@@ -184,6 +190,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 width: bounds.size.width.to_f64() as f32,
                 height: bounds.size.height.to_f64() as f32,
                 gutter_w,
+                sticky_header_h,
             });
         },
     )

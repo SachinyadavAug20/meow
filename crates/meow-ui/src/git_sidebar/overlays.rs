@@ -8,7 +8,7 @@ use crate::{
     git_diff_view::render_diff_view,
     modal_shell::{modal_card, modal_shell},
     theme::Theme,
-    tokens::{SPACE_MD, TEXT_CHROME, TEXT_MICRO},
+    tokens::{SPACE_MD, SPACE_XS, TEXT_CHROME, TEXT_MICRO},
     view::EditorView,
 };
 use gpui::{
@@ -96,7 +96,60 @@ pub(crate) fn render_git_diff_overlay(
                 .overflow_hidden()
                 .flex()
                 .flex_col()
-                .child(render_diff_view(&view.git_sidebar.diff_text, theme)),
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(SPACE_XS))
+                        .px(px(SPACE_MD))
+                        .py(px(1.0))
+                        .text_size(px(TEXT_MICRO))
+                        .text_color(gpui::rgb(theme.fg_secondary))
+                        .bg(Background::from(gpui::rgb(theme.bg_elevated)))
+                        .border_b_1()
+                        .border_color(gpui::rgb(theme.border))
+                        .child("Diff mode")
+                        .child(div().flex_1())
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(4.0))
+                                .cursor_pointer()
+                                .rounded_none()
+                                .bg(if view.git_sidebar.diff_split_mode {
+                                    Background::from(gpui::rgb(theme.accent))
+                                } else {
+                                    Background::from(gpui::rgb(theme.bg_panel))
+                                })
+                                .border_1()
+                                .border_color(gpui::rgb(theme.border_subtle))
+                                .text_size(px(TEXT_MICRO))
+                                .text_color(if view.git_sidebar.diff_split_mode {
+                                    gpui::rgb(theme.accent_fg())
+                                } else {
+                                    gpui::rgb(theme.fg_primary)
+                                })
+                                .child("Unified")
+                                .child("|")
+                                .child("Split")
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, mut_cx| {
+                                        mut_cx.stop_propagation();
+                                        this.git_sidebar.diff_split_mode =
+                                            !this.git_sidebar.diff_split_mode;
+                                        mut_cx.notify();
+                                    }),
+                                ),
+                        ),
+                )
+                .child(render_diff_view(
+                    &view.git_sidebar.diff_text,
+                    theme,
+                    view.git_sidebar.diff_split_mode,
+                )),
         )
 }
 

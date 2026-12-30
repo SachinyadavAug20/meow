@@ -60,6 +60,9 @@ pub fn word_level_diff(old: &str, new: &str) -> Option<LineDiff> {
 /// file-size cap).
 pub(crate) mod lcs;
 
+/// Pure unified-diff hunk splitter for side-by-side (split) rendering.
+pub mod split;
+
 #[cfg(test)]
 mod tests {
     use super::*;

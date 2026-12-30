@@ -5,27 +5,12 @@
 //!
 //! The line-diff is an exact LCS (longest-common-subsequence) diff with true
 //! 1-based hunk offsets, merging adjacent hunks whose separating context run is
-//! `<= 3` lines so the output stays compact and minimal.
+//! `<= 3` lines so the output stays compact and minimal. Hunk parsing and
+//! single-hunk application live in [`crate::tools::hunks`].
 
 use std::path::Path;
 
-/// A single diff hunk header and its changed lines.
-#[derive(Debug, Clone, Default)]
-pub struct Hunk {
-    pub old_start: usize,
-    pub old_lines: usize,
-    pub new_start: usize,
-    pub new_lines: usize,
-    pub lines: Vec<DiffLine>,
-}
-
-/// A single line within a hunk.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum DiffLine {
-    Context(String),
-    Add(String),
-    Remove(String),
-}
+use crate::tools::hunks::{DiffLine, Hunk};
 
 /// Produce a unified diff between `old` and `new` file contents.
 ///

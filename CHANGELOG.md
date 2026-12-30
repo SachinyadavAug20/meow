@@ -224,6 +224,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - `meow .` — open workspace with explorer sidebar.
 - `meow` — Home Screen.
 
+### Added — Wave 13: Sticky Scroll, Word-Level Split Diff + Per-Hunk AI Review & FIM Ghost Completions
+- **Sticky Scroll canvas**: enclosing scope headers pinned at the top of the editor canvas when scrolled past a declaration (`settings_sticky_scroll`), sharp `0px`-corner strip with right-aligned line numbers matching the gutter, `theme.bg_elevated`/`theme.border` styling, hover highlight, click-to-jump to the scope declaration, and zero off-by-N click drift via `sticky_header_h` subtracted from canvas hit-test Y.
+- **Word-Level Split Diff**: `Unified | Split` toggle in Source Control diff views; paired `-`/`+` lines aligned side-by-side with a crisp `1px` divider and intra-line word-level tints (`theme.diff_add_bg`/`theme.diff_del_bg`) via the pure `diff::split` row aligner.
+- **Per-Hunk AI Review**: `Accept Hunk` / `Reject Hunk` on individual `PendingDiff` hunks (in addition to `Accept All` / `Reject All`), with atomic undo history via the pure `apply_hunk` applicator.
+- **Opt-In FIM Ghost Completions**: fill-in-the-middle inline ghost text rendered muted italic after the cursor in Insert mode; `Tab` accepts the full suggestion, `Ctrl+Right` accepts the next word, `Esc` dismisses. Opt-in (`fim_enabled = false`), gated by `policy.toml` (`disable_ai`, `allowed_providers`, `force_local_only`), `ContextShield` (`.env*`, `*.pem`, `*.key`, `*secret*`, `.meowignore`), and `redact_secrets` on prefix/suffix before any outbound call.
+
 ---
 
 ## [0.9.0] - 2026-11-30

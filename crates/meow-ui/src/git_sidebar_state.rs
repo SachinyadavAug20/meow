@@ -37,6 +37,8 @@ pub(crate) struct GitSidebarState {
     pub(crate) diff_staged: bool,
     /// Cached diff text for the open diff view.
     pub(crate) diff_text: String,
+    /// `true` renders the open diff side-by-side (old | new) instead of unified.
+    pub(crate) diff_split_mode: bool,
     /// Path pending discard confirmation, if any.
     pub(crate) discard_confirm: Option<String>,
 }
@@ -55,6 +57,7 @@ impl GitSidebarState {
             diff_path: None,
             diff_staged: false,
             diff_text: String::new(),
+            diff_split_mode: false,
             discard_confirm: None,
         }
     }

@@ -16,6 +16,7 @@ pub mod engine_provider;
 pub mod engine_sessions;
 pub mod engine_stream;
 pub mod engine_undo;
+pub mod fim;
 
 #[cfg(test)]
 mod engine_loop_tests;
@@ -67,8 +68,9 @@ pub use meow_luna::skills::{
     active_skills_section,
 };
 pub use meow_luna::tools::{
-    ExecutorError, ExecutorResult, ListDirArgs, PendingDiff, ProposeFileEditArgs, ReadFileArgs,
-    RunVerificationArgs, SearchWorkspaceArgs, ToolExecutor, VerificationOutcome,
+    DiffLine, ExecutorError, ExecutorResult, Hunk, ListDirArgs, PendingDiff, ProposeFileEditArgs,
+    ReadFileArgs, RunVerificationArgs, SearchWorkspaceArgs, ToolExecutor, VerificationOutcome,
+    apply_hunk, parse_unified_diff,
 };
 pub use meow_luna::types::{ChatMessage, ChatSession, ContentPart, Role};
 pub use meow_luna::usage::{UsageRecord, append_record, load_summary};

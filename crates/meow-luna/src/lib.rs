@@ -14,6 +14,7 @@ pub mod control;
 pub mod custom_commands;
 pub mod error;
 pub mod event;
+pub mod fim;
 pub mod human;
 pub mod loop_runner;
 pub mod media;
@@ -76,7 +77,10 @@ pub use session_store::{
 };
 pub use skills::schema::{SkillManifest, SkillMatch, SkillSource};
 pub use skills::{CatalogEntry, Marketplace, MarketplaceError, MarketplaceSearch, SkillRegistry};
-pub use tools::{ExecutorError, ExecutorResult, PendingDiff, ToolExecutor, VerificationOutcome};
+pub use tools::{
+    ExecutorError, ExecutorResult, PendingDiff, ToolExecutor, VerificationOutcome, apply_hunk,
+    parse_unified_diff,
+};
 pub use types::{
     CancelToken, ChatMessage, ChatRequest, ChatSession, ContentPart, Role, StreamChunk, TokenUsage,
     ToolCall,

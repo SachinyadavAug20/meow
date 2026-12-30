@@ -46,6 +46,12 @@ pub struct EditorView {
     pub(crate) canvas_hitbox: Rc<Cell<CanvasHitBox>>,
     /// Exact painted canvas hit box for the secondary split pane.
     pub(crate) secondary_canvas_hitbox: Rc<Cell<CanvasHitBox>>,
+    /// Buffer line of each pinned sticky-scroll header, outermost-first, in
+    /// sync with the rendered strip so mouse clicks map to the right line.
+    pub(crate) sticky_header_lines: Vec<usize>,
+    /// Height of the sticky-scroll header strip (pinned rows * line_height),
+    /// synced from the canvas paint pass so hit-testing can subtract it.
+    pub(crate) sticky_header_h: f32,
     pub(crate) syntax_cache: SyntaxCache,
     pub(crate) shaped_line_cache: ShapedLineCache,
     pub(crate) last_clipboard_write: Option<String>,

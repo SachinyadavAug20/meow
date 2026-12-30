@@ -1,8 +1,14 @@
-//! Read-only unified diff view for Source Control file changes.
+//! Read-only unified / side-by-side diff view for Source Control file changes.
 //!
 //! Renders a `git diff` (staged or working tree) with line numbers, hunk
-//! headers, and `theme.diff_add_bg` / `theme.diff_del_bg` tints. Sharp `0px`
-//! grid, `theme.*` tokens throughout, zero hardcoded hex colors.
+//! headers, and add/remove line tinting. Supports two modes:
+//! `Unified` (classic single-column unified diff) and `Split` (side-by-side
+//! old | new columns with intra-line word-level tinting, rendered in
+//! [`crate::diff_ui`]). Sharp `0px` grid, `theme.*` tokens throughout, zero
+//! hardcoded hex colors.
+
+#[path = "diff_ui/mod.rs"]
+mod diff_ui;
 
 use crate::theme::Theme;
 use crate::tokens::{SPACE_MD, TEXT_MICRO};
@@ -11,11 +17,33 @@ use gpui::{
     StatefulInteractiveElement, Styled, div, px,
 };
 
-/// Render a read-only unified diff.
+/// Render mode for the diff view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DiffMode {
+    Unified,
+    Split,
+}
+
+/// Render a read-only diff.
 ///
-/// `diff` is the raw unified-diff text. Returns a scrollable container with
-/// line numbers on the left and add/remove line tinting.
-pub(crate) fn render_diff_view(diff: &str, theme: &Theme) -> Stateful<Div> {
+/// `diff` is the raw unified-diff text. `split_mode` selects side-by-side
+/// rendering. Returns a scrollable container with line numbers and add/remove
+/// tinting.
+pub(crate) fn render_diff_view(diff: &str, theme: &Theme, split_mode: bool) -> Stateful<Div> {
+    let mode = if split_mode {
+        DiffMode::Split
+    } else {
+        DiffMode::Unified
+    };
+    match mode {
+        DiffMode::Unified => render_unified(diff, theme),
+        DiffMode::Split => diff_ui::render_split(diff, theme),
+    }
+}
+
+// --- Unified mode ---------------------------------------------------------
+
+fn render_unified(diff: &str, theme: &Theme) -> Stateful<Div> {
     let lines: Vec<&str> = diff.lines().collect();
     let mut row_divs: Vec<Div> = Vec::new();
 
@@ -55,7 +83,6 @@ pub(crate) fn render_diff_view(diff: &str, theme: &Theme) -> Stateful<Div> {
         let display = if is_hunk || is_file_header {
             line.to_string()
         } else if is_add || is_del {
-            // Strip the leading +/- sign, keep a gutter marker.
             line[1..].to_string()
         } else {
             line.to_string()

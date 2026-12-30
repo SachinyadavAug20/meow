@@ -290,5 +290,8 @@ impl EditorCanvas {
             font,
             editor_active,
         );
+
+        // FIM ghost text is rendered by the view layer as an overlay positioned
+        // at the cursor; nothing to paint here.
     }
 }

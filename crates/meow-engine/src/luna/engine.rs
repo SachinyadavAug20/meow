@@ -4,6 +4,7 @@
 //! `poll_stream` (in [`crate::luna::engine_stream`]). Live loop persistence
 //! is in [`crate::luna::engine_sessions`].
 
+use super::fim::GhostCompletion;
 use crate::luna::engine_provider::start_turn;
 pub use crate::luna::engine_stream::{StreamEvent, ToolTraceEntry};
 use crate::luna::engine_undo::{AppliedDiffBackup, record_accept_backup};
@@ -67,6 +68,15 @@ pub struct LunaEngine {
     pub modified_files: Vec<PathBuf>,
     /// Bounded history of pre-edit file contents for `Undo Last Edit`.
     pub applied_diff_history: Vec<AppliedDiffBackup>,
+    /// Active inline AI ghost-text completion (FIM), if any.
+    pub fim_ghost: Option<GhostCompletion>,
+    /// In-flight FIM delta stream, if a request is in flight.
+    pub fim_rx: Option<std::sync::mpsc::Receiver<String>>,
+    /// In-flight FIM request id, for cancellation.
+    pub fim_request_id: Option<u64>,
+    /// Timestamp of the last Insert-mode keystroke, used to debounce FIM
+    /// requests (default 300ms).
+    pub fim_last_change: Option<std::time::Instant>,
     pub(crate) runtime: LunaRuntime,
     pub(crate) request_id: Option<u64>,
     /// Test-only provider override (Controlled mode). When set, `start_turn`
@@ -116,6 +126,10 @@ impl LunaEngine {
             pending_diff: None,
             modified_files: Vec::new(),
             applied_diff_history: Vec::new(),
+            fim_ghost: None,
+            fim_rx: None,
+            fim_request_id: None,
+            fim_last_change: None,
             runtime: LunaRuntime::new(),
             request_id: None,
             test_provider: None,

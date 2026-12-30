@@ -55,6 +55,8 @@ pub(crate) fn build_editor_view(
         canvas_width: 800.0,
         canvas_hitbox: Rc::new(Cell::new(CanvasHitBox::default())),
         secondary_canvas_hitbox: Rc::new(Cell::new(CanvasHitBox::default())),
+        sticky_header_lines: Vec::new(),
+        sticky_header_h: 0.0,
         syntax_cache: SyntaxCache::new(),
         shaped_line_cache: ShapedLineCache::new(),
         last_clipboard_write: None,

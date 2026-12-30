@@ -1,3 +1,5 @@
+#[path = "sticky_scroll_ui/mod.rs"]
+mod sticky_scroll_ui;
 use crate::{
     canvas, canvas_row, canvas_text, minimap, minimap_layout, scrollbar,
     view::{CanvasHitBox, EditorView},
@@ -11,8 +13,6 @@ use meow_engine::syntax::Highlighter;
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
-
-/// Rendering parameters for one code canvas pane (primary or secondary split).
 pub(crate) struct CanvasPaneOpts {
     pub buffer_idx: usize,
     pub scroll_top: usize,
@@ -24,9 +24,7 @@ pub(crate) struct CanvasPaneOpts {
     pub is_primary: bool,
     pub hitbox: Rc<Cell<CanvasHitBox>>,
 }
-
 impl EditorView {
-    /// Build the primary code editor canvas as a `flex_1` content block.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn render_editor_canvas(
         &mut self,
@@ -52,7 +50,6 @@ impl EditorView {
         };
         self.render_canvas_for_snapshot(window, cx, theme, s, opts)
     }
-
     /// Shared canvas builder used by both the primary pane and the secondary
     /// split pane.
     pub(crate) fn render_canvas_for_snapshot(
@@ -100,7 +97,6 @@ impl EditorView {
         } else {
             Vec::new()
         };
-
         let font = gpui::font(theme.code_font.clone());
         let mut shaped_lines: Vec<ShapedLine> = Vec::with_capacity(visual_rows.len());
         for row in visual_rows.iter() {
@@ -153,7 +149,6 @@ impl EditorView {
                 theme_sig,
             ));
         }
-
         let buf_path = self
             .session
             .workspace
@@ -183,8 +178,7 @@ impl EditorView {
         } else {
             None
         };
-
-        let mut editor_area = div()
+        let mut canvas_pane = div()
             .flex()
             .flex_row()
             .flex_1()
@@ -215,13 +209,13 @@ impl EditorView {
                 active_path: buf_path,
                 column_ruler: self.column_ruler,
                 word_occurrences,
+                sticky_header_h: self.sticky_header_h,
                 canvas_hitbox: opts.hitbox,
             }))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(EditorView::handle_mouse_down),
             );
-
         if opts.show_minimap {
             let line_sigs = match self.minimap_cache.sigs_for(s.buffer_id, s.revision) {
                 Some(sigs) => sigs,
@@ -241,7 +235,7 @@ impl EditorView {
                     None => &[],
                 },
             };
-            editor_area = editor_area.child(minimap::render_minimap(
+            canvas_pane = canvas_pane.child(minimap::render_minimap(
                 s.line_count,
                 opts.scroll_top,
                 self.screen_rows,
@@ -251,7 +245,7 @@ impl EditorView {
                 cx,
             ));
         }
-        editor_area = editor_area.child(scrollbar::render_overview_scrollbar(
+        canvas_pane = canvas_pane.child(scrollbar::render_overview_scrollbar(
             theme,
             opts.scroll_top,
             s.line_count,
@@ -263,9 +257,8 @@ impl EditorView {
             search_pattern.as_deref(),
             cx,
         ));
-        editor_area
+        sticky_scroll_ui::wrap_with_sticky_headers(self, cx, theme, self.line_height, canvas_pane)
     }
-
     fn collapsed_lines_for(&mut self, buf_id: usize) -> HashSet<usize> {
         let mut hs = HashSet::new();
         if let Some(ranges) = self.active_fold_ranges() {
@@ -281,7 +274,6 @@ impl EditorView {
         hs
     }
 }
-
 fn compute_word_occurrences(view: &EditorView) -> Vec<(usize, usize, usize)> {
     let Some(buf) = view.session.workspace.active_buffer() else {
         return Vec::new();

@@ -94,7 +94,7 @@ pub fn render_pending_diff_card(
                 .max_h(px(280.0))
                 .id(("diff-scroll", 0usize))
                 .overflow_y_scroll()
-                .children(render_diff_lines(diff, theme)),
+                .children(crate::luna::diff_hunks::render_diff_lines(diff, theme, cx)),
         )
         // Action bar
         .child(
@@ -216,54 +216,6 @@ pub(crate) fn accept_pending_diff(view: &mut EditorView, cx: &mut gpui::Context<
     cx.notify();
 }
 
-/// Render unified diff lines with green/red tint backgrounds.
-fn render_diff_lines(diff: &PendingDiff, theme: &Theme) -> Vec<Div> {
-    let mut out: Vec<Div> = Vec::new();
-    for line in diff.diff.lines() {
-        let mut row = div()
-            .flex()
-            .flex_row()
-            .text_size(px(11.0))
-            .font_weight(FontWeight::MEDIUM)
-            .px(px(SPACE_XS))
-            .py(px(0.0));
-
-        // File headers (`--- a/...`, `+++ b/...`): subtle muted metadata
-        // styling instead of harsh solid red/green bars.
-        if line.starts_with("--- ") || line.starts_with("+++ ") {
-            row = row
-                .bg(gpui::Background::from(gpui::rgb(theme.bg_elevated)))
-                .text_color(gpui::rgb(theme.fg_muted))
-                .font_weight(FontWeight::NORMAL)
-                .child(SharedString::from(if line.is_empty() {
-                    " ".to_string()
-                } else {
-                    line.to_string()
-                }));
-        } else if let Some(rest) = line.strip_prefix('+') {
-            row = row
-                .bg(gpui::Background::from(gpui::rgb(theme.diff_add_bg)))
-                .text_color(gpui::rgb(theme.fg_primary))
-                .child(SharedString::from(format!("+{rest}")));
-        } else if let Some(rest) = line.strip_prefix('-') {
-            row = row
-                .bg(gpui::Background::from(gpui::rgb(theme.diff_del_bg)))
-                .text_color(gpui::rgb(theme.fg_primary))
-                .child(SharedString::from(format!("-{rest}")));
-        } else {
-            row = row
-                .bg(gpui::Background::from(gpui::rgb(theme.bg_panel)))
-                .text_color(gpui::rgb(theme.fg_primary))
-                .child(SharedString::from(if line.is_empty() {
-                    " ".to_string()
-                } else {
-                    line.to_string()
-                }));
-        }
-        out.push(row);
-    }
-    out
-}
 #[cfg(test)]
 mod tests {
     use super::*;
