@@ -12,6 +12,7 @@ pub mod comment;
 pub mod comments;
 pub mod config;
 pub mod dedup_lines;
+pub mod diff;
 pub mod enter_rules;
 pub mod error;
 pub mod event;

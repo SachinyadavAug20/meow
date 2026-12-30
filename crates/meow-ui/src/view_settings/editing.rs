@@ -12,6 +12,7 @@ pub(crate) enum EditingRow {
     ExpandTabs,
     FormatOnSave,
     AutoCloseBrackets,
+    StickyScroll,
 }
 
 /// All editing rows, in display order.
@@ -21,6 +22,7 @@ pub(crate) fn editing_rows(_view: &EditorView) -> Vec<EditingRow> {
         EditingRow::ExpandTabs,
         EditingRow::FormatOnSave,
         EditingRow::AutoCloseBrackets,
+        EditingRow::StickyScroll,
     ]
 }
 
@@ -80,6 +82,10 @@ pub(crate) fn render_editing_row(
             .child("Auto-close Brackets")
             .child(div().flex_1().min_w_0())
             .child(chip(theme, bool_label(view.session.workspace.autopairs))),
+        EditingRow::StickyScroll => base
+            .child("Sticky Scroll")
+            .child(div().flex_1().min_w_0())
+            .child(chip(theme, bool_label(view.settings_sticky_scroll))),
     }
     .when(is_sel, |this| {
         this.child(
@@ -109,6 +115,9 @@ pub(crate) fn toggle_editing(
         }
         EditingRow::AutoCloseBrackets => {
             view.session.workspace.autopairs = !view.session.workspace.autopairs;
+        }
+        EditingRow::StickyScroll => {
+            view.settings_sticky_scroll = !view.settings_sticky_scroll;
         }
         EditingRow::TabSize => {}
     }

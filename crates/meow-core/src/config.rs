@@ -31,6 +31,15 @@ pub struct EditorConfig {
     pub smart_case: Option<bool>,
     pub autopairs: Option<bool>,
     pub trim_trailing_whitespace: Option<bool>,
+    /// Pin enclosing scope headers at the top of the editor canvas while
+    /// scrolling (Sticky Scroll). Default `true`.
+    pub sticky_scroll: Option<bool>,
+    /// Opt-in inline AI ghost-text completions (Fill-in-the-Middle). Default
+    /// `false` (enterprise guardrail: off until the user enables it).
+    pub fim_enabled: Option<bool>,
+    /// Debounce ms between FIM requests while idle in Insert mode. Default
+    /// `300`.
+    pub fim_debounce_ms: Option<u64>,
 }
 
 /// Font options (`[font]`).
@@ -85,6 +94,9 @@ impl AppConfig {
                 smart_case: Some(true),
                 autopairs: Some(true),
                 trim_trailing_whitespace: Some(true),
+                sticky_scroll: Some(true),
+                fim_enabled: Some(false),
+                fim_debounce_ms: Some(300),
             }),
             font: Some(FontConfig {
                 font_family: Some("JetBrainsMono Nerd Font".to_string()),
@@ -133,6 +145,9 @@ fn merge_editor(
             smart_case: o.smart_case.or(b.smart_case),
             autopairs: o.autopairs.or(b.autopairs),
             trim_trailing_whitespace: o.trim_trailing_whitespace.or(b.trim_trailing_whitespace),
+            sticky_scroll: o.sticky_scroll.or(b.sticky_scroll),
+            fim_enabled: o.fim_enabled.or(b.fim_enabled),
+            fim_debounce_ms: o.fim_debounce_ms.or(b.fim_debounce_ms),
         }),
         (None, Some(o)) => Some(o.clone()),
         (Some(b), None) => Some(b.clone()),

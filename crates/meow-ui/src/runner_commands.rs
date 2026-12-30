@@ -156,12 +156,45 @@ pub(crate) fn handle_runner_input(
         "enter" => {
             let cmd = view.runner.input.trim().to_string();
             if !cmd.is_empty() {
+                // Append to history (avoid duplicating the last entry).
+                let last = view.runner.history.last();
+                if last.map(|l| l != &cmd).unwrap_or(true) {
+                    view.runner.history.push(cmd.clone());
+                }
+                view.runner.history_idx = view.runner.history.len();
                 run_command(view, cmd, cx);
             }
             true
         }
         "escape" => {
             view.pop_top_focus_layer(cx);
+            true
+        }
+        "up" => {
+            if view.runner.history.is_empty() {
+                return true;
+            }
+            // First `Up` from the end moves to the last history entry.
+            if view.runner.history_idx == view.runner.history.len() {
+                view.runner.history_idx = view.runner.history.len().saturating_sub(1);
+            } else {
+                view.runner.history_idx = view.runner.history_idx.saturating_sub(1);
+            }
+            view.runner.input = view.runner.history[view.runner.history_idx].clone();
+            cx.notify();
+            true
+        }
+        "down" => {
+            if view.runner.history_idx == view.runner.history.len() {
+                return true;
+            }
+            view.runner.history_idx = (view.runner.history_idx + 1).min(view.runner.history.len());
+            if view.runner.history_idx == view.runner.history.len() {
+                view.runner.input.clear();
+            } else {
+                view.runner.input = view.runner.history[view.runner.history_idx].clone();
+            }
+            cx.notify();
             true
         }
         "backspace" => {

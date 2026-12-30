@@ -209,4 +209,17 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "Theme",
         Some("Ctrl+K T"),
     ),
+    (
+        "settings.open",
+        "Settings: Open Preferences",
+        "Settings",
+        None,
+    ),
+    (
+        "view.toggle-sticky-scroll",
+        "View: Toggle Sticky Scroll",
+        "View",
+        None,
+    ),
+    ("tasks.run-task", "Tasks: Run Task...", "Tasks", None),
 ];

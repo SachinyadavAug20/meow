@@ -102,6 +102,8 @@ pub(crate) fn settings_save(view: &mut EditorView, cx: &mut Context<EditorView>)
         ed.tab_size = Some(view.settings_tab_size);
         ed.expand_tab = Some(view.settings_expand_tab);
         ed.trim_trailing_whitespace = Some(view.settings_format_on_save);
+        ed.sticky_scroll = Some(view.settings_sticky_scroll);
+        ed.fim_enabled = Some(view.settings_fim_enabled);
     }
 
     let toml = match toml::to_string(&config) {

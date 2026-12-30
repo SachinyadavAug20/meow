@@ -68,6 +68,14 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Quick Model Switcher**: clickable dock footer provider/model badge cycling BYOK profiles, persisted to `luna.toml`.
 - **Zero-Content Usage Ledger**: one JSONL record per turn to `~/.local/state/meow/ai_usage.jsonl` (`0600`) with only `timestamp_utc`, `provider`, `model`, `local_only`, `prompt_tokens`, `completion_tokens`, `latency_ms`, `secrets_redacted`. `AI: Copy Usage Summary` aggregates turns, tokens by provider/model, and total secrets redacted.
 
+### Added — Wave 12: Flagship IDE & AI Tier
+- **Sticky Scroll scope calculator** (`meow-engine::sticky_scroll`): pure, zero-panic scope-stack computation from buffer lines + top-visible line, up to 3 enclosing parent scope headers (indentation/brace hierarchy), UTF-8 and minified-file safe; `sticky_scroll` config (default `on`), Settings toggle, and `View: Toggle Sticky Scroll` palette command.
+- **Word-level intra-line diff engine** (`meow-core::diff`): UTF-8 char-boundary-safe, bounded LCS character diff that isolates changed tokens inside modified lines for crisp semantic tinting instead of flat line highlighting; unit-tested (insertions, deletions, replacements, multi-byte UTF-8, long-line cap).
+- **Project task auto-discovery** (`meow-engine::tasks`): read-only scanner for `Cargo.toml` (`cargo check/test/build/clippy`), `package.json` scripts (`npm run <script>`), `Makefile` targets (`make <target>`), and `pyproject.toml` (`pytest`), never panics on malformed manifests; unit-tested.
+- **ANSI SGR runner output** (`meow-ui::runner::ansi`): pure escape parser mapping standard SGR color/bold (`30–37`, `90–97`, `1`, `0`) onto semantic `theme.*` tokens (zero hardcoded hex), keeping clickable `file:line[:col]` diagnostic links working; integrated into Command Runner output rendering.
+- **Command Runner history & Tasks**: Up/Down command-history navigation in the runner input, plus a Tasks dropdown that lists auto-discovered tasks and fills the runner input on selection; `Tasks: Run Task` palette command.
+- **Config & settings**: `editor.sticky_scroll`, `editor.fim_enabled`, `editor.fim_debounce_ms` in `config.toml`; Settings toggles for Sticky Scroll and AI Inline Completions (FIM, opt-in default off); `fim_enabled` gated by `policy.toml`, ContextShield, and secret redaction before any AI call.
+
 ### Changed
 - `view_input_extra.rs` LOC debt cleared (extracted shortcuts submodules, 301 → 38 LOC).
 - `view_palette_actions.rs` reduced by extracting `view_palette_actions_view.rs`.

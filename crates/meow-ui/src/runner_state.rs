@@ -29,6 +29,19 @@ pub(crate) struct RunnerState {
     pub(crate) input: String,
     /// Whether the command input has focus (can type into it).
     pub(crate) focused_input: bool,
+    /// Recently executed commands, most recent last, for Up/Down history
+    /// navigation in the runner input.
+    pub(crate) history: Vec<String>,
+    /// Cursor into `history` while navigating: `history.len()` means "at the
+    /// end (current input)"; any lower index shows a historical command.
+    pub(crate) history_idx: usize,
+    /// Discovered project tasks (Cargo.toml / package.json / Makefile /
+    /// pyproject.toml), populated lazily when the Tasks dropdown opens.
+    pub(crate) tasks: Vec<meow_engine::tasks::DiscoveredTask>,
+    /// Whether the Tasks dropdown is open.
+    pub(crate) tasks_open: bool,
+    /// Selected index within the Tasks dropdown.
+    pub(crate) tasks_selected: usize,
     /// Whether a command is currently executing.
     pub(crate) running: bool,
     /// Current bottom drawer height, clamped to [BOTTOM_DRAWER_MIN_H, BOTTOM_DRAWER_MAX_H].
@@ -70,6 +83,11 @@ impl RunnerState {
             tab: BottomDrawerTab::default(),
             input: String::new(),
             focused_input: false,
+            history: Vec::new(),
+            history_idx: 0,
+            tasks: Vec::new(),
+            tasks_open: false,
+            tasks_selected: 0,
             running: false,
             drawer_height: crate::tokens::BOTTOM_DRAWER_DEFAULT_H,
             dragging_drawer: false,

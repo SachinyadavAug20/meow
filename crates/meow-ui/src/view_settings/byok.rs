@@ -15,6 +15,7 @@ pub(crate) enum ByokRow {
     Provider,
     ApiKey,
     LocalOnly,
+    FimEnabled,
     OpenLunaSettings,
 }
 
@@ -25,6 +26,7 @@ pub(crate) fn byok_rows(view: &EditorView) -> Vec<ByokRow> {
         ByokRow::Provider,
         ByokRow::ApiKey,
         ByokRow::LocalOnly,
+        ByokRow::FimEnabled,
         ByokRow::OpenLunaSettings,
     ]
 }
@@ -82,6 +84,10 @@ pub(crate) fn render_byok_row(
             .child("Local-Only Mode")
             .child(div().flex_1().min_w_0())
             .child(chip(theme, bool_label(config.local_only))),
+        ByokRow::FimEnabled => base
+            .child("AI Inline Completions (FIM)")
+            .child(div().flex_1().min_w_0())
+            .child(chip(theme, bool_label(view.settings_fim_enabled))),
         ByokRow::OpenLunaSettings => base
             .child("Open Luna BYOK Settings")
             .child(div().flex_1().min_w_0())
@@ -101,5 +107,7 @@ pub(crate) fn toggle_byok(
         view.luna_ui.settings_populated = false;
         view.focus_stack
             .push(crate::focus_stack::UiLayer::LunaSettings);
+    } else if row == ByokRow::FimEnabled {
+        view.settings_fim_enabled = !view.settings_fim_enabled;
     }
 }

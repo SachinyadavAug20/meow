@@ -79,6 +79,11 @@ pub struct EditorView {
     pub(crate) settings_expand_tab: bool,
     /// Working copy of "format on save" edited in the Settings modal.
     pub(crate) settings_format_on_save: bool,
+    /// Working copy of "sticky scroll" edited in the Settings modal.
+    pub(crate) settings_sticky_scroll: bool,
+    /// Working copy of "AI inline completions (FIM)" edited in the Settings
+    /// modal (opt-in, default off).
+    pub(crate) settings_fim_enabled: bool,
     /// Per-language LSP enabled working copy edited in the Settings modal
     /// (language_id, enabled). Initialized with all known servers enabled.
     pub(crate) settings_lsp: Vec<(String, bool)>,

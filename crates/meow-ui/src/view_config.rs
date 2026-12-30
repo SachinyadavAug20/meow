@@ -75,6 +75,12 @@ impl EditorView {
             if let Some(trim) = ed.trim_trailing_whitespace {
                 self.trim_trailing_whitespace = trim;
             }
+            if let Some(sticky) = ed.sticky_scroll {
+                self.settings_sticky_scroll = sticky;
+            }
+            if let Some(fim) = ed.fim_enabled {
+                self.settings_fim_enabled = fim;
+            }
         }
         cx.notify();
     }

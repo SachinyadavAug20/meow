@@ -3,6 +3,7 @@
 //! Used by the Command Runner so a matched diagnostic line can be rendered as
 //! a clickable span that jumps straight to the file, line, and column.
 
+use crate::runner::ansi;
 use crate::theme::Theme;
 use crate::tokens::TEXT_CHROME;
 use crate::view::EditorView;
@@ -138,10 +139,7 @@ fn has_file_extension(path: &str) -> bool {
     name.contains('.') && !name.starts_with('.') && name != "."
 }
 
-/// Render a single runner output line. If the line contains a compiler-style
-/// `path:line[:col]` diagnostic, the matched portion renders as an
-/// accent-colored clickable span that opens the file at `(line, col)`;
-/// otherwise the line renders as plain monospace text.
+/// Render a single runner output line: link diagnostics, else apply ANSI color.
 pub(crate) fn render_runner_output_line(
     view: &EditorView,
     theme: &Theme,
@@ -149,10 +147,9 @@ pub(crate) fn render_runner_output_line(
     i: usize,
     line: &str,
 ) -> Stateful<Div> {
-    // Own `line` so the returned `Stateful<Div>` owns all its text and does not
-    // borrow the caller's buffer.
     let line = line.to_string();
-    if let Some((prefix, path, line_no, col, suffix)) = parse_output_link_parts(&line) {
+    let plain = ansi::strip_ansi(&line);
+    if let Some((prefix, path, line_no, col, suffix)) = parse_output_link_parts(&plain) {
         let jump_path = view
             .session
             .workspace
@@ -194,7 +191,9 @@ pub(crate) fn render_runner_output_line(
             )
             .child(suffix);
     }
-    div().id(("runner-line", i)).child(line)
+    // Non-link line: render ANSI-colored segments so SGR color/bold shows up
+    // using semantic theme tokens (zero hardcoded hex).
+    ansi::render_ansi_line(theme, i, &line)
 }
 
 #[cfg(test)]

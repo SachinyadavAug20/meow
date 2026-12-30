@@ -95,6 +95,17 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         "view.toggle-word-wrap" => {
             crate::view_palette_actions_view::handle_view_command(view, cx, id);
         }
+        "view.toggle-sticky-scroll" => {
+            view.settings_sticky_scroll = !view.settings_sticky_scroll;
+            cx.notify();
+        }
+        "tasks.run-task" => {
+            view.runner.open = true;
+            view.runner.tab = BottomDrawerTab::Runner;
+            view.focus_stack
+                .focus_pane(crate::focus_stack::UiLayer::CommandRunner);
+            cx.notify();
+        }
         "config.open-global" => {
             crate::view_palette_actions_view::handle_config_command(view, cx, "config.open-global");
         }

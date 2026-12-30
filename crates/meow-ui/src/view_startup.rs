@@ -77,6 +77,8 @@ pub(crate) fn build_editor_view(
         settings_tab_size: 4,
         settings_expand_tab: true,
         settings_format_on_save: true,
+        settings_sticky_scroll: true,
+        settings_fim_enabled: false,
         settings_lsp: default_settings_lsp(),
         file_picker_scroll_handle: ScrollHandle::new(),
         keybindings_scroll_handle: ScrollHandle::new(),

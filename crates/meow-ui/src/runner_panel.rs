@@ -13,6 +13,7 @@ use gpui::{
 };
 
 use crate::focus_stack::UiLayer;
+use crate::runner::tasks_panel;
 use crate::runner_buttons::{
     clear_button, close_button, render_runner_input_row, send_to_luna_button, stop_button,
 };
@@ -126,6 +127,7 @@ impl EditorView {
                 div()
             })
             .child(clear_button(theme, cx))
+            .child(tasks_panel::tasks_button(self, theme, cx))
             .child(close_button(theme, cx));
 
         let body = match self.runner.tab {
@@ -153,12 +155,18 @@ impl EditorView {
                             }),
                     );
                 let input_row = render_runner_input_row(self, theme, cx);
+                let tasks_panel = if self.runner.tasks_open {
+                    Some(tasks_panel::render_runner_tasks_dropdown(self, theme, cx))
+                } else {
+                    None
+                };
                 div()
                     .flex()
                     .flex_col()
                     .flex_1()
                     .min_h_0()
                     .child(output)
+                    .when_some(tasks_panel, |this, panel| this.child(panel))
                     .child(input_row)
             }
             BottomDrawerTab::Problems => self.render_problems_panel(theme, cx).flex_1().min_h_0(),
