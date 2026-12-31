@@ -250,7 +250,7 @@ pub(super) async fn run_feat_02_nav(this: &WeakEntity<EditorView>, cx: &mut Asyn
     // 6. Keybindings Sheet filtering (KEYS pill).
     with_view(this, cx, |v, c| {
         v.close_goto_line(c);
-        crate::overlays_keybindings::open_keybindings_sheet(v, c);
+        crate::overlays::overlays_keybindings::open_keybindings_sheet(v, c);
     });
     for ch in "git".chars() {
         with_view(this, cx, |v, _| {

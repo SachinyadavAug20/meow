@@ -2,7 +2,7 @@
 //!
 //! A crisp `0px`-corner, `1px`-bordered floating menu anchored at the cursor
 //! position when a tab is right-clicked. It is rendered at the root level (see
-//! [`crate::view_render`]) so it can float above the tab bar. Opening it pushes
+//! [`crate::view::view_render`]) so it can float above the tab bar. Opening it pushes
 //! [`crate::focus_stack::UiLayer::TabContextMenu`] onto the focus stack;
 //! selecting an item (or clicking away / `Esc`) pops it.
 

@@ -5,7 +5,8 @@
 //! pure-Rust [`crate::meow_core::breadcrumbs`] resolver. Zero animation, all
 //! `0px` corners per the sharp grid.
 
-use crate::{icons::chevron_right_icon, theme::Theme, tokens::*, view::EditorView, view_zen};
+use crate::view::view_zen;
+use crate::{icons::chevron_right_icon, theme::Theme, tokens::*, view::EditorView};
 use gpui::{
     Background, ClipboardItem, Context, Div, FontWeight, InteractiveElement, MouseButton,
     ParentElement, Styled, div, px,

@@ -1,5 +1,5 @@
-use crate::breadcrumb_pill::render_mode_pill;
-use crate::breadcrumb_segments::render_breadcrumb_segments;
+use crate::breadcrumb::breadcrumb_pill::render_mode_pill;
+use crate::breadcrumb::breadcrumb_segments::render_breadcrumb_segments;
 use crate::theme::Theme;
 use crate::tokens::BREADCRUMB_H;
 use crate::view::EditorView;

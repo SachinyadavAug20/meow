@@ -1,13 +1,14 @@
 //! Secondary split editor pane: header bar, canvas rendering, and input dispatch.
 
 use super::focus_bar;
-use crate::canvas_painting;
+use crate::canvas::canvas_painting;
 use crate::icons::{close_icon, render_file_icon};
 use crate::theme::Theme;
 use crate::tokens::{CELL_PAD_X, ICON_MD, ICON_XS, TAB_BAR_H, TEXT_MICRO, TEXT_UI};
 use crate::view::EditorView;
-use crate::view_canvas::CanvasPaneOpts;
-use crate::{view_editing, view_input_vim};
+use crate::view::view_canvas::CanvasPaneOpts;
+use crate::view::view_editing;
+use crate::view::view_input_vim;
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, KeyDownEvent, MouseButton,
     ParentElement, Styled, Window, div, px,

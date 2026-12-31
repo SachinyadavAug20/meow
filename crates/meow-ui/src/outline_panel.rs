@@ -240,7 +240,7 @@ impl EditorView {
         if let Some(buf) = self.session.workspace.active_buffer()
             && let Some(path) = buf.path.clone()
         {
-            crate::view_nav_history::push_jump(self, &path, buf.cursor_position());
+            crate::view::view_nav_history::push_jump(self, &path, buf.cursor_position());
         }
         if let Some(buf) = self.session.workspace.active_buffer_mut() {
             let last = buf.line_count().saturating_sub(1);

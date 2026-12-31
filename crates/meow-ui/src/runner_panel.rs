@@ -214,7 +214,7 @@ impl EditorView {
             .flex_col()
             .child(header)
             .child(body)
-            .child(crate::drawer_resizer::render_drawer_resizer(
+            .child(crate::resizers::drawer_resizer::render_drawer_resizer(
                 left_offset,
                 drawer_h,
                 &self.runner,

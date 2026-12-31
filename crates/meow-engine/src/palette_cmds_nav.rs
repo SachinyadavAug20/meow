@@ -104,6 +104,12 @@ pub const NAV_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "Git",
         None,
     ),
+    (
+        "git.toggle-inline-blame",
+        "Git: Toggle Inline Blame",
+        "Git",
+        None,
+    ),
     ("help.tutor", "Help: Open Neovim Tutor", "Navigation", None),
     (
         "help.quick-reference",

@@ -9,7 +9,7 @@ use crate::view::EditorView;
 
 /// Render the left sidebar resizer sash, absolutely positioned at the right
 /// edge of the sidebar (`44px` rail + `sidebar_width`). Dragging is driven by
-/// the global mouse handlers in [`crate::view_mouse`].
+/// the global mouse handlers in [`crate::view::view_mouse`].
 ///
 /// Returns `None` when the sidebar is closed.
 pub(crate) fn render_sidebar_resizer(

@@ -4,16 +4,13 @@
 //! activates the picker, which filters workspace-relative file paths.
 //! Confirming a row pushes a `ContextPillKind::File` pill and closes the
 //! picker. Sharp `0px` grid throughout.
-
+use crate::{theme::Theme, tokens::*, view::EditorView};
 use gpui::{
     Background, Context, Div, InteractiveElement, MouseButton, ParentElement, SharedString, Styled,
     div, px,
 };
-use std::path::PathBuf;
-
-use crate::{theme::Theme, tokens::*, view::EditorView};
 use meow_core::luna::{ContextPill, ContextPillKind};
-
+use std::path::PathBuf;
 /// Handle keyboard input for the mention picker. Returns `true` when the key
 /// was consumed by the picker.
 pub(crate) fn handle_mention_input(
@@ -39,7 +36,6 @@ pub(crate) fn handle_mention_input(
         cx.notify();
         return true;
     }
-
     // Up/Down navigate the filtered list.
     if key_str == "up" || key_str == "down" {
         if !matches.is_empty() {
@@ -53,12 +49,10 @@ pub(crate) fn handle_mention_input(
         }
         return true;
     }
-
     // Enter / Tab confirm the selected match.
     if key_str == "enter" || key_str == "tab" {
         return confirm_mention(view, cx);
     }
-
     // Printable character: append to the query and re-filter (prefer
     // `key_char`, which is reliable on Wayland/Linux).
     if let Some(ch) = keystroke.key_char.as_deref()
@@ -70,7 +64,6 @@ pub(crate) fn handle_mention_input(
         cx.notify();
         return true;
     }
-
     // Backspace: pop the last char; empty query dismisses the picker.
     if key_str == "backspace" {
         let q = view.luna_ui.mention_query.as_mut().unwrap();
@@ -85,7 +78,6 @@ pub(crate) fn handle_mention_input(
 
     false
 }
-
 /// Confirm the currently selected mention: push a `ContextPillKind::File`
 /// pill, replace the trailing `@<query>` with `@<rel_path>` at the cursor,
 /// and close the picker.

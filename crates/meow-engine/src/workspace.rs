@@ -1,57 +1,39 @@
+pub use crate::file_entry::FileEntry;
 use crate::workspace_index::WorkspaceIndex;
 use crate::workspace_scroll::BufferScrollState;
 use meow_core::{Buffer, BufferId, Position};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-#[derive(Debug, Clone)]
-pub struct FileEntry {
-    pub path: PathBuf,
-    pub name: String,
-    pub is_dir: bool,
-    pub open: bool,
-    pub children: Vec<FileEntry>,
-}
-impl FileEntry {
-    pub fn new(path: PathBuf) -> Self {
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("")
-            .to_string();
-        let is_dir = path.is_dir();
-        Self {
-            path,
-            name,
-            is_dir,
-            open: false,
-            children: Vec::new(),
-        }
-    }
-}
 pub struct Workspace {
+    /// Git working-tree root of the opened workspace, if any.
     pub root_dir: Option<PathBuf>,
     pub buffers: Vec<Buffer>,
     pub active_buffer: usize,
     pub file_tree: Vec<FileEntry>,
     pub sidebar_open: bool,
     pub outline_open: bool,
+    /// Whether the search panel is currently open.
     pub search_panel_open: bool,
     pub show_relative_numbers: bool,
     pub scroll_top: usize,
     pub scroll_left: usize,
     /// Soft line wrapping (`:set wrap` / `:set nowrap`). Default `true`.
     pub wrap: bool,
-    /// Minimap visibility (`:set minimap` / `:set nominimap`). Default `true`
-    /// on wide windows, auto-hidden on narrow splits.
     pub minimap: bool,
+    /// Inline Git Blame annotation at end of cursor line. Default `false`.
+    pub git_blame_inline: bool,
+    /// Line bookmarks, keyed by (path, line).
+    /// Case-insensitive search (`:set ic` / `:set noic`).
+    /// Highlight search matches (`:set hls` / `:set nohls`).
+    /// Incremental search (`:set is` / `:set nois`).
+    /// Show absolute line numbers (`:set nu` / `:set nonu`).
+    pub number: bool,
     /// Case-insensitive search (`:set ic` / `:set noic`).
     pub ignorecase: bool,
     /// Highlight search matches (`:set hls` / `:set nohls`).
     pub hlsearch: bool,
     /// Incremental search (`:set is` / `:set nois`).
     pub incsearch: bool,
-    /// Show absolute line numbers (`:set nu` / `:set nonu`).
-    pub number: bool,
     /// Minimum scroll margin (`:set so=N`).
     pub scrolloff: usize,
     /// Viewport top line, synced bidirectionally with EditorView.
@@ -62,10 +44,13 @@ pub struct Workspace {
     pub viewport_scroll_dirty: bool,
     pub git_branch: Option<String>,
     pub status_message: Option<String>,
+    /// Line bookmarks, keyed by (path, line).
+    pub bookmarks: crate::bookmarks::Bookmarks,
+    /// Pre-AI workspace checkpoints (bounded ring of the last 10 snapshots).
+    pub checkpoint_ring: crate::checkpoint::CheckpointRing,
     /// When true, the Home Screen is shown instead of an editor buffer.
     pub home_screen: bool,
-    /// `<Space>` leader pending; next key completes the sequence (`<Space>ff`,
-    /// `<Space>fg`, `<Space>th`, `<Space>p`, `<Space>e`).
+    /// `<Space>` leader pending; next key completes the sequence.
     pub space_leader_pending: bool,
     /// Auto-insert closing brackets/quotes in Insert mode. Default `true`.
     pub autopairs: bool,
@@ -102,13 +87,16 @@ impl Workspace {
             viewport_rows: 30,
             viewport_scroll_dirty: false,
             wrap: true,
-            minimap: true,
+            minimap: false,
+            git_blame_inline: false,
+            bookmarks: crate::bookmarks::Bookmarks::default(),
             ignorecase: false,
             hlsearch: true,
             incsearch: true,
             number: true,
             git_branch: None,
             status_message: None,
+            checkpoint_ring: crate::checkpoint::CheckpointRing::new(),
             home_screen: false,
             space_leader_pending: false,
             autopairs: true,

@@ -26,6 +26,12 @@ pub const SETTINGS_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         None,
     ),
     (
+        "setting.git-blame-inline",
+        "Settings: Toggle Inline Git Blame",
+        "Settings",
+        None,
+    ),
+    (
         "setting.ignore-case",
         "Settings: Toggle Ignore Case",
         "Settings",

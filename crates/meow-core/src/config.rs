@@ -40,6 +40,9 @@ pub struct EditorConfig {
     /// Debounce ms between FIM requests while idle in Insert mode. Default
     /// `300`.
     pub fim_debounce_ms: Option<u64>,
+    /// Show a subtle inline blame annotation at the end of the cursor line.
+    /// Default `false`.
+    pub git_blame_inline: Option<bool>,
 }
 
 /// Font options (`[font]`).
@@ -84,7 +87,7 @@ impl AppConfig {
         Self {
             editor: Some(EditorConfig {
                 wrap: Some(true),
-                minimap: Some(true),
+                minimap: Some(false),
                 tab_size: Some(4),
                 expand_tab: Some(true),
                 line_numbers: Some(true),
@@ -97,6 +100,7 @@ impl AppConfig {
                 sticky_scroll: Some(true),
                 fim_enabled: Some(false),
                 fim_debounce_ms: Some(300),
+                git_blame_inline: Some(false),
             }),
             font: Some(FontConfig {
                 font_family: Some("JetBrainsMono Nerd Font".to_string()),
@@ -105,9 +109,9 @@ impl AppConfig {
                 line_height: Some(1.55),
             }),
             theme: Some(ThemeConfig {
-                theme: Some("meow-midnight".to_string()),
-                dark_theme: Some("meow-midnight".to_string()),
-                light_theme: Some("github-light".to_string()),
+                theme: Some("meow-corporate-dark".to_string()),
+                dark_theme: Some("meow-corporate-dark".to_string()),
+                light_theme: Some("meow-corporate-light".to_string()),
                 overrides: None,
             }),
             search: Some(SearchConfig {
@@ -148,6 +152,7 @@ fn merge_editor(
             sticky_scroll: o.sticky_scroll.or(b.sticky_scroll),
             fim_enabled: o.fim_enabled.or(b.fim_enabled),
             fim_debounce_ms: o.fim_debounce_ms.or(b.fim_debounce_ms),
+            git_blame_inline: o.git_blame_inline.or(b.git_blame_inline),
         }),
         (None, Some(o)) => Some(o.clone()),
         (Some(b), None) => Some(b.clone()),
@@ -275,15 +280,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_theme_is_meow_midnight() {
+    fn default_theme_is_meow_corporate_dark() {
         let d = AppConfig::defaults();
         assert_eq!(
             d.theme.as_ref().unwrap().theme.as_deref(),
-            Some("meow-midnight")
+            Some("meow-corporate-dark")
         );
         assert_eq!(
             d.theme.as_ref().unwrap().dark_theme.as_deref(),
-            Some("meow-midnight")
+            Some("meow-corporate-dark")
         );
     }
 }

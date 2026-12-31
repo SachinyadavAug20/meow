@@ -1,3 +1,5 @@
+pub mod bookmarks;
+pub mod checkpoint;
 pub mod completion_popup;
 pub mod completion_state;
 pub mod config;
@@ -9,6 +11,7 @@ pub mod explorer_scroll;
 pub mod explorer_tree;
 pub mod explorer_validate;
 pub mod external_changes;
+pub mod file_entry;
 pub mod find_replace;
 pub mod fs_watcher;
 pub mod git_blame;

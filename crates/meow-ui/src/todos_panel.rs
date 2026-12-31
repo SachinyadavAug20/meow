@@ -4,12 +4,12 @@
 //! Sharp `0px` grid throughout: tag pills, truncated comment text, and a
 //! `rel_path:line` locator on every row.
 
+use crate::view::view_nav_history::push_jump;
 use crate::{
     luna::composer_input::send_luna_message,
     luna::dock::toggle_luna,
     tokens::{SPACE_MD, TEXT_CHROME, TEXT_MICRO},
     view::EditorView,
-    view_nav_history::push_jump,
 };
 use gpui::{
     Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement,

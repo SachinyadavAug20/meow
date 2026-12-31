@@ -10,7 +10,7 @@
 //! the scrolled text; the canvas hit-test subtracts the strip height so
 //! clicks land on the correct buffer line.
 
-use crate::canvas_painting;
+use crate::canvas::canvas_painting;
 use crate::theme::Theme;
 use crate::tokens::*;
 use crate::view::EditorView;

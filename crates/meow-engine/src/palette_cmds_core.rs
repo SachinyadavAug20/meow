@@ -160,6 +160,19 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         "View",
         None,
     ),
+    ("view.next-bookmark", "View: Next Bookmark", "View", None),
+    (
+        "view.prev-bookmark",
+        "View: Previous Bookmark",
+        "View",
+        None,
+    ),
+    (
+        "view.clear-bookmarks",
+        "View: Clear Bookmarks",
+        "View",
+        None,
+    ),
     (
         "symbols.go-to-symbol-workspace",
         "Go to Symbol in Workspace (Ctrl+T)",

@@ -2,7 +2,7 @@
 //!
 //! A 1px visual line on a 4px hit target, floated just above the drawer's top
 //! edge. Highlights to `theme.accent` while hovered/dragged. Dragging is
-//! driven by the global mouse move/up handlers in [`crate::view_mouse`].
+//! driven by the global mouse move/up handlers in [`crate::view::view_mouse`].
 
 use gpui::{Background, Context, Div, InteractiveElement, MouseButton, Stateful, Styled, div, px};
 

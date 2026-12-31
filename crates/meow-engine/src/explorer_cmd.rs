@@ -1,6 +1,7 @@
 use crate::explorer::{ExplorerAction, ExplorerPrompt, FileExplorer};
 use crate::workspace::Workspace;
 use meow_core::{EditorCommand, KeyInput, Mode};
+use std::path::Path;
 
 /// Drive one key press while the explorer is focused.
 ///
@@ -85,4 +86,16 @@ fn handle_explorer_prompt(
         _ => {}
     }
     Some(Vec::new())
+}
+
+/// Delete the file or directory at `path` (recursively for directories).
+///
+/// Returns a `Result` so the UI can surface I/O errors via toast instead of
+/// panicking on a failed delete.
+pub fn delete_explorer_entry(path: &Path, is_dir: bool) -> Result<(), String> {
+    if is_dir {
+        std::fs::remove_dir_all(path).map_err(|e| e.to_string())
+    } else {
+        std::fs::remove_file(path).map_err(|e| e.to_string())
+    }
 }

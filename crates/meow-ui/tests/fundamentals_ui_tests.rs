@@ -161,23 +161,23 @@ fn all_secondary_inputs_render_2px_caret_and_no_fake_pipe_cursor() {
         ),
         (
             "overlays_replace.rs",
-            include_str!("../src/overlays_replace.rs"),
+            include_str!("../src/overlays/overlays_replace.rs"),
         ),
         (
             "overlays_save_as.rs",
-            include_str!("../src/overlays_save_as.rs"),
+            include_str!("../src/overlays/overlays_save_as.rs"),
         ),
         (
             "overlays_inline_edit.rs",
-            include_str!("../src/overlays_inline_edit.rs"),
+            include_str!("../src/overlays/overlays_inline_edit.rs"),
         ),
         (
             "overlays_goto_line.rs",
-            include_str!("../src/overlays_goto_line.rs"),
+            include_str!("../src/overlays/overlays_goto_line.rs"),
         ),
         (
             "view_lsp_overlays.rs",
-            include_str!("../src/view_lsp_overlays.rs"),
+            include_str!("../src/view/view_lsp_overlays.rs"),
         ),
         (
             "sidebar_prompt.rs",
@@ -211,7 +211,7 @@ fn all_secondary_inputs_render_2px_caret_and_no_fake_pipe_cursor() {
 
 #[test]
 fn find_replace_border_is_not_inverted() {
-    let src = include_str!("../src/overlays_replace.rs");
+    let src = include_str!("../src/overlays/overlays_replace.rs");
     let find_section = src.split("// --- Row 2: Replace").next().unwrap();
     let idx = find_section
         .find(".border_color(if !is_replace_focused {")

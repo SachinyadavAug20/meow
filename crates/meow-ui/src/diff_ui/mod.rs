@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Side-by-side (split) diff rendering for the Source Control diff view.
 //!
 //! Renders unified-diff content as paired old | new columns, tinting only the

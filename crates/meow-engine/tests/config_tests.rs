@@ -21,12 +21,12 @@ fn defaults_have_concrete_values() {
     let d = AppConfig::defaults();
     assert_eq!(
         d.theme.as_ref().unwrap().theme.as_deref(),
-        Some("meow-midnight")
+        Some("meow-corporate-dark")
     );
     assert_eq!(d.font.as_ref().unwrap().font_size, Some(14.0));
     assert_eq!(d.font.as_ref().unwrap().line_height, Some(1.55));
     assert!(d.editor.as_ref().unwrap().wrap.unwrap());
-    assert!(d.editor.as_ref().unwrap().minimap.unwrap());
+    assert!(!d.editor.as_ref().unwrap().minimap.unwrap());
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn malformed_toml_falls_back_to_defaults_without_panic() {
     // Must not panic and must yield defaults.
     assert_eq!(
         cfg.theme.as_ref().unwrap().theme.as_deref(),
-        Some("meow-midnight")
+        Some("meow-corporate-dark")
     );
     assert_eq!(cfg.font.as_ref().unwrap().font_size, Some(14.0));
 }

@@ -2,7 +2,7 @@
 //! `rail_button` is extracted to `activity_rail_button.rs` to stay under the
 //! 300 LOC cap.
 
-use crate::activity_rail_button::rail_button;
+use crate::activity_rail::button::rail_button;
 use crate::icons::{
     book_open_icon, file_search_icon, git_branch_icon, outline_icon, render_folder_icon,
     search_icon, settings_icon,

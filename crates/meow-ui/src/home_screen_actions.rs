@@ -203,7 +203,7 @@ pub(crate) fn shortcut_badge(
             }
             HomeShortcut::KeyboardShortcuts => {
                 this.session.workspace.home_screen = false;
-                crate::overlays_keybindings::open_keybindings_sheet(this, cx);
+                crate::overlays::overlays_keybindings::open_keybindings_sheet(this, cx);
             }
         }
         cx.stop_propagation();

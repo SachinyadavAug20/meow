@@ -30,6 +30,7 @@ pub enum DialogKind {
     UnsavedChanges,
     SaveAs,
     LspRename,
+    DeleteConfirm,
 }
 
 /// Explicit UI focus layers ordered from base (`Editor`) up to transient overlays.
@@ -37,6 +38,7 @@ pub enum DialogKind {
 pub enum UiLayer {
     Editor,
     SplitSecondary,
+    TabContextMenu,
     Explorer,
     GitCommit,
     CommandRunner,
@@ -150,6 +152,7 @@ impl FocusStack {
         match self.top() {
             UiLayer::Editor => "EDITOR",
             UiLayer::SplitSecondary => "SPLIT",
+            UiLayer::TabContextMenu => "TAB CONTEXT",
             UiLayer::Explorer => "EXPLORER",
             UiLayer::GitCommit => "GIT",
             UiLayer::CommandRunner => "RUNNER",
@@ -176,6 +179,7 @@ impl FocusStack {
             UiLayer::Dialog(DialogKind::UnsavedChanges) => "CONFIRM",
             UiLayer::Dialog(DialogKind::SaveAs) => "SAVE AS",
             UiLayer::Dialog(DialogKind::LspRename) => "RENAME",
+            UiLayer::Dialog(DialogKind::DeleteConfirm) => "DISCARD",
         }
     }
 }

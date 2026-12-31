@@ -3,11 +3,11 @@
 //! Extracted from `problems_panel.rs` to keep both files under the 300 LOC
 //! cap.
 
+use crate::view::view_nav_history::push_jump;
 use crate::{
     theme::Theme,
     tokens::{SPACE_MD, TEXT_CHROME, TEXT_MICRO},
     view::EditorView,
-    view_nav_history::push_jump,
 };
 use gpui::{
     Background, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled, div, px,

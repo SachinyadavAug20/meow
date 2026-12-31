@@ -117,7 +117,7 @@ fn unquote_git_path(quoted: &str) -> String {
 
 /// Run a git command in `root` with the given args, capturing combined stdout.
 /// Stderr is discarded (noisy servers / non-git dirs must not break the UI).
-fn git_output(root: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn git_output(root: &Path, args: &[&str]) -> Result<String, String> {
     let output = std::process::Command::new("git")
         .current_dir(root)
         .args(args)
@@ -164,6 +164,12 @@ pub fn git_unstage_file(root: &Path, rel_path: &str) -> Result<(), String> {
         // Older git: fall back to `git reset HEAD -- <path>`.
         let _ = git_output(root, &["reset", "HEAD", "--", rel_path]);
     }
+    Ok(())
+}
+
+/// Discard working-tree changes for a single file: `git restore -- <rel_path>`.
+pub fn git_discard_file(root: &Path, rel_path: &str) -> Result<(), String> {
+    git_output(root, &["restore", "--", rel_path])?;
     Ok(())
 }
 

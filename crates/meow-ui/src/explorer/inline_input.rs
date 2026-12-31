@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Explorer inline create/rename input row with live validation.
 //!
 //! Rendered directly inside the explorer header area whenever
@@ -8,6 +9,7 @@
 //! `Enter` is blocked until the name becomes valid. `Esc` cancels cleanly.
 //! Sharp `0px` grid, `theme.*` tokens throughout, zero hardcoded hex colors.
 
+#[allow(dead_code)]
 use crate::{
     theme::Theme,
     tokens::{SPACE_MD, TEXT_CHROME, TEXT_MICRO},

@@ -105,6 +105,15 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **SessionStore path traversal guards**: rejects empty IDs and IDs containing `/`, `\`, `..`, or `\0`; `save` redacts title, plan graph, and decision log.
 - **Verification policy**: `run_verification` gates through `validate_verification_command`, allows only explicit (program, subcommand) pairs, rejects shell metacharacters and blocked pairs.
 
+### Added — Wave 14: Inline Git Blame, Jump History, Bookmarks, Minimap, LSP Actions & Checkpoints
+- **Inline Git Blame** (`meow-engine::git_blame`): whole-file `git blame --line-porcelain` cached per `(file, buffer revision)` in a bounded LRU cache, rendered as a muted annotation at the end of the cursor line; `git toggle-inline-blame` / `setting.git-blame-inline` palette commands, plus per-line blame fetch and hunk extraction for split diffs.
+- **Cross-file Jump History** (`Alt+Left`/`Alt+Right`): `Ctrl+O`/`Ctrl+I` jump list plus Alt-arrow navigation across files, with location push on jumps.
+- **Gutter Bookmarks** (`meow-engine::bookmarks`): toggle/next/prev/clear bookmarks per file (wrapping), persisted on the workspace; palette commands `view.next-bookmark`/`view.prev-bookmark`/`view.clear-bookmarks`.
+- **Opt-In Minimap**: minimap disabled by default, toggled via the `minimap` setting; width clamped so it never pushes the canvas off-screen.
+- **LSP Actions**: `F2` rename symbol, `Ctrl+.` quick fix at the cursor, `Shift+Alt+F` format document, plus `format_on_save` running LSP formatting after atomic save.
+- **Pre-AI Workspace Checkpoints** (`meow-engine::checkpoint`): bounded ring (last 10) of atomic file-content snapshots taken before AI `PendingDiff` multi-file edits, restorable atomically.
+- **`@file` Mention Picker** (`luna/mention_picker.rs`): workspace-relative file autocomplete in the Luna composer, deduplicated context pills, and `ContextShield` blocking sensitive files from AI context.
+
 ## [1.3.1] - Audit & Hardening
 
 ### Security

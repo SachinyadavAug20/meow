@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Explorer safe-delete confirmation modal.
 //!
 //! Triggered from the context menu (`Delete`) or the `d` key. Renders a crisp
@@ -5,6 +6,7 @@
 //! file/folder being deleted, with `Cancel` (default) and `Delete`
 //! (`theme.error` accent) actions. Never performs silent destructive deletes.
 
+#[allow(dead_code)]
 use crate::{
     focus_stack::UiLayer,
     modal_shell::{modal_card, modal_shell},

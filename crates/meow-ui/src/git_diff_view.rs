@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Read-only unified / side-by-side diff view for Source Control file changes.
 //!
 //! Renders a `git diff` (staged or working tree) with line numbers, hunk

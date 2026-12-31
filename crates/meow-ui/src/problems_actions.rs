@@ -8,7 +8,7 @@ use crate::focus_stack::UiLayer;
 use crate::runner_state::BottomDrawerTab;
 use crate::toast::ToastKind;
 use crate::view::EditorView;
-use crate::view_lsp::{buffer_full_text, language_id_string};
+use crate::view::view_lsp::{buffer_full_text, language_id_string};
 use gpui::Context;
 use meow_core::Position;
 use meow_core::luna::ContextPill;

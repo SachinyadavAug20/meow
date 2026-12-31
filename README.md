@@ -270,6 +270,12 @@ Screenshots are auto-regenerated silently via isolated Hyprland headless capture
 | **Per-Hunk AI Review** | `Accept Hunk` / `Reject Hunk` on individual `PendingDiff` hunks (in addition to `Accept All` / `Reject All`), with atomic undo history via the pure per-hunk applicator. |
 | **Project Task Runner** | Auto-discovered tasks from `Cargo.toml`, `package.json` scripts, `Makefile` targets, and `pyproject.toml` (`pytest`); `Tasks: Run Task` palette command + Command Runner Tasks dropdown. ANSI SGR color/bold output mapped to `theme.*` tokens with clickable `file:line[:col]` links preserved. Up/Down command history in the runner input. |
 | **Opt-In AI Inline Completions (FIM)** | Fill-in-the-Middle ghost text behind an opt-in `AI & BYOK` Settings toggle (default `off`), `editor.fim_enabled` + `editor.fim_debounce_ms`; gated by `policy.toml`, ContextShield (`.env*`/`*.pem`/`*.key`/`*secret*`), and secret redaction before any AI call. |
+| **Inline Git Blame** | `git blame --line-porcelain` whole-file blame cached per `(file, buffer revision)` in a bounded LRU cache, rendered as a muted annotation at the end of the cursor line; `Git: Toggle Inline Blame` / `Settings: Toggle Inline Git Blame` palette commands. |
+| **Cross-file Jump History** | `Ctrl+O`/`Ctrl+I` jump list plus `Alt+Left`/`Alt+Right` navigation across files, with location push on jumps. |
+| **Gutter Bookmarks** | Toggle / next / previous / clear per-file bookmarks (wrapping), persisted on the workspace; `View: Next Bookmark` / `View: Previous Bookmark` / `View: Clear Bookmarks` palette commands. |
+| **LSP Actions** | `F2` rename symbol, `Ctrl+.` quick fix at the cursor, `Shift+Alt+F` format document, plus `format_on_save` running LSP formatting after atomic save. |
+| **Pre-AI Workspace Checkpoints** | Bounded ring (last 10) of atomic file-content snapshots taken before AI `PendingDiff` multi-file edits, restorable atomically. |
+| **`@file` Mention Picker** | Workspace-relative file autocomplete in the Luna composer with deduplicated context pills; `ContextShield` blocks sensitive files from AI context. |
 
 ---
 

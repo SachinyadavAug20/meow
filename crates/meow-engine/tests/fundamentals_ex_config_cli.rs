@@ -106,7 +106,7 @@ fn malformed_and_partial_config_toml_falls_back_cleanly() {
     let loaded = load_workspace_config(&dir);
     assert_eq!(
         loaded.theme.as_ref().and_then(|t| t.theme.as_deref()),
-        Some("meow-midnight")
+        Some("meow-corporate-dark")
     );
 
     // Partial TOML with unknown theme name & out-of-range numeric values parses cleanly.
