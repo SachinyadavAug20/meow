@@ -129,6 +129,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **`docs/SHOWCASE.md`**: structured visual asset index with paths, resolutions, durations, file sizes, and captions for every `v0.2.0` screenshot, video, and GIF.
 - **README**: hero demo and feature gallery now embed the new `v0.2.0` GIF previews (linking to full 1080p MP4s) and a `v0.2.0` Feature Showcase screenshot table.
 
+### Added — Wave 17: Full Responsive Layout, Dynamic Window Scaling & Tiling-WM UX Overhaul
+- **Pure responsive layout solver** (`crates/meow-ui/src/responsive/`): `ViewportTier` (Compact/Medium/Wide) + `ShortHeight` detection, `solve_workbench_layout(viewport_w, viewport_h, prefs)` recomputed from `window.bounds()` every frame, guaranteeing `rail + sidebar + editor + luna <= viewport_w` and `chrome + editor + drawer <= viewport_h`, a `260×140`px editor canvas floor, sidebar clamped to `0.35 * viewport_w`, Luna dock to `0.40 * viewport_w`, bottom drawer to `0.45 * viewport_h`, Compact-width mutual-exclusion (collapses the non-focused side panel, hides minimap), Short-height Sticky Scroll capped at 1 row and a tightened drawer. Fully unit-tested across 8 real resolutions (`640×480` to `3840×2160`).
+- **Responsive modals & floating bars**: `clamp_modal_size(viewport_w, viewport_h, ideal_w, ideal_h, margin)` wired into every modal/sheet (Settings, Command Palette, Quick Open, Theme Picker, Go-to-Line, Delete/Git Discard/Save-As confirm, Git Diff Overlay) and floating editor bars (In-File Find/Replace, Ctrl+K), so nothing clips off-screen from `640×480` up. Diff view auto-falls back to `Unified` mode below 720px width; Settings narrows its category nav on Compact width.
+- **Non-clipping chrome bars**: Tab Bar keeps `min_w_0()` + horizontal scroll + filename ellipsis; Breadcrumbs gained `truncate_breadcrumbs()` collapsing leading/middle segments so the active filename/symbol stay visible; Status Bar uses priority tiers (mode/branch/diagnostics/LnCol always; encoding/line-ending hidden < 900px; indent/LSP hidden < 700px), zero overlap down to 500px; Home Screen is responsive (`flex_wrap`, `min_w_0`, max-width centered card) clean on `640×480`, `960×540`, `1920×1080`, `4K`; panel toolbars/headers clamp with `min_w_0()` + `overflow_hidden()`.
+- **Live resize & split-pane sync**: sidebar/drawer resizers clamp drag deltas against the live viewport; split panes enforce minimum widths on narrow windows; `CanvasHitBox` stays pixel-accurate after any resize.
+
 ## [1.3.1] - Audit & Hardening
 
 ### Security

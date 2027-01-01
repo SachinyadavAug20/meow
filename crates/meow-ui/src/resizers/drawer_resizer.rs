@@ -57,9 +57,12 @@ pub(crate) fn render_drawer_resizer(
             }
             let bounds = window.bounds();
             let mouse_y = bounds.origin.y.to_f64() as f32;
+            let viewport_h = bounds.size.height.to_f64() as f32;
+            let chrome_h = crate::tokens::TAB_BAR_H + crate::tokens::STATUS_BAR_H;
+            let max_h = (viewport_h - chrome_h - 140.0).max(BOTTOM_DRAWER_MIN_H);
             let new_h = (this.runner.drawer_drag_origin_h
                 + (this.runner.drawer_drag_origin_y - mouse_y))
-                .clamp(BOTTOM_DRAWER_MIN_H, BOTTOM_DRAWER_MAX_H);
+                .clamp(BOTTOM_DRAWER_MIN_H, max_h.min(BOTTOM_DRAWER_MAX_H));
             this.runner.drawer_height = new_h;
             mut_cx.notify();
         }));

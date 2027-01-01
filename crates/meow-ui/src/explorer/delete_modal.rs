@@ -119,6 +119,8 @@ pub(crate) fn render_delete_confirm_modal(
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
     confirm: &DeleteConfirm,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     let is_dir = confirm.is_dir;
     let label = confirm
@@ -205,7 +207,7 @@ pub(crate) fn render_delete_confirm_modal(
 
     modal_shell(
         cx,
-        modal_card(theme, false)
+        modal_card(theme, false, viewport_w, viewport_h)
             .child(
                 div()
                     .h(px(crate::tokens::MODAL_HEADER_H))

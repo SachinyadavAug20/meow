@@ -158,6 +158,8 @@ pub(crate) fn render_discard_confirm_modal(
     theme: &Theme,
     cx: &mut Context<EditorView>,
     path: &str,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     let name = std::path::Path::new(path)
         .file_name()
@@ -213,7 +215,7 @@ pub(crate) fn render_discard_confirm_modal(
 
     modal_shell(
         cx,
-        modal_card(theme, false)
+        modal_card(theme, false, viewport_w, viewport_h)
             .child(
                 div()
                     .h(px(crate::tokens::MODAL_HEADER_H))

@@ -41,6 +41,11 @@ pub struct EditorView {
     pub(crate) cell_h: f32,
     pub(crate) screen_rows: usize,
     pub(crate) canvas_width: f32,
+    /// Live viewport width from `window.bounds()`, refreshed every render so
+    /// responsive layout and modal clamping never go stale after a resize.
+    pub(crate) viewport_w: f32,
+    /// Live viewport height from `window.bounds()`, refreshed every render.
+    pub(crate) viewport_h: f32,
     /// Exact painted canvas hit box (origin + size + gutter), synced from the
     /// canvas paint pass every frame.
     pub(crate) canvas_hitbox: Rc<Cell<CanvasHitBox>>,

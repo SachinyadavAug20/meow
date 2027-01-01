@@ -154,7 +154,13 @@ impl EditorView {
 
         // Delete confirmation modal overlay (FocusStack layered).
         if let Some(confirm) = &self.explorer_panel.delete_confirm {
-            panel = panel.child(render_delete_confirm_modal(theme, cx, confirm));
+            panel = panel.child(render_delete_confirm_modal(
+                theme,
+                cx,
+                confirm,
+                self.viewport_w,
+                self.viewport_h,
+            ));
         }
 
         panel

@@ -30,8 +30,12 @@ pub(crate) fn render_goto_line_modal(
         "Enter jumps to the line · Esc closes"
     };
 
+    let viewport_w = view.viewport_w;
+    let viewport_h = view.viewport_h;
     let card = modal_card(
         theme,
+        viewport_w,
+        viewport_h,
         div()
             .flex()
             .flex_col()
@@ -112,10 +116,12 @@ pub(crate) fn render_goto_line_modal(
     })
 }
 
-fn modal_card(theme: &Theme, content: Div) -> Div {
+fn modal_card(theme: &Theme, viewport_w: f32, viewport_h: f32, content: Div) -> Div {
+    let (w, h) = crate::responsive::clamp_modal_size(viewport_w, viewport_h, 420.0, 260.0, 16.0);
     div()
-        .w(px(420.0))
+        .w(px(w))
         .max_w(gpui::relative(0.85))
+        .max_h(px(h))
         .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))

@@ -20,6 +20,8 @@ pub fn render_confirm_dialog(
     dialog: Option<&ConfirmDialog>,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     match dialog {
         Some(ConfirmDialog::UnsavedSingle {
@@ -28,18 +30,37 @@ pub fn render_confirm_dialog(
             rel_path,
             pending,
             focused_btn,
-        }) => render_unsaved_single(filename, rel_path, pending.clone(), *focused_btn, theme, cx),
+        }) => render_unsaved_single(
+            filename,
+            rel_path,
+            pending.clone(),
+            *focused_btn,
+            theme,
+            cx,
+            viewport_w,
+            viewport_h,
+        ),
         Some(ConfirmDialog::UnsavedMulti {
             buffers,
             pending,
             focused_btn,
-        }) => render_unsaved_multi(buffers, pending.clone(), *focused_btn, theme, cx),
+        }) => render_unsaved_multi(
+            buffers,
+            pending.clone(),
+            *focused_btn,
+            theme,
+            cx,
+            viewport_w,
+            viewport_h,
+        ),
         Some(ConfirmDialog::ExternalConflict {
             buffer_id: _,
             filename,
             focused_btn,
-        }) => render_external_conflict(filename, *focused_btn, theme, cx),
-        Some(ConfirmDialog::SaveAs { input, .. }) => render_save_as(input, theme, cx),
+        }) => render_external_conflict(filename, *focused_btn, theme, cx, viewport_w, viewport_h),
+        Some(ConfirmDialog::SaveAs { input, .. }) => {
+            render_save_as(input, theme, cx, viewport_w, viewport_h)
+        }
         None => div(),
     }
 }
@@ -51,10 +72,12 @@ pub(crate) fn modal_card_view(
     header: Div,
     body: Div,
     footer: Div,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     crate::modal_shell::modal_shell(
         cx,
-        crate::modal_shell::modal_card(theme, false)
+        crate::modal_shell::modal_card(theme, false, viewport_w, viewport_h)
             .child(header)
             .child(body)
             .child(footer),

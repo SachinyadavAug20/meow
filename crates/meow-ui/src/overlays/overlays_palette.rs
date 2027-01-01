@@ -33,13 +33,15 @@ pub fn render_command_palette(
     selected: usize,
     filter: &str,
     scroll_handle: &ScrollHandle,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     let matches = registry.filter(filter);
     let sel = selected.min(matches.len().saturating_sub(1));
 
     let rows = render_command_groups(&matches, workspace, theme, engine, cx, sel);
 
-    let card = sheet_card(theme, false)
+    let card = sheet_card(theme, false, viewport_w, viewport_h)
         .child(
             // Uniform search header: icon + filter + command count badge.
             search_header(

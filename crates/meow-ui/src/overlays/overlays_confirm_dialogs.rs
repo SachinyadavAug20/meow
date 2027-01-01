@@ -33,6 +33,7 @@ fn dialog_body(text: &str, theme: &Theme) -> Div {
 }
 
 /// "Unsaved Changes" single-buffer dialog.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn render_unsaved_single(
     _filename: &str,
     _rel_path: &Option<String>,
@@ -40,6 +41,8 @@ pub(crate) fn render_unsaved_single(
     _focused_btn: usize,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     let title = "Unsaved Changes";
     let body = format!(
@@ -99,7 +102,7 @@ pub(crate) fn render_unsaved_single(
         .child(dont_save_btn)
         .child(save_btn);
 
-    modal_card_view(cx, theme, header, body_div, footer)
+    modal_card_view(cx, theme, header, body_div, footer, viewport_w, viewport_h)
 }
 
 /// "Unsaved Changes" multi-buffer dialog.
@@ -109,6 +112,8 @@ pub(crate) fn render_unsaved_multi(
     _focused_btn: usize,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     let count = _buffers.len();
 
@@ -182,7 +187,7 @@ pub(crate) fn render_unsaved_multi(
         .child(dont_save_btn)
         .child(save_btn);
 
-    modal_card_view(cx, theme, header, body_div, footer)
+    modal_card_view(cx, theme, header, body_div, footer, viewport_w, viewport_h)
 }
 
 /// External file-conflict dialog (dirty buffer + file changed on disk).
@@ -191,6 +196,8 @@ pub(crate) fn render_external_conflict(
     _focused_btn: usize,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     let header = dialog_header("File Changed on Disk", theme);
     let body_div = dialog_body(
@@ -240,5 +247,5 @@ pub(crate) fn render_external_conflict(
         .child(keep_btn)
         .child(reload_btn);
 
-    modal_card_view(cx, theme, header, body_div, footer)
+    modal_card_view(cx, theme, header, body_div, footer, viewport_w, viewport_h)
 }

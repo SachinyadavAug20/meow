@@ -203,7 +203,9 @@ pub(crate) fn render_keybindings_sheet(
         })
         .collect();
 
-    let card = sheet_card(theme, false)
+    let viewport_w = view.viewport_w;
+    let viewport_h = view.viewport_h;
+    let card = sheet_card(theme, false, viewport_w, viewport_h)
         .child(search_header(
             theme,
             leading_icon(code_icon(14.0, theme.accent)),

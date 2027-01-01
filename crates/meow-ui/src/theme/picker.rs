@@ -24,6 +24,8 @@ pub fn render_theme_picker(
     selected: usize,
     filter: &str,
     scroll_handle: &ScrollHandle,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     let theme = engine.current_theme();
     let q = filter.to_lowercase();
@@ -193,7 +195,7 @@ pub fn render_theme_picker(
             }))
     });
 
-    let card = sheet_card(theme, false)
+    let card = sheet_card(theme, false, viewport_w, viewport_h)
         .child(
             // Uniform search header: icon + filter + theme count badge.
             search_header(

@@ -151,6 +151,8 @@ impl EditorView {
                         } else {
                             None
                         },
+                        win_w,
+                        win_h,
                     )
                 } else {
                     div()
@@ -163,6 +165,8 @@ impl EditorView {
                     self.theme_picker_selected,
                     &self.theme_picker_filter,
                     &self.theme_picker_scroll_handle,
+                    win_w,
+                    win_h,
                 )
             } else {
                 div()
@@ -182,6 +186,8 @@ impl EditorView {
                     self.palette_selected,
                     &self.palette_filter,
                     &self.palette_scroll_handle,
+                    win_w,
+                    win_h,
                 )
             } else {
                 div()
@@ -194,6 +200,8 @@ impl EditorView {
                     &self.symbol_picker.items,
                     self.symbol_picker.selected,
                     &self.symbol_picker.scroll,
+                    win_w,
+                    win_h,
                 )
             } else {
                 div()
@@ -221,6 +229,8 @@ impl EditorView {
                     &self.snippet_picker.snippets,
                     self.snippet_picker.selected,
                     &self.snippet_picker.scroll,
+                    win_w,
+                    win_h,
                 )
             } else {
                 div()
@@ -243,7 +253,13 @@ impl EditorView {
             .child(self.toast_manager.render(theme, cx))
             .child(crate::overlays::overlays_inline_edit::render_inline_edit_bar(self, cx, theme))
             .child(if let Some(dlg) = &self.session.dialog_state.dialog {
-                overlays_confirm::render_confirm_dialog(Some(dlg), theme, cx)
+                overlays_confirm::render_confirm_dialog(
+                    Some(dlg),
+                    theme,
+                    cx,
+                    self.viewport_w,
+                    self.viewport_h,
+                )
             } else {
                 div()
             })

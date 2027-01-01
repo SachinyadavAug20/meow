@@ -62,7 +62,11 @@ pub(crate) fn render_breadcrumbs_bar(
     };
 
     let rel_path = path_to_workspace_relative(path, &view.session.workspace);
-    let segments = meow_core::breadcrumbs::path_segments(&rel_path);
+    let mut segments = meow_core::breadcrumbs::path_segments(&rel_path);
+    // Collapse leading/middle directory segments on narrow panes so the active
+    // filename and enclosing symbol always stay visible.
+    let max_chars = (view.viewport_w / 7.0).floor() as usize;
+    segments = crate::responsive::truncate_breadcrumbs(&segments, max_chars);
 
     let cursor_line = buf.cursor_position().line;
     let language = buf.language;

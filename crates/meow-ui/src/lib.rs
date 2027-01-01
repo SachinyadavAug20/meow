@@ -64,6 +64,7 @@ pub mod problems_panel_header;
 pub mod problems_panel_rows;
 pub mod project_search_ui;
 pub mod resizers;
+pub mod responsive;
 pub mod runner;
 pub mod runner_buttons;
 pub mod runner_commands;

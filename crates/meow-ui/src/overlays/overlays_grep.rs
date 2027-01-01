@@ -28,6 +28,7 @@ use meow_engine::workspace_replace::ReplacePreview;
 /// Uses the unified modal shell: dimmed backdrop, crisp elevated split-pane
 /// card, uniform search header, uniform list rows, right preview pane, compact
 /// footer.
+#[allow(clippy::too_many_arguments)]
 pub fn render_grep(
     grep: Option<&meow_engine::grep::LiveGrep>,
     workspace: &Workspace,
@@ -36,6 +37,8 @@ pub fn render_grep(
     _is_searching: bool,
     scroll_handle: &ScrollHandle,
     grep_replace: Option<&str>,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     let empty_grep = meow_engine::grep::LiveGrep::new(std::path::Path::new(""));
     let grep = grep.unwrap_or(&empty_grep);
@@ -69,7 +72,7 @@ pub fn render_grep(
 
     let rows = build_rows(grep, root_dir, theme, cx);
 
-    let card = sheet_card(theme, true)
+    let card = sheet_card(theme, true, viewport_w, viewport_h)
         .child(
             // Uniform search header: real search icon + query + count badge.
             search_header(

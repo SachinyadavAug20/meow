@@ -20,16 +20,18 @@ use crate::tokens::{
 /// Unlike centered blocking dialogs, the sheet has a fixed width, a 2px
 /// top accent stripe, and bounded height so zero rows or footers are ever
 /// clipped off-screen. `max_w` keeps it responsive on smaller windows.
-pub fn sheet_card(theme: &Theme, is_split: bool) -> Div {
-    let (w, max_w) = if is_split {
-        (px(SHEET_W_SPLIT), gpui::relative(0.92))
+pub fn sheet_card(theme: &Theme, is_split: bool, viewport_w: f32, viewport_h: f32) -> Div {
+    let (ideal_w, ideal_h, max_w_rel) = if is_split {
+        (SHEET_W_SPLIT, SHEET_MAX_H, gpui::relative(0.92))
     } else {
-        (px(SHEET_W_SINGLE), gpui::relative(0.88))
+        (SHEET_W_SINGLE, SHEET_MAX_H, gpui::relative(0.88))
     };
+    let (w, h) =
+        crate::responsive::clamp_modal_size(viewport_w, viewport_h, ideal_w, ideal_h, 16.0);
     div()
-        .w(w)
-        .max_w(max_w)
-        .max_h(px(SHEET_MAX_H))
+        .w(px(w))
+        .max_w(max_w_rel)
+        .max_h(px(h))
         .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_1()
         .border_color(gpui::rgb(theme.border))

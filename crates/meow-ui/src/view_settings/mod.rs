@@ -41,6 +41,7 @@ pub(crate) use state::{handle_settings_key, open_settings};
 ///
 /// `selected` indexes the flattened list of interactive rows. `Esc` saves and
 /// closes. `theme_preview` holds the theme id currently being live-previewed.
+#[allow(clippy::too_many_arguments)]
 pub fn render_settings_modal(
     view: &EditorView,
     cx: &mut Context<EditorView>,
@@ -59,7 +60,9 @@ pub fn render_settings_modal(
     let total = rows.len();
     let selected = view.settings_selected.min(total.saturating_sub(1));
 
-    let card = sheet_card(theme)
+    let viewport_w = view.viewport_w;
+    let viewport_h = view.viewport_h;
+    let card = sheet_card(theme, viewport_w, viewport_h)
         .child(search_header(
             theme,
             div().child(search_icon(14.0, theme.fg_muted)),
@@ -141,11 +144,13 @@ fn render_settings_footer(theme: &crate::theme::Theme, selected: usize, total: u
         ))
 }
 
-/// Fixed-width card shell for the settings sheet.
-fn sheet_card(theme: &crate::theme::Theme) -> Div {
+/// Fixed-width card shell for the settings sheet, clamped to the viewport.
+fn sheet_card(theme: &crate::theme::Theme, viewport_w: f32, viewport_h: f32) -> Div {
+    let (w, h) = crate::responsive::clamp_modal_size(viewport_w, viewport_h, 860.0, 700.0, 16.0);
     div()
-        .w(px(860.0))
+        .w(px(w))
         .max_w(gpui::relative(0.88))
+        .max_h(px(h))
         .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_1()
         .border_color(gpui::rgb(theme.border))

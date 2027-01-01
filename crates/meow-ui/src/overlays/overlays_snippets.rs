@@ -53,6 +53,7 @@ impl EditorView {
     }
 
     /// Render the bottom-anchored snippet picker sheet.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn render_snippet_picker(
         theme: &Theme,
         cx: &mut Context<Self>,
@@ -60,6 +61,8 @@ impl EditorView {
         snippets: &[CodeSnippet],
         selected: usize,
         scroll: &ScrollHandle,
+        viewport_w: f32,
+        viewport_h: f32,
     ) -> Div {
         if query.is_empty() && snippets.is_empty() {
             return div();
@@ -149,7 +152,7 @@ impl EditorView {
             .collect();
 
         let match_count = matches.len();
-        let card = sheet_card(theme, false)
+        let card = sheet_card(theme, false, viewport_w, viewport_h)
             .child(search_header(
                 theme,
                 crate::modal_shell::leading_icon(crate::icons::code_icon(14.0, theme.accent)),

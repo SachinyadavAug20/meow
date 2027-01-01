@@ -53,6 +53,8 @@ pub(crate) fn build_editor_view(
         cell_h: 16.0,
         screen_rows: 30,
         canvas_width: 800.0,
+        viewport_w: 800.0,
+        viewport_h: 600.0,
         canvas_hitbox: Rc::new(Cell::new(CanvasHitBox::default())),
         secondary_canvas_hitbox: Rc::new(Cell::new(CanvasHitBox::default())),
         sticky_header_lines: Vec::new(),

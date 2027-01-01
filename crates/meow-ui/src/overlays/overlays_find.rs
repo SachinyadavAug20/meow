@@ -201,7 +201,10 @@ pub fn render_file_picker(
             )),
         )
     };
-    let card = sheet_card(theme, false)
+    let viewport_w = _window.bounds().size.width.to_f64() as f32;
+    let viewport_h = _window.bounds().size.height.to_f64() as f32;
+
+    let card = sheet_card(theme, false, viewport_w, viewport_h)
         .child(search_header(
             theme,
             header_icon,

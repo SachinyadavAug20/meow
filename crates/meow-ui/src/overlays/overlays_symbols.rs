@@ -41,6 +41,8 @@ pub(crate) fn render_symbol_sheet(
     items: &[DocumentSymbol],
     selected: usize,
     scroll_handle: &ScrollHandle,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     let matches = filter_symbols(query, items);
     let sel = selected.min(matches.len().saturating_sub(1));
@@ -102,7 +104,7 @@ pub(crate) fn render_symbol_sheet(
         .collect();
 
     let match_count = matches.len();
-    let card = sheet_card(theme, false)
+    let card = sheet_card(theme, false, viewport_w, viewport_h)
         .child(search_header(
             theme,
             leading_icon(crate::icons::code_icon(14.0, theme.accent)),

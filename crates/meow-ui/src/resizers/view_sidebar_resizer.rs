@@ -54,8 +54,12 @@ pub(crate) fn render_sidebar_resizer(
                 }
                 let bounds = window.bounds();
                 let mouse_x = bounds.origin.x.to_f64() as f32;
+                let viewport_w = bounds.size.width.to_f64() as f32;
+                // Keep the sidebar from dragging wider than the window allows:
+                // reserve the 44px rail + a 260px minimum editor canvas.
+                let max_w = (viewport_w - 44.0 - 260.0).max(180.0);
                 let new_w = (this.sidebar_drag_origin_w + (mouse_x - this.sidebar_drag_origin_x))
-                    .clamp(180.0, 480.0);
+                    .clamp(180.0, max_w.min(480.0));
                 this.sidebar_width = new_w;
                 mut_cx.notify();
             }))

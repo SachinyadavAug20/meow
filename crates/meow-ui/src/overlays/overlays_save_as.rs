@@ -15,6 +15,8 @@ pub(crate) fn render_save_as(
     _input: &str,
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
+    viewport_w: f32,
+    viewport_h: f32,
 ) -> Div {
     let header = crate::overlays::overlays_confirm_dialogs::dialog_header("Save As", theme);
     let body_div = div()
@@ -97,5 +99,7 @@ pub(crate) fn render_save_as(
         .child(cancel_btn)
         .child(save_btn);
 
-    crate::overlays::overlays_confirm::modal_card_view(cx, theme, header, body_div, footer)
+    crate::overlays::overlays_confirm::modal_card_view(
+        cx, theme, header, body_div, footer, viewport_w, viewport_h,
+    )
 }

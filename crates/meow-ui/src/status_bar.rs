@@ -19,14 +19,8 @@ use meow_engine::lsp_state::LspServerStatus;
 pub const STATUS_BAR_HEIGHT: f32 = crate::tokens::STATUS_BAR_H;
 
 /// Bottom status bar: full-height 26px grid bar with uniform left/right cells
-/// separated by 1px hairlines. No outer horizontal padding — cells run
-/// edge-to-edge (`x = 0` to `x = window_width`) with zero dead space.
-///
-/// Left segments (flush left): mode pill → git branch → active file.
-/// Right segments (flush right): cursor position → encoding → wrap → language.
-///
-/// Every cell is `h_full()` with vertically centered content so nothing is
-/// clipped or uneven in dark or light themes.
+/// separated by 1px hairlines, running edge-to-edge with zero dead space.
+/// Cells are vertically centered so nothing is clipped in dark or light themes.
 #[allow(clippy::too_many_arguments)]
 pub fn render_status_bar(
     mode_label: &str,
@@ -51,16 +45,29 @@ pub fn render_status_bar(
     status_message: Option<&str>,
     line_ending: &'static str,
     indent_style: IndentStyle,
+    viewport_w: f32,
     theme: &Theme,
     cx: &mut Context<EditorView>,
 ) -> Div {
     let language_str = language_label(language);
+    let show_encoding = crate::responsive::status_bar_cell_visible(
+        crate::responsive::StatusBarCell::Encoding,
+        viewport_w,
+    );
+    let show_line_ending = crate::responsive::status_bar_cell_visible(
+        crate::responsive::StatusBarCell::LineEnding,
+        viewport_w,
+    );
+    let show_indent = crate::responsive::status_bar_cell_visible(
+        crate::responsive::StatusBarCell::Indentation,
+        viewport_w,
+    );
+    let show_lsp = crate::responsive::status_bar_cell_visible(
+        crate::responsive::StatusBarCell::LspStatus,
+        viewport_w,
+    );
 
-    // ┌─────────────────────────────────────────────────────────────────┐
-    // │ Left segments — mode pill → git branch → active file → status   │
-    // └─────────────────────────────────────────────────────────────────┘
-    // No `.gap(px(8.0))` — cells are separated by crisp 1px vertical hairlines
-    // instead of arbitrary gaps, so the grid reads as one continuous flush bar.
+    // Left segments — mode pill → git branch → active file → status.
     let mut left = div().flex().items_center();
 
     // Mode cell: flush at x = 0, full height, with right hairline separator.
@@ -116,9 +123,7 @@ pub fn render_status_bar(
         left = left.child(status_file_cell(filename, dirty, theme));
     }
 
-    // ┌─────────────────────────────────────────────────────────────────┐
-    // │ Right segments — cursor, encoding, wrap, language               │
-    // └─────────────────────────────────────────────────────────────────┘
+    // Right segments — cursor, encoding, wrap, language.
     let mut right: Vec<Div> = Vec::new();
 
     // For non-text preview buffers (image / SVG / PDF / binary), show the
@@ -137,9 +142,15 @@ pub fn render_status_bar(
             cursor_count,
             theme,
         ));
-        right.push(status_encoding_cell(theme));
-        right.push(status_line_ending_cell(line_ending, theme));
-        right.push(status_indent_cell(indent_style, cx, theme));
+        if show_encoding {
+            right.push(status_encoding_cell(theme));
+        }
+        if show_line_ending {
+            right.push(status_line_ending_cell(line_ending, theme));
+        }
+        if show_indent {
+            right.push(status_indent_cell(indent_style, cx, theme));
+        }
         // Always render WRAP / NOWRAP cell — muted when wrap is off — so the
         // toggle never disappears when turning wrap off.
         right.push(status_wrap_cell(cx, theme, wrap));
@@ -147,7 +158,7 @@ pub fn render_status_bar(
             right.push(status_diagnostic_cell(errors, warnings, theme, cx));
         }
         let server_cell = status_server_cell(server_name, lsp_status, has_lsp_spec, theme, cx);
-        if has_lsp_spec || server_name.is_some() || lsp_status.is_some() {
+        if show_lsp && (has_lsp_spec || server_name.is_some() || lsp_status.is_some()) {
             right.push(server_cell);
         }
         right.push(status_language_cell(language_str, theme));

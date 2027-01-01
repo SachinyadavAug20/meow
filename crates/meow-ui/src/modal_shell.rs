@@ -31,21 +31,23 @@ where
 }
 
 /// Base modal card styling. `is_split` chooses split-pane vs single-pane max
-/// width. Caller adds header / list / footer children.
-pub fn modal_card(theme: &Theme, is_split: bool) -> Div {
-    let max_w = if is_split {
-        gpui::relative(0.90)
+/// width. `viewport_w`/`viewport_h` are the live window dimensions used to
+/// clamp the card so it never clips off-screen on small windows
+/// (`640×480` to quarter/half tiles). Caller adds header / list / footer
+/// children.
+pub fn modal_card(theme: &Theme, is_split: bool, viewport_w: f32, viewport_h: f32) -> Div {
+    let (ideal_w, ideal_h) = if is_split {
+        (MODAL_MAX_W_SPLIT, MODAL_MAX_H)
     } else {
-        gpui::relative(0.85)
+        (MODAL_MAX_W_SINGLE, MODAL_MAX_H)
     };
+    let (w, h) =
+        crate::responsive::clamp_modal_size(viewport_w, viewport_h, ideal_w, ideal_h, 16.0);
+    let max_w = gpui::relative(0.85);
     div()
-        .w(if is_split {
-            px(MODAL_MAX_W_SPLIT)
-        } else {
-            px(MODAL_MAX_W_SINGLE)
-        })
+        .w(px(w))
         .max_w(max_w)
-        .max_h(px(MODAL_MAX_H))
+        .max_h(px(h))
         .bg(Background::from(gpui::rgb(theme.bg_sidebar)))
         .border_1()
         .border_color(gpui::rgb(theme.border_subtle))

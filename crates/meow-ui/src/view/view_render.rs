@@ -16,15 +16,12 @@ use gpui::{
 use meow_core::Mode;
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // Drain any pending async git snapshot result (25ms-equivalent poll on
-        // every render frame; zero overhead when no fetch is in flight).
+        // Drain pending async git snapshot (25ms poll, zero overhead when idle).
         self.drain_git_snapshot(cx);
 
         // Poll the workspace/git fingerprint watcher and refresh affected UI.
         self.poll_workspace_watcher(cx);
 
-        // Re-bind keyboard focus when window is active but view lacks focus
-        // (Wayland/Hyprland can lose focus; checked every render).
         if !self.focus_handle.is_focused(window) && window.is_window_active() {
             window.focus(&self.focus_handle);
             self.focused = true;
@@ -47,7 +44,7 @@ impl Render for EditorView {
                 self.theme.mode_color(self.session.vim.mode),
             )
         };
-        // Clamp the active buffer's scroll to its bounds every frame (blank-black-canvas tab-close bug).
+        // Clamp the active buffer's scroll to its bounds every frame.
         self.session.workspace.clamp_scroll_for_active_buffer();
         let cursor_visible = matches!(
             self.session.vim.mode,
@@ -59,20 +56,33 @@ impl Render for EditorView {
             std::sync::atomic::Ordering::Relaxed,
         );
 
-        // Derive screen_rows from window/canvas height so editor canvas fills
-        // 100% of vertical editor height at any resolution. Chrome = tab bar +
-        // breadcrumb + status bar + outer window padding.
+        // Derive screen_rows from window/canvas height so the editor canvas fills
+        // 100% of vertical editor height (chrome = tab bar + breadcrumb + status bar).
         let win_bounds = window.bounds();
         let win_h = win_bounds.size.height.to_f64() as f32;
         let win_w = win_bounds.size.width.to_f64() as f32;
         self.canvas_width = win_w;
+        self.viewport_w = win_w;
+        self.viewport_h = win_h;
+        // Pure responsive layout solver: recompute chrome geometry from the live
+        // viewport each frame so resizes/tiles never leave stale dimensions.
+        let prefs = crate::responsive::LayoutPrefs {
+            desired_sidebar_w: self.sidebar_width,
+            ..Default::default()
+        };
+        let layout = crate::responsive::solve_workbench_layout(
+            win_w,
+            win_h,
+            prefs,
+            sidebar_open,
+            self.luna_ui.luna_open,
+            self.runner.open,
+            self.session.vim.mode != Mode::Normal,
+        );
         let breadcrumb_h = crate::breadcrumb::breadcrumbs_bar::breadcrumb_height(self);
         let chrome_h: f32 = tab_bar::TAB_BAR_HEIGHT + breadcrumb_h + status_bar::STATUS_BAR_HEIGHT;
-        // Single source of truth for (cell_w, cell_h): measure from active
-        // font size + line height, cached by (font_size_bits, code_font,
-        // line_height_bits). view_render and canvas editors share cell_h so
-        // the painted row count matches the viewport row count (no blank strip
-        // below the last line).
+        // Single source of truth for (cell_w, cell_h): measure from active font
+        // size + line height; shared with canvas editors so painted rows match.
         let font_size_bits = self.font_size.to_bits();
         let line_height_bits = self.line_height.to_bits();
         let key = (
@@ -120,8 +130,7 @@ impl Render for EditorView {
                 .child(main_panel_content.w_full().min_w_0().max_w(px(960.0)));
         }
 
-        // Status-bar metadata: derived from the active buffer when a file is
-        // open, otherwise the simplified Home Screen status bar.
+        // Status-bar metadata from the active buffer (or the Home Screen bar).
         let (
             status_filename,
             status_dirty,
@@ -146,13 +155,11 @@ impl Render for EditorView {
             self.session.lsp_state.server_status(&lang_id)
         };
 
-        // Auto-detect the indentation style of the active buffer so the status
-        // bar indentation cell stays current (Spaces: 4 / Tabs: 4, etc.).
+        // Auto-detect indentation style so the status bar cell stays current.
         crate::view::view_indent_detection::auto_detect_indent_style(self);
 
         // Root shell: top row plus a continuous Status Bar row below it.
         // Pre-compute the tab context menu (borrow of `self` ends here so the
-        // returned owned `Div` can be stored and added to the chain below).
         let tab_menu = crate::tabs::tab_context_menu::tab_menu_div(self, &theme, cx);
         div()
             .track_focus(&self.focus_handle)
@@ -210,7 +217,7 @@ impl Render for EditorView {
                             cx,
                         )
                     } else if sidebar_open {
-                        self.render_explorer_panel(self.sidebar_width, &self.git_status, &theme, cx)
+                        self.render_explorer_panel(layout.sidebar_w, &self.git_status, &theme, cx)
                     } else {
                         div()
                     })
@@ -221,11 +228,10 @@ impl Render for EditorView {
                     })
                     .child(self.render_main_panel(window, cx, &theme, main_panel_content)),
             )
-            // Left sidebar resizer sash between sidebar and main panel.
             .when(self.session.workspace.sidebar_open, |top| {
                 top.child(
                     crate::resizers::view_sidebar_resizer::render_sidebar_resizer(
-                        self.sidebar_width,
+                        layout.sidebar_w,
                         self.dragging_sidebar,
                         &theme,
                         cx,
@@ -233,7 +239,6 @@ impl Render for EditorView {
                     .unwrap_or_else(|| div()),
                 )
             })
-            // Status Bar row: continuous from x = 44 to window_width.
             .when(!zen_active, |this| {
                 this.child(
                     div()
@@ -241,8 +246,7 @@ impl Render for EditorView {
                         .flex()
                         .flex_row()
                         .min_h_0()
-                        // Empty spacer aligned with the Activity Rail width so the
-                        // status bar content starts at x = 44 and runs flush to the
+                        // Empty spacer: status bar content starts at x = 44, flush to the
                         // right window edge.
                         .child(div().w(px(crate::tokens::RAIL_W)).flex_shrink_0())
                         .child({
@@ -272,6 +276,7 @@ impl Render for EditorView {
                                 self.session.workspace.status_message.as_deref(),
                                 line_ending,
                                 self.indent_style,
+                                win_w,
                                 &theme,
                                 cx,
                             )
@@ -279,9 +284,7 @@ impl Render for EditorView {
                         }),
                 )
             })
-            // Transient overlays: command bar, search, find, picker, grep, palette, toasts, dialogs, hover card.
             .child(self.render_overlays(window, cx, &theme))
-            // Git hunk popover (`gp`) — floats above everything.
             .child(overlays_git_hunk::render_git_hunk_popover(
                 self,
                 &theme,
@@ -291,7 +294,6 @@ impl Render for EditorView {
             .child(overlays_keybindings::render_keybindings_sheet(
                 self, cx, &theme,
             ))
-            // Tab right-click context menu — floats above everything.
             .child(tab_menu)
     }
 }

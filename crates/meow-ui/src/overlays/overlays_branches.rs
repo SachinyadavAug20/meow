@@ -150,7 +150,9 @@ impl EditorView {
             .collect();
 
         let match_count = matches.len();
-        let card = sheet_card(theme, false)
+        let viewport_w = self.viewport_w;
+        let viewport_h = self.viewport_h;
+        let card = sheet_card(theme, false, viewport_w, viewport_h)
             .child(search_header(
                 theme,
                 crate::modal_shell::leading_icon(crate::icons::git_branch_icon(14.0, theme.accent)),
