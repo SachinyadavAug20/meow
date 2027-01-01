@@ -58,6 +58,7 @@ pub struct EditorView {
     pub(crate) palette_scroll_handle: ScrollHandle,
     pub(crate) theme_picker_scroll_handle: ScrollHandle,
     pub(crate) settings_open: bool,
+    pub(crate) health_open: bool,
     pub(crate) settings_selected: usize,
     pub(crate) settings_theme_preview: String,
     pub(crate) settings_scroll_handle: ScrollHandle,

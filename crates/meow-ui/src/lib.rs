@@ -21,6 +21,7 @@ pub mod git_sidebar_actions;
 #[cfg(feature = "gpui")]
 pub mod git_sidebar_rows;
 pub mod git_sidebar_state;
+pub mod health;
 #[cfg(feature = "gpui")]
 pub mod home_files;
 #[cfg(feature = "gpui")]

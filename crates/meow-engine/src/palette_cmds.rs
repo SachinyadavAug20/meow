@@ -5,6 +5,7 @@
 
 use crate::palette_cmds_config::CONFIG_COMMANDS;
 use crate::palette_cmds_core::CORE_COMMANDS;
+use crate::palette_cmds_edit::EDIT_COMMANDS;
 use crate::palette_cmds_nav::NAV_COMMANDS;
 use crate::palette_cmds_settings::SETTINGS_COMMANDS;
 use crate::palette_cmds_theme::THEME_COMMANDS;
@@ -18,6 +19,7 @@ pub fn builtin_commands() -> Vec<(
 )> {
     CORE_COMMANDS
         .iter()
+        .chain(EDIT_COMMANDS.iter())
         .chain(THEME_COMMANDS.iter())
         .chain(SETTINGS_COMMANDS.iter())
         .chain(CONFIG_COMMANDS.iter())

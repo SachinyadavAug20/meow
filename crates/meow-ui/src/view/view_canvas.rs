@@ -2,16 +2,13 @@
 mod sticky_scroll_ui;
 use crate::{
     canvas,
+    canvas::canvas_pane,
     canvas::canvas_row,
-    canvas::canvas_text,
     minimap, minimap_layout, scrollbar,
     view::{CanvasHitBox, EditorView},
 };
-use gpui::{
-    Context, Div, InteractiveElement, MouseButton, ParentElement, ShapedLine, Styled, Window, div,
-};
-use meow_core::word_occurrences::{find_visible_occurrences, word_at_cursor};
-use meow_core::{Mode, Selection, TokenKind, utf8::clamp_char_boundary};
+use gpui::{Context, Div, InteractiveElement, MouseButton, ParentElement, Styled, Window, div};
+use meow_core::{Mode, Selection};
 use meow_engine::syntax::Highlighter;
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -63,7 +60,7 @@ impl EditorView {
     ) -> Div {
         let highlighter = Highlighter::default();
         let hidden_lines: HashSet<usize> = if opts.is_primary {
-            self.collapsed_lines_for(s.buffer_id.0 as usize)
+            canvas_pane::collapsed_lines_for(self, s.buffer_id.0 as usize)
         } else {
             HashSet::new()
         };
@@ -95,62 +92,20 @@ impl EditorView {
             && self.find_replace.query.is_empty()
             && self.session.selection.is_empty()
         {
-            compute_word_occurrences(self)
+            canvas_pane::compute_word_occurrences(self)
         } else {
             Vec::new()
         };
         let font = gpui::font(theme.code_font.clone());
-        let mut shaped_lines: Vec<ShapedLine> = Vec::with_capacity(visual_rows.len());
-        for row in visual_rows.iter() {
-            let mut runs: Vec<gpui::TextRun> = Vec::new();
-            let mut last_end = 0;
-            for span in &row.spans {
-                let start = clamp_char_boundary(&row.text, span.start_byte);
-                let end = clamp_char_boundary(&row.text, span.end_byte);
-                if start > last_end {
-                    runs.push(canvas_text::make_run(
-                        &row.text[last_end..start],
-                        &font,
-                        theme.foreground,
-                        false,
-                        false,
-                    ));
-                }
-                if end > start {
-                    runs.push(canvas_text::make_run(
-                        &row.text[start..end],
-                        &font,
-                        theme.syntax_color(span.kind),
-                        span.kind == TokenKind::Comment,
-                        false,
-                    ));
-                }
-                last_end = end;
-            }
-            if last_end < row.text.len() {
-                runs.push(canvas_text::make_run(
-                    &row.text[last_end..],
-                    &font,
-                    theme.foreground,
-                    false,
-                    false,
-                ));
-            }
-            let theme_sig =
-                theme.foreground ^ theme.accent.rotate_left(7) ^ theme.background.rotate_left(13);
-            shaped_lines.push(self.shaped_line_cache.get_or_shape(
-                window,
-                s.buffer_id,
-                s.revision,
-                row.logical_line,
-                row.start_char,
-                row.end_char,
-                &row.text,
-                &runs,
-                gpui::px(self.font_size),
-                theme_sig,
-            ));
-        }
+        let shaped_lines = canvas_pane::build_shaped_lines(
+            window,
+            &visual_rows,
+            s,
+            self.font_size,
+            &font,
+            theme,
+            &mut self.shaped_line_cache,
+        );
         let buf_path = self
             .session
             .workspace
@@ -270,34 +225,4 @@ impl EditorView {
         ));
         sticky_scroll_ui::wrap_with_sticky_headers(self, cx, theme, self.line_height, canvas_pane)
     }
-    fn collapsed_lines_for(&mut self, buf_id: usize) -> HashSet<usize> {
-        let mut hs = HashSet::new();
-        if let Some(ranges) = self.active_fold_ranges() {
-            let state = self.folds.state_for(buf_id);
-            for r in &ranges {
-                if state.collapsed.contains(&r.start_line) {
-                    for ln in (r.start_line + 1)..r.end_line {
-                        hs.insert(ln);
-                    }
-                }
-            }
-        }
-        hs
-    }
 }
-fn compute_word_occurrences(view: &EditorView) -> Vec<(usize, usize, usize)> {
-    let Some(buf) = view.session.workspace.active_buffer() else {
-        return Vec::new();
-    };
-    let word = match word_at_cursor(&buf.line_str(buf.cursor_position().line).unwrap_or_default(), buf.cursor_position().col) {
-        Some((w, _, _)) => w,
-        None => return Vec::new(),
-    };
-    find_visible_occurrences(
-        &(0..buf.line_count())
-            .filter_map(|l| buf.line_str(l))
-            .map(|s| s.as_str())
-            .collect::<Vec<_>>(),
-        word,
-        200,
-    )

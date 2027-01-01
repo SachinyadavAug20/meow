@@ -88,6 +88,10 @@ pub(crate) fn handle_help_command(view: &mut EditorView, cx: &mut Context<Editor
             view.session.vim.mode = Mode::Normal;
             cx.notify();
         }
+        "help.system-health" => {
+            view.health_open = true;
+            cx.notify();
+        }
         _ => {}
     }
 }

@@ -13,6 +13,7 @@ pub mod canvas_editor;
 pub mod canvas_gutter;
 pub mod canvas_indent;
 pub mod canvas_painting;
+pub mod canvas_pane;
 pub mod canvas_row;
 pub mod canvas_search;
 pub mod canvas_selection;

@@ -75,6 +75,7 @@ pub(crate) fn build_editor_view(
         palette_scroll_handle: ScrollHandle::new(),
         theme_picker_scroll_handle: ScrollHandle::new(),
         settings_open: false,
+        health_open: false,
         settings_selected: 0,
         settings_theme_preview: String::new(),
         settings_scroll_handle: ScrollHandle::new(),

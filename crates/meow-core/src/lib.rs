@@ -67,6 +67,7 @@ pub use position::{BufferId, Position, Selection};
 pub use scroll::compute_scroll_top;
 pub use symbols::{DocumentSymbol, SymbolKind};
 pub use syntax::{HighlightSpan, NativeHighlighter, SyntaxHighlighter, TokenKind};
+pub use text_transforms::json::{minify_json, pretty_print_json};
 pub use text_transforms::{CaseTransform, split_identifier_words, transform_case};
 pub use theme::{ThemeDef, ThemeKind, all_presets};
 pub use undo::{AtomicEdit, UndoTransaction};

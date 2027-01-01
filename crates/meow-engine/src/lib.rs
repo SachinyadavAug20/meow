@@ -35,6 +35,7 @@ pub mod palette;
 pub mod palette_cmds;
 pub mod palette_cmds_config;
 pub mod palette_cmds_core;
+pub mod palette_cmds_edit;
 pub mod palette_cmds_nav;
 pub mod palette_cmds_settings;
 pub mod palette_cmds_theme;

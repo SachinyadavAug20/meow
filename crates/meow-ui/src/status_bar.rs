@@ -49,6 +49,7 @@ pub fn render_status_bar(
     theme: &Theme,
     cx: &mut Context<EditorView>,
     large_file: bool,
+    scratch: bool,
 ) -> Div {
     let language_str = language_label(language);
     let show_encoding = crate::responsive::status_bar_cell_visible(
@@ -122,6 +123,12 @@ pub fn render_status_bar(
             left = left.child(separator(theme));
         }
         left = left.child(status_file_cell(filename, dirty, theme));
+    }
+
+    // Scratch pill: shown for untitled scratch buffers so they are visually
+    // distinguished from file-backed buffers.
+    if scratch {
+        left = left.child(status_scratch_cell(theme));
     }
 
     // Right segments — cursor, encoding, wrap, language.
@@ -261,4 +268,22 @@ fn status_large_file_cell(theme: &Theme) -> Div {
         .text_color(gpui::rgb(theme.warning))
         .font_weight(gpui::FontWeight::BOLD)
         .child("LARGE")
+}
+
+/// Muted `SCRATCH` pill for untitled scratch buffers.
+fn status_scratch_cell(theme: &Theme) -> Div {
+    div()
+        .h_full()
+        .px(px(CELL_PAD_X))
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .flex_shrink_0()
+        .border_l_1()
+        .border_color(gpui::rgb(theme.border_subtle))
+        .text_size(px(TEXT_CHROME))
+        .text_color(gpui::rgb(theme.fg_muted))
+        .font_weight(gpui::FontWeight::BOLD)
+        .rounded_none()
+        .child("SCRATCH")
 }

@@ -154,7 +154,6 @@ impl Render for EditorView {
             self.session.lsp_state.server_status(&lang_id)
         };
 
-        // Auto-detect indentation style so the status bar cell stays current.
         crate::view::view_indent_detection::auto_detect_indent_style(self);
 
         // Root shell: top row plus a continuous Status Bar row below it.
@@ -279,6 +278,7 @@ impl Render for EditorView {
                                 &theme,
                                 cx,
                                 crate::view::view_status_meta::active_buffer_large(self),
+                                self.get_buffer().map(|b| b.is_scratch).unwrap_or(false),
                             )
                             .flex_1()
                         }),

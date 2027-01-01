@@ -55,6 +55,9 @@ pub struct Buffer {
     /// Whether this buffer is classified as a large file (heavy per-frame
     /// extras gated to protect 120 FPS).
     pub large_file_mode: crate::large_file::LargeFileMode,
+    /// True for untitled scratch buffers (no disk path). Scratch buffers skip
+    /// the "Save changes?" close/exit nag unless the user explicitly saves.
+    pub is_scratch: bool,
 }
 
 impl Buffer {
@@ -82,6 +85,7 @@ impl Buffer {
             tx_depth: 0,
             active_tx: None,
             line_undo_original: None,
+            is_scratch: true,
         }
     }
 
@@ -125,6 +129,7 @@ impl Buffer {
             tx_depth: 0,
             active_tx: None,
             line_undo_original: None,
+            is_scratch: false,
         };
         if !kind.is_editable() && kind != BufferKind::Svg {
             return Ok(make_buf(kind, Language::from_path(path), Rope::new()));

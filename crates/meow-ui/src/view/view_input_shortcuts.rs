@@ -234,6 +234,11 @@ impl EditorView {
             self.toggle_outline(cx);
             return true;
         }
+        // `Ctrl+Alt+N`: open a new untitled scratch buffer.
+        if keystroke.modifiers.control && keystroke.modifiers.alt && keystroke.key == "n" {
+            self.new_scratch(cx);
+            return true;
+        }
         false
     }
     pub(crate) fn handle_git_chords(

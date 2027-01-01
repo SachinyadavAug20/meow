@@ -1,9 +1,4 @@
 //! Transient overlay rendering for the editor view.
-//!
-//! Groups the command bar, search bar, find widget, file picker, live grep,
-//! theme picker, command palette, toasts, confirm dialogs, and LSP hover card
-//! into a single container layer so `view_render.rs` stays under the file-size
-//! cap.
 
 use crate::overlays::overlays_confirm;
 use crate::overlays::overlays_ex_suggest;
@@ -173,6 +168,11 @@ impl EditorView {
             })
             .child(if self.settings_open {
                 crate::view_settings::render_settings_modal(self, cx, theme, &self.theme_engine)
+            } else {
+                div()
+            })
+            .child(if self.health_open {
+                crate::health::render::render_health_overlay(self, theme, cx, win_w, win_h)
             } else {
                 div()
             })

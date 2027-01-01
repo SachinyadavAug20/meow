@@ -12,6 +12,13 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Home Screen quick actions**: Settings and Keyboard Shortcuts chips alongside Open Folder / New File, plus a Version & Docs footer using `env!("CARGO_PKG_VERSION")`.
 - **Atomic config writes**: `meow_engine::config::write_config` writes to a temp sibling and renames, so a crash never leaves a partially-written config.
 
+### Added — Wave 20: Smart Auto-Close/Indent, Case/JSON Transforms, Scratch Buffers & System Health
+- **Smart typing (Insert mode only)**: auto-close pairs `()[]{}""''``, skip-over on repeated closer, pair-backspace on empty pairs, surround selection, `don't` apostrophe skip (quote preceded by alphanumeric), UTF-8-safe. `editor.autopairs` default `true` with Settings toggle.
+- **Smart Auto-Indent on `Enter`**: empty-pair expansion `{|}` → indented 3-line block, doc-comment and Markdown list continuation.
+- **Case & JSON transforms (Command Palette)**: `Edit: Transform to lowercase`, `Edit: Pretty-Print JSON`, `Edit: Minify JSON` (line/column toast on invalid JSON, buffer unmodified), plus existing snake/camel/upper/kebab.
+- **Ephemeral scratch buffers** (`Ctrl+Alt+N` + palette + Home Screen): untitled `Scratch-N` buffers marked `is_scratch`, no "Save changes?" nag unless explicitly saved, with a muted `SCRATCH` status-bar pill.
+- **System & Workspace Health modal** (`Help: System Health & Diagnostics`): 0px-corner clamped scrollable summary (app/build, config/security, LSP, AI/governance) with one-click `Copy Sanitized Report` (guaranteed zero API keys, secrets, prompts, or file contents; unit-tested sanitization).
+
 ### Added — Wave 2: Workbench, Tabs, Canvas & Status Bar UX parity
 - **Draggable bottom drawer & sidebar resizers**: `1px` visual / `4px` hit-target sashes, clamped and highlighting to `theme.accent` while dragged. Keyboard toggles: `Ctrl+J` (bottom drawer) and `Ctrl+B` (sidebar).
 - **Breadcrumbs bar clickable parents**: parent segments copy the cumulative path to the clipboard + status toast.

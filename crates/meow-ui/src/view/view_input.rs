@@ -28,6 +28,13 @@ impl EditorView {
             return;
         }
 
+        // `Esc` dismisses the System Health modal.
+        if event.keystroke.key.as_str() == "escape" && self.health_open {
+            self.health_open = false;
+            cx.notify();
+            return;
+        }
+
         // --- Ctrl+K inline quick-edit bar (toggle) ---
         if crate::view::view_inline_edit::maybe_toggle_inline_edit(self, cx, &event.keystroke) {
             self.reconcile_focus_stack();

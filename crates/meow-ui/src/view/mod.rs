@@ -48,6 +48,7 @@ pub mod view_mouse_math;
 pub mod view_nav_history;
 pub mod view_open_line;
 pub mod view_pairs;
+pub mod view_pairs_pure;
 pub mod view_palette;
 pub mod view_palette_actions;
 pub mod view_palette_actions_git;
