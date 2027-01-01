@@ -104,7 +104,7 @@ pub(crate) fn render_runner_tasks_dropdown(
         row = row.on_mouse_down(
             MouseButton::Left,
             cx.listener(move |view, _, _, mut_cx| {
-                view.runner.input = command.clone();
+                view.runner.set_active_input(command.clone());
                 view.runner.tasks_open = false;
                 view.focus_stack
                     .focus_pane(crate::focus_stack::UiLayer::CommandRunner);

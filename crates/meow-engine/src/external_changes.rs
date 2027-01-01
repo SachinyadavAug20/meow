@@ -77,6 +77,99 @@ impl EditorSession {
         }
         true
     }
+
+    /// Check every open buffer for external file changes, without overwriting
+    /// unsaved work.
+    ///
+    /// - Clean buffer + file modified → auto-reload from disk, clamp cursor &
+    ///   scroll to the new bounds, clear any prior conflict.
+    /// - Dirty buffer + file modified → set `disk_conflict = true` so the UI
+    ///   can show a conflict banner (never overwrite user edits).
+    /// - File deleted → mark the buffer dirty and surface a status notice.
+    ///
+    /// Returns the number of buffers that changed on disk.
+    pub fn check_all_buffers_external_changes(&mut self) -> usize {
+        let mut changed = 0;
+        let buffer_ids: Vec<meow_core::BufferId> =
+            self.workspace.buffers.iter().map(|b| b.id).collect();
+        for id in buffer_ids {
+            let Some(path) = self
+                .workspace
+                .buffers
+                .iter()
+                .find(|b| b.id == id)
+                .and_then(|b| b.path.clone())
+            else {
+                continue;
+            };
+            let is_dirty = self
+                .workspace
+                .buffers
+                .iter()
+                .find(|b| b.id == id)
+                .map(|b| b.dirty)
+                .unwrap_or(false);
+            let disk_changed = self
+                .workspace
+                .buffers
+                .iter()
+                .find(|b| b.id == id)
+                .map(|b| b.disk_changed())
+                .unwrap_or(false);
+            if !disk_changed {
+                continue;
+            }
+            let Ok(metadata) = std::fs::metadata(&path) else {
+                // Deleted on disk.
+                if let Some(buf) = self.workspace.buffers.iter_mut().find(|b| b.id == id) {
+                    buf.dirty = true;
+                    buf.disk_conflict = false;
+                    changed += 1;
+                }
+                self.workspace.set_status(format!(
+                    "{} was deleted on disk",
+                    path.file_name().unwrap_or_default().to_string_lossy()
+                ));
+                continue;
+            };
+            let new_mtime = metadata.modified().ok();
+            let new_len = metadata.len();
+            if is_dirty {
+                // Never overwrite unsaved edits — flag the conflict instead.
+                if let Some(buf) = self.workspace.buffers.iter_mut().find(|b| b.id == id) {
+                    buf.disk_conflict = true;
+                    buf.set_disk_mtime(new_mtime.unwrap_or(std::time::SystemTime::now()));
+                    buf.set_disk_len(new_len);
+                }
+                changed += 1;
+            } else {
+                // Clean buffer: auto-reload from disk.
+                match meow_core::Buffer::from_file(&path) {
+                    Ok(new_buf) => {
+                        if let Some(cur) = self.workspace.buffers.iter_mut().find(|b| b.id == id) {
+                            *cur = new_buf;
+                            cur.dirty = false;
+                            cur.disk_conflict = false;
+                            cur.saved_revision = cur.revision;
+                            cur.set_disk_mtime(new_mtime.unwrap_or(std::time::SystemTime::now()));
+                            cur.set_disk_len(new_len);
+                            // Clamp cursor and scroll to the new buffer bounds.
+                            cur.cursor = cur.clamp_pos(cur.cursor, true);
+                            self.workspace.clamp_scroll_for_active_buffer();
+                        }
+                    }
+                    Err(e) => {
+                        self.workspace.set_status(format!(
+                            "Failed to reload {} from disk: {e}",
+                            path.display()
+                        ));
+                    }
+                }
+                changed += 1;
+            }
+        }
+        changed
+    }
 }
 
 #[cfg(test)]

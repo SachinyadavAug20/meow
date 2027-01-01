@@ -48,6 +48,13 @@ pub struct Buffer {
     pub disk_mtime: Option<SystemTime>,
     /// Last-known disk byte length, captured on open/save.
     pub disk_len: Option<u64>,
+    /// Set when the file on disk has changed while this buffer has unsaved
+    /// edits, so the UI can show a dirty conflict banner instead of silently
+    /// overwriting the user's work.
+    pub disk_conflict: bool,
+    /// Whether this buffer is classified as a large file (heavy per-frame
+    /// extras gated to protect 120 FPS).
+    pub large_file_mode: crate::large_file::LargeFileMode,
 }
 
 impl Buffer {
@@ -70,6 +77,8 @@ impl Buffer {
             saved_revision: 0,
             disk_mtime: None,
             disk_len: None,
+            disk_conflict: false,
+            large_file_mode: crate::large_file::LargeFileMode::Normal,
             tx_depth: 0,
             active_tx: None,
             line_undo_original: None,
@@ -111,6 +120,8 @@ impl Buffer {
             saved_revision: 0,
             disk_mtime,
             disk_len,
+            disk_conflict: false,
+            large_file_mode: crate::large_file::LargeFileMode::Normal,
             tx_depth: 0,
             active_tx: None,
             line_undo_original: None,
@@ -123,23 +134,22 @@ impl Buffer {
         // NUL byte or invalid UTF-8 is present.
         let bytes = std::fs::read(path)?;
         if bytes.contains(&0) {
-            return Ok(make_buf(
-                BufferKind::Binary,
-                Language::PlainText,
-                Rope::new(),
-            ));
+            let mut buf = make_buf(BufferKind::Binary, Language::PlainText, Rope::new());
+            buf.large_file_mode = crate::large_file::classify_bytes(&bytes);
+            return Ok(buf);
         }
+        let large_file_mode = crate::large_file::classify_bytes(&bytes);
         match String::from_utf8(bytes) {
-            Ok(text) => Ok(make_buf(
-                kind,
-                Language::from_path(path),
-                Rope::from_str(&text),
-            )),
-            Err(_) => Ok(make_buf(
-                BufferKind::Binary,
-                Language::PlainText,
-                Rope::new(),
-            )),
+            Ok(text) => {
+                let mut buf = make_buf(kind, Language::from_path(path), Rope::from_str(&text));
+                buf.large_file_mode = large_file_mode;
+                Ok(buf)
+            }
+            Err(_) => {
+                let mut buf = make_buf(BufferKind::Binary, Language::PlainText, Rope::new());
+                buf.large_file_mode = large_file_mode;
+                Ok(buf)
+            }
         }
     }
 

@@ -106,6 +106,8 @@ pub(crate) fn build_editor_view(
         problems_filter: crate::problems_panel::ProblemsFilter::default(),
         palette: PaletteRegistry::default(),
         custom_keymaps: Vec::new(),
+        user_keymaps: Vec::new(),
+        keymap_conflicts: Vec::new(),
         state_store: meow_engine::state_store::StateStore::load(),
         git_status: meow_engine::git_status::GitStatus::default(),
         git_gutter: crate::view::view_git_gutter::GitGutterState::new(),
@@ -157,6 +159,7 @@ pub(crate) fn build_editor_view(
         outline_filter_focused: false,
         outline_scroll: ScrollHandle::new(),
         show_word_occurrences: false,
+        perf_hud: crate::perf_hud::PerfHud::new(),
         goto_line_input: None,
         ex_suggest_idx: 0,
         tab_context_menu: None,
@@ -195,6 +198,7 @@ impl EditorView {
             self.state_store.record_file_open(path);
         }
         self.reload_config_quiet(cx);
+        self.load_user_keymaps();
         self.apply_qa_action(cx);
         self.maybe_start_qa_demo(cx);
         self.schedule_qa_repaint_pulses(cx);
@@ -207,6 +211,9 @@ impl EditorView {
                 window.focus(&this.focus_handle);
                 this.focused = true;
                 if this.session.check_active_buffer_external_changes() {
+                    cx.notify();
+                }
+                if this.session.check_all_buffers_external_changes() > 0 {
                     cx.notify();
                 }
             }

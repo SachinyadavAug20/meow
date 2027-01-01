@@ -36,7 +36,8 @@ impl EditorView {
         };
         let show_minimap = win_w > 960.0
             && self.session.workspace.minimap
-            && !(self.split.enabled && !self.luna_ui.luna_open);
+            && !(self.split.enabled && !self.luna_ui.luna_open)
+            && !crate::view::view_status_meta::active_buffer_large(self);
         let minimap_w = if show_minimap { 56.0 } else { 0.0 };
         let git_w = if self.git_sidebar.open {
             crate::tokens::SIDEBAR_W

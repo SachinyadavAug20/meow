@@ -22,7 +22,7 @@ impl EditorView {
             UiLayer::CommandRunner => {
                 self.runner.focused_input = false;
                 self.runner.open = false;
-                self.runner.input.clear();
+                self.runner.set_active_input(String::new());
             }
             UiLayer::ProblemsDrawer => self.runner.open = false,
             UiLayer::FindReplace => {

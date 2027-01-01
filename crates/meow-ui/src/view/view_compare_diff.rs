@@ -140,7 +140,7 @@ impl EditorView {
                     .flex_1()
                     .min_h_0()
                     .overflow_hidden()
-                    .child(render_diff_view(&cd.diff, theme, false)),
+                    .child(render_diff_view(&cd.diff, theme, false, f32::INFINITY)),
             )
     }
 }

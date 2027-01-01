@@ -247,4 +247,12 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         None,
     ),
     ("tasks.run-task", "Tasks: Run Task...", "Tasks", None),
+    ("keymap.open", "Keymap: Open keymap.toml", "Keymap", None),
+    ("keymap.reload", "Keymap: Reload Keymap", "Keymap", None),
+    (
+        "view.toggle-perf-hud",
+        "View: Toggle Performance HUD",
+        "View",
+        None,
+    ),
 ];

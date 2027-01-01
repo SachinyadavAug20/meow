@@ -48,6 +48,7 @@ pub fn render_status_bar(
     viewport_w: f32,
     theme: &Theme,
     cx: &mut Context<EditorView>,
+    large_file: bool,
 ) -> Div {
     let language_str = language_label(language);
     let show_encoding = crate::responsive::status_bar_cell_visible(
@@ -157,11 +158,20 @@ pub fn render_status_bar(
         if errors > 0 || warnings > 0 {
             right.push(status_diagnostic_cell(errors, warnings, theme, cx));
         }
-        let server_cell = status_server_cell(server_name, lsp_status, has_lsp_spec, theme, cx);
+        let server_cell = crate::status_bar_lsp_cell::status_server_cell(
+            server_name,
+            lsp_status,
+            has_lsp_spec,
+            theme,
+            cx,
+        );
         if show_lsp && (has_lsp_spec || server_name.is_some() || lsp_status.is_some()) {
             right.push(server_cell);
         }
         right.push(status_language_cell(language_str, theme));
+        if large_file {
+            right.push(status_large_file_cell(theme));
+        }
     }
 
     div()
@@ -237,34 +247,7 @@ fn status_diagnostic_cell(
         )
 }
 
-fn status_server_cell(
-    server_name: Option<&str>,
-    status: Option<LspServerStatus>,
-    has_lsp_spec: bool,
-    theme: &Theme,
-    cx: &mut Context<EditorView>,
-) -> Div {
-    if !has_lsp_spec && server_name.is_none() && status.is_none() {
-        return div();
-    }
-    let (dot_color, text_color, label) = match status {
-        Some(LspServerStatus::Ready) => (
-            theme.success,
-            theme.fg_secondary,
-            format!("LSP · {}", server_name.unwrap_or("ready")),
-        ),
-        Some(LspServerStatus::Starting) => {
-            (theme.warning, theme.fg_secondary, "LSP · starting…".into())
-        }
-        Some(LspServerStatus::Crashed) => (theme.error, theme.fg_muted, "LSP · off".into()),
-        Some(LspServerStatus::Unavailable) | None => {
-            if let Some(name) = server_name {
-                (theme.success, theme.fg_secondary, format!("LSP · {name}"))
-            } else {
-                (theme.fg_muted, theme.fg_muted, "LSP · off".into())
-            }
-        }
-    };
+fn status_large_file_cell(theme: &Theme) -> Div {
     div()
         .h_full()
         .px(px(CELL_PAD_X))
@@ -274,27 +257,8 @@ fn status_server_cell(
         .flex_shrink_0()
         .border_l_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .cursor_pointer()
-        .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
-        .child(
-            div()
-                .w(px(6.0))
-                .h(px(6.0))
-                .bg(Background::from(gpui::rgb(dot_color)))
-                .rounded_none()
-                .flex_shrink_0(),
-        )
-        .child(
-            div()
-                .text_color(gpui::rgb(text_color))
-                .text_size(px(TEXT_CHROME))
-                .child(label),
-        )
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(|this, _, _, cx| {
-                this.handle_lsp_status_click(cx);
-                cx.stop_propagation();
-            }),
-        )
+        .text_size(px(TEXT_CHROME))
+        .text_color(gpui::rgb(theme.warning))
+        .font_weight(gpui::FontWeight::BOLD)
+        .child("LARGE")
 }

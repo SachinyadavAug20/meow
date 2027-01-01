@@ -47,7 +47,7 @@ pub(crate) fn render_sticky_headers(
     view.sticky_header_lines.clear();
     view.sticky_header_h = 0.0;
 
-    if !view.settings_sticky_scroll {
+    if !view.settings_sticky_scroll || crate::view::view_status_meta::active_buffer_large(view) {
         return div();
     }
     let Some(buf) = view.session.workspace.active_buffer() else {

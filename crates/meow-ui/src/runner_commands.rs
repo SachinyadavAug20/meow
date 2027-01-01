@@ -1,5 +1,8 @@
 //! Runner command execution and input handling, split out of
 //! `runner_state.rs` to stay under the 300 LOC cap.
+//!
+//! Operates on the active runner tab. Each tab owns its own output, history,
+//! and in-flight execution state.
 
 use std::process::Stdio;
 use std::sync::atomic::Ordering;
@@ -11,7 +14,7 @@ use crate::view::EditorView;
 
 /// Run a shell command on a background OS thread via plain
 /// `std::process::Command` (zero PTY bloat) and stream stdout+stderr lines
-/// into the runner output pane.
+/// into the active runner tab's output pane.
 pub(crate) fn run_command(view: &mut EditorView, cmd: String, cx: &mut Context<EditorView>) {
     let cmd = cmd.trim().to_string();
     if cmd.is_empty() {
@@ -20,15 +23,17 @@ pub(crate) fn run_command(view: &mut EditorView, cmd: String, cx: &mut Context<E
     let Some(root) = view.session.workspace.root_dir.clone() else {
         return;
     };
-    let runner = &mut view.runner;
-    runner.output_lines.clear();
-    runner.exit_code = None;
-    runner.running = true;
+    let Some(tab) = view.runner.active_tab_mut() else {
+        return;
+    };
+    tab.output_lines.clear();
+    tab.exit_status = None;
+    tab.running = true;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
     let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    runner.cancel = Some(cancel.clone());
-    runner.output_tx = Some(tx.clone());
-    runner.output_rx = Some(rx);
+    tab.cancel = Some(cancel.clone());
+    tab.output_tx = Some(tx.clone());
+    tab.output_rx = Some(rx);
     let cmd_owned = cmd.clone();
     let cancel_main = cancel.clone();
     let tx_main = tx.clone();
@@ -99,36 +104,38 @@ pub(crate) fn run_command(view: &mut EditorView, cmd: String, cx: &mut Context<E
             };
             let mut stopped = false;
             view.update(cx, |view, cx| {
-                let runner = &mut view.runner;
-                if let Some(rx) = &mut runner.output_rx {
+                let Some(tab) = view.runner.active_tab_mut() else {
+                    return;
+                };
+                if let Some(rx) = &mut tab.output_rx {
                     let mut count = 0;
                     while let Ok(line) = rx.try_recv() {
                         count += 1;
-                        runner.output_lines.push(line);
-                        if runner.output_lines.len() > 400 {
-                            let n = runner.output_lines.len();
-                            runner.output_lines.drain(0..n - 400);
+                        tab.output_lines.push(line);
+                        if tab.output_lines.len() > 400 {
+                            let n = tab.output_lines.len();
+                            tab.output_lines.drain(0..n - 400);
                         }
                     }
                     if count > 0 {
                         cx.notify();
                     }
                 }
-                let should_stop = runner
+                let should_stop = tab
                     .output_lines
                     .last()
                     .map(|last| last == "Stopped" || last.starts_with("Exit "))
                     .unwrap_or(false);
-                let exit_code = runner.output_lines.last().and_then(|last| {
+                let exit_code = tab.output_lines.last().and_then(|last| {
                     last.strip_prefix("Exit ")
                         .and_then(|c| c.parse::<i32>().ok())
                 });
                 if should_stop {
-                    runner.running = false;
-                    runner.exit_code = exit_code;
-                    runner.cancel = None;
-                    runner.output_tx = None;
-                    runner.output_rx = None;
+                    tab.running = false;
+                    tab.exit_status = exit_code;
+                    tab.cancel = None;
+                    tab.output_tx = None;
+                    tab.output_rx = None;
                     stopped = true;
                 }
                 if stopped {
@@ -154,14 +161,21 @@ pub(crate) fn handle_runner_input(
     let key = keystroke.key.as_str();
     match key {
         "enter" => {
-            let cmd = view.runner.input.trim().to_string();
+            let cmd = view.runner.active_input();
             if !cmd.is_empty() {
+                let Some(tab) = view.runner.active_tab() else {
+                    return true;
+                };
                 // Append to history (avoid duplicating the last entry).
-                let last = view.runner.history.last();
-                if last.map(|l| l != &cmd).unwrap_or(true) {
-                    view.runner.history.push(cmd.clone());
+                let last = tab.history.last();
+                let should_push = last != Some(&cmd);
+                #[allow(clippy::collapsible_if)]
+                if should_push {
+                    if let Some(t) = view.runner.active_tab_mut() {
+                        t.history.push(cmd.clone());
+                        t.history_idx = t.history.len();
+                    }
                 }
-                view.runner.history_idx = view.runner.history.len();
                 run_command(view, cmd, cx);
             }
             true
@@ -171,39 +185,55 @@ pub(crate) fn handle_runner_input(
             true
         }
         "up" => {
-            if view.runner.history.is_empty() {
+            let Some(tab) = view.runner.active_tab() else {
+                return true;
+            };
+            if tab.history.is_empty() {
                 return true;
             }
-            // First `Up` from the end moves to the last history entry.
-            if view.runner.history_idx == view.runner.history.len() {
-                view.runner.history_idx = view.runner.history.len().saturating_sub(1);
+            let new_idx = if tab.history_idx == tab.history.len() {
+                tab.history.len().saturating_sub(1)
             } else {
-                view.runner.history_idx = view.runner.history_idx.saturating_sub(1);
+                tab.history_idx.saturating_sub(1)
+            };
+            if let Some(t) = view.runner.active_tab_mut() {
+                t.history_idx = new_idx;
+                t.command = t.history[new_idx].clone();
             }
-            view.runner.input = view.runner.history[view.runner.history_idx].clone();
             cx.notify();
             true
         }
         "down" => {
-            if view.runner.history_idx == view.runner.history.len() {
+            let Some(tab) = view.runner.active_tab() else {
+                return true;
+            };
+            if tab.history_idx == tab.history.len() {
                 return true;
             }
-            view.runner.history_idx = (view.runner.history_idx + 1).min(view.runner.history.len());
-            if view.runner.history_idx == view.runner.history.len() {
-                view.runner.input.clear();
-            } else {
-                view.runner.input = view.runner.history[view.runner.history_idx].clone();
+            let history_len = tab.history.len();
+            let new_idx = (tab.history_idx + 1).min(history_len);
+            if let Some(t) = view.runner.active_tab_mut() {
+                t.history_idx = new_idx;
+                if new_idx == history_len {
+                    t.command.clear();
+                } else {
+                    t.command = t.history[new_idx].clone();
+                }
             }
             cx.notify();
             true
         }
         "backspace" => {
-            view.runner.input.pop();
+            if let Some(t) = view.runner.active_tab_mut() {
+                t.command.pop();
+            }
             cx.notify();
             true
         }
         "space" => {
-            view.runner.input.push(' ');
+            if let Some(t) = view.runner.active_tab_mut() {
+                t.command.push(' ');
+            }
             cx.notify();
             true
         }
@@ -214,8 +244,10 @@ pub(crate) fn handle_runner_input(
                 .filter(|s| !s.is_empty())
                 .or_else(|| (key.chars().count() == 1).then_some(key));
             if let Some(t) = text {
-                for c in t.chars().filter(|c| !c.is_control()) {
-                    view.runner.input.push(c);
+                if let Some(tab) = view.runner.active_tab_mut() {
+                    for c in t.chars().filter(|c| !c.is_control()) {
+                        tab.command.push(c);
+                    }
                 }
                 cx.notify();
                 return true;

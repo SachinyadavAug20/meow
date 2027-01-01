@@ -5,4 +5,6 @@
 
 pub mod ansi;
 pub mod link_parser;
+pub mod runner_tab;
+pub mod tab_strip;
 pub mod tasks_panel;

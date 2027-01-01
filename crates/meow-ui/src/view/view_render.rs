@@ -56,11 +56,10 @@ impl Render for EditorView {
             std::sync::atomic::Ordering::Relaxed,
         );
 
-        // Derive screen_rows from window/canvas height so the editor canvas fills
-        // 100% of vertical editor height (chrome = tab bar + breadcrumb + status bar).
         let win_bounds = window.bounds();
         let win_h = win_bounds.size.height.to_f64() as f32;
         let win_w = win_bounds.size.width.to_f64() as f32;
+        self.perf_hud.tick();
         self.canvas_width = win_w;
         self.viewport_w = win_w;
         self.viewport_h = win_h;
@@ -279,6 +278,7 @@ impl Render for EditorView {
                                 win_w,
                                 &theme,
                                 cx,
+                                crate::view::view_status_meta::active_buffer_large(self),
                             )
                             .flex_1()
                         }),
@@ -290,10 +290,10 @@ impl Render for EditorView {
                 &theme,
                 window.bounds(),
             ))
-            // Keybindings reference sheet (`F1`) — floats above everything.
             .child(overlays_keybindings::render_keybindings_sheet(
                 self, cx, &theme,
             ))
+            .child(self.perf_hud.render(self, &theme, cx))
             .child(tab_menu)
     }
 }

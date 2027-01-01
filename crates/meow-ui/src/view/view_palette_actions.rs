@@ -3,16 +3,13 @@
 //! Extracted from [`crate::view::view_palette`] so that file stays under the LOC
 //! cap. Each arm handles one built-in command id (see
 //! `crate::palette_cmds::BUILTIN_COMMANDS`).
-
 use crate::runner_state::BottomDrawerTab;
 use crate::view::EditorView;
 use crate::view::view_compare_diff::handle_diff_commands;
 use gpui::Context;
-
 /// Execute the palette command with the given `id`, closing the palette first.
 pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<EditorView>) {
     view.palette_close(cx);
-
     // Git and Luna commands are handled in view_palette_actions_git.rs.
     if view.palette_execute_git(id, cx) {
         return;
@@ -29,7 +26,6 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
     if handle_diff_commands(view, cx, id) {
         return;
     }
-
     let ws = &mut view.session.workspace;
     match id {
         "theme.select" => {
@@ -281,6 +277,19 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
                 view,
                 cx,
                 "help.quick-reference",
+            );
+        }
+        "keymap.open" | "keymap.reload" => {
+            let _ = view.handle_keymap_command(id, cx);
+        }
+        "view.toggle-perf-hud" => {
+            view.perf_hud.enabled = !view.perf_hud.enabled;
+            view.show_toast(
+                format!(
+                    "Performance HUD {}",
+                    if view.perf_hud.enabled { "on" } else { "off" }
+                ),
+                cx,
             );
         }
         _ => {}

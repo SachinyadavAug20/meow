@@ -9,60 +9,15 @@ use crate::modal_row::modal_row;
 use crate::modal_shell::{
     leading_icon, modal_list, picker_count_badge, query_text_div, search_header,
 };
+use crate::overlays::keybindings_match::matches_for;
 use crate::picker_shell::{modal_sheet, render_picker_footer, sheet_card};
 use crate::theme::Theme;
-use crate::tokens::{PICKER_LIST_H, TEXT_MICRO};
+use crate::tokens::{PICKER_LIST_H, SPACE_MD, TEXT_CHROME, TEXT_MICRO};
 use crate::view::EditorView;
 use gpui::{
-    Context, Div, InteractiveElement, MouseButton, ParentElement, StatefulInteractiveElement,
-    Styled, div, px,
+    Background, Context, Div, InteractiveElement, MouseButton, ParentElement,
+    StatefulInteractiveElement, Styled, div, px,
 };
-
-/// Fuzzy match: returns true when `needle` chars appear in order (case-
-/// insensitive) inside `haystack`.
-fn fuzzy_match(haystack: &str, needle: &str) -> bool {
-    if needle.is_empty() {
-        return true;
-    }
-    let hay = haystack.to_lowercase();
-    let need = needle.to_lowercase();
-    let mut hi = hay.chars();
-    for nc in need.chars() {
-        if !hi.any(|hc| hc == nc) {
-            return false;
-        }
-    }
-    true
-}
-
-/// Filtered matches for the current filter, in table order.
-/// Prefers case-insensitive substring matches so queries like `"git"` never
-/// match unrelated rows like `"Navigation"` via scattered subsequence chars.
-fn matches_for(view: &EditorView) -> Vec<usize> {
-    let f = view.keybindings_filter.to_lowercase();
-    if f.is_empty() {
-        return (0..KEYBINDINGS.len()).collect();
-    }
-    let substr: Vec<usize> = KEYBINDINGS
-        .iter()
-        .enumerate()
-        .filter(|(_, (cat, key, desc))| {
-            format!("{} {} {}", cat, key, desc)
-                .to_lowercase()
-                .contains(&f)
-        })
-        .map(|(i, _)| i)
-        .collect();
-    if !substr.is_empty() {
-        return substr;
-    }
-    KEYBINDINGS
-        .iter()
-        .enumerate()
-        .filter(|(_, (cat, key, desc))| fuzzy_match(&format!("{} {} {}", cat, key, desc), &f))
-        .map(|(i, _)| i)
-        .collect()
-}
 
 /// Open the keybindings sheet.
 pub(crate) fn open_keybindings_sheet(view: &mut EditorView, cx: &mut Context<EditorView>) {
@@ -144,12 +99,31 @@ pub(crate) fn render_keybindings_sheet(
         .keybindings_selected
         .min(matches.len().saturating_sub(1));
 
+    /// Whether the given key is overridden by a user binding.
+    fn is_overridden(view: &EditorView, key: &str) -> bool {
+        view.user_keymaps.iter().any(|b| b.key == key)
+    }
+
+    /// Whether the given key is part of a user-keymap conflict.
+    fn is_conflicted(view: &EditorView, key: &str) -> bool {
+        view.keymap_conflicts.iter().any(|(_, k)| k == key)
+    }
+
     let rows: Vec<Div> = matches
         .iter()
         .enumerate()
         .map(|(row_i, idx)| {
             let (cat, key, desc) = KEYBINDINGS[*idx];
             let selected = row_i == sel;
+            let overridden = is_overridden(view, key);
+            let conflicted = is_conflicted(view, key);
+            let key_color = if conflicted {
+                gpui::rgb(theme.warning)
+            } else if selected {
+                gpui::rgb(theme.accent_fg())
+            } else {
+                gpui::rgb(theme.fg_primary)
+            };
             modal_row(theme, selected)
                 .child(
                     div()
@@ -165,19 +139,46 @@ pub(crate) fn render_keybindings_sheet(
                 )
                 .child(
                     div()
-                        .w(px(176.0))
+                        .w(px(206.0))
                         .flex_shrink_0()
-                        .whitespace_nowrap()
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .text_size(px(TEXT_MICRO))
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .text_color(gpui::rgb(if selected {
-                            theme.accent_fg()
+                        .flex()
+                        .items_center()
+                        .gap(px(SPACE_MD))
+                        .child(
+                            div()
+                                .whitespace_nowrap()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .text_size(px(TEXT_MICRO))
+                                .font_weight(gpui::FontWeight::SEMIBOLD)
+                                .text_color(key_color)
+                                .child(key),
+                        )
+                        .child(if overridden {
+                            div()
+                                .flex_shrink_0()
+                                .items_center()
+                                .justify_center()
+                                .text_size(px(TEXT_CHROME))
+                                .text_color(gpui::rgb(theme.accent_fg()))
+                                .bg(Background::from(gpui::rgb(theme.accent)))
+                                .rounded_none()
+                                .px(px(SPACE_MD))
+                                .child("Custom")
+                        } else if conflicted {
+                            div()
+                                .flex_shrink_0()
+                                .items_center()
+                                .justify_center()
+                                .text_size(px(TEXT_CHROME))
+                                .text_color(gpui::rgb(theme.fg_primary))
+                                .bg(Background::from(gpui::rgb(theme.warning)))
+                                .rounded_none()
+                                .px(px(SPACE_MD))
+                                .child("Conflict")
                         } else {
-                            theme.fg_primary
-                        }))
-                        .child(key),
+                            div()
+                        }),
                 )
                 .child(
                     div()
@@ -237,45 +238,4 @@ pub(crate) fn render_keybindings_sheet(
 
 fn code_icon(_size: f32, color: u32) -> Div {
     div().text_color(gpui::rgb(color)).child("⌘")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fuzzy_match_chars_appear_in_order() {
-        assert!(fuzzy_match("Git Blame Current Line", "gb"));
-        assert!(fuzzy_match("Ctrl+Shift+G", "ctrl"));
-        assert!(fuzzy_match("Open Source Control sidebar", "osc"));
-        assert!(!fuzzy_match("Git Blame", "bg"));
-        assert!(fuzzy_match("anything", ""));
-        assert!(!fuzzy_match("abc", "abcd"));
-    }
-
-    #[test]
-    fn keybindings_contain_expected_shortcuts() {
-        assert!(KEYBINDINGS.iter().any(|(_, k, _)| *k == "gb"));
-        assert!(KEYBINDINGS.iter().any(|(_, k, _)| *k == "gp"));
-        assert!(KEYBINDINGS.iter().any(|(_, k, _)| *k == "Ctrl+L"));
-        assert!(KEYBINDINGS.iter().any(|(_, k, _)| *k == "Ctrl+K"));
-        assert!(KEYBINDINGS.iter().any(|(c, _, _)| *c == "Luna AI"));
-        assert!(KEYBINDINGS.iter().any(|(c, _, _)| *c == "Git"));
-    }
-
-    #[test]
-    fn keybindings_substring_match_excludes_navigation_for_git() {
-        let matched: Vec<_> = KEYBINDINGS
-            .iter()
-            .filter(|(cat, key, desc)| format!("{cat} {key} {desc}").to_lowercase().contains("git"))
-            .collect();
-        assert!(!matched.is_empty());
-        assert!(
-            matched
-                .iter()
-                .all(|(cat, key, desc)| format!("{cat} {key} {desc}")
-                    .to_lowercase()
-                    .contains("git"))
-        );
-    }
 }

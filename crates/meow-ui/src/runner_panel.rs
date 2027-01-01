@@ -2,17 +2,15 @@
 //!
 //! Executes a shell command on a background OS thread via plain
 //! `std::process::Command` (zero PTY bloat) and streams stdout+stderr lines
-//! into a scrollable monospace output pane. Preset chips (Check, Test, Git
+//! into the active runner tab's scrollable monospace output pane. The header
+//! holds a compact multi-tab strip (`+ New Tab`, per-tab status dot, `×`
+//! close, always keeping at least one tab). Preset chips (Check, Test, Git
 //! Status), Stop while running, Clear, and a primary "Send to Luna" CTA that
 //! attaches the last 80 output lines to the Luna composer.
 
 use gpui::prelude::*;
-use gpui::{
-    Background, Context, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, Styled,
-    div, font, px,
-};
+use gpui::{Background, Context, Div, InteractiveElement, ParentElement, Styled, div, font, px};
 
-use crate::focus_stack::UiLayer;
 use crate::runner::tasks_panel;
 use crate::runner_buttons::{
     clear_button, close_button, render_runner_input_row, send_to_luna_button, stop_button,
@@ -26,15 +24,15 @@ impl EditorView {
     /// Render the bottom Command Runner drawer.
     ///
     /// Sharp `0px` corners, `h(px(220.0))`, `bg_panel`, `border_t_1
-    /// border_strong`. Three crisp tabs (Runner | Problems | TODOs) sit in the
-    /// header; TODOs lists workspace TODO/FIXME/HACK/BUG comments with
-    /// click-to-jump and a 1-click "Solve with Luna" action. At most one
-    /// primary CTA ("Send to Luna") per panel.
+    /// border_strong`. A compact runner-tab strip sits in the header with an
+    /// active-tab underline/accent, a per-tab status dot
+    /// (`Running` / `Exit 0` / `Exit N`), `+ New Tab` (capped at 8), and `×`
+    /// close (always keeping at least one tab). The body shows the active
+    /// tab's ANSI-parsed output with clickable `file:line[:col]` links.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn render_runner_drawer(&mut self, theme: &Theme, cx: &mut Context<Self>) -> Div {
         let diag_count = BottomDrawerTab::diagnostic_count(self);
         let has_errors = BottomDrawerTab::has_errors(self);
-        let todo_count = BottomDrawerTab::todo_count(self);
         let tab_color = if has_errors {
             theme.error
         } else if diag_count > 0 {
@@ -43,26 +41,24 @@ impl EditorView {
             theme.fg_muted
         };
 
-        let status_text = if self.runner.running {
-            "Running".to_string()
-        } else if let Some(code) = self.runner.exit_code {
-            if code == 0 {
-                "Exit 0".to_string()
-            } else {
-                format!("Exit {code}")
-            }
-        } else {
-            "Idle".to_string()
-        };
-        let status_color = if self.runner.running {
+        let active = self.runner.active_tab();
+        let status_text = active
+            .map(|t| t.status_text())
+            .unwrap_or_else(|| "Idle".to_string());
+        let status_color = if active.is_some_and(|t| t.running) {
             theme.accent
-        } else if self.runner.exit_code == Some(0) || self.runner.exit_code.is_none() {
+        } else if active.is_some_and(|t| t.exit_status == Some(0) || t.exit_status.is_none()) {
             theme.success
         } else {
             theme.error
         };
+        let running = active.is_some_and(|t| t.running);
+        let output_lines = active.map(|t| t.output_lines.clone()).unwrap_or_default();
+        let scroll_handle = active
+            .map(|t| t.scroll.clone())
+            .unwrap_or_else(|| self.runner.tabs[0].scroll.clone());
 
-        // Header tab bar: Runner | Problems({count}) | TODOs({count}).
+        // Header tab bar: runner tab strip + status + actions.
         let header = div()
             .h(px(30.0))
             .flex_shrink_0()
@@ -73,34 +69,7 @@ impl EditorView {
             .bg(Background::from(gpui::rgb(theme.bg_elevated)))
             .border_b_1()
             .border_color(gpui::rgb(theme.border_strong))
-            .child(
-                div()
-                    .flex()
-                    .gap(px(0.0))
-                    .border_b_1()
-                    .border_color(gpui::rgb(theme.border_strong))
-                    .child(self.runner_tab_button(
-                        theme,
-                        cx,
-                        BottomDrawerTab::Runner,
-                        diag_count,
-                        true,
-                    ))
-                    .child(self.runner_tab_button(
-                        theme,
-                        cx,
-                        BottomDrawerTab::Problems,
-                        diag_count,
-                        false,
-                    ))
-                    .child(self.runner_tab_button(
-                        theme,
-                        cx,
-                        BottomDrawerTab::Todos,
-                        todo_count,
-                        false,
-                    )),
-            )
+            .child(self.runner_tab_strip(theme, cx))
             .child(div().flex_1())
             .child(
                 div()
@@ -121,7 +90,7 @@ impl EditorView {
                     .child(status_text),
             )
             .child(send_to_luna_button(self, theme, cx))
-            .child(if self.runner.running {
+            .child(if running {
                 stop_button(theme, cx)
             } else {
                 div()
@@ -137,23 +106,17 @@ impl EditorView {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .track_scroll(&self.runner.scroll)
+                    .track_scroll(&scroll_handle)
                     .bg(Background::from(gpui::rgb(theme.background)))
                     .text_size(px(TEXT_CHROME))
                     .text_color(gpui::rgb(theme.fg_primary))
                     .font(font(theme.code_font.clone()))
                     .p(px(SPACE_MD))
-                    .children(
-                        self.runner
-                            .output_lines
-                            .iter()
-                            .enumerate()
-                            .map(|(i, line)| {
-                                crate::runner::link_parser::render_runner_output_line(
-                                    self, theme, cx, i, line,
-                                )
-                            }),
-                    );
+                    .children(output_lines.iter().enumerate().map(|(i, line)| {
+                        crate::runner::link_parser::render_runner_output_line(
+                            self, theme, cx, i, line,
+                        )
+                    }));
                 let input_row = render_runner_input_row(self, theme, cx);
                 let tasks_panel = if self.runner.tasks_open {
                     Some(tasks_panel::render_runner_tasks_dropdown(self, theme, cx))
@@ -171,9 +134,6 @@ impl EditorView {
             }
             BottomDrawerTab::Problems => self.render_problems_panel(theme, cx).flex_1().min_h_0(),
             BottomDrawerTab::Todos => {
-                // Kick off a background TODO scan when the tab opens, but only
-                // once per session (todos_scanned) so we never infinite-loop
-                // scanning an empty workspace.
                 if !self.runner.todos_loading && !self.runner.todos_scanned {
                     self.runner.todos_scanned = true;
                     self.start_todo_scan(cx);
@@ -221,75 +181,5 @@ impl EditorView {
                 theme,
                 cx,
             ))
-    }
-
-    /// A single bottom-drawer tab button: `Runner` or `Problems({count})`.
-    ///
-    /// Sharp `0px` with an active bottom accent stripe. Active tab shows
-    /// `theme.accent`; inactive shows `theme.fg_secondary`.
-    fn runner_tab_button(
-        &mut self,
-        theme: &Theme,
-        cx: &mut Context<Self>,
-        tab: BottomDrawerTab,
-        diag_count: usize,
-        is_runner: bool,
-    ) -> Div {
-        let active = self.runner.tab == tab;
-        let label = if is_runner {
-            tab.label().to_string()
-        } else {
-            format!("{} ({diag_count})", tab.label())
-        };
-        div()
-            .h(px(30.0))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .px(px(SPACE_MD))
-            .text_size(px(TEXT_CHROME))
-            .font_weight(if active {
-                FontWeight::SEMIBOLD
-            } else {
-                FontWeight::NORMAL
-            })
-            .text_color(if active {
-                gpui::rgb(theme.accent)
-            } else {
-                gpui::rgb(theme.fg_secondary)
-            })
-            .bg(if active {
-                Background::from(gpui::rgb(theme.bg_elevated))
-            } else {
-                Background::from(gpui::rgb(theme.bg_panel))
-            })
-            .border_b_1()
-            .border_color(if active {
-                gpui::rgb(theme.border_active)
-            } else {
-                gpui::rgb(theme.border_strong)
-            })
-            .rounded_none()
-            .cursor_pointer()
-            .child(label)
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, _, _, mut_cx| {
-                    this.runner.tab = tab;
-                    if tab == BottomDrawerTab::Problems {
-                        this.runner.focused_input = false;
-                        this.focus_stack.remove(UiLayer::CommandRunner);
-                        this.focus_stack.push(UiLayer::ProblemsDrawer);
-                    } else if tab == BottomDrawerTab::Runner {
-                        this.focus_stack.remove(UiLayer::ProblemsDrawer);
-                    } else {
-                        this.runner.focused_input = false;
-                        this.focus_stack.remove(UiLayer::CommandRunner);
-                        this.focus_stack.remove(UiLayer::ProblemsDrawer);
-                    }
-                    mut_cx.stop_propagation();
-                    mut_cx.notify();
-                }),
-            )
     }
 }

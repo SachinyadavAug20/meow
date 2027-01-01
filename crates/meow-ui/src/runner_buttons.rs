@@ -38,7 +38,8 @@ pub(crate) fn render_runner_input_row(
     } else {
         div()
     };
-    let text_el = if view.runner.input.is_empty() {
+    let input = view.runner.active_input();
+    let text_el = if input.is_empty() {
         div()
             .flex_1()
             .min_w_0()
@@ -60,7 +61,7 @@ pub(crate) fn render_runner_input_row(
             .gap(px(2.0))
             .text_size(px(TEXT_CHROME))
             .text_color(gpui::rgb(theme.fg_primary))
-            .child(view.runner.input.clone())
+            .child(input.clone())
             .child(caret)
     };
     div()
@@ -108,7 +109,10 @@ pub(crate) fn send_to_luna_button(
     theme: &Theme,
     cx: &mut gpui::Context<EditorView>,
 ) -> Div {
-    let has_output = !view.runner.output_lines.is_empty();
+    let has_output = view
+        .runner
+        .active_tab()
+        .is_some_and(|t| !t.output_lines.is_empty());
     let mut btn = div()
         .h(px(20.0))
         .flex_shrink_0()
@@ -142,14 +146,18 @@ pub(crate) fn send_to_luna_button(
             cx.listener(move |this, _event, _window, mut_cx| {
                 let tail: String = this
                     .runner
-                    .output_lines
-                    .iter()
-                    .rev()
-                    .take(80)
-                    .rev()
-                    .cloned()
-                    .collect::<Vec<_>>()
-                    .join("\n");
+                    .active_tab()
+                    .map(|t| {
+                        t.output_lines
+                            .iter()
+                            .rev()
+                            .take(80)
+                            .rev()
+                            .cloned()
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    })
+                    .unwrap_or_default();
                 if !tail.is_empty() {
                     this.luna_ui.chat_input = format!("[Command Runner output]\n{tail}");
                 }
@@ -190,10 +198,12 @@ pub(crate) fn stop_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> 
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _event, _window, mut_cx| {
-                if let Some(c) = &this.runner.cancel {
-                    c.store(true, Ordering::Relaxed);
+                if let Some(tab) = this.runner.active_tab_mut() {
+                    if let Some(c) = &tab.cancel {
+                        c.store(true, Ordering::Relaxed);
+                    }
+                    tab.running = false;
                 }
-                this.runner.running = false;
                 mut_cx.stop_propagation();
                 mut_cx.notify();
             }),
@@ -221,8 +231,10 @@ pub(crate) fn clear_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) ->
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _event, _window, mut_cx| {
-                this.runner.output_lines.clear();
-                this.runner.exit_code = None;
+                if let Some(tab) = this.runner.active_tab_mut() {
+                    tab.output_lines.clear();
+                    tab.exit_status = None;
+                }
                 mut_cx.stop_propagation();
                 mut_cx.notify();
             }),

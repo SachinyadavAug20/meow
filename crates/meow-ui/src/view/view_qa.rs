@@ -263,7 +263,7 @@ impl EditorView {
             "command_runner" => {
                 self.session.workspace.home_screen = false;
                 self.runner.open = true;
-                self.runner.input = String::new();
+                self.runner.set_active_input(String::new());
                 self.focus_command_runner(cx);
                 cx.notify();
             }

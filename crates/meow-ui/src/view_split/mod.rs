@@ -4,8 +4,10 @@
 //! sized by [`SplitState::split_ratio`] with a draggable resizer sash, a
 //! 50/50 editor/Luna split, or a single full-width editor pane.
 
+pub mod disk_conflict_banner;
 mod pane;
 
+use gpui::prelude::*;
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Styled,
     Window, div, px,
@@ -77,6 +79,10 @@ impl EditorView {
                                 .flex_1()
                                 .min_w_0()
                                 .min_h_0()
+                                .when_some(
+                                    self.render_disk_conflict_banner(theme, cx),
+                                    |col, banner| col.child(banner),
+                                )
                                 .child(main_panel_content),
                         ),
                 )
@@ -117,6 +123,10 @@ impl EditorView {
                                 .flex_1()
                                 .min_w_0()
                                 .min_h_0()
+                                .when_some(
+                                    self.render_disk_conflict_banner(theme, cx),
+                                    |col, banner| col.child(banner),
+                                )
                                 .child(main_panel_content),
                         ),
                 )
@@ -140,6 +150,10 @@ impl EditorView {
                 .min_w_0()
                 .min_h_0()
                 .h_full()
+                .when_some(
+                    self.render_disk_conflict_banner(theme, cx),
+                    |col, banner| col.child(banner),
+                )
                 .child(main_panel_content)
         }
     }

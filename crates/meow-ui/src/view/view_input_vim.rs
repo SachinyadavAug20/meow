@@ -177,6 +177,7 @@ pub(crate) fn handle_vim_engine_key(
         // opted in and no ghost is already active.
         if view.session.vim.mode == Mode::Insert
             && view.settings_fim_enabled
+            && !crate::view::view_status_meta::active_buffer_large(view)
             && view.luna.fim_ghost.is_none()
         {
             let now = std::time::Instant::now();

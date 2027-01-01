@@ -23,6 +23,7 @@ pub mod indent_detection;
 pub mod key_input;
 pub mod language;
 pub mod language_rules;
+pub mod large_file;
 pub mod line_ops;
 pub mod luna;
 pub mod markdown;

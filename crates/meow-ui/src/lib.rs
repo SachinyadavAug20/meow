@@ -52,6 +52,8 @@ pub mod modal_shell;
 pub mod outline_panel;
 #[cfg(feature = "gpui")]
 pub mod overlays;
+#[cfg(feature = "gpui")]
+pub mod perf_hud;
 pub mod picker_shell;
 #[cfg(feature = "gpui")]
 pub mod preview;
@@ -88,6 +90,8 @@ pub mod status_bar;
 pub mod status_bar_cells;
 #[cfg(feature = "gpui")]
 pub mod status_bar_encoding;
+#[cfg(feature = "gpui")]
+pub mod status_bar_lsp_cell;
 #[cfg(feature = "gpui")]
 pub mod syntax_cache;
 pub mod tabs;

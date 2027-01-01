@@ -93,6 +93,7 @@ impl EditorView {
         );
         let word_occurrences = if opts.is_primary
             && self.show_word_occurrences
+            && !crate::view::view_status_meta::active_buffer_large(self)
             && self.find_replace.query.is_empty()
             && self.session.selection.is_empty()
         {

@@ -7,6 +7,7 @@ use crate::view::EditorView;
 use gpui::Window;
 use meow_core::Language;
 use meow_core::buffer_kind::{BufferKind, PreviewMode};
+use meow_core::large_file::LargeFileMode;
 use std::path::Path;
 
 /// Number of selected characters (or selected lines for a multi-line
@@ -29,6 +30,13 @@ pub(crate) fn status_bar_lsp_info(view: &EditorView) -> (usize, usize, String, b
         !lang_id.is_empty() && meow_lsp::registry::spec_for_language(&lang_id).is_some();
     let line_ending = crate::view::view_indent_detection::compute_line_ending(view);
     (errors, warnings, lang_id, has_lsp_spec, line_ending)
+}
+
+/// Whether the active buffer is classified as a large file (heavy per-frame
+/// extras should be gated to protect 120 FPS).
+pub(crate) fn active_buffer_large(view: &EditorView) -> bool {
+    view.get_buffer()
+        .is_some_and(|b| b.large_file_mode != LargeFileMode::Normal)
 }
 
 pub(crate) fn selection_char_count(view: &EditorView) -> usize {

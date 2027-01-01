@@ -46,8 +46,10 @@ pub(super) async fn run_feat_03_git_runner(this: &WeakEntity<EditorView>, cx: &m
     // 2. Open Command Runner drawer (RUNNER pill + 2px caret).
     with_view(this, cx, |v, c| {
         v.runner.open = true;
-        v.runner.input.clear();
-        v.runner.output_lines.clear();
+        v.runner.set_active_input(String::new());
+        if let Some(tab) = v.runner.active_tab_mut() {
+            tab.output_lines.clear();
+        }
         v.focus_command_runner(c);
     });
     sleep_ms(cx, 600).await;
@@ -55,7 +57,9 @@ pub(super) async fn run_feat_03_git_runner(this: &WeakEntity<EditorView>, cx: &m
     let cmd = "echo \"meow runner ready\"";
     for ch in cmd.chars() {
         with_view(this, cx, |v, _| {
-            v.runner.input.push(ch);
+            let mut s = v.runner.active_input();
+            s.push(ch);
+            v.runner.set_active_input(s);
             v.luna_ui.composer_blink_on = true;
         });
         sleep_ms(cx, 60).await;

@@ -201,13 +201,15 @@ pub(super) async fn run_v12_03_power_workflow(this: &WeakEntity<EditorView>, cx:
     // 5. Command Runner (RUNNER pill) executing real command.
     with_view(this, cx, |v, c| {
         v.runner.open = true;
-        v.runner.input.clear();
+        v.runner.set_active_input(String::new());
         v.focus_command_runner(c);
     });
     let cmd = "echo \"meow v12 ready\"";
     for ch in cmd.chars() {
         with_view(this, cx, |v, _| {
-            v.runner.input.push(ch);
+            let mut s = v.runner.active_input();
+            s.push(ch);
+            v.runner.set_active_input(s);
         });
         sleep_ms(cx, 45).await;
     }

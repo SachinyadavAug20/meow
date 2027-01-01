@@ -4,7 +4,6 @@ use meow_core::Mode;
 use meow_core::config::AppConfig;
 use meow_engine::config::resolve_config;
 use std::path::PathBuf;
-
 impl EditorView {
     /// Apply a resolved config to the theme engine, fonts, and editor options.
     pub(crate) fn apply_config(&mut self, config: &AppConfig, cx: &mut Context<Self>) {
@@ -177,4 +176,35 @@ exclude = [".git", "target", "node_modules"]
 fn parse_hex(s: &str) -> Option<u32> {
     let s = s.trim_start_matches('#');
     u32::from_str_radix(s, 16).ok()
+}
+
+impl EditorView {
+    /// Load user keybindings from `~/.config/meow/keymap.toml` and detect any
+    /// duplicate `(context, key)` conflicts. Never crashes on malformed TOML.
+    pub(crate) fn load_user_keymaps(&mut self) {
+        self.user_keymaps = meow_engine::keymap_user::load_user_keymap();
+        self.keymap_conflicts = meow_engine::keymap_user::detect_conflicts(&self.user_keymaps);
+    }
+
+    /// Handle `Keymap: Open keymap.toml` / `Keymap: Reload Keymap` palette
+    /// commands. Returns `true` if `id` was handled.
+    pub(crate) fn handle_keymap_command(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
+        match id {
+            "keymap.open" => {
+                let path = meow_engine::keymap_user::keymap_path();
+                let _ = meow_engine::keymap_user::ensure_starter_keymap();
+                self.open_config_file(path, cx);
+                true
+            }
+            "keymap.reload" => {
+                self.load_user_keymaps();
+                self.show_toast(
+                    format!("Keymap reloaded: {} overrides", self.user_keymaps.len()),
+                    cx,
+                );
+                true
+            }
+            _ => false,
+        }
+    }
 }

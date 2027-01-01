@@ -140,6 +140,10 @@ pub struct EditorView {
     pub(crate) palette: PaletteRegistry,
     /// Loaded custom keymaps from `.meow/keymaps.toml` files.
     pub(crate) custom_keymaps: Vec<meow_core::Keymap>,
+    /// User-overridden keybindings from `~/.config/meow/keymap.toml`.
+    pub(crate) user_keymaps: Vec<meow_engine::keymap_user::UserBinding>,
+    /// Duplicate `(context, key)` conflicts among the user bindings.
+    pub(crate) keymap_conflicts: Vec<(String, String)>,
     /// Persisted session state (MRU files, last workspace) in XDG state dir.
     pub(crate) state_store: meow_engine::state_store::StateStore,
     /// Async git status cache for Explorer/Tab badges.
@@ -235,6 +239,8 @@ pub struct EditorView {
     pub(crate) outline_filter_focused: bool,
     pub(crate) outline_scroll: ScrollHandle,
     pub(crate) show_word_occurrences: bool,
+    /// Opt-in performance telemetry HUD (top-right floating strip).
+    pub(crate) perf_hud: crate::perf_hud::PerfHud,
     /// Go-to-Line modal input: `None` when closed, `Some(text)` when open.
     pub(crate) goto_line_input: Option<String>,
     /// Selected index in the live ex-command suggestion dropdown.
