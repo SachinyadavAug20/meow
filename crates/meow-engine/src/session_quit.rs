@@ -91,7 +91,9 @@ impl EditorSession {
             .buffers
             .iter()
             .enumerate()
-            .filter(|(_, b)| b.dirty)
+            // Scratch buffers never trigger the "Save changes?" exit/close nag
+            // unless the user explicitly saves them.
+            .filter(|(_, b)| b.dirty && !b.is_scratch)
             .map(|(i, _)| i)
             .collect();
         // Rule 5: `:qa` / `Ctrl+Q`.

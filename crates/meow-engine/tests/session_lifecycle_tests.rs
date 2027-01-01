@@ -13,11 +13,20 @@ use meow_engine::session_quit::QuitOutcome;
 use meow_engine::workspace::Workspace;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+fn dirty_file_buffer() -> meow_core::Buffer {
+    // A named, non-scratch dirty buffer: real files (not scratch) trigger the
+    // "Save changes?" quit/close nag. Scratch buffers skip that nag.
+    let mut buf = meow_core::Buffer::empty();
+    buf.path = Some(std::path::PathBuf::from("unsaved.rs"));
+    buf.is_scratch = false;
+    buf.dirty = true;
+    buf
+}
+
 fn make_session_with_dirty_buffer() -> (EditorSession, BufferId) {
     let mut ws = Workspace::new();
-    ws.buffers.push(meow_core::Buffer::empty());
+    ws.buffers.push(dirty_file_buffer());
     let buf = ws.buffers[0].id;
-    ws.buffers[0].dirty = true;
     let session = EditorSession::new(ws);
     (session, buf)
 }
@@ -30,12 +39,10 @@ fn make_session_with_clean_buffer() -> EditorSession {
 
 fn make_session_with_two_dirty_buffers() -> (EditorSession, BufferId, BufferId) {
     let mut ws = Workspace::new();
-    ws.buffers.push(meow_core::Buffer::empty());
+    ws.buffers.push(dirty_file_buffer());
     let buf1 = ws.buffers[0].id;
-    ws.buffers[0].dirty = true;
-    ws.buffers.push(meow_core::Buffer::empty());
+    ws.buffers.push(dirty_file_buffer());
     let buf2 = ws.buffers[1].id;
-    ws.buffers[1].dirty = true;
     let session = EditorSession::new(ws);
     (session, buf1, buf2)
 }
@@ -390,4 +397,23 @@ fn execute_close_tab_force_closes_dirty_immediately() {
     // The dirty buffer should be gone (replaced by a scratch buffer).
     assert!(!session.workspace.buffers.iter().any(|b| b.id == buf_id));
     assert!(outcome.needs_redraw);
+}
+
+#[test]
+fn scratch_buffer_skips_quit_nag() {
+    // A dirty scratch buffer must NOT trigger the "Save changes?" quit nag.
+    let mut ws = Workspace::new();
+    ws.buffers.push(meow_core::Buffer::empty()); // is_scratch: true
+    ws.buffers[0].dirty = true;
+    let mut session = EditorSession::new(ws);
+    let result = session.resolve_quit_all(false);
+    assert_eq!(
+        result,
+        QuitOutcome::ExitApp,
+        "scratch buffer must not nag on quit"
+    );
+    assert!(
+        !session.is_dialog_open(),
+        "no quit dialog for a scratch buffer"
+    );
 }

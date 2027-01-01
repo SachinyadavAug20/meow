@@ -88,8 +88,10 @@ impl EditorView {
             return;
         }
         // Check dirty guard on the targeted buffer → open ConfirmDialog.
+        // Scratch buffers (`is_scratch`) never trigger the "Save changes?"
+        // close/exit nag unless the user explicitly saves.
         let buf = &self.session.workspace.buffers[idx];
-        if buf.dirty {
+        if buf.dirty && !buf.is_scratch {
             let id = buf.id;
             let filename = buf.title().to_string();
             let rel_path = buf.path.as_ref().and_then(|p| {

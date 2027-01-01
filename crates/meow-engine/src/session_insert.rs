@@ -18,7 +18,7 @@
 
 use crate::session::EditorSession;
 use meow_core::language_rules::{IndentUnit, language_rules};
-use meow_core::{EditorCommand, KeyInput};
+use meow_core::{EditorCommand, KeyInput, Selection};
 
 impl EditorSession {
     /// Handle auto-pairs for Insert mode. Returns `Some(commands)` when the
@@ -50,6 +50,25 @@ impl EditorSession {
         // `col` is a character index; build the text before the cursor char by
         // char so we never slice a multi-byte character at a non-boundary.
         let line_before_cursor: String = line_str.chars().take(col).collect();
+
+        // --- Surround selection: wrap the active selection in a matching pair
+        // (single undo step). E.g. `abc` selected, typing `(` yields `(abc|)`.
+        if let KeyInput::Char(opener) = key {
+            let closer = match opener {
+                '(' => Some(')'),
+                '[' => Some(']'),
+                '{' => Some('}'),
+                '"' => Some('"'),
+                '\'' => Some('\''),
+                '`' => Some('`'),
+                _ => None,
+            };
+            if let Some(closer) = closer
+                && !self.selection.is_empty()
+            {
+                return surround_selection(self, *opener, closer);
+            }
+        }
 
         match key {
             // --- Opening brackets: insert pair, cursor strictly inside -------
@@ -223,4 +242,38 @@ fn unescaped_quote_count_before(s: &str, quote: char) -> usize {
         }
     }
     count
+}
+
+/// Wrap the active selection in `opener` … `closer` as a single undoable edit,
+/// leaving the cursor between the selected text and the closer (e.g. `abc`
+/// selected, typing `(` → `(abc|)`).
+///
+/// Returns `Some(vec![])` to signal the keystroke was fully handled (no
+/// `EditorCommand`s needed since the buffer is mutated directly).
+fn surround_selection(
+    sess: &mut EditorSession,
+    opener: char,
+    closer: char,
+) -> Option<Vec<EditorCommand>> {
+    let buf = sess.workspace.active_buffer_mut()?;
+    let sel = sess.selection;
+    if sel.is_empty() {
+        return None;
+    }
+    let start = buf.pos_to_char_inclusive(sel.start());
+    let end = buf.pos_to_char_inclusive(sel.end());
+    let selected = buf
+        .rope
+        .get_slice(start..end)
+        .map(|s| s.to_string())
+        .unwrap_or_default();
+    let wrapped = format!("{opener}{selected}{closer}");
+    buf.begin_transaction();
+    buf.replace_range(start, end, &wrapped);
+    // Place the cursor between the selected text and the closer.
+    let cursor_char = start + 1 + selected.chars().count();
+    buf.set_cursor_position(buf.char_to_pos(cursor_char));
+    buf.commit_transaction();
+    sess.selection = Selection::caret(buf.cursor_position());
+    Some(vec![])
 }
