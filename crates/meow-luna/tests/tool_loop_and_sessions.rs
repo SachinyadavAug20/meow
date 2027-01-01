@@ -174,7 +174,7 @@ fn tool_loop_rejects_diff() {
 #[test]
 fn session_store_roundtrip() {
     let dir = temp_dir();
-    let store = SessionStore::open(&dir).unwrap();
+    let store = SessionStore::with_dir(dir.clone()).unwrap();
 
     let session = meow_luna::session_store::LunaSession {
         session_id: "sess-001".into(),

@@ -276,6 +276,11 @@ Screenshots are auto-regenerated silently via isolated Hyprland headless capture
 | **LSP Actions** | `F2` rename symbol, `Ctrl+.` quick fix at the cursor, `Shift+Alt+F` format document, plus `format_on_save` running LSP formatting after atomic save. |
 | **Pre-AI Workspace Checkpoints** | Bounded ring (last 10) of atomic file-content snapshots taken before AI `PendingDiff` multi-file edits, restorable atomically. |
 | **`@file` Mention Picker** | Workspace-relative file autocomplete in the Luna composer with deduplicated context pills; `ContextShield` blocks sensitive files from AI context. |
+| **Git History Inspector & Commit Diff** | Source Control `Changes | History` tabs: full `git log` parsed into structured commits (short/full hash, author, date, subject, refs) with changed-files listing and per-commit unified diff, opened in the existing `Unified | Split` word-level diff viewer. |
+| **Workspace Symbol Search (`Ctrl+T` / `#`)** | Jump to any symbol across the workspace: `.gitignore`-aware parallel scan with fuzzy prefix-boosted ranking and kind badges (`fn`, `struct`, `enum`, `trait`, `class`, `mod`); `Ctrl+T` and `#` in the Command Palette open the symbol sheet, `Alt+Left` returns via Jump History. |
+| **Tab-Stop Snippets** | `Edit: Insert Snippet` palette command with `$1`, `${1:placeholder}`, `$0` tab stops parsed into ordered stop ranges (UTF-8 safe); built-in snippets for Rust, TS/JS, Python, Go; Insert-mode `Tab`/`Shift+Tab` steps through stops, `Esc` exits cleanly. |
+| **Diff: Clipboard / Saved on Disk** | Palette commands `Diff: Compare Active File with Clipboard` and `Diff: Compare Active File with Saved on Disk` open a read-only unified diff in the diff viewer. |
+| **Luna Multi-Session History** | Sessions persist atomically (`0600`) under `~/.local/state/meow/luna_sessions/` (never `.meow/`), secrets redacted before persisting; dock header gains `New Chat (+)`, `History` (switch/delete), and `Export MD` (copy Markdown transcript to clipboard + toast). |
 
 ---
 

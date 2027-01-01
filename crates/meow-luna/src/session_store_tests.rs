@@ -32,7 +32,7 @@ fn test_session() -> LunaSession {
 #[test]
 fn save_load_roundtrip() {
     let dir = tempfile_dir();
-    let store = SessionStore::open(&dir).unwrap();
+    let store = SessionStore::with_dir(dir.clone()).unwrap();
     let session = test_session();
     store.save(&session).unwrap();
     let loaded = store.load("test-001").unwrap().unwrap();
@@ -45,7 +45,7 @@ fn save_load_roundtrip() {
 #[test]
 fn list_sessions_newest_first() {
     let dir = tempfile_dir();
-    let store = SessionStore::open(&dir).unwrap();
+    let store = SessionStore::with_dir(dir.clone()).unwrap();
     let mut s1 = test_session();
     s1.session_id = "s1".to_string();
     let mut s2 = test_session();
@@ -60,7 +60,7 @@ fn list_sessions_newest_first() {
 #[test]
 fn delete_session() {
     let dir = tempfile_dir();
-    let store = SessionStore::open(&dir).unwrap();
+    let store = SessionStore::with_dir(dir.clone()).unwrap();
     let session = test_session();
     store.save(&session).unwrap();
     assert!(store.delete("test-001").unwrap());
@@ -71,14 +71,14 @@ fn delete_session() {
 #[test]
 fn load_missing_session_returns_none() {
     let dir = tempfile_dir();
-    let store = SessionStore::open(&dir).unwrap();
+    let store = SessionStore::with_dir(dir.clone()).unwrap();
     assert!(store.load("nonexistent").unwrap().is_none());
 }
 
 #[test]
 fn session_path_rejects_traversal() {
     let dir = tempfile_dir();
-    let store = SessionStore::open(&dir).unwrap();
+    let store = SessionStore::with_dir(dir.clone()).unwrap();
     assert!(store.session_path("../../etc/passwd").is_err());
     assert!(store.session_path("a/b").is_err());
     assert!(store.session_path("").is_err());
@@ -90,7 +90,7 @@ fn session_path_rejects_traversal() {
 #[test]
 fn save_rejects_traversal_session_id() {
     let dir = tempfile_dir();
-    let store = SessionStore::open(&dir).unwrap();
+    let store = SessionStore::with_dir(dir.clone()).unwrap();
     let mut session = test_session();
     session.session_id = "../../etc/passwd".to_string();
     assert!(store.save(&session).is_err());

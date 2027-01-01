@@ -172,6 +172,62 @@ pub(crate) fn render_luna_header(
                                     }),
                                 ),
                         )
+                        // History: open the session-history drawer.
+                        .child(
+                            div()
+                                .w(px(32.0))
+                                .h(px(32.0))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .cursor_pointer()
+                                .rounded_none()
+                                .text_size(px(TEXT_UI))
+                                .text_color(gpui::rgb(theme.fg_secondary))
+                                .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
+                                .child("H")
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, mut_cx| {
+                                        mut_cx.stop_propagation();
+                                        this.luna_ui.saved_sessions =
+                                            this.luna.list_saved_sessions();
+                                        this.luna_ui.history_open = true;
+                                        mut_cx.notify();
+                                    }),
+                                ),
+                        )
+                        // Export MD: copy the current transcript to the clipboard.
+                        .child(
+                            div()
+                                .w(px(32.0))
+                                .h(px(32.0))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .cursor_pointer()
+                                .rounded_none()
+                                .text_size(px(TEXT_UI))
+                                .text_color(gpui::rgb(theme.fg_secondary))
+                                .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
+                                .child("E")
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, _, _, mut_cx| {
+                                        mut_cx.stop_propagation();
+                                        let md = this.luna.export_session_markdown();
+                                        mut_cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                            md,
+                                        ));
+                                        this.push_toast(
+                                            crate::toast::ToastKind::Info,
+                                            "Luna transcript copied to clipboard",
+                                            mut_cx,
+                                        );
+                                        mut_cx.notify();
+                                    }),
+                                ),
+                        )
                         .child(
                             div()
                                 .w(px(32.0))

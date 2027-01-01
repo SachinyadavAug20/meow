@@ -110,6 +110,31 @@ pub(crate) fn handle_vim_engine_key(
                 view.ex_suggest_idx = 0;
             }
         }
+        // --- Snippet tab-stop stepping (Insert mode only) ---
+        if view.session.vim.mode == Mode::Insert
+            && event.keystroke.key.as_str() == "tab"
+            && view.snippet_session.is_some()
+        {
+            let shift = event.keystroke.modifiers.shift;
+            if let Some(session) = view.snippet_session.as_mut() {
+                if shift {
+                    session.prev_stop();
+                } else {
+                    session.next_stop();
+                }
+            }
+            if let Some(buf) = view.session.workspace.active_buffer_mut()
+                && let Some((start, end)) = view
+                    .snippet_session
+                    .as_ref()
+                    .and_then(|s| s.current_stop_range())
+            {
+                view.session.selection = crate::snippet_session::stop_selection(buf, start, end);
+                buf.set_cursor_position(buf.char_to_pos(end));
+            }
+            cx.notify();
+            return;
+        }
         // --- Smart auto-pairs (Insert mode, UI layer only; VimEngine untouched) ---
         // Capture `o` / `O` in Normal mode BEFORE the engine runs, so we can
         // add smart indentation after the new line is opened (UI layer only;
@@ -140,10 +165,12 @@ pub(crate) fn handle_vim_engine_key(
                 view.apply_open_line_indent(is_o_below, target_line, &text);
             }
         }
-        // Leaving Insert mode must never leave a ghost completion popup.
+        // Leaving Insert mode must never leave a ghost completion popup or an
+        // active snippet tab-stop session.
         if view.session.vim.mode != Mode::Insert {
             view.session.completion_state.completion.dismiss();
             view.luna.dismiss_fim();
+            view.snippet_session = None;
         }
         // Debounced FIM request on Insert-mode typing: request a ghost
         // suggestion after the user pauses typing (debounce), only when FIM is

@@ -225,6 +225,11 @@ impl EditorView {
             } else {
                 div()
             })
+            .child(if let Some(cd) = self.compare_diff.clone() {
+                self.render_compare_diff(cx, theme, &cd)
+            } else {
+                div()
+            })
             .child(if self.goto_line_input.is_some() {
                 overlays_goto_line::render_goto_line_modal(self, cx, theme)
             } else {

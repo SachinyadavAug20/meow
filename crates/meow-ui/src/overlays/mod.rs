@@ -29,3 +29,4 @@ pub mod overlays_snippets;
 pub mod overlays_symbols;
 pub mod overlays_which_key;
 pub mod overlays_ws_symbols;
+pub mod ws_symbols_keys;

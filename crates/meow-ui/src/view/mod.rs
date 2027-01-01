@@ -11,6 +11,7 @@ pub mod view_canvas;
 pub mod view_caret_blink;
 pub mod view_commands;
 pub mod view_comments;
+pub mod view_compare_diff;
 pub mod view_config;
 pub mod view_content;
 pub mod view_editing;

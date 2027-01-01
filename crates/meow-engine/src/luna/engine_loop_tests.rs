@@ -92,7 +92,7 @@ fn controlled_loop_writes_file_and_auto_saves_session() {
     let mut engine = LunaEngine::new();
     engine.luna_mode = LunaMode::Controlled;
     engine.tool_executor = ToolExecutor::with_root(dir.clone()).unwrap();
-    engine.session_store = SessionStore::open(&dir).unwrap();
+    engine.session_store = SessionStore::with_dir(dir.clone()).unwrap();
     engine.test_provider = Some(Box::new(MockProvider::new()));
 
     start_turn(
@@ -162,7 +162,7 @@ fn session_save_load_delete_round_trip() {
     let dir = temp_dir();
     let mut engine = LunaEngine::new();
     engine.tool_executor = ToolExecutor::with_root(dir.clone()).unwrap();
-    engine.session_store = SessionStore::open(&dir).unwrap();
+    engine.session_store = SessionStore::with_dir(dir.clone()).unwrap();
     engine.session_id = "sess-test".to_string();
     engine
         .session
@@ -179,7 +179,7 @@ fn session_save_load_delete_round_trip() {
 
     let mut loaded = LunaEngine::new();
     loaded.tool_executor = ToolExecutor::with_root(dir.clone()).unwrap();
-    loaded.session_store = SessionStore::open(&dir).unwrap();
+    loaded.session_store = SessionStore::with_dir(dir.clone()).unwrap();
     loaded.load_saved_session("sess-test").unwrap();
     assert_eq!(loaded.session_id, "sess-test");
     assert_eq!(loaded.session.messages.len(), 1);

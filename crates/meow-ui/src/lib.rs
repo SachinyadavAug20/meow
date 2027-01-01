@@ -79,6 +79,7 @@ pub mod sidebar_prompt;
 pub mod sidebar_row_geom;
 #[cfg(feature = "gpui")]
 pub mod sidebar_rows;
+pub mod snippet_session;
 pub mod split_state;
 #[cfg(feature = "gpui")]
 pub mod status_bar;

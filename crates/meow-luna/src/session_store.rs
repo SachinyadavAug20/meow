@@ -1,7 +1,8 @@
 //! Persistent Luna session store.
 //!
 //! Saves and reloads Luna sessions atomically (temp file + rename) under
-//! `.meow/sessions/<session_id>.json`. Persists session identity, messages,
+//! `~/.local/state/meow/luna_sessions/<session_id>.json` (the XDG state dir,
+//! never inside the workspace `.meow/`). Persists session identity, messages,
 //! control phase, plan graph, token usage / cost, and a decision log. Raw API
 //! keys and secrets are never persisted.
 //!
@@ -10,10 +11,14 @@
 use crate::redaction::redact_secrets as redact_secrets_tool;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-/// Directory (relative to the workspace root) where session files live.
-const SESSIONS_DIR: &str = ".meow/sessions";
+/// Directory under the XDG state dir where session files live.
+fn sessions_dir() -> PathBuf {
+    std::env::home_dir()
+        .map(|h| h.join(".local/state/meow/luna_sessions"))
+        .unwrap_or_else(|| std::env::temp_dir().join("meow-luna-sessions"))
+}
 
 /// A persistable Luna session.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -81,9 +86,16 @@ pub struct SessionStore {
 }
 
 impl SessionStore {
-    /// Open (creating if needed) the store at `<root>/.meow/sessions`.
-    pub fn open(root: &Path) -> std::io::Result<Self> {
-        let sessions_dir = root.join(SESSIONS_DIR);
+    /// Open (creating if needed) the store at `~/.local/state/meow/luna_sessions`.
+    pub fn open() -> std::io::Result<Self> {
+        let sessions_dir = sessions_dir();
+        fs::create_dir_all(&sessions_dir)?;
+        Ok(Self { sessions_dir })
+    }
+
+    /// Open the store at an explicit directory (used by tests so they do not
+    /// touch the real XDG state dir).
+    pub fn with_dir(sessions_dir: PathBuf) -> std::io::Result<Self> {
         fs::create_dir_all(&sessions_dir)?;
         Ok(Self { sessions_dir })
     }
@@ -137,9 +149,9 @@ impl SessionStore {
             .collect())
     }
 
-    /// Save a session atomically (temp file + rename). Returns the session id.
-    /// Sanitizes all message content through `redact_secrets` so pasted secrets
-    /// never persist on disk in `.meow/sessions/<id>.json`.
+    /// Save a session atomically (temp file + rename). Sanitizes all message
+    /// content through `redact_secrets` so pasted secrets never persist on
+    /// disk. The file is written with `0600` Unix permissions.
     pub fn save(&self, session: &LunaSession) -> std::io::Result<()> {
         let path = self.session_path(&session.session_id)?;
         // Deep-clone and redact all secret-bearing fields before serialization.
@@ -184,7 +196,49 @@ impl SessionStore {
         let temp = path.with_extension("json.tmp");
         fs::write(&temp, json)?;
         fs::rename(&temp, &path)?;
+        // Restrict to owner read/write only (0600).
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+        }
         Ok(())
+    }
+
+    /// Export a session as clean corporate Markdown: provider/model header,
+    /// timestamps, redacted message bodies, and a safety note.
+    pub fn export_markdown(session: &LunaSession) -> String {
+        let mut out = String::new();
+        out.push_str("# Luna Session Export\n\n");
+        out.push_str(&format!("- **Session ID:** {}\n", session.session_id));
+        out.push_str(&format!("- **Created:** {}\n", session.created_at));
+        out.push_str(&format!("- **Mode:** {}\n", session.mode));
+        out.push_str(&format!("- **Messages:** {}\n", session.messages.len()));
+        out.push_str(&format!(
+            "- **Tokens:** {} prompt / {} completion / {} total\n\n",
+            session.token_usage.prompt_tokens,
+            session.token_usage.completion_tokens,
+            session.token_usage.total_tokens
+        ));
+        out.push_str("---\n\n");
+        for msg in &session.messages {
+            let role_label = match msg.role.as_str() {
+                "system" => "System",
+                "user" => "User",
+                "assistant" => "Assistant",
+                _ => "Tool",
+            };
+            let (clean, _) = redact_secrets_tool(&msg.content);
+            out.push_str(&format!("## {role_label}\n\n"));
+            out.push_str(&clean);
+            out.push_str("\n\n");
+        }
+        out.push_str("---\n\n");
+        out.push_str(
+            "> Note: All persisted transcripts are redacted to remove potential secrets \
+             (API keys, tokens, passwords) before being written to disk.\n",
+        );
+        out
     }
 
     /// Load a session by id. Returns `None` if not found.

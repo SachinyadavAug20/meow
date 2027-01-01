@@ -39,6 +39,13 @@ impl EditorView {
     }
 
     pub(crate) fn palette_set_filter(&mut self, filter: String, cx: &mut Context<Self>) {
+        // `#` prefix routes to Workspace-Wide Symbol Search (Ctrl+T).
+        if filter.starts_with('#') {
+            self.palette_close(cx);
+            let query = filter.strip_prefix('#').unwrap_or(&filter).to_string();
+            self.open_ws_symbol_picker_with_query(cx, query);
+            return;
+        }
         self.palette_filter = filter;
         self.palette_selected = 0;
         self.palette_scroll_handle.scroll_to_item(0);

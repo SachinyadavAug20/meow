@@ -74,6 +74,18 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
     ),
     ("git.stash-push", "Git: Stash Changes", "Git", None),
     ("git.stash-pop", "Git: Pop Stash", "Git", None),
+    (
+        "diff.compare-clipboard",
+        "Diff: Compare Active File with Clipboard",
+        "Diff",
+        None,
+    ),
+    (
+        "diff.compare-saved",
+        "Diff: Compare Active File with Saved on Disk",
+        "Diff",
+        None,
+    ),
     ("edit.sort-lines", "Edit: Sort Lines (:sort)", "Edit", None),
     ("edit.insert-snippet", "Edit: Insert Snippet", "Edit", None),
     (

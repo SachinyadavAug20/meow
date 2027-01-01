@@ -113,6 +113,8 @@ pub(crate) fn build_editor_view(
         runner: crate::runner_state::RunnerState::new(),
         branch_picker: crate::overlays::overlays_branches::BranchPickerState::default(),
         snippet_picker: crate::overlays::overlays_snippets::SnippetPickerState::default(),
+        snippet_session: None,
+        compare_diff: None,
         git_sidebar: crate::git_sidebar_state::GitSidebarState::new(),
         toast_manager: crate::toast::ToastManager::default(),
         preview_state: None,

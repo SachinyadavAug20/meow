@@ -6,6 +6,7 @@
 
 use crate::runner_state::BottomDrawerTab;
 use crate::view::EditorView;
+use crate::view::view_compare_diff::handle_diff_commands;
 use gpui::Context;
 
 /// Execute the palette command with the given `id`, closing the palette first.
@@ -23,6 +24,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         return;
     }
     if view.palette_execute_luna(id, cx) {
+        return;
+    }
+    if handle_diff_commands(view, cx, id) {
         return;
     }
 

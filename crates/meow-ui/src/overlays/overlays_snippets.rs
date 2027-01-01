@@ -4,6 +4,7 @@
 //! for the active buffer's language. Inserting a snippet indents its body to
 //! match the cursor line and applies it as a single undoable edit.
 
+use crate::snippet_session::SnippetSession;
 use crate::{
     focus_stack::{ModalKind, UiLayer},
     modal_row::modal_row,
@@ -17,9 +18,7 @@ use gpui::{
     Context, Div, InteractiveElement, MouseButton, ParentElement, ScrollHandle, Stateful,
     StatefulInteractiveElement, Styled, div, px,
 };
-use meow_core::snippets::{
-    CodeSnippet, builtin_snippets_for, indent_snippet_body, load_workspace_snippets,
-};
+use meow_core::snippets::{CodeSnippet, builtin_snippets_for, load_workspace_snippets};
 
 /// Persistent state for the snippet picker, held on `EditorView`.
 #[derive(Default)]
@@ -134,17 +133,12 @@ impl EditorView {
                                     })
                                 })
                                 .unwrap_or_default();
-                            let inserted = indent_snippet_body(&body, &base_indent);
-                            // Insert as a single undoable edit at cursor.
+                            // Insert as a single undoable edit, starting a
+                            // tab-stop session when the snippet has stops.
                             if let Some(buf) = this.session.workspace.active_buffer_mut() {
                                 buf.begin_transaction();
-                                let pos = buf.cursor_position();
-                                let char_idx = buf.pos_to_char(pos);
-                                buf.rope.insert(char_idx, &inserted);
-                                buf.dirty = true;
-                                buf.revision += 1;
-                                let end = char_idx + inserted.chars().count();
-                                buf.set_cursor_position(buf.char_to_pos(end));
+                                this.snippet_session =
+                                    SnippetSession::start(buf, &body, &base_indent);
                                 buf.commit_transaction();
                             }
                             this.snippet_picker.open = false;
@@ -228,18 +222,11 @@ impl EditorView {
                             })
                         })
                         .unwrap_or_default();
-                    let inserted = indent_snippet_body(&s.body, &base_indent);
                     self.snippet_picker.open = false;
                     cx.notify();
                     if let Some(buf) = self.session.workspace.active_buffer_mut() {
                         buf.begin_transaction();
-                        let pos = buf.cursor_position();
-                        let char_idx = buf.pos_to_char(pos);
-                        buf.rope.insert(char_idx, &inserted);
-                        buf.dirty = true;
-                        buf.revision += 1;
-                        let end = char_idx + inserted.chars().count();
-                        buf.set_cursor_position(buf.char_to_pos(end));
+                        self.snippet_session = SnippetSession::start(buf, &s.body, &base_indent);
                         buf.commit_transaction();
                     }
                 }

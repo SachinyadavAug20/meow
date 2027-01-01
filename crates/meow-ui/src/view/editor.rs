@@ -153,6 +153,11 @@ pub struct EditorView {
     pub(crate) branch_picker: crate::overlays::overlays_branches::BranchPickerState,
     /// Code snippet picker state (`Edit: Insert Snippet`).
     pub(crate) snippet_picker: crate::overlays::overlays_snippets::SnippetPickerState,
+    /// Active snippet tab-stop session (Insert-mode `Tab`/`Shift+Tab` stepping).
+    pub(crate) snippet_session: Option<crate::snippet_session::SnippetSession>,
+    /// A pending file comparison diff (clipboard / saved-on-disk) to render in
+    /// the read-only diff viewer.
+    pub(crate) compare_diff: Option<CompareDiff>,
     /// Source Control sidebar state (Ctrl+Shift+G).
     pub(crate) git_sidebar: crate::git_sidebar_state::GitSidebarState,
     /// Transient toast notifications (auto-dismissing).
@@ -231,6 +236,15 @@ pub struct EditorView {
     pub(crate) ex_suggest_idx: usize,
     /// Open tab context menu: target tab index + anchor screen position.
     pub(crate) tab_context_menu: Option<crate::tabs::tab_context_menu::TabContextMenuState>,
+}
+
+/// A read-only file comparison diff ready to render in the diff viewer.
+#[derive(Debug, Clone)]
+pub(crate) struct CompareDiff {
+    /// Title shown in the overlay header.
+    pub(crate) title: String,
+    /// Unified diff text to render.
+    pub(crate) diff: String,
 }
 
 /// Route keys to the Project Search panel when it is open (query input,

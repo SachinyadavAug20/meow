@@ -97,11 +97,7 @@ impl LunaEngine {
             .cloned()
             .unwrap_or(ProviderProfile::default());
         let model = profile.model.clone();
-        let root = std::env::current_dir()
-            .ok()
-            .and_then(|c| c.canonicalize().ok())
-            .unwrap_or_else(|| std::env::current_dir().unwrap_or(std::path::PathBuf::from(".")));
-        let session_store = SessionStore::open(&root).expect("sessions dir accessible");
+        let session_store = SessionStore::open().expect("sessions dir accessible");
         let session = ChatSession::new(profile.kind.label(), model);
         let session_id = session.id.clone();
         Self {
