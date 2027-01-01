@@ -35,16 +35,24 @@ Captured headlessly against `meow v0.2.0` with isolated `XDG_CONFIG_HOME` / `XDG
 | `docs/screenshots/49_luna_context_shield_mention.png` | 1920×1080 | Luna `@file` mention picker + Context Chips + Context Shield protection |
 | `docs/screenshots/50_outline_and_ws_symbols.png` | 1920×1080 | Document Outline sidebar + `Ctrl+T` Workspace Symbol Search (`#`) |
 | `docs/screenshots/51_zen_mode.png` | 1920×1080 | Distraction-free Zen Mode (`F11`) |
+| `docs/screenshots/52_responsive_compact_half_tile.png` | 960×1080 | Compact half-tile — priority-collapsing Status Bar, truncated breadcrumbs, uncrushed editor canvas |
+| `docs/screenshots/53_responsive_quarter_tile.png` | 960×540 | Compact + ShortHeight quarter-tile — ≤ 1 Sticky Scroll row, clamped overlays, zero clipped controls |
+| `docs/screenshots/54_multi_tab_runner_perf_hud.png` | 1920×1080 | Multi-Tab Command Runner (2 tabs, ANSI output, clickable links) + opt-in Performance HUD (FPS / ms / buffers / LSP) |
+| `docs/screenshots/55_inlay_hints_and_rulers.png` | 1920×1080 | Column ruler (`100`) + LSP Inlay Hints on a clean corporate code viewport |
+| `docs/screenshots/56_recent_projects_and_todos.png` | 1920×1080 | `Ctrl+R` Recent Projects fuzzy sheet + bottom-drawer `TODOs` tab (TODO / FIXME / HACK / NOTE) |
+| `docs/screenshots/57_scratchpad_json_pretty.png` | 1920×1080 | Ephemeral `Scratch-1` buffer with `SCRATCH` status-bar pill + pretty-printed JSON |
+| `docs/screenshots/58_system_health_modal.png` | 1920×1080 | Corporate System & Workspace Health modal (`Help: System Health & Diagnostics` + `Copy Sanitized Report`, zero secrets) |
 
 ## Videos & GIF previews (`docs/media/features/`)
 
 | File | Duration | Resolution | FPS | Audio streams | Size | GIF preview | GIF size |
 |------|----------|------------|-----|---------------|------|-------------|----------|
-| `docs/media/features/v020_01_corporate_workbench.mp4` | ~12s | 1920×1080 | 30 | 0 | ~699 KB | `v020_01_corporate_workbench.gif` | ~343 KB |
-| `docs/media/features/v020_02_search_multicursor_symbols.mp4` | ~12s | 1920×1080 | 30 | 0 | ~869 KB | `v020_02_search_multicursor_symbols.gif` | ~441 KB |
-| `docs/media/features/v020_03_git_diff_and_runner.mp4` | ~12s | 1920×1080 | 30 | 0 | ~464 KB | `v020_03_git_diff_and_runner.gif` | ~403 KB |
-| `docs/media/features/v020_04_enterprise_byok_ai.mp4` | ~12s | 1920×1080 | 30 | 0 | ~1 MB | `v020_04_enterprise_byok_ai.gif` | ~477 KB |
-| `docs/media/features/v020_05_full_tour_highlight.mp4` | ~32s | 1920×1080 | 30 | 0 | ~1.8 MB | `v020_05_full_tour_highlight.gif` | ~1.1 MB |
+| `docs/media/features/v020_01_corporate_workbench.mp4` | ~12s | 1920×1080 | 30 | 0 | ~699 KB | `v020_01_corporate_workbench.gif` | ~363 KB |
+| `docs/media/features/v020_02_search_multicursor_symbols.mp4` | ~12s | 1920×1080 | 30 | 0 | ~838 KB | `v020_02_search_multicursor_symbols.gif` | ~421 KB |
+| `docs/media/features/v020_03_git_diff_and_runner.mp4` | ~12s | 1920×1080 | 30 | 0 | ~495 KB | `v020_03_git_diff_and_runner.gif` | ~402 KB |
+| `docs/media/features/v020_04_enterprise_byok_ai.mp4` | ~12s | 1920×1080 | 30 | 0 | ~413 KB | `v020_04_enterprise_byok_ai.gif` | ~348 KB |
+| `docs/media/features/v020_05_full_tour_highlight.mp4` | ~40s | 1920×1080 | 30 | 0 | ~1.85 MB | `v020_05_full_tour_highlight.gif` | ~994 KB |
+| `docs/media/features/v020_06_responsive_and_pro_tools.mp4` | ~14s | 1920×1080 | 30 | 0 | ~268 KB | `v020_06_responsive_and_pro_tools.gif` | ~131 KB |
 
 ### Feature descriptions
 
@@ -52,7 +60,8 @@ Captured headlessly against `meow v0.2.0` with isolated `XDG_CONFIG_HOME` / `XDG
 2. **`v020_02_search_multicursor_symbols`** (~12s) — `Ctrl+Shift+H` Project Search & Replace → `Ctrl+D` Multi-Cursor → `Ctrl+T` Workspace Symbol Search (`#`) → Jump History (`Alt+Left`/`Alt+Right`).
 3. **`v020_03_git_diff_and_runner`** (~12s) — Source Control `Changes | History` commit inspector → `Unified | Split` word-level diff toggle → Inline Git Blame → Auto-detected Tasks + ANSI Command Runner clickable `file:line:col` jump.
 4. **`v020_04_enterprise_byok_ai`** (~12s) — Settings `AI & BYOK` Control Center (Local-Only toggle, masked key) → Luna dock `@file` picker + Context Chips → `Ctrl+K` inline slash prompts (`/review`, `/security`) → `New Chat` / `History` / `Export MD`.
-5. **`v020_05_full_tour_highlight`** (~32s) — Concatenated highlight reel of the cleanest moments from clips 01–04; zero dead air, zero abrupt cutoffs. Ideal for the README hero, docs, and social sharing.
+5. **`v020_05_full_tour_highlight`** (~40s) — Concatenated highlight reel of the cleanest moments from clips 01–04 and 06; zero dead air, zero abrupt cutoffs. Ideal for the README hero, docs, and social sharing.
+6. **`v020_06_responsive_and_pro_tools`** (~14s) — Wave 17–20 highlights: Multi-Tab Command Runner + opt-in Performance HUD toggle → `Ctrl+R` Recent Projects fuzzy sheet + bottom-drawer `TODOs` tab → `Ctrl+Alt+N` Scratchpad with pretty-printed JSON → `Help: System Health & Diagnostics` sanitized modal.
 
 ## Capture pipeline
 

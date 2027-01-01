@@ -132,7 +132,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Added — Wave 16: Headless v0.2.0 Screenshots, 1080p Demo Videos & Docs Visual Refresh
 - **Headless media capture pipeline** (`scripts/record_v020_media.py`): captures `1920×1080` screenshots, silent `1080p@30fps` H.264 MP4 feature videos, and optimized animated GIF previews (`960px`, `≤ 4 MB`) against `meow v0.2.0` using isolated `XDG_CONFIG_HOME` / `XDG_STATE_HOME` (real keys and sessions never touched).
 - **12 refreshed screenshots** (`docs/screenshots/`): hero Home Screen, Corporate Dark/Light workbenches, Command Palette, Theme Picker, Luna Dock, plus the `v0.2.0` feature showcase (Sticky Scroll, Tab Splits & Context Menu, Project Search & Replace, Multi-Cursor & Folding, Word-Level Split Diff, Git History & Inline Blame, Command Runner & Tasks, AI & BYOK Control Center, Ctrl+K Slash Prompts, Luna `@file` Mention, Outline & Workspace Symbols, Zen Mode).
-- **5 silent feature videos + paired GIF previews** (`docs/media/features/`): `v020_01`–`v020_04` (~12s each) and the `v020_05_full_tour_highlight` reel (~32s), all `1920×1080`, `30 fps`, zero audio streams.
+- **6 silent feature videos + paired GIF previews** (`docs/media/features/`): `v020_01`–`v020_04` (~12s each), `v020_06_responsive_and_pro_tools` (~14s), and the `v020_05_full_tour_highlight` reel (~40s), all `1920×1080`, `30 fps`, zero audio streams.
 - **`docs/SHOWCASE.md`**: structured visual asset index with paths, resolutions, durations, file sizes, and captions for every `v0.2.0` screenshot, video, and GIF.
 - **README**: hero demo and feature gallery now embed the new `v0.2.0` GIF previews (linking to full 1080p MP4s) and a `v0.2.0` Feature Showcase screenshot table.
 
@@ -148,6 +148,14 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **External file-change auto-reload & dirty conflict banner** (`crates/meow-engine/src/file_watch/`): pure detector tracking each open buffer's `(mtime, byte_len)`; checked on window focus and via poll. Clean buffers auto-reload from disk with cursor/scroll clamped to new bounds and a subtle toast (`Reloaded external change: <filename>`). Dirty buffers never get overwritten — a `disk_conflict` flag renders a crisp `theme.warning` banner at the top of the editor pane: `File changed on disk` with clickable `[Reload from Disk]`, `[Compare Diff]` (unified diff against disk), and `[Keep Local]` actions.
 - **Large-File 120 FPS guard** (`crates/meow-core/src/large_file.rs`): pure classifier flags `LargeFileMode` when `byte_len > 2 MB`, `line_count > 50k`, or any sampled line exceeds 10k chars (minified bundles). Heavy per-frame extras (word-occurrence scans, minimap density, sticky scroll, FIM) are bypassed while rope scrolling/editing/basic search stay snappy; a compact `LARGE` badge shows in the status bar.
 - **Opt-In Performance HUD** (`crates/meow-ui/src/perf_hud/`): `View: Toggle Performance HUD` command (default off) renders a crisp floating top-right telemetry strip with rolling FPS, frame time (ms), open buffer count, and active LSP count using `theme.*` tokens.
+
+### Added — Wave 21: Re-Capture v0.2.0 Media Suite with Waves 17–20 & Showcase Refresh
+- **Refreshed v0.2.0 media** (`scripts/record_v020_media.py`): re-captured all `v0.2.0` screenshots + videos against the Wave 17–20 binary (responsive layout, column rulers, inlay hints, runner + Performance HUD) using isolated `XDG_CONFIG_HOME` / `XDG_STATE_HOME` (real keys and sessions never touched).
+- **7 new Wave 17–20 screenshots** (`docs/screenshots/`): `52_responsive_compact_half_tile.png` (960×1080), `53_responsive_quarter_tile.png` (960×540), `54_multi_tab_runner_perf_hud.png`, `55_inlay_hints_and_rulers.png`, `56_recent_projects_and_todos.png`, `57_scratchpad_json_pretty.png`, `58_system_health_modal.png`.
+- **New `v020_06_responsive_and_pro_tools`** (~14s) silent 1080p MP4 + paired GIF (`≤ 4 MB`) showcasing Wave 17–20: Multi-Tab Runner + Performance HUD → `Ctrl+R` Recent Projects + `TODOs` drawer → `Ctrl+Alt+N` Scratchpad + Pretty JSON → `Help: System Health & Diagnostics` modal.
+- **Rebuilt `v020_05_full_tour_highlight`** (~40s) reel incorporating the cleanest highlights from clips 01–04 and 06.
+- **`docs/SHOWCASE.md`**: added all new `52_`–`58_` screenshots and `v020_06` video/GIF with exact paths, resolutions, durations, file sizes, and captions.
+- **README**: feature gallery now embeds `v020_06` (Responsive Layouts & Pro Tools) and updates `v020_05` to ~40s.
 
 ## [1.3.1] - Audit & Hardening
 

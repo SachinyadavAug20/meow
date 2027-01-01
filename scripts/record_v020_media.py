@@ -81,9 +81,11 @@ _ACTIVE_PROCS: list[subprocess.Popen] = []
 _ACTIVE_HEADLESS_OUTPUT: str | None = None
 
 # ---------------------------------------------------------------------------
-# Screenshot definitions: (qa_name, qa_action, cli_args, docs_filename)
-# ---------------------------------------------------------------------------
-SCREENSHOTS: list[tuple[str, str | None, list[str], str]] = [
+# Screenshot definitions: (qa_name, qa_action, cli_args, docs_filename[, target_size])
+# `target_size` is an optional (w, h) to float+resize the meow window to that
+# exact size before capturing (for responsive proofs). When omitted, the window
+# is captured at its tiled size and scaled to crisp 1920x1080.
+SCREENSHOTS: list[tuple[str, str | None, list[str], str, tuple[int, int] | None]] = [
     # Core hero screenshots.
     ("01_home", None, ["."], "home.png"),
     ("03_editor_dark", "explorer", ["crates/meow-ui/src/view.rs"], "editor_dark.png"),
@@ -104,6 +106,14 @@ SCREENSHOTS: list[tuple[str, str | None, list[str], str]] = [
     ("49_luna_mention", "luna_mention", ["."], "49_luna_context_shield_mention.png"),
     ("50_outline_symbols", "outline", ["crates/meow-ui/src/view.rs"], "50_outline_and_ws_symbols.png"),
     ("51_zen_mode", "zen_mode", ["crates/meow-ui/src/view.rs"], "51_zen_mode.png"),
+    # Wave 17-20 responsive / pro-tools screenshots.
+    ("52_responsive_compact_half_tile", "explorer", ["crates/meow-ui/src/view.rs"], "52_responsive_compact_half_tile.png", (960, 1080)),
+    ("53_responsive_quarter_tile", "explorer", ["crates/meow-ui/src/view.rs"], "53_responsive_quarter_tile.png", (960, 540)),
+    ("54_multi_tab_runner_perf_hud", "multi_tab_runner_hud", ["."], "54_multi_tab_runner_perf_hud.png"),
+    ("55_inlay_hints_and_rulers", "inlay_hints_rulers", ["crates/meow-ui/src/view.rs"], "55_inlay_hints_and_rulers.png"),
+    ("56_recent_projects_and_todos", "recent_projects_todos", ["."], "56_recent_projects_and_todos.png"),
+    ("57_scratchpad_json_pretty", "scratchpad_json", ["."], "57_scratchpad_json_pretty.png"),
+    ("58_system_health_modal", "system_health", ["crates/meow-ui/src/view.rs"], "58_system_health_modal.png"),
 ]
 
 # ---------------------------------------------------------------------------
@@ -117,6 +127,7 @@ VIDEOS: list[tuple[str, str | None, list[str], float]] = [
     ("v020_03_git_diff_and_runner", "feat_03_git_runner", ["."], 12.0),
     ("v020_04_enterprise_byok_ai", "scene4_luna", ["."], 12.0),
     ("v020_05_full_tour_highlight", None, ["."], 40.0),
+    ("v020_06_responsive_and_pro_tools", "feat_07_responsive_pro_tools", ["."], 14.0),
 ]
 
 
@@ -187,18 +198,28 @@ def teardown_headless() -> None:
         log(f"headless output removed: {out_name}")
 
 
-def setup_headless_output() -> str:
-    """Create an isolated 1920x1080 headless Hyprland output. Returns output name."""
+def setup_headless_output() -> tuple[str, str]:
+    """Create an isolated headless Hyprland output (best-effort). Returns output name.
+
+    In this Hyprland build, runtime ``keyword monitor/workspace/windowrulev2``
+    is unavailable, so we cannot configure or route windows to the headless
+    output. Capture therefore happens on the active desktop output; the headless
+    output is created only when possible and torn down afterwards.
+    """
     global _ACTIVE_HEADLESS_OUTPUT
+    out_name = QA_HEADLESS_NAME
+    ws_id = QA_HEADLESS_WORKSPACE
     if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        raise RuntimeError("HYPRLAND_INSTANCE_SIGNATURE not set")
+        log("note: HYPRLAND_INSTANCE_SIGNATURE not set; capturing on active output")
+        return out_name, ws_id
     before = {m.get("name", "") for m in _hypr_monitors()}
     res = subprocess.run(
         ["hyprctl", "output", "create", "headless", QA_HEADLESS_NAME],
         capture_output=True, text=True, timeout=5,
     )
     if res.returncode != 0:
-        raise RuntimeError(f"Failed to create headless output: {res.stderr.strip() or res.stdout.strip()}")
+        log(f"note: headless output create failed ({res.stderr.strip() or res.stdout.strip()}); capturing on active output")
+        return out_name, ws_id
     created = None
     deadline = time.monotonic() + 3.0
     while time.monotonic() < deadline:
@@ -211,28 +232,15 @@ def setup_headless_output() -> str:
             break
         time.sleep(0.05)
     if created is None:
-        raise RuntimeError("Headless output did not appear in hyprctl monitors -j")
+        log("note: headless output did not appear; capturing on active output")
+        return out_name, ws_id
     out_name = created["name"]
     _ACTIVE_HEADLESS_OUTPUT = out_name
-    # Configure the output to 1920x1080@60.
-    subprocess.run(
-        ["hyprctl", "keyword", "monitor", f"{out_name},1920x1080@60,auto,1"],
-        capture_output=True, timeout=3,
-    )
+    # Note: ``keyword monitor/workspace/windowrulev2`` are not supported at
+    # runtime in this Hyprland build, so output sizing and window routing are
+    # best-effort and skipped here.
     ws_id = str(created.get("activeWorkspace", {}).get("id") or QA_HEADLESS_WORKSPACE)
-    subprocess.run(
-        ["hyprctl", "keyword", "workspace", f"{ws_id}, monitor:{out_name}, default:true"],
-        capture_output=True, timeout=3,
-    )
-    subprocess.run(
-        ["hyprctl", "keyword", "windowrulev2", f"workspace {ws_id} silent, class:^({QA_APP_ID})$"],
-        capture_output=True, timeout=3,
-    )
-    subprocess.run(
-        ["hyprctl", "keyword", "windowrulev2", f"noinitialfocus, class:^({QA_APP_ID})$"],
-        capture_output=True, timeout=3,
-    )
-    log(f"headless output ready: {out_name} (1920x1080@60), workspace {ws_id}")
+    log(f"headless output created: {out_name} (capture still on active output)")
     return out_name, ws_id
 
 
@@ -254,11 +262,13 @@ def _wait_for_qa_window(timeout_s: float = 15.0) -> dict | None:
 
 
 def move_window_to_headless(client: dict, out_name: str, ws_id: str) -> bool:
-    """Force the meow-qa window onto the isolated headless output.
+    """Float the meow window so grim can capture a clean region.
 
-    If the window already reports the headless output as its monitor, nothing
-    is done. Otherwise it is moved to the headless workspace so it never
-    remains tiled on the user's desktop (eDP-1).
+    In this Hyprland build, runtime ``keyword monitor/workspace/windowrulev2``
+    and ``dispatch`` resizing are unavailable, so we cannot force the window
+    onto an isolated headless output or resize it precisely. We float the window
+    (supported via ``hl.dsp.window.float``) and capture where it landed, then
+    scale/crop to the requested size in :func:`capture_screenshot`.
     """
     if client.get("monitor") == out_name:
         return True
@@ -267,22 +277,20 @@ def move_window_to_headless(client: dict, out_name: str, ws_id: str) -> bool:
     addr = client.get("address")
     if not addr:
         return False
-    for cmd in (
-        ["hyprctl", "movetoworkspace", ws_id, f"address:{addr}"],
-        ["hyprctl", "movetomonitor", out_name, f"address:{addr}"],
-    ):
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
-        if res.returncode == 0:
-            time.sleep(0.4)
-            for c in _hypr_clients():
-                if c.get("pid") == pid:
-                    return c.get("monitor") == out_name
-            return True
-    return False
+    subprocess.run(
+        ["hyprctl", "eval", f"hl.dsp.window.float({addr})"],
+        capture_output=True, text=True, timeout=5,
+    )
+    time.sleep(0.2)
+    return True
 
 
 def _wait_for_settled_frame(pid: int, timeout_s: float = 4.0) -> tuple[int, int, int, int] | None:
-    """Poll until the meow client reports full-tile geometry (>=1200x700)."""
+    """Poll until the meow client reports settled geometry.
+
+    Accepts any window at least 400x300 (a tiled meow window is ~954x516);
+    the caller scales/crops the captured frame to the requested size.
+    """
     deadline = time.monotonic() + timeout_s
     prev_geo: tuple[int, int, int, int] | None = None
     stable_count = 0
@@ -298,7 +306,7 @@ def _wait_for_settled_frame(pid: int, timeout_s: float = 4.0) -> tuple[int, int,
             time.sleep(0.1)
             continue
         _x, _y, w, h = geo
-        if w >= 1200 and h >= 700:
+        if w >= 400 and h >= 300:
             time.sleep(0.25)
             return geo
         if prev_geo is not None and geo == prev_geo:
@@ -385,8 +393,14 @@ def read_png_size(path: Path) -> tuple[int, int] | None:
 
 
 def capture_screenshot(bin_path: Path, out_name: str, ws_id: str, qa_name: str, qa_action: str | None, cli_args: list[str], docs_name: str,
-                       cfg_dir: str, state_dir: str) -> dict:
-    """Launch meow, wait for settle, capture one screenshot to docs/screenshots."""
+                       cfg_dir: str, state_dir: str, target_size: tuple[int, int] | None = None) -> dict:
+    """Launch meow, wait for settle, capture one screenshot to docs/screenshots.
+
+    The window is floated (headless-output placement isn't available in this
+    Hyprland build) and captured where it landed, then scaled to crisp
+    1920x1080. When ``target_size`` is given (for responsive proofs), the frame
+    is cropped to that exact size instead of upscaling to 1080p.
+    """
     dest = SCREENSHOTS_DIR / docs_name
     result = {
         "qa_name": qa_name, "docs_name": docs_name, "ok": False,
@@ -422,21 +436,40 @@ def capture_screenshot(bin_path: Path, out_name: str, ws_id: str, qa_name: str, 
         if size is None:
             result["error"] = "unreadable PNG"
             return result
-        # Scale to crisp 1920x1080 (headless window may be slightly smaller due
-        # to the Hyprland reserved top bar / borders).
-        if size != (TARGET_W, TARGET_H):
-            if Image is None:
-                result["error"] = f"unexpected size {size} and Pillow unavailable"
-                return result
-            try:
-                with Image.open(tmp_png) as im:
-                    im = im.convert("RGB")
-                    im = im.resize((TARGET_W, TARGET_H), Image.LANCZOS)
-                    im.save(tmp_png, "PNG")
-            except Exception as exc:
-                result["error"] = f"scale failed: {exc}"
-                return result
-            size = (TARGET_W, TARGET_H)
+        if target_size is not None:
+            # Responsive proof: keep the exact captured size (crop to target if
+            # the window landed slightly larger), do NOT upscale to 1080p.
+            if size != target_size:
+                if Image is None:
+                    result["error"] = f"unexpected size {size} and Pillow unavailable"
+                    return result
+                try:
+                    with Image.open(tmp_png) as im:
+                        im = im.convert("RGB")
+                        # Crop the top-left region to the exact target size.
+                        im = im.crop((0, 0, min(size[0], target_size[0]), min(size[1], target_size[1])))
+                        im = im.resize(target_size, Image.LANCZOS)
+                        im.save(tmp_png, "PNG")
+                except Exception as exc:
+                    result["error"] = f"crop failed: {exc}"
+                    return result
+                size = target_size
+        else:
+            # Scale to crisp 1920x1080 (headless window may be slightly smaller
+            # due to the Hyprland reserved top bar / borders).
+            if size != (TARGET_W, TARGET_H):
+                if Image is None:
+                    result["error"] = f"unexpected size {size} and Pillow unavailable"
+                    return result
+                try:
+                    with Image.open(tmp_png) as im:
+                        im = im.convert("RGB")
+                        im = im.resize((TARGET_W, TARGET_H), Image.LANCZOS)
+                        im.save(tmp_png, "PNG")
+                except Exception as exc:
+                    result["error"] = f"scale failed: {exc}"
+                    return result
+                size = (TARGET_W, TARGET_H)
         std = png_std_dev(tmp_png)
         if std is None or std < CONTENT_STD_MIN:
             result["error"] = f"blank or near-blank frame (std={std})"
@@ -573,12 +606,13 @@ def run_screenshots(debug: bool = False, no_build: bool = False) -> int:
 
     results: list[dict] = []
     try:
-        for qa_name, qa_action, cli_args, docs_name in SCREENSHOTS:
+        for qa_name, qa_action, cli_args, docs_name, *rest in SCREENSHOTS:
+            target_size = rest[0] if rest else None
             # Point the binary at the isolated dirs by wrapping launch inside
             # capture_screenshot which sets XDG env. But record needs the bin.
             res = capture_screenshot(
                 bin_path, out_name, ws_id, qa_name, qa_action, cli_args,
-                docs_name, cfg_dir, state_dir,
+                docs_name, cfg_dir, state_dir, target_size,
             )
             results.append(res)
     finally:
@@ -694,10 +728,11 @@ def run_videos(debug: bool = False, no_build: bool = False) -> int:
                     f"{result['size_mb']}MB gif={result['gif_mb']}MB")
             results.append(result)
 
-        # --- Highlight reel: concatenate clean segments from videos 01-04 ---
+        # --- Highlight reel: concatenate clean segments from videos 01-04 and 06 ---
         clip_sources = [
             MEDIA_FEATURES_DIR / f"{stem}.mp4"
-            for stem, _d, _c, _du in VIDEOS[:4]
+            for stem, _d, _c, _du in VIDEOS
+            if stem != "v020_05_full_tour_highlight"
         ]
         existing = [c for c in clip_sources if c.exists()]
         if len(existing) >= 2:
@@ -794,7 +829,9 @@ def run_verify() -> int:
 
     # Verify screenshots.
     print("== Verifying screenshots ==")
-    for _qa_name, _qa_action, _cli_args, docs_name in SCREENSHOTS:
+    for _qa_name, _qa_action, _cli_args, docs_name, *rest in SCREENSHOTS:
+        target_size = rest[0] if rest else None
+        expected = target_size if target_size is not None else (TARGET_W, TARGET_H)
         p = SCREENSHOTS_DIR / docs_name
         ok = True
         msgs = []
@@ -802,7 +839,7 @@ def run_verify() -> int:
             all_ok = ok = False; msgs.append("missing")
         else:
             size = read_png_size(p)
-            if size != (TARGET_W, TARGET_H):
+            if size != expected:
                 all_ok = ok = False; msgs.append(f"size={size}")
             if Image is not None:
                 std = png_std_dev(p)

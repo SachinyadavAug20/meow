@@ -3,6 +3,10 @@
 //! Seeds deterministic UI state so `MEOW_QA_ACTION` can reach each new
 //! v0.2.0 feature screenshot state without network, LLM, or user input.
 //! Follows the same pattern as `view_qa_lsp.rs` and `view_qa_luna.rs`.
+//!
+//! Wave 17-20 actions (`multi_tab_runner_hud`, `inlay_hints_rulers`,
+//! `recent_projects_todos`, `scratchpad_json`, `system_health`) live in the
+//! sibling `view_qa_media_ext.rs` so this file stays under the 300 LOC cap.
 
 use crate::view::EditorView;
 use gpui::Context;
@@ -149,6 +153,12 @@ pub(crate) fn apply_qa_media_action(
         "ctrl_k_slash" => view.qa_ctrl_k_slash(cx),
         "outline" => view.qa_outline(cx),
         "zen_mode" => view.qa_zen_mode(cx),
+        // Wave 17-20 actions implemented in `view_qa_media_ext.rs`.
+        "multi_tab_runner_hud" => view.qa_multi_tab_runner_hud(cx),
+        "inlay_hints_rulers" => view.qa_inlay_hints_rulers(cx),
+        "recent_projects_todos" => view.qa_recent_projects_todos(cx),
+        "scratchpad_json" => view.qa_scratchpad_json(cx),
+        "system_health" => view.qa_system_health(cx),
         _ => return false,
     };
     view.reconcile_focus_stack();

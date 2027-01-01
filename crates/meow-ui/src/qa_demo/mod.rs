@@ -8,6 +8,7 @@
 mod feat_git_lsp;
 mod feat_luna;
 mod feat_previews;
+mod feat_responsive_pro_tools;
 mod feat_vim_nav;
 mod scenes_core;
 mod scenes_luna;
@@ -54,6 +55,9 @@ impl EditorView {
                 "v12_02_luna_nvidia" => v12_nvidia_power::run_v12_02_luna_nvidia(&this, cx).await,
                 "v12_03_power_workflow" => {
                     v12_nvidia_power::run_v12_03_power_workflow(&this, cx).await
+                }
+                "feat_07_responsive_pro_tools" => {
+                    feat_responsive_pro_tools::run_feat_07_responsive_pro_tools(&this, cx).await
                 }
                 _ => {}
             }
