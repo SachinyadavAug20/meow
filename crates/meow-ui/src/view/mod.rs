@@ -61,6 +61,7 @@ pub mod view_preview_scroll;
 pub mod view_qa;
 pub mod view_qa_lsp;
 pub mod view_qa_luna;
+pub mod view_qa_media;
 pub mod view_quick_select;
 pub mod view_render;
 pub mod view_render_overlays;

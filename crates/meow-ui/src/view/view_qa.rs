@@ -31,6 +31,13 @@ impl EditorView {
             cx.notify();
             return;
         }
+        // Zero-external-server v0.2.0 feature QA fixtures (defined in
+        // `view_qa_media.rs`).
+        if crate::view::view_qa_media::apply_qa_media_action(&action, self, cx) {
+            self.reconcile_focus_stack();
+            cx.notify();
+            return;
+        }
         match action.as_str() {
             "explorer" => {
                 self.session.workspace.toggle_sidebar();
@@ -284,7 +291,7 @@ impl EditorView {
         cx.notify();
     }
 
-    fn qa_open_view_rs(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn qa_open_view_rs(&mut self, cx: &mut Context<Self>) {
         self.session.workspace.home_screen = false;
         self.open_file(std::path::PathBuf::from("crates/meow-ui/src/view.rs"), cx);
     }

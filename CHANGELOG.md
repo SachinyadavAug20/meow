@@ -122,6 +122,13 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Compare Active File with Clipboard / Saved on Disk**: palette commands `Diff: Compare Active File with Clipboard` and `Diff: Compare Active File with Saved on Disk` open a read-only unified diff in the diff viewer.
 - **Luna Multi-Session History & Export**: sessions persist atomically (temp-sibling write + rename, `0600` permissions) under `~/.local/state/meow/luna_sessions/` (never `.meow/`), secrets redacted before persisting; `create_session`, `list_sessions` (newest first), `load_session`, `delete_session`, and `export_markdown` (corporate Markdown transcript with provider/model header and redaction notice). Luna dock header gains `New Chat (+)`, `History` dropdown (switch/delete), and `Export MD` (copy to clipboard + toast).
 
+### Added — Wave 16: Headless v0.2.0 Screenshots, 1080p Demo Videos & Docs Visual Refresh
+- **Headless media capture pipeline** (`scripts/record_v020_media.py`): captures `1920×1080` screenshots, silent `1080p@30fps` H.264 MP4 feature videos, and optimized animated GIF previews (`960px`, `≤ 4 MB`) against `meow v0.2.0` using isolated `XDG_CONFIG_HOME` / `XDG_STATE_HOME` (real keys and sessions never touched).
+- **12 refreshed screenshots** (`docs/screenshots/`): hero Home Screen, Corporate Dark/Light workbenches, Command Palette, Theme Picker, Luna Dock, plus the `v0.2.0` feature showcase (Sticky Scroll, Tab Splits & Context Menu, Project Search & Replace, Multi-Cursor & Folding, Word-Level Split Diff, Git History & Inline Blame, Command Runner & Tasks, AI & BYOK Control Center, Ctrl+K Slash Prompts, Luna `@file` Mention, Outline & Workspace Symbols, Zen Mode).
+- **5 silent feature videos + paired GIF previews** (`docs/media/features/`): `v020_01`–`v020_04` (~12s each) and the `v020_05_full_tour_highlight` reel (~32s), all `1920×1080`, `30 fps`, zero audio streams.
+- **`docs/SHOWCASE.md`**: structured visual asset index with paths, resolutions, durations, file sizes, and captions for every `v0.2.0` screenshot, video, and GIF.
+- **README**: hero demo and feature gallery now embed the new `v0.2.0` GIF previews (linking to full 1080p MP4s) and a `v0.2.0` Feature Showcase screenshot table.
+
 ## [1.3.1] - Audit & Hardening
 
 ### Security

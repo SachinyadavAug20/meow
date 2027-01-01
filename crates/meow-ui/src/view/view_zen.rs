@@ -45,7 +45,7 @@ impl EditorView {
     }
 
     /// Enter Zen Mode: snapshot current visibility, hide all chrome.
-    fn zen_enter(&mut self) {
+    pub(crate) fn zen_enter(&mut self) {
         self.zen.prev = ZenSnapshot {
             sidebar_open: self.session.workspace.sidebar_open,
             outline_open: self.session.workspace.outline_open,

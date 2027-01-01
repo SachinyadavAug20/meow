@@ -41,18 +41,27 @@ The editor ships with `meow-lsp`, a pure-Rust 12-language LSP client, and `meow-
 ## Live Demo
 
 <p align="center">
-  <img src="docs/media/meow_preview.gif" width="800" alt="meow live-motion preview" />
+  <img src="docs/media/features/v020_01_corporate_workbench.gif" width="800" alt="meow v0.2.0 corporate workbench preview" />
 </p>
 
 <p align="center">
-  <b>Watch the full 1080p silent live-motion demo:</b>
-  <a href="docs/media/meow_demo.mp4"><code>docs/media/meow_demo.mp4</code></a> (29.4s · 1920×1080 · 30fps · H.264)
+  <b>Watch the full 1080p silent v0.2.0 demo:</b>
+  <a href="docs/media/features/v020_05_full_tour_highlight.mp4"><code>docs/media/features/v020_05_full_tour_highlight.mp4</code></a> (32s · 1920×1080 · 30fps · H.264 · silent)
+</p>
+
+<p align="center">
+  <i>All demos are silent, edge-to-edge 1080p H.264 recordings captured headlessly against the v0.2.0 corporate UI. Each feature clip ships with an optimized animated GIF preview (960px, ≤ 4 MB) for inline README/social rendering.</i>
 </p>
 
 ### Full-Power Feature Recordings
 
 | Preview | Focus & 1080p MP4 |
 |---------|-------------------|
+| <img src="docs/media/features/v020_01_corporate_workbench.gif" width="440" alt="v0.2.0 Corporate Workbench"/> | **v0.2.0 Corporate Workbench**<br/>Home Screen → Meow Corporate Dark ↔ Light theme switch → Explorer live filter + breadcrumbs → Sticky Scroll + draggable split panes + tab context menu.<br/>[Download 1080p MP4](docs/media/features/v020_01_corporate_workbench.mp4) (12s · silent) |
+| <img src="docs/media/features/v020_02_search_multicursor_symbols.gif" width="440" alt="v0.2.0 Search, Multicursor & Symbols"/> | **Search, Multicursor & Symbols**<br/>`Ctrl+Shift+H` Project Search & Replace → `Ctrl+D` Multi-Cursor → `Ctrl+T` Workspace Symbol Search (`#`) → Jump History (`Alt+Left`/`Alt+Right`).<br/>[Download 1080p MP4](docs/media/features/v020_02_search_multicursor_symbols.mp4) (12s · silent) |
+| <img src="docs/media/features/v020_03_git_diff_and_runner.gif" width="440" alt="v0.2.0 Git Diff & Runner"/> | **Git Diff & Command Runner**<br/>Source Control `Changes | History` commit inspector → `Unified | Split` word-level diff toggle → Inline Git Blame → Auto-detected Tasks + ANSI Command Runner clickable `file:line:col` jump.<br/>[Download 1080p MP4](docs/media/features/v020_03_git_diff_and_runner.mp4) (12s · silent) |
+| <img src="docs/media/features/v020_04_enterprise_byok_ai.gif" width="440" alt="v0.2.0 Enterprise BYOK AI"/> | **Enterprise BYOK AI**<br/>Settings `AI & BYOK` Control Center (Local-Only toggle, masked key) → Luna dock `@file` picker + Context Chips → `Ctrl+K` inline slash prompts (`/review`, `/security`) → `New Chat` / `History` / `Export MD`.<br/>[Download 1080p MP4](docs/media/features/v020_04_enterprise_byok_ai.mp4) (12s · silent) |
+| <img src="docs/media/features/v020_05_full_tour_highlight.gif" width="440" alt="v0.2.0 Full Tour Highlight"/> | **Full Tour Highlight Reel**<br/>Crisp fast-paced concatenated highlight of the cleanest moments from the four feature clips above — zero dead air, zero abrupt cutoffs. Ready for README hero, docs, and social sharing.<br/>[Download 1080p MP4](docs/media/features/v020_05_full_tour_highlight.mp4) (32s · silent) |
 | <img src="docs/media/features/01_smart_coding_and_multilang_lsp.gif" width="440" alt="Smart coding and multi-language LSP"/> | **Smart Coding & Multi-Language LSP**<br/>Smart indentation (`Enter` inside `{}` and Python `:`), auto-pairs, LSP completion, hover, diagnostics, and multi-language tabs (Rust, Python, TypeScript, Go, C).<br/>[Download 1080p MP4](docs/media/features/01_smart_coding_and_multilang_lsp.mp4) |
 | <img src="docs/media/features/02_luna_ai_live_nvidia.gif" width="440" alt="Luna AI live NVIDIA NIM"/> | **Luna AI — Live NVIDIA NIM**<br/>Live NVIDIA NIM (`nemotron-3.5-super-vl-120b-a12b`) turn with `@focus` picker, `+ Thought...`, streamed Markdown table, Rust code fence, and Skills filter.<br/>[Download 1080p MP4](docs/media/features/02_luna_ai_live_nvidia.mp4) |
 | <img src="docs/media/features/03_power_workflow_git_grep_split_themes.gif" width="440" alt="Power workflow: Git, Grep, Split, Themes"/> | **Power Workflow (Git, Grep, Split, Themes)**<br/>Fuzzy Finder, dark-on-mint Live Grep, Split Editor, single-sidebar Source Control with readable basenames, Command Runner, Markdown Preview, and Dark↔Light theme cycling.<br/>[Download 1080p MP4](docs/media/features/03_power_workflow_git_grep_split_themes.mp4) |
@@ -226,7 +235,54 @@ The editor ships with `meow-lsp`, a pure-Rust 12-language LSP client, and `meow-
   </tr>
 </table>
 
-Screenshots are auto-regenerated silently via isolated Hyprland headless capture (`python3 scripts/visual_qa.py --sync-docs`), and live-motion 1080p silent demos are rendered via `python3 scripts/record_v12_suite.py` / `python3 scripts/record_demo_headless.py`.
+### v0.2.0 Feature Showcase (Corporate UI)
+
+New in `v0.2.0`: the sharp `meow-corporate-dark` / `meow-corporate-light` theme pair (`0px` corners, `1px` dividers) plus the flagship features below.
+
+<table>
+  <tr>
+    <td><b>Sticky Scroll</b></td>
+    <td><b>Tab Splits & Context Menu</b></td>
+    <td><b>Project Search & Replace</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/40_corporate_dark_sticky_scroll.png" width="240" alt="Sticky Scroll"/></td>
+    <td><img src="docs/screenshots/41_tab_context_menu_splits.png" width="240" alt="Tab Splits"/></td>
+    <td><img src="docs/screenshots/42_project_search_replace.png" width="240" alt="Search & Replace"/></td>
+  </tr>
+  <tr>
+    <td><b>Multi-Cursor & Folding</b></td>
+    <td><b>Word-Level Split Diff</b></td>
+    <td><b>Git History & Inline Blame</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/43_multi_cursor_folding_minimap.png" width="240" alt="Multi-Cursor"/></td>
+    <td><img src="docs/screenshots/44_word_level_split_diff.png" width="240" alt="Split Diff"/></td>
+    <td><img src="docs/screenshots/45_git_history_inline_blame.png" width="240" alt="Git Blame"/></td>
+  </tr>
+  <tr>
+    <td><b>Command Runner & Tasks</b></td>
+    <td><b>AI & BYOK Control Center</b></td>
+    <td><b>Ctrl+K Slash Prompts</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/46_runner_tasks_ansi_links.png" width="240" alt="Command Runner"/></td>
+    <td><img src="docs/screenshots/47_settings_byok_enterprise.png" width="240" alt="BYOK"/></td>
+    <td><img src="docs/screenshots/48_inline_ctrl_k_slash_prompts.png" width="240" alt="Ctrl+K"/></td>
+  </tr>
+  <tr>
+    <td><b>Luna @File Mention</b></td>
+    <td><b>Outline & Workspace Symbols</b></td>
+    <td><b>Zen Mode</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/49_luna_context_shield_mention.png" width="240" alt="Luna Mention"/></td>
+    <td><img src="docs/screenshots/50_outline_and_ws_symbols.png" width="240" alt="Outline"/></td>
+    <td><img src="docs/screenshots/51_zen_mode.png" width="240" alt="Zen Mode"/></td>
+  </tr>
+</table>
+
+Screenshots are auto-regenerated silently via isolated Hyprland headless capture (`python3 scripts/visual_qa.py --sync-docs`), and live-motion 1080p silent demos are rendered via `python3 scripts/record_v12_suite.py` / `python3 scripts/record_demo_headless.py` / `python3 scripts/record_v020_media.py`.
 
 ---
 
