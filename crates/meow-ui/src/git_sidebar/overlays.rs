@@ -149,6 +149,7 @@ pub(crate) fn render_git_diff_overlay(
                     &view.git_sidebar.diff_text,
                     theme,
                     view.git_sidebar.diff_split_mode,
+                    view.viewport_w,
                 )),
         )
 }

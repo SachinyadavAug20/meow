@@ -269,8 +269,8 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
             }
             cx.notify();
         }
-        "help.tutor" => {
-            crate::view::view_palette_actions_view::handle_help_command(view, cx, "help.tutor");
+        "help.tutor" | "help.system-health" => {
+            crate::view::view_palette_actions_view::handle_help_command(view, cx, id);
         }
         "help.quick-reference" => {
             crate::view::view_palette_actions_view::handle_help_command(

@@ -25,17 +25,38 @@ pub(crate) enum DiffMode {
     Split,
 }
 
-/// Render a read-only diff.
-///
-/// `diff` is the raw unified-diff text. `split_mode` selects side-by-side
-/// rendering. Returns a scrollable container with line numbers and add/remove
-/// tinting.
-pub(crate) fn render_diff_view(diff: &str, theme: &Theme, split_mode: bool) -> Stateful<Div> {
-    let mode = if split_mode {
+/// Narrow-pane threshold below which side-by-side columns would crush into
+/// unreadable slivers, so `Unified` is forced regardless of the toggle.
+const DIFF_UNIFIED_FORCE_WIDTH: f32 = 720.0;
+
+/// Effective diff mode for a pane of width `available_w`. Forces `Unified`
+/// when the pane is below [`DIFF_UNIFIED_FORCE_WIDTH`] (`720px`) so
+/// side-by-side columns never crush into unreadable slivers, even when
+/// `split_mode` is toggled on.
+pub(crate) fn effective_diff_mode(split_mode: bool, available_w: f32) -> DiffMode {
+    if available_w < DIFF_UNIFIED_FORCE_WIDTH {
+        DiffMode::Unified
+    } else if split_mode {
         DiffMode::Split
     } else {
         DiffMode::Unified
-    };
+    }
+}
+
+/// Render a read-only diff.
+///
+/// `diff` is the raw unified-diff text. `split_mode` selects side-by-side
+/// rendering. `available_w` is the diff pane width in px; when it is below
+/// [`DIFF_UNIFIED_FORCE_WIDTH`] (`720px`) `Unified` is forced so side-by-side
+/// columns never crush into unreadable slivers. Returns a scrollable container
+/// with line numbers and add/remove tinting.
+pub(crate) fn render_diff_view(
+    diff: &str,
+    theme: &Theme,
+    split_mode: bool,
+    available_w: f32,
+) -> Stateful<Div> {
+    let mode = effective_diff_mode(split_mode, available_w);
     match mode {
         DiffMode::Unified => render_unified(diff, theme),
         DiffMode::Split => diff_ui::render_split(diff, theme),
@@ -123,4 +144,35 @@ fn render_unified(diff: &str, theme: &Theme) -> Stateful<Div> {
         .overflow_y_scroll()
         .bg(Background::from(gpui::rgb(theme.background)))
         .children(row_divs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diff_narrow_pane_forces_unified_even_when_split_toggled() {
+        // Below 720px: Unified regardless of split_mode.
+        assert_eq!(
+            effective_diff_mode(true, 719.0),
+            DiffMode::Unified,
+            "narrow pane forces Unified even with split toggled on"
+        );
+        assert_eq!(
+            effective_diff_mode(false, 100.0),
+            DiffMode::Unified,
+            "narrow pane stays Unified with split off"
+        );
+        // At or above 720px: split_mode is respected.
+        assert_eq!(
+            effective_diff_mode(true, 720.0),
+            DiffMode::Split,
+            "wide pane honors Split"
+        );
+        assert_eq!(
+            effective_diff_mode(false, 1920.0),
+            DiffMode::Unified,
+            "wide pane honors Unified"
+        );
+    }
 }
