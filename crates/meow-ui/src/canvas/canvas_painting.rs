@@ -248,3 +248,29 @@ pub fn paint_text_rows(
         );
     }
 }
+
+/// Paint a muted inline inlay-hint chip at `(x, y)` (baseline), spanning roughly
+/// `label.len() * cell_w` wide and `cell_h` tall. Drawn with `theme.text_muted`
+/// text on a subtle `theme.bg_elevated` chip so it reads as annotation, not
+/// buffer text, and never interferes with the cursor or hit-testing.
+/// (The label text itself is rendered by the caller's text layer; this draws
+/// the chip background.)
+pub(crate) fn paint_inlay_hint(
+    window: &mut Window,
+    x: f32,
+    y: f32,
+    cell_h: f32,
+    _label: &str,
+    theme: &Theme,
+) {
+    let pad = 2.0;
+    let w = (_label.len() as f32 + 2.0 * pad) * cell_h * 0.55;
+    paint_quad(
+        window,
+        Bounds::new(
+            point(px(x - pad * cell_h * 0.5), px(y - cell_h * 0.25)),
+            size(px(w), px(cell_h)),
+        ),
+        theme.bg_elevated,
+    );
+}

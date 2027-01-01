@@ -13,6 +13,7 @@ pub enum TodoTag {
     Bug,
     Todo,
     Hack,
+    Note,
 }
 
 /// One tagged comment found in the workspace.
@@ -29,13 +30,14 @@ pub struct TodoItem {
 }
 
 impl TodoTag {
-    /// Display priority: lower = shown first (Bug → Fixme → Hack → Todo).
+    /// Display priority: lower = shown first (Bug → Fixme → Hack → Todo → Note).
     pub fn priority(self) -> u8 {
         match self {
             TodoTag::Bug => 0,
             TodoTag::Fixme => 1,
             TodoTag::Hack => 2,
             TodoTag::Todo => 3,
+            TodoTag::Note => 4,
         }
     }
 
@@ -46,6 +48,7 @@ impl TodoTag {
             TodoTag::Fixme => "FIXME",
             TodoTag::Todo => "TODO",
             TodoTag::Hack => "HACK",
+            TodoTag::Note => "NOTE",
         }
     }
 }
@@ -60,6 +63,7 @@ const TAGS: &[(TodoTag, &str)] = &[
     (TodoTag::Fixme, "FIXME:"),
     (TodoTag::Hack, "HACK:"),
     (TodoTag::Todo, "TODO:"),
+    (TodoTag::Note, "NOTE:"),
 ];
 
 /// Scan `root` for tagged comments, returning at most `max_items` sorted by

@@ -120,6 +120,14 @@ pub(crate) fn handle_edit_command(
             view.sort_selection_lines(cx);
             true
         }
+        "edit.sort-lines-descending" => {
+            view.sort_selection_lines_descending(cx);
+            true
+        }
+        "edit.trim-trailing-whitespace" => {
+            view.trim_trailing_whitespace_selection(cx);
+            true
+        }
         "edit.insert-snippet" => {
             view.open_snippet_picker(cx);
             true

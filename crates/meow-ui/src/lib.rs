@@ -32,6 +32,7 @@ pub mod home_screen;
 pub mod home_screen_actions;
 #[cfg(feature = "gpui")]
 pub mod icons;
+pub mod inlay_hints;
 pub mod keybindings_data;
 pub mod keymap;
 pub mod keymap_input;

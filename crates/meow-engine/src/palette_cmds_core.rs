@@ -37,6 +37,12 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
     ("file.open-file", "File: Open File", "File", Some("Ctrl+P")),
     ("file.open-folder", "File: Open Folder", "File", None),
     (
+        "file.open-recent-project",
+        "File: Open Recent Project (Ctrl+R)",
+        "File",
+        Some("Ctrl+R"),
+    ),
+    (
         "search.live-grep",
         "Search: Live Grep",
         "Search",
@@ -87,6 +93,18 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         None,
     ),
     ("edit.sort-lines", "Edit: Sort Lines (:sort)", "Edit", None),
+    (
+        "edit.sort-lines-descending",
+        "Edit: Sort Lines Descending",
+        "Edit",
+        None,
+    ),
+    (
+        "edit.trim-trailing-whitespace",
+        "Edit: Trim Trailing Whitespace",
+        "Edit",
+        None,
+    ),
     ("edit.insert-snippet", "Edit: Insert Snippet", "Edit", None),
     (
         "edit.convert-indent-spaces-4",
@@ -229,6 +247,12 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
         None,
     ),
     (
+        "ai.review-branch-diff",
+        "AI: Review Branch Diff",
+        "AI",
+        None,
+    ),
+    (
         "theme.select",
         "Theme: Select Color Theme...",
         "Theme",
@@ -243,6 +267,12 @@ pub const CORE_COMMANDS: &[(&str, &str, &str, Option<&str>)] = &[
     (
         "view.toggle-sticky-scroll",
         "View: Toggle Sticky Scroll",
+        "View",
+        None,
+    ),
+    (
+        "view.toggle-inlay-hints",
+        "View: Toggle Inlay Hints",
         "View",
         None,
     ),

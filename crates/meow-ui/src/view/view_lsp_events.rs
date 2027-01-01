@@ -132,6 +132,25 @@ impl EditorView {
                 self.apply_workspace_edit(changes);
                 cx.notify();
             }
+            LspEvent::InlayHint {
+                request_id: _,
+                path,
+                hints,
+            } => {
+                if self.settings_inlay_hints {
+                    if let Some(buf) = self.session.workspace.active_buffer()
+                        && buf.path.as_deref() == Some(path.as_path())
+                        && buf.large_file_mode == meow_core::large_file::LargeFileMode::Normal
+                    {
+                        self.inlay_hints.insert(path, hints);
+                    } else {
+                        self.inlay_hints.remove(&path);
+                    }
+                } else {
+                    self.inlay_hints.remove(&path);
+                }
+                cx.notify();
+            }
         }
     }
 

@@ -205,6 +205,25 @@ impl EditorView {
                 cx.notify();
                 true
             }
+            "ai.review-branch-diff" => {
+                let root = self.session.workspace.root_dir.clone().unwrap_or_default();
+                match meow_engine::luna::review_branch_diff(&root) {
+                    Ok(prompt) => {
+                        self.luna_ui.chat_input = format!("[AI: Review Branch Diff]\n{prompt}");
+                        self.luna_ui.luna_open = true;
+                        self.focus_luna_pane();
+                        self.session
+                            .workspace
+                            .set_status("AI: Review Branch Diff prepared");
+                    }
+                    Err(msg) => {
+                        self.session.workspace.set_status(msg);
+                    }
+                }
+                self.push_toast(crate::toast::ToastKind::Info, "AI: Review Branch Diff", cx);
+                cx.notify();
+                true
+            }
             "ai.copy-usage-summary" => {
                 let summary = meow_engine::luna::load_summary();
                 let mut text = String::new();

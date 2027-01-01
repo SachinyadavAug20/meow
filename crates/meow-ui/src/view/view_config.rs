@@ -80,6 +80,11 @@ impl EditorView {
             if let Some(fim) = ed.fim_enabled {
                 self.settings_fim_enabled = fim;
             }
+            if let Some(rulers) = ed.rulers.as_deref()
+                && !rulers.is_empty()
+            {
+                self.rulers = rulers.to_vec();
+            }
         }
         cx.notify();
     }

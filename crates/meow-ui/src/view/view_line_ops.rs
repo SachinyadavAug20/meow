@@ -42,6 +42,24 @@ impl EditorView {
         })
     }
 
+    /// Sort the current line range in reverse lexicographic order.
+    /// Returns `true` if a sort was performed.
+    pub(crate) fn sort_selection_lines_descending(&mut self, cx: &mut Context<Self>) -> bool {
+        self.apply_line_op(cx, |lines, start, end| {
+            let out = line_ops::sort_lines_descending(lines, start, end);
+            Some((out, start, end))
+        })
+    }
+
+    /// Trim trailing whitespace from the current line range.
+    /// Returns `true` if any whitespace was trimmed.
+    pub(crate) fn trim_trailing_whitespace_selection(&mut self, cx: &mut Context<Self>) -> bool {
+        self.apply_line_op(cx, |lines, start, end| {
+            let out = line_ops::trim_trailing_whitespace_lines(lines, start, end);
+            Some((out, start, end))
+        })
+    }
+
     /// Apply a `meow_core::line_ops` transformation to the active buffer's
     /// line range as a single undoable edit.
     ///

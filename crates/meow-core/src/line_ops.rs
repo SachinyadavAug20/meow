@@ -87,6 +87,31 @@ pub fn sort_lines(lines: &[String], start: usize, end: usize) -> Vec<String> {
     out
 }
 
+/// Sort lines `start..=end` in reverse lexicographic order.
+pub fn sort_lines_descending(lines: &[String], start: usize, end: usize) -> Vec<String> {
+    if lines.is_empty() || start > end || end >= lines.len() {
+        return lines.to_vec();
+    }
+    let mut out: Vec<String> = lines.to_vec();
+    out[start..=end].sort_by(|a, b| b.cmp(a));
+    out
+}
+
+/// Trim trailing whitespace from every line in `start..=end`.
+///
+/// Returns a new `Vec<String>` with the range trimmed. Lines with no trailing
+/// whitespace are unchanged.
+pub fn trim_trailing_whitespace_lines(lines: &[String], start: usize, end: usize) -> Vec<String> {
+    if lines.is_empty() || start > end || end >= lines.len() {
+        return lines.to_vec();
+    }
+    let mut out: Vec<String> = lines.to_vec();
+    for line in out.iter_mut().take(end + 1).skip(start) {
+        *line = line.trim_end_matches([' ', '\t']).to_string();
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,5 +221,31 @@ mod tests {
         let lines = vec!["a".to_string(), "b".to_string()];
         assert!(move_lines_down(&lines, 1, 0).is_none());
         assert!(move_lines_down(&lines, 5, 5).is_none());
+    }
+
+    #[test]
+    fn sort_lines_descending_range() {
+        let lines = vec![
+            "a".to_string(),
+            "c".to_string(),
+            "b".to_string(),
+            "d".to_string(),
+        ];
+        let out = sort_lines_descending(&lines, 0, 3);
+        assert_eq!(out, vec!["d", "c", "b", "a"]);
+    }
+
+    #[test]
+    fn trim_trailing_whitespace_lines_trims() {
+        let lines = vec!["a  \t".to_string(), "b".to_string(), "c   ".to_string()];
+        let out = trim_trailing_whitespace_lines(&lines, 0, 2);
+        assert_eq!(out, vec!["a".to_string(), "b".to_string(), "c".to_string()]);
+    }
+
+    #[test]
+    fn trim_trailing_whitespace_lines_untouched_when_clean() {
+        let lines = vec!["a".to_string(), "b".to_string()];
+        let out = trim_trailing_whitespace_lines(&lines, 0, 1);
+        assert_eq!(out, vec!["a".to_string(), "b".to_string()]);
     }
 }

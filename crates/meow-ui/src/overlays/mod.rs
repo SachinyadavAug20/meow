@@ -5,6 +5,7 @@
 pub mod backdrop;
 pub use backdrop::*;
 
+pub mod keybindings_match;
 pub mod overlays_branches;
 pub mod overlays_confirm;
 pub mod overlays_confirm_dialogs;
@@ -23,6 +24,7 @@ pub mod overlays_inline_edit;
 pub mod overlays_keybindings;
 pub mod overlays_palette;
 pub mod overlays_recent;
+pub mod overlays_recent_projects;
 pub mod overlays_replace;
 pub mod overlays_save_as;
 pub mod overlays_snippets;

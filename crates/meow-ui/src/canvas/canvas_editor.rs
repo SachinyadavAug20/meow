@@ -13,15 +13,15 @@ use crate::canvas::canvas_diagnostics::{paint_diagnostic_underlines, paint_gutte
 use crate::canvas::canvas_gutter::{
     paint_active_line_highlight, paint_git_gutter_indicators, paint_gutter_line_numbers,
 };
-use crate::canvas::canvas_painting::{LEFT_PAD, TOP_PAD, paint_column_ruler, paint_quad};
+use crate::canvas::canvas_painting::{
+    LEFT_PAD, TOP_PAD, paint_column_ruler, paint_inlay_hint, paint_quad,
+};
 use crate::canvas::canvas_row::CanvasRow;
 use crate::canvas::canvas_search::paint_search_highlights;
 use crate::canvas::canvas_selection::paint_selection;
 use crate::canvas::canvas_word_occurrences::paint_word_occurrences_if_applicable;
 use crate::theme::Theme;
 
-/// Paint the text area for one frame.
-/// `visible_lines` is one entry per screen row (visual row).
 #[derive(Clone)]
 pub struct EditorCanvas {
     pub theme: Theme,
@@ -31,7 +31,6 @@ impl EditorCanvas {
         Self { theme }
     }
 
-    /// Paint the text area for one frame.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn paint(
         &mut self,
@@ -56,9 +55,11 @@ impl EditorCanvas {
         diagnostics: &[EngineDiagnostic],
         git_changes: &HashMap<PathBuf, HashMap<usize, GitLineChange>>,
         active_path: Option<&Path>,
-        column_ruler: Option<usize>,
+        rulers: &[usize],
         word_occurrences: &[(usize, usize, usize)],
         editor_active: bool,
+        inlay_hints: &[meow_lsp::types::LspInlayHint],
+        settings_inlay_hints: bool,
     ) {
         let origin_x = bounds.origin.x.to_f64() as f32;
         let origin_y = bounds.origin.y.to_f64() as f32;
@@ -66,21 +67,14 @@ impl EditorCanvas {
         let h = bounds.size.height.to_f64() as f32;
         let theme = &self.theme;
         let gutter_x = origin_x;
-        // Auto-scale gutter width to fit the largest line number (Neovim
-        // behavior: grows as the file gets longer, never clips).
         let digits = line_count.to_string().len().max(4);
         let gutter_w = (digits as f32 + 1.0) * cell_w + 8.0;
 
-        // Horizontal scroll offset (in columns). When wrapping is on the UI
-        // layer keeps `scroll_left` at 0, so this term vanishes and lines wrap
-        // instead of scrolling horizontally.
         let scroll_left_px = scroll_left as f32 * cell_w;
         let code_x = origin_x + gutter_w + LEFT_PAD - scroll_left_px;
 
-        // Background.
         paint_quad(window, bounds, theme.background);
 
-        // Gutter background.
         paint_quad(
             window,
             Bounds::new(
@@ -90,7 +84,6 @@ impl EditorCanvas {
             theme.gutter_bg,
         );
 
-        // Gutter / code separator.
         paint_quad(
             window,
             Bounds::new(
@@ -100,10 +93,8 @@ impl EditorCanvas {
             theme.border,
         );
 
-        // Cursor row (for cursorline, cursor paint, brackets).
         let cursor_row_idx = find_cursor_row_idx(visible_lines, cursor_pos);
 
-        // Active line highlight: tint + 2px accent bar on gutter.
         paint_active_line_highlight(
             window,
             cursor_row_idx,
@@ -120,7 +111,6 @@ impl EditorCanvas {
             theme,
         );
 
-        // Selection highlight across wrapped visual rows.
         paint_selection(
             window,
             visible_lines,
@@ -137,7 +127,6 @@ impl EditorCanvas {
             theme,
         );
 
-        // Search match highlights.
         if let Some(pattern) = search_pattern {
             paint_search_highlights(
                 window,
@@ -155,7 +144,6 @@ impl EditorCanvas {
             );
         }
 
-        // Word-under-cursor occurrence highlights (no search pattern, no selection).
         paint_word_occurrences_if_applicable(
             window,
             visible_lines,
@@ -171,7 +159,18 @@ impl EditorCanvas {
             selection,
         );
 
-        // Matching bracket highlight.
+        if settings_inlay_hints && !inlay_hints.is_empty() {
+            let mut y = origin_y;
+            for line in visible_lines.iter() {
+                for p in
+                    crate::inlay_hints::hints_for_line(&line.text, inlay_hints, y, code_x, cell_w)
+                {
+                    paint_inlay_hint(window, p.x, p.y, cell_h, &p.label, theme);
+                }
+                y += cell_h;
+            }
+        }
+
         paint_matching_brackets(
             window,
             cursor_pos,
@@ -187,18 +186,10 @@ impl EditorCanvas {
             theme,
         );
 
-        // Column ruler guide (Alt+R).
-        paint_column_ruler(
-            window,
-            column_ruler.unwrap_or(0),
-            code_x,
-            cell_w,
-            origin_y,
-            h,
-            theme,
-        );
+        for &column in rulers {
+            paint_column_ruler(window, column, code_x, cell_w, origin_y, h, theme);
+        }
 
-        // Gutter line numbers: first segment only (continuation rows blank).
         paint_gutter_line_numbers(
             window,
             cx,
@@ -215,7 +206,6 @@ impl EditorCanvas {
             theme,
         );
 
-        // Live git diff gutter indicators on the right edge of the gutter.
         if let Some(path) = active_path {
             paint_git_gutter_indicators(
                 window,
@@ -231,7 +221,6 @@ impl EditorCanvas {
             );
         }
 
-        // Syntax-highlighted text rows.
         crate::canvas::canvas_painting::paint_text_rows(
             window,
             cx,
@@ -248,7 +237,6 @@ impl EditorCanvas {
             theme,
         );
 
-        // Diagnostic underlines + gutter indicators.
         paint_diagnostic_underlines(
             window,
             visible_lines,
@@ -272,7 +260,6 @@ impl EditorCanvas {
             diagnostics,
         );
 
-        // Cursor.
         crate::canvas::canvas_cursor::paint_editor_cursor(
             window,
             cx,
@@ -290,8 +277,5 @@ impl EditorCanvas {
             font,
             editor_active,
         );
-
-        // FIM ghost text is rendered by the view layer as an overlay positioned
-        // at the cursor; nothing to paint here.
     }
 }

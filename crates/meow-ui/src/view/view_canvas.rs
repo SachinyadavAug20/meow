@@ -53,8 +53,6 @@ impl EditorView {
         };
         self.render_canvas_for_snapshot(window, cx, theme, s, opts)
     }
-    /// Shared canvas builder used by both the primary pane and the secondary
-    /// split pane.
     pub(crate) fn render_canvas_for_snapshot(
         &mut self,
         window: &mut Window,
@@ -211,9 +209,18 @@ impl EditorView {
                 diagnostics: diagnostics.clone(),
                 git_changes: self.git_gutter.git_changes.clone(),
                 active_path: buf_path,
-                column_ruler: self.column_ruler,
+                rulers: self.rulers.clone(),
                 word_occurrences,
                 sticky_header_h: self.sticky_header_h,
+                inlay_hints: self
+                    .session
+                    .workspace
+                    .active_buffer()
+                    .and_then(|b| b.path.as_deref())
+                    .and_then(|p| self.inlay_hints.get(p))
+                    .cloned()
+                    .unwrap_or_default(),
+                settings_inlay_hints: self.settings_inlay_hints,
                 canvas_hitbox: opts.hitbox,
             }))
             .on_mouse_down(
@@ -282,15 +289,15 @@ fn compute_word_occurrences(view: &EditorView) -> Vec<(usize, usize, usize)> {
     let Some(buf) = view.session.workspace.active_buffer() else {
         return Vec::new();
     };
-    let cursor = buf.cursor_position();
-    let line_text = buf.line_str(cursor.line).unwrap_or_default();
-    let word = match word_at_cursor(&line_text, cursor.col) {
+    let word = match word_at_cursor(&buf.line_str(buf.cursor_position().line).unwrap_or_default(), buf.cursor_position().col) {
         Some((w, _, _)) => w,
         None => return Vec::new(),
     };
-    let line_texts: Vec<String> = (0..buf.line_count())
-        .filter_map(|l| buf.line_str(l))
-        .collect();
-    let line_refs: Vec<&str> = line_texts.iter().map(|s| s.as_str()).collect();
-    find_visible_occurrences(&line_refs, word, 200)
-}
+    find_visible_occurrences(
+        &(0..buf.line_count())
+            .filter_map(|l| buf.line_str(l))
+            .map(|s| s.as_str())
+            .collect::<Vec<_>>(),
+        word,
+        200,
+    )

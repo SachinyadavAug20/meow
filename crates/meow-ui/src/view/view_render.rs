@@ -293,6 +293,7 @@ impl Render for EditorView {
             .child(overlays_keybindings::render_keybindings_sheet(
                 self, cx, &theme,
             ))
+            .child(self.render_recent_projects_picker(&theme, cx))
             .child(self.perf_hud.render(self, &theme, cx))
             .child(tab_menu)
     }

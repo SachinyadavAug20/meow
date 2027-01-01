@@ -52,8 +52,13 @@ pub struct CanvasProps {
     pub git_changes: HashMap<PathBuf, HashMap<usize, meow_engine::git_gutter::GitLineChange>>,
     /// Active buffer path, used to look up its git changes while painting.
     pub active_path: Option<PathBuf>,
-    /// Column ruler position (None / 80 / 100 / 120), cycled with Alt+R.
-    pub column_ruler: Option<usize>,
+    /// Vertical column-ruler guide stops (1-based character columns).
+    pub rulers: Vec<usize>,
+    /// LSP inlay hints for the active buffer (already path-filtered), used to
+    /// paint muted inline chips.
+    pub inlay_hints: Vec<meow_lsp::types::LspInlayHint>,
+    /// Whether inlay hints are enabled (auto-disabled on large-file buffers).
+    pub settings_inlay_hints: bool,
     /// Visible whole-word occurrences of the cursor's word, as
     /// `(logical_line, start_char, end_char)` in absolute char columns.
     /// Empty when word occurrence highlighting is off.
@@ -87,8 +92,10 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
         diagnostics,
         git_changes,
         active_path,
-        column_ruler,
+        rulers,
         word_occurrences,
+        inlay_hints,
+        settings_inlay_hints,
         sticky_header_h,
     } = props;
 
@@ -117,7 +124,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 diagnostics.clone(),
                 git_changes.clone(),
                 active_path.clone(),
-                column_ruler,
+                rulers,
                 word_occurrences,
                 sticky_header_h,
                 canvas_hitbox.clone(),
@@ -145,7 +152,7 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
             diagnostics,
             git_changes,
             active_path,
-            column_ruler,
+            rulers,
             word_occurrences,
             sticky_header_h,
             canvas_hitbox,
@@ -175,9 +182,11 @@ pub fn render_canvas(props: CanvasProps) -> impl IntoElement {
                 &diagnostics,
                 &git_changes,
                 active_path.as_deref(),
-                column_ruler,
+                &rulers,
                 &word_occurrences,
                 editor_active,
+                &inlay_hints,
+                settings_inlay_hints,
             );
             // Publish the exact painted canvas bounds so mouse hit-testing maps
             // to buffer coordinates regardless of rail/sidebar/tab-bar/breadcrumbs

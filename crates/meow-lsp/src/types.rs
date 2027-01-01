@@ -158,6 +158,36 @@ pub struct LspLocation {
     pub range: LspRange,
 }
 
+/// Inlay hint kind (engine-native).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum InlayHintKind {
+    #[default]
+    Type,
+    Parameter,
+    Text,
+    EndOfLine,
+}
+
+impl InlayHintKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            InlayHintKind::Type => "Type",
+            InlayHintKind::Parameter => "Parameter",
+            InlayHintKind::Text => "Text",
+            InlayHintKind::EndOfLine => "EndOfLine",
+        }
+    }
+}
+
+/// A single inlay hint returned by a language server.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct LspInlayHint {
+    pub range: LspRange,
+    pub label: String,
+    pub kind: Option<InlayHintKind>,
+    pub text_edits: Vec<LspTextEdit>,
+}
+
 /// A single text edit produced by formatting or a completion.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LspTextEdit {
@@ -225,5 +255,11 @@ pub enum LspEvent {
     /// buffers, keyed by file path.
     WorkspaceEdit {
         changes: HashMap<PathBuf, Vec<LspTextEdit>>,
+    },
+    /// Result of an inlay-hint request for a file.
+    InlayHint {
+        request_id: u64,
+        path: PathBuf,
+        hints: Vec<LspInlayHint>,
     },
 }

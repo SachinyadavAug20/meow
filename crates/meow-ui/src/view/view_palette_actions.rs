@@ -1,16 +1,9 @@
-//! `palette_execute` — Command Palette command dispatch.
-//!
-//! Extracted from [`crate::view::view_palette`] so that file stays under the LOC
-//! cap. Each arm handles one built-in command id (see
-//! `crate::palette_cmds::BUILTIN_COMMANDS`).
 use crate::runner_state::BottomDrawerTab;
 use crate::view::EditorView;
 use crate::view::view_compare_diff::handle_diff_commands;
 use gpui::Context;
-/// Execute the palette command with the given `id`, closing the palette first.
 pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<EditorView>) {
     view.palette_close(cx);
-    // Git and Luna commands are handled in view_palette_actions_git.rs.
     if view.palette_execute_git(id, cx) {
         return;
     }
@@ -39,6 +32,9 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         }
         "file.open-folder" => {
             view.open_folder_dialog(cx);
+        }
+        "file.open-recent-project" => {
+            view.open_recent_projects_picker(cx);
         }
         "markdown.toggle-preview" => {
             view.cycle_preview_mode(cx);
@@ -101,6 +97,10 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
         }
         "view.toggle-sticky-scroll" => {
             view.settings_sticky_scroll = !view.settings_sticky_scroll;
+            cx.notify();
+        }
+        "view.toggle-inlay-hints" => {
+            view.settings_inlay_hints = !view.settings_inlay_hints;
             cx.notify();
         }
         "tasks.run-task" => {

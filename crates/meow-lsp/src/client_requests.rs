@@ -6,8 +6,8 @@ use std::path::Path;
 use crate::client::PendingKind;
 use crate::registry::path_to_file_uri;
 use lsp_types::request::{
-    Completion, Formatting, GotoDefinition as Definition, HoverRequest as Hover, Rename, Request,
-    SignatureHelpRequest as SignatureHelp,
+    Completion, Formatting, GotoDefinition as Definition, HoverRequest as Hover, InlayHintRequest,
+    Rename, Request, SignatureHelpRequest as SignatureHelp,
 };
 
 /// Convert a Rust `char` column to a UTF-16 LSP column for the given line.
@@ -142,6 +142,40 @@ impl super::LspClient {
                 "params": {
                     "textDocument": { "uri": path_to_file_uri(path) },
                     "options": { "tabSize": 4, "insertSpaces": true },
+                },
+            }))
+            .ok();
+        id
+    }
+
+    /// Request inlay hints for `path` (textDocument/inlayHint). Gracefully
+    /// no-ops when the server did not advertise `inlayHintProvider`; callers
+    /// should check capabilities first.
+    pub fn request_inlay_hints(
+        &mut self,
+        path: &Path,
+        start_line: u32,
+        start_col: u32,
+        end_line: u32,
+        end_col: u32,
+    ) -> u64 {
+        let id = self.next_id();
+        self.pending
+            .lock()
+            .unwrap()
+            .insert(id, (PendingKind::InlayHint, path.to_path_buf()));
+        self.transport
+            .sender
+            .send(serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "method": InlayHintRequest::METHOD,
+                "params": {
+                    "textDocument": { "uri": path_to_file_uri(path) },
+                    "range": {
+                        "start": { "line": start_line, "character": start_col },
+                        "end": { "line": end_line, "character": end_col },
+                    },
                 },
             }))
             .ok();

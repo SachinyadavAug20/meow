@@ -18,11 +18,13 @@ pub(crate) fn handle_view_command(view: &mut EditorView, cx: &mut Context<Editor
             cx.notify();
         }
         "view.toggle-column-ruler" => {
-            view.column_ruler = match view.column_ruler {
-                None => Some(80),
-                Some(80) => Some(100),
-                Some(100) => Some(120),
-                _ => None,
+            // Cycle the active ruler set: off → [80] → [100] → [120] → off.
+            view.rulers = match view.rulers.as_slice() {
+                [] => vec![80],
+                [80] => vec![100],
+                [100] => vec![120],
+                [120] => vec![],
+                _ => vec![100],
             };
             cx.notify();
         }

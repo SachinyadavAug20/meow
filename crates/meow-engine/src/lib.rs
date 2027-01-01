@@ -39,6 +39,7 @@ pub mod palette_cmds_nav;
 pub mod palette_cmds_settings;
 pub mod palette_cmds_theme;
 pub mod project_search;
+pub mod recent_projects;
 pub mod recent_workspaces;
 pub mod rename_dialog;
 pub mod session;

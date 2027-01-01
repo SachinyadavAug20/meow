@@ -36,6 +36,7 @@ pub enum PendingKind {
     SignatureHelp,
     Formatting,
     Rename,
+    InlayHint,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -47,6 +48,7 @@ pub struct ServerCapabilities {
     pub formatting_provider: bool,
     pub signature_help_provider: bool,
     pub rename_provider: bool,
+    pub inlay_hint_provider: bool,
     pub text_document_sync: u8,
 }
 

@@ -8,8 +8,8 @@ use std::sync::mpsc;
 
 use crate::client::PendingKind;
 use crate::client_parsing::{
-    parse_completion, parse_diagnostic, parse_hover, parse_locations, parse_signature_help,
-    parse_text_edit,
+    parse_completion, parse_diagnostic, parse_hover, parse_inlay_hints, parse_locations,
+    parse_signature_help, parse_text_edit,
 };
 use crate::registry::file_uri_to_path;
 use crate::types::*;
@@ -140,6 +140,14 @@ fn build_response_event(
                 }
             }
             Some(LspEvent::WorkspaceEdit { changes })
+        }
+        PendingKind::InlayHint => {
+            let hints = result.and_then(parse_inlay_hints).unwrap_or_default();
+            Some(LspEvent::InlayHint {
+                request_id: value.get("id")?.as_u64()?,
+                path,
+                hints,
+            })
         }
     }
 }

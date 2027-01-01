@@ -204,6 +204,34 @@ pub(crate) fn parse_text_edit(v: &serde_json::Value) -> Option<LspTextEdit> {
     Some(LspTextEdit { range, new_text })
 }
 
+pub(crate) fn parse_inlay_hints(result: &serde_json::Value) -> Option<Vec<LspInlayHint>> {
+    let arr = result.as_array()?;
+    Some(arr.iter().filter_map(parse_inlay_hint).collect())
+}
+
+pub(crate) fn parse_inlay_hint(v: &serde_json::Value) -> Option<LspInlayHint> {
+    let range = parse_lsp_range(v.get("range")?)?;
+    let label = v.get("label")?.as_str()?.to_string();
+    let kind = v.get("kind").and_then(|k| k.as_u64()).map(|k| match k {
+        1 => InlayHintKind::Type,
+        2 => InlayHintKind::Parameter,
+        3 => InlayHintKind::Text,
+        4 => InlayHintKind::EndOfLine,
+        _ => InlayHintKind::Text,
+    });
+    let text_edits = v
+        .get("textEdits")
+        .and_then(|v| v.as_array())
+        .map(|arr| arr.iter().filter_map(parse_text_edit).collect())
+        .unwrap_or_default();
+    Some(LspInlayHint {
+        range,
+        label,
+        kind,
+        text_edits,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

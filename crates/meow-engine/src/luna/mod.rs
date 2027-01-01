@@ -29,7 +29,7 @@ pub use meow_luna::agents::{
 };
 pub use meow_luna::ai_actions::{
     commit_message_prompt, explain_prompt, fix_diagnostics_prompt, generate_tests_prompt,
-    mask_secret, refactor_prompt, truncate_context,
+    mask_secret, refactor_prompt, review_branch_diff, truncate_context,
 };
 pub use meow_luna::config::ProviderKind;
 pub use meow_luna::control::{

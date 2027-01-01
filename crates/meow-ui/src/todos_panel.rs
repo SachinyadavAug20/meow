@@ -103,7 +103,7 @@ pub(crate) fn render_todos_panel(
             .text_size(px(TEXT_CHROME))
             .text_color(gpui::rgb(theme.fg_muted))
             .p(px(SPACE_MD))
-            .child("No TODO / FIXME / HACK / BUG comments found in the workspace.")
+            .child("No TODO / FIXME / HACK / NOTE / BUG comments found in the workspace.")
     } else {
         div()
             .id("todos-list")
@@ -140,6 +140,7 @@ fn render_todo_row(
         TodoTag::Bug | TodoTag::Fixme => theme.error,
         TodoTag::Hack => theme.warning,
         TodoTag::Todo => theme.accent,
+        TodoTag::Note => theme.fg_secondary,
     };
     let abs = root.join(&item.rel_path);
     let line = item.line;

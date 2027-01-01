@@ -43,6 +43,10 @@ pub struct EditorConfig {
     /// Show a subtle inline blame annotation at the end of the cursor line.
     /// Default `false`.
     pub git_blame_inline: Option<bool>,
+    /// Vertical column-ruler guide stops (1-based character columns), e.g.
+    /// `[80, 100, 120]`. Rendered as crisp 1px vertical lines on the canvas.
+    /// Empty means no rulers.
+    pub rulers: Option<Vec<usize>>,
 }
 
 /// Font options (`[font]`).
@@ -101,6 +105,7 @@ impl AppConfig {
                 fim_enabled: Some(false),
                 fim_debounce_ms: Some(300),
                 git_blame_inline: Some(false),
+                rulers: Some(vec![100]),
             }),
             font: Some(FontConfig {
                 font_family: Some("JetBrainsMono Nerd Font".to_string()),
@@ -153,6 +158,7 @@ fn merge_editor(
             fim_enabled: o.fim_enabled.or(b.fim_enabled),
             fim_debounce_ms: o.fim_debounce_ms.or(b.fim_debounce_ms),
             git_blame_inline: o.git_blame_inline.or(b.git_blame_inline),
+            rulers: o.rulers.clone().or(b.rulers.clone()),
         }),
         (None, Some(o)) => Some(o.clone()),
         (Some(b), None) => Some(b.clone()),

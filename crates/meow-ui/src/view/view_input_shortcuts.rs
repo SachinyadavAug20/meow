@@ -1,12 +1,6 @@
-//! Standalone global shortcut (chord) handlers extracted from
-//! `view_input_extra.rs` so that file stays under the LOC cap.
-//!
-//! Each method handles a coherent group of global chords and returns `true`
-//! when the keystroke was consumed.
 use crate::{focus_stack::UiLayer, view::EditorView};
 use gpui::{Context, Keystroke, Window};
 impl EditorView {
-    /// Global chords: font zoom, quick open, toggles, git, nav, file ops.
     pub(crate) fn handle_global_chords(
         &mut self,
         keystroke: &Keystroke,
@@ -20,7 +14,6 @@ impl EditorView {
             || self.handle_nav_chords(keystroke, window, cx)
             || self.handle_file_chords(keystroke, cx)
     }
-    /// Safe panel-toggle chords allowed even with a side pane input focused.
     pub(crate) fn handle_pane_escape_chords(
         &mut self,
         keystroke: &Keystroke,
@@ -73,6 +66,10 @@ impl EditorView {
                 }
                 true
             }
+            "r" => {
+                self.open_recent_projects_picker(cx);
+                true
+            }
             "q" if !shift => {
                 if matches!(
                     self.session.resolve_quit_all(false),
@@ -98,7 +95,6 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) -> bool {
         let ctrl = keystroke.modifiers.control;
-        // Ctrl+P -> Quick Open (`>` switches, `:N` jumps to line N).
         if keystroke.key == "p" && ctrl {
             if keystroke.modifiers.shift {
                 self.palette_open(cx);
@@ -110,14 +106,11 @@ impl EditorView {
             }
             return true;
         }
-        // Ctrl+g -> Go to Line (opens the clean, empty Go-to-Line modal).
-        // Guard against shift so Ctrl+Shift+G opens Source Control instead.
         if keystroke.key == "g" && ctrl && !keystroke.modifiers.shift {
             self.session.workspace.home_screen = false;
             self.open_goto_line(cx);
             return true;
         }
-        // Ctrl+Shift+O -> Go to Symbol in File (bottom Command Sheet).
         if keystroke.key == "o" && ctrl && keystroke.modifiers.shift {
             if let Some(buf) = self.session.workspace.active_buffer()
                 && let Some(path) = buf.path.clone()
@@ -145,14 +138,12 @@ impl EditorView {
         }
         false
     }
-    /// Toggles: Ctrl+`, Ctrl+\, Ctrl+J, Ctrl+B, Ctrl+Shift+M/R/T/f/l/V.
     pub(crate) fn handle_toggle_chords(
         &mut self,
         keystroke: &gpui::Keystroke,
         cx: &mut Context<Self>,
     ) -> bool {
         let ctrl = keystroke.modifiers.control;
-        // Ctrl+` -> toggle the Command Runner drawer.
         if keystroke.key == "`" && ctrl {
             self.runner.open = !self.runner.open;
             if self.runner.open {
@@ -164,7 +155,6 @@ impl EditorView {
             cx.notify();
             return true;
         }
-        // Ctrl+J / Cmd+J -> collapse or restore the bottom drawer.
         if keystroke.key == "j" && ctrl {
             if self.runner.open {
                 self.runner.open = false;
@@ -177,7 +167,6 @@ impl EditorView {
             cx.notify();
             return true;
         }
-        // Ctrl+\ -> toggle the vertical split editor.
         if keystroke.key == "\\" && ctrl {
             let current_idx = self.session.workspace.active_buffer;
             let buffer_count = self.session.workspace.buffers.len();
@@ -188,7 +177,6 @@ impl EditorView {
             cx.notify();
             return true;
         }
-        // Ctrl+B / Cmd+B -> toggle the left sidebar (File Explorer).
         if keystroke.key == "b" && ctrl {
             self.session.workspace.sidebar_open = !self.session.workspace.sidebar_open;
             if self.session.workspace.sidebar_open {
@@ -197,22 +185,18 @@ impl EditorView {
             cx.notify();
             return true;
         }
-        // Ctrl+Shift+M -> toggle the bottom drawer onto the Problems tab.
         if keystroke.key == "m" && ctrl && keystroke.modifiers.shift {
             self.toggle_problems_drawer(cx);
             return true;
         }
-        // Ctrl+Shift+R -> open the Recent Workspaces switcher sheet.
         if keystroke.key == "r" && ctrl && keystroke.modifiers.shift {
             self.open_recent_picker(cx);
             return true;
         }
-        // Ctrl+T -> open the Workspace-Wide Symbol Search sheet.
         if keystroke.key == "t" && ctrl {
             self.open_ws_symbol_picker(cx);
             return true;
         }
-        // Ctrl+f -> toggle Explorer sidebar.
         if keystroke.key == "f" && ctrl {
             self.toggle_sidebar(cx);
             return true;
@@ -226,13 +210,13 @@ impl EditorView {
             self.cycle_preview_mode(cx);
             return true;
         }
-        // Alt+R -> cycle the column ruler (None -> 80 -> 100 -> 120 -> None).
         if keystroke.modifiers.alt && keystroke.key == "r" {
-            self.column_ruler = match self.column_ruler {
-                None => Some(80),
-                Some(80) => Some(100),
-                Some(100) => Some(120),
-                _ => None,
+            self.rulers = match self.rulers.as_slice() {
+                [] => vec![80],
+                [80] => vec![100],
+                [100] => vec![120],
+                [120] => vec![],
+                _ => vec![100],
             };
             cx.notify();
             return true;
@@ -242,12 +226,10 @@ impl EditorView {
             cx.notify();
             return true;
         }
-        // Alt+G -> open the Go-to-Line / Column modal.
         if keystroke.modifiers.alt && keystroke.key == "g" {
             self.open_goto_line(cx);
             return true;
         }
-        // Alt+O -> toggle the Outline sidebar panel.
         if keystroke.modifiers.alt && !keystroke.modifiers.control && keystroke.key == "o" {
             self.toggle_outline(cx);
             return true;
