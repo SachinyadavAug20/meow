@@ -66,7 +66,7 @@ impl Render for EditorView {
         // Pure responsive layout solver: recompute chrome geometry from the live
         // viewport each frame so resizes/tiles never leave stale dimensions.
         let prefs = crate::responsive::LayoutPrefs {
-            desired_sidebar_w: self.sidebar_width,
+            desired_sidebar_w: self.workbench.sidebar_width,
             ..Default::default()
         };
         let layout = crate::responsive::solve_workbench_layout(
@@ -230,7 +230,7 @@ impl Render for EditorView {
                 top.child(
                     crate::resizers::view_sidebar_resizer::render_sidebar_resizer(
                         layout.sidebar_w,
-                        self.dragging_sidebar,
+                        self.workbench.dragging_sidebar,
                         &theme,
                         cx,
                     )

@@ -32,7 +32,7 @@ pub(crate) fn handle_view_command(view: &mut EditorView, cx: &mut Context<Editor
             view.toggle_outline(cx);
         }
         "view.toggle-word-occurrences" => {
-            view.show_word_occurrences = !view.show_word_occurrences;
+            view.nav_ui.show_word_occurrences = !view.nav_ui.show_word_occurrences;
             cx.notify();
         }
         "view.toggle-word-wrap" => {

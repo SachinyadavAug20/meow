@@ -9,6 +9,7 @@ use gpui::{
 };
 
 use crate::{theme::Theme, tokens::*, view::EditorView};
+use meow_core::list_nav::move_selection_wrap;
 
 /// Telemetry footer: clickable provider/model badge (quick model switcher),
 /// Local-Only lock, secrets-redacted warning, and token count.
@@ -49,7 +50,7 @@ pub(crate) fn render_luna_footer(
                 let next_idx = names
                     .iter()
                     .position(|n| n == &current)
-                    .map(|i| (i + 1) % names.len())
+                    .map(|i| move_selection_wrap(i, names.len(), 1))
                     .unwrap_or(0);
                 let next = names[next_idx].clone();
                 this.luna.config.active = Some(next.clone());

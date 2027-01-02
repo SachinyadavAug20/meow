@@ -46,7 +46,7 @@ impl EditorView {
             let left_w = (editor_w * self.split.primary_ratio()).max(40.0);
             // Remember the resizer's screen x so drag deltas can be resolved in
             // `handle_mouse_move` (rail 44 + sidebar + left pane width).
-            self.split_resizer_x = 44.0 + sidebar_w + left_w;
+            self.workbench.split_resizer_x = 44.0 + sidebar_w + left_w;
             let right_w = (editor_w - left_w - RESIZER_HIT_W).max(40.0);
             div()
                 .flex()
@@ -170,8 +170,8 @@ impl EditorView {
         theme: &Theme,
         is_split: bool,
     ) -> impl IntoElement {
-        let dragging = self.split_drag_origin.is_some();
-        let hover = self.hovered_split_resizer;
+        let dragging = self.workbench.split_drag_origin.is_some();
+        let hover = self.workbench.hovered_split_resizer;
         let active = dragging || hover;
         div()
             .id("split-resizer")
@@ -192,23 +192,23 @@ impl EditorView {
                     if is_split {
                         mut_cx.stop_propagation();
                     }
-                    this.split_drag_origin = Some(this.split.primary_ratio());
-                    this.hovered_split_resizer = false;
+                    this.workbench.split_drag_origin = Some(this.split.primary_ratio());
+                    this.workbench.hovered_split_resizer = false;
                     mut_cx.notify();
                 }),
             )
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _, _, mut_cx| {
-                    if this.split_drag_origin.is_some() {
-                        this.split_drag_origin = None;
-                        this.hovered_split_resizer = false;
+                    if this.workbench.split_drag_origin.is_some() {
+                        this.workbench.split_drag_origin = None;
+                        this.workbench.hovered_split_resizer = false;
                         mut_cx.notify();
                     }
                 }),
             )
             .on_mouse_move(cx.listener(|this, _, _, mut_cx| {
-                this.hovered_split_resizer = true;
+                this.workbench.hovered_split_resizer = true;
                 mut_cx.notify();
             }))
     }

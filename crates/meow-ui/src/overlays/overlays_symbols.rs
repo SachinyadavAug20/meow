@@ -17,6 +17,7 @@ use gpui::{
     Stateful, StatefulInteractiveElement, Styled, div, px,
 };
 use meow_core::DocumentSymbol;
+use meow_core::list_nav::move_selection_wrap;
 /// Simple case-insensitive fuzzy filter over symbol names.
 fn filter_symbols(query: &str, items: &[DocumentSymbol]) -> Vec<usize> {
     let q = query.to_lowercase();
@@ -202,8 +203,14 @@ impl EditorView {
                     return true;
                 }
                 match key {
-                    "down" => self.symbol_picker.selected = (self.symbol_picker.selected + 1) % n,
-                    "up" => self.symbol_picker.selected = (self.symbol_picker.selected + n - 1) % n,
+                    "down" => {
+                        self.symbol_picker.selected =
+                            move_selection_wrap(self.symbol_picker.selected, n, 1);
+                    }
+                    "up" => {
+                        self.symbol_picker.selected =
+                            move_selection_wrap(self.symbol_picker.selected, n, -1);
+                    }
                     _ => {}
                 }
                 cx.notify();
@@ -214,8 +221,14 @@ impl EditorView {
                     return true;
                 }
                 match key {
-                    "n" => self.symbol_picker.selected = (self.symbol_picker.selected + 1) % n,
-                    "p" => self.symbol_picker.selected = (self.symbol_picker.selected + n - 1) % n,
+                    "n" => {
+                        self.symbol_picker.selected =
+                            move_selection_wrap(self.symbol_picker.selected, n, 1);
+                    }
+                    "p" => {
+                        self.symbol_picker.selected =
+                            move_selection_wrap(self.symbol_picker.selected, n, -1);
+                    }
                     _ => {}
                 }
                 cx.notify();

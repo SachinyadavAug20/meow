@@ -1,6 +1,7 @@
 use crate::{keymap::to_key_input, view::EditorView};
 use gpui::{Context, KeyDownEvent, Keystroke, Window};
 use meow_core::KeyInput;
+use meow_core::list_nav::move_selection_wrap;
 
 impl EditorView {
     /// Open the live-preview Theme Picker modal.
@@ -69,8 +70,7 @@ impl EditorView {
         if n == 0 {
             return;
         }
-        let cur = self.theme_picker_selected as isize;
-        let next = (cur + delta).rem_euclid(n as isize) as usize;
+        let next = move_selection_wrap(self.theme_picker_selected, n, delta);
         self.theme_picker_select(next, cx);
     }
 

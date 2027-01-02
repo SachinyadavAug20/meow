@@ -73,7 +73,7 @@ impl crate::view::EditorView {
             split_ratio: self.split.split_ratio,
             secondary_active_file,
             sidebar_open: self.session.workspace.sidebar_open,
-            sidebar_width: self.sidebar_width,
+            sidebar_width: self.workbench.sidebar_width,
             drawer_open: false,
             drawer_height: 0.0,
             tabs,
@@ -155,7 +155,7 @@ impl crate::view::EditorView {
         }
         // Restore sidebar / split state, clamped to sane ranges.
         self.session.workspace.sidebar_open = sidebar_open;
-        self.sidebar_width = sidebar_width.clamp(180.0, 480.0);
+        self.workbench.sidebar_width = sidebar_width.clamp(180.0, 480.0);
         if split_ratio > 0.0 {
             let current_idx = self.session.workspace.active_buffer;
             let buffer_count = self.session.workspace.buffers.len();

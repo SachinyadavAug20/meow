@@ -18,6 +18,7 @@ use gpui::{
     Context, Div, InteractiveElement, MouseButton, ParentElement, ScrollHandle, Stateful,
     StatefulInteractiveElement, Styled, div, px,
 };
+use meow_core::list_nav::move_selection_wrap;
 use meow_core::snippets::{CodeSnippet, builtin_snippets_for, load_workspace_snippets};
 
 /// Persistent state for the snippet picker, held on `EditorView`.
@@ -254,9 +255,13 @@ impl EditorView {
                     return true;
                 }
                 match key {
-                    "down" => self.snippet_picker.selected = (self.snippet_picker.selected + 1) % n,
+                    "down" => {
+                        self.snippet_picker.selected =
+                            move_selection_wrap(self.snippet_picker.selected, n, 1);
+                    }
                     "up" => {
-                        self.snippet_picker.selected = (self.snippet_picker.selected + n - 1) % n
+                        self.snippet_picker.selected =
+                            move_selection_wrap(self.snippet_picker.selected, n, -1);
                     }
                     _ => {}
                 }

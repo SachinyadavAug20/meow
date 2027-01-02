@@ -4,6 +4,7 @@
 pub mod editor;
 pub use editor::*;
 
+pub mod state_groups;
 pub mod view_actions;
 pub mod view_actions_extra;
 pub mod view_buffer_actions;

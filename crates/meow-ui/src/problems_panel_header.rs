@@ -4,6 +4,7 @@
 //! cap.
 
 use crate::{
+    components::chrome::empty_state,
     problems_panel::{ProblemGroup, ProblemsFilter, SeverityFilter},
     theme::Theme,
     tokens::{SPACE_MD, TEXT_CHROME, TEXT_MICRO},
@@ -191,17 +192,7 @@ pub(crate) fn severity_chip(
 
 /// Compact empty state.
 pub(crate) fn render_problems_empty(theme: &Theme) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .flex_1()
-        .min_h_0()
-        .p(px(SPACE_MD))
-        .text_size(px(TEXT_CHROME))
-        .text_color(gpui::rgb(theme.fg_muted))
-        .child("No problems detected in workspace.")
+    empty_state(theme, "No problems detected in workspace.")
 }
 
 /// Render one file group header.

@@ -10,6 +10,7 @@ use crate::luna::state::LunaUiState;
 use crate::minimap::MinimapCache;
 use crate::syntax_cache::SyntaxCache;
 use crate::theme::{Theme, ThemeEngine};
+use crate::view::state_groups::{KeymapUiState, NavUiState, WorkbenchLayout};
 use crate::view::{CanvasHitBox, EditorView};
 use crate::view_settings::lsp::default_settings_lsp;
 use gpui::{Context, ScrollHandle, UniformListScrollHandle, Window};
@@ -94,21 +95,18 @@ pub(crate) fn build_editor_view(
         last_click_time: None,
         last_click_pos: None,
         is_grep_searching: false,
-        split_drag_origin: None,
-        hovered_split_resizer: false,
-        split_resizer_x: 0.0,
-        dragging_sidebar: false,
-        sidebar_drag_origin_x: 0.0,
-        sidebar_drag_origin_w: 248.0,
-        sidebar_width: 248.0,
+        workbench: WorkbenchLayout {
+            sidebar_width: 248.0,
+            sidebar_drag_origin_w: 248.0,
+            ..Default::default()
+        },
         palette_open: false,
         palette_selected: 0,
         palette_filter: String::new(),
         problems_filter: crate::problems_panel::ProblemsFilter::default(),
         palette: PaletteRegistry::default(),
         custom_keymaps: Vec::new(),
-        user_keymaps: Vec::new(),
-        keymap_conflicts: Vec::new(),
+        keymap_ui: KeymapUiState::default(),
         state_store: meow_engine::state_store::StateStore::load(),
         git_status: meow_engine::git_status::GitStatus::default(),
         git_gutter: crate::view::view_git_gutter::GitGutterState::new(),
@@ -157,13 +155,14 @@ pub(crate) fn build_editor_view(
         show_breadcrumbs: true,
         indent_style: meow_core::indent_detection::IndentStyle::default(),
         rulers: vec![100],
-        inlay_hints: std::collections::HashMap::new(),
-        settings_inlay_hints: true,
+        nav_ui: NavUiState {
+            settings_inlay_hints: true,
+            ..Default::default()
+        },
         prompt_history: crate::view::view_startup::default_prompt_history(),
         outline_filter: String::new(),
         outline_filter_focused: false,
         outline_scroll: ScrollHandle::new(),
-        show_word_occurrences: false,
         perf_hud: crate::perf_hud::PerfHud::new(),
         goto_line_input: None,
         ex_suggest_idx: 0,

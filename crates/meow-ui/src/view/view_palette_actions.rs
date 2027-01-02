@@ -100,7 +100,7 @@ pub(crate) fn palette_execute(view: &mut EditorView, id: &str, cx: &mut Context<
             cx.notify();
         }
         "view.toggle-inlay-hints" => {
-            view.settings_inlay_hints = !view.settings_inlay_hints;
+            view.nav_ui.settings_inlay_hints = !view.nav_ui.settings_inlay_hints;
             cx.notify();
         }
         "tasks.run-task" => {

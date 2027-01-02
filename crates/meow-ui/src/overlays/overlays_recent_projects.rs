@@ -20,6 +20,7 @@ use gpui::{
     Context, Div, InteractiveElement, MouseButton, ParentElement, ScrollHandle, Stateful,
     StatefulInteractiveElement, Styled, div, px,
 };
+use meow_core::list_nav::move_selection_wrap;
 use meow_engine::recent_projects::RecentProject;
 use std::path::Path;
 
@@ -214,11 +215,11 @@ impl EditorView {
                 match key {
                     "down" => {
                         self.recent_projects_picker.selected =
-                            (self.recent_projects_picker.selected + 1) % n
+                            move_selection_wrap(self.recent_projects_picker.selected, n, 1);
                     }
                     "up" => {
                         self.recent_projects_picker.selected =
-                            (self.recent_projects_picker.selected + n - 1) % n
+                            move_selection_wrap(self.recent_projects_picker.selected, n, -1);
                     }
                     _ => {}
                 }

@@ -3,6 +3,7 @@ use crate::view::EditorView;
 use crate::view::view_palette_actions::palette_execute;
 use gpui::{Context, KeyDownEvent};
 use meow_core::KeyInput;
+use meow_core::list_nav::move_selection_wrap;
 
 /// Command Palette state and navigation on `EditorView`.
 impl EditorView {
@@ -30,7 +31,7 @@ impl EditorView {
         // Wrap against the FILTERED list so the selection always lands on a
         // row that is actually rendered.
         let n = self.palette.filter(&self.palette_filter).len();
-        self.palette_selected = wrapped_index(self.palette_selected, delta, n);
+        self.palette_selected = move_selection_wrap(self.palette_selected, n, delta);
         if n > 0 {
             self.palette_scroll_handle
                 .scroll_to_item(self.palette_selected);
@@ -134,42 +135,4 @@ pub(crate) fn handle_palette_key(
     }
 
     true
-}
-
-/// Wrap `cur + delta` into `0..n` (clamping `cur` first). Returns `0` when the
-/// list is empty. Pure so the wrap rule is unit-testable.
-pub(crate) fn wrapped_index(cur: usize, delta: isize, n: usize) -> usize {
-    if n == 0 {
-        return 0;
-    }
-    let cur = cur.min(n - 1) as isize;
-    (cur + delta).rem_euclid(n as isize) as usize
-}
-
-#[cfg(test)]
-mod tests {
-    use super::wrapped_index;
-
-    #[test]
-    fn wrap_forward_past_the_end_lands_on_zero() {
-        assert_eq!(wrapped_index(4, 1, 5), 0);
-    }
-
-    #[test]
-    fn wrap_backward_past_the_start_lands_on_the_last() {
-        assert_eq!(wrapped_index(0, -1, 5), 4);
-    }
-
-    #[test]
-    fn selection_out_of_range_snaps_into_the_list() {
-        // e.g. the selection was 7 before the filter narrowed the list to 3:
-        // clamp to the last row (2), then +1 wraps to the top (0).
-        assert_eq!(wrapped_index(7, 1, 3), 0);
-        assert_eq!(wrapped_index(7, -1, 3), 1);
-    }
-
-    #[test]
-    fn empty_list_returns_zero() {
-        assert_eq!(wrapped_index(2, 1, 0), 0);
-    }
 }

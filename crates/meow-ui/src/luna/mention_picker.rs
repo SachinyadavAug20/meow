@@ -9,6 +9,7 @@ use gpui::{
     Background, Context, Div, InteractiveElement, MouseButton, ParentElement, SharedString, Styled,
     div, px,
 };
+use meow_core::list_nav::move_selection_wrap;
 use meow_core::luna::{ContextPill, ContextPillKind};
 use std::path::PathBuf;
 /// Handle keyboard input for the mention picker. Returns `true` when the key
@@ -41,9 +42,11 @@ pub(crate) fn handle_mention_input(
         if !matches.is_empty() {
             let len = matches.len();
             if key_str == "up" {
-                view.luna_ui.mention_selected = (view.luna_ui.mention_selected + len - 1) % len;
+                view.luna_ui.mention_selected =
+                    move_selection_wrap(view.luna_ui.mention_selected, len, -1);
             } else {
-                view.luna_ui.mention_selected = (view.luna_ui.mention_selected + 1) % len;
+                view.luna_ui.mention_selected =
+                    move_selection_wrap(view.luna_ui.mention_selected, len, 1);
             }
             cx.notify();
         }

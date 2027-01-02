@@ -39,6 +39,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Crate boundary**: `meow-luna` now depends on `meow-core` (pure, inward-only) so `fs_atomic` is reusable by both `meow-engine` and `meow-luna`.
 - **Dead code**: removed `Buffer::write_atomic` duplicate and unnecessary `#[allow]`/`field_reassign` patterns; all clippy/lint warnings eliminated.
 
+### Changed — Wave 26: Complete Refactor Migrations (zero new features)
+- **Picker migration**: every hand-rolled wrap-around selection block replaced with `meow_core::list_nav::move_selection_wrap` across the branch switcher, recent projects, recent workspaces, snippets, go-to-symbol, keybindings, ex-suggest, `@file` mention picker, command palette, and theme picker — one correct, unit-tested wrap rule everywhere.
+- **Component kit**: `meow-ui::components` chrome (empty state) wired into real call sites so no kit component sits unused; strict `0px` corners, `1px` theme-derived dividers, zero new hardcoded hex/RGB chrome colors.
+- **EditorView decomposition**: `EditorView` split into cohesive sub-structs in `view/state_groups.rs` — `WorkbenchLayout` (sidebar/split resizer drag state), `NavUiState` (inlay hints, sticky-scroll/minimap/perf-HUD toggles), and `KeymapUiState` (user keymaps + conflicts) — initialized via `Default`/`new()` in `view_startup.rs`, identical behavior.
+- **LOC headroom**: tight `290–300 LOC` files reviewed; all `crates/*/src/**/*.rs` verified at `<= 300 LOC` (zero exceptions), with no behavior or visual change.
+
 ### Added — Wave 20: Smart Auto-Close/Indent, Case/JSON Transforms, Scratch Buffers & System Health
 - **Smart typing (Insert mode only)**: auto-close pairs `()[]{}""''``, skip-over on repeated closer, pair-backspace on empty pairs, surround selection, `don't` apostrophe skip (quote preceded by alphanumeric), UTF-8-safe. `editor.autopairs` default `true` with Settings toggle.
 - **Smart Auto-Indent on `Enter`**: empty-pair expansion `{|}` → indented 3-line block, doc-comment and Markdown list continuation.

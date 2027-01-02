@@ -187,8 +187,9 @@ impl EditorView {
     /// Load user keybindings from `~/.config/meow/keymap.toml` and detect any
     /// duplicate `(context, key)` conflicts. Never crashes on malformed TOML.
     pub(crate) fn load_user_keymaps(&mut self) {
-        self.user_keymaps = meow_engine::keymap_user::load_user_keymap();
-        self.keymap_conflicts = meow_engine::keymap_user::detect_conflicts(&self.user_keymaps);
+        self.keymap_ui.user_keymaps = meow_engine::keymap_user::load_user_keymap();
+        self.keymap_ui.keymap_conflicts =
+            meow_engine::keymap_user::detect_conflicts(&self.keymap_ui.user_keymaps);
     }
 
     /// Handle `Keymap: Open keymap.toml` / `Keymap: Reload Keymap` palette
@@ -204,7 +205,10 @@ impl EditorView {
             "keymap.reload" => {
                 self.load_user_keymaps();
                 self.show_toast(
-                    format!("Keymap reloaded: {} overrides", self.user_keymaps.len()),
+                    format!(
+                        "Keymap reloaded: {} overrides",
+                        self.keymap_ui.user_keymaps.len()
+                    ),
                     cx,
                 );
                 true

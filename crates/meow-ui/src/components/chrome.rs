@@ -3,7 +3,7 @@
 //! `theme.*` tokens only — no hardcoded chrome colors.
 
 use crate::theme::Theme;
-use crate::tokens::{SPACE_LG, SPACE_XS, TEXT_CHROME, TEXT_MICRO, TEXT_UI};
+use crate::tokens::{SPACE_LG, SPACE_MD, SPACE_XS, TEXT_CHROME, TEXT_MICRO};
 use gpui::{Background, Div, FontWeight, ParentElement, SharedString, Styled, div, px};
 
 /// A panel header: a title with an optional row of right-aligned action
@@ -58,19 +58,21 @@ pub enum BadgeTone {
     Muted,
 }
 
-/// An empty state: centered message with muted text on a panel surface.
+/// An empty state: a centered muted message. Callers supply the surrounding
+/// layout (e.g. `flex_1`, `min_h_0`, padding) so the message integrates into
+/// whatever panel or page owns it. `theme.*` tokens only — no hardcoded
+/// chrome colors.
 pub fn empty_state(theme: &Theme, message: impl Into<SharedString>) -> Div {
     div()
         .flex()
         .flex_col()
         .items_center()
         .justify_center()
-        .w_full()
-        .h_full()
-        .px(px(SPACE_LG))
-        .text_size(px(TEXT_UI))
+        .flex_1()
+        .min_h_0()
+        .p(px(SPACE_MD))
+        .text_size(px(TEXT_CHROME))
         .text_color(gpui::rgb(theme.fg_muted))
-        .bg(Background::from(gpui::rgb(theme.bg_panel)))
         .child(message.into())
 }
 

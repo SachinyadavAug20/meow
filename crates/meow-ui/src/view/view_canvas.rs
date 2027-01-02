@@ -87,7 +87,7 @@ impl EditorView {
             opts.scroll_left,
         );
         let word_occurrences = if opts.is_primary
-            && self.show_word_occurrences
+            && self.nav_ui.show_word_occurrences
             && !crate::view::view_status_meta::active_buffer_large(self)
             && self.find_replace.query.is_empty()
             && self.session.selection.is_empty()
@@ -172,10 +172,10 @@ impl EditorView {
                     .workspace
                     .active_buffer()
                     .and_then(|b| b.path.as_deref())
-                    .and_then(|p| self.inlay_hints.get(p))
+                    .and_then(|p| self.nav_ui.inlay_hints.get(p))
                     .cloned()
                     .unwrap_or_default(),
-                settings_inlay_hints: self.settings_inlay_hints,
+                settings_inlay_hints: self.nav_ui.settings_inlay_hints,
                 canvas_hitbox: opts.hitbox,
             }))
             .on_mouse_down(

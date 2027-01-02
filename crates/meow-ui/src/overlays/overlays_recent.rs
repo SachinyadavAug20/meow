@@ -18,6 +18,7 @@ use gpui::{
     Context, Div, InteractiveElement, MouseButton, ParentElement, ScrollHandle, Stateful,
     StatefulInteractiveElement, Styled, div, px,
 };
+use meow_core::list_nav::move_selection_wrap;
 use meow_engine::recent_workspaces::{RecentWorkspace, load_recent};
 use std::path::Path;
 
@@ -201,8 +202,14 @@ impl EditorView {
                     return true;
                 }
                 match key {
-                    "down" => self.recent_picker.selected = (self.recent_picker.selected + 1) % n,
-                    "up" => self.recent_picker.selected = (self.recent_picker.selected + n - 1) % n,
+                    "down" => {
+                        self.recent_picker.selected =
+                            move_selection_wrap(self.recent_picker.selected, n, 1);
+                    }
+                    "up" => {
+                        self.recent_picker.selected =
+                            move_selection_wrap(self.recent_picker.selected, n, -1);
+                    }
                     _ => {}
                 }
                 cx.notify();

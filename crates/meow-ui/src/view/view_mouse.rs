@@ -166,7 +166,7 @@ impl EditorView {
         }
         // Split-pane resizer drag: adjust `split_ratio` from the mouse delta
         // relative to the resizer's screen x position.
-        if let Some(origin_ratio) = self.split_drag_origin {
+        if let Some(origin_ratio) = self.workbench.split_drag_origin {
             if self.split.enabled {
                 let sidebar_w = if self.session.workspace.sidebar_open {
                     crate::sidebar::SIDEBAR_WIDTH + 6.0
@@ -175,7 +175,7 @@ impl EditorView {
                 };
                 let editor_w = (self.canvas_width - 44.0 - sidebar_w).max(80.0);
                 let mouse_x = event.position.x.to_f64() as f32;
-                let delta = (mouse_x - self.split_resizer_x) / editor_w;
+                let delta = (mouse_x - self.workbench.split_resizer_x) / editor_w;
                 let new_ratio = (origin_ratio + delta).clamp(0.25, 0.75);
                 self.split.set_split_ratio(new_ratio);
                 cx.notify();

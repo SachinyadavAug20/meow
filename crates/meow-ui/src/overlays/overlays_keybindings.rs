@@ -18,6 +18,7 @@ use gpui::{
     Background, Context, Div, InteractiveElement, MouseButton, ParentElement,
     StatefulInteractiveElement, Styled, div, px,
 };
+use meow_core::list_nav::move_selection_wrap;
 
 /// Open the keybindings sheet.
 pub(crate) fn open_keybindings_sheet(view: &mut EditorView, cx: &mut Context<EditorView>) {
@@ -54,9 +55,9 @@ pub(crate) fn handle_keybindings_key(
         let len = matches_for(view).len();
         if len > 0 {
             if key_str == "up" {
-                view.keybindings_selected = (view.keybindings_selected + len - 1) % len;
+                view.keybindings_selected = move_selection_wrap(view.keybindings_selected, len, -1);
             } else {
-                view.keybindings_selected = (view.keybindings_selected + 1) % len;
+                view.keybindings_selected = move_selection_wrap(view.keybindings_selected, len, 1);
             }
             view.keybindings_scroll_handle
                 .scroll_to_item(view.keybindings_selected);
@@ -101,12 +102,15 @@ pub(crate) fn render_keybindings_sheet(
 
     /// Whether the given key is overridden by a user binding.
     fn is_overridden(view: &EditorView, key: &str) -> bool {
-        view.user_keymaps.iter().any(|b| b.key == key)
+        view.keymap_ui.user_keymaps.iter().any(|b| b.key == key)
     }
 
     /// Whether the given key is part of a user-keymap conflict.
     fn is_conflicted(view: &EditorView, key: &str) -> bool {
-        view.keymap_conflicts.iter().any(|(_, k)| k == key)
+        view.keymap_ui
+            .keymap_conflicts
+            .iter()
+            .any(|(_, k)| k == key)
     }
 
     let rows: Vec<Div> = matches

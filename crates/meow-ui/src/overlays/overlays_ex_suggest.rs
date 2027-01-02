@@ -9,6 +9,7 @@ use crate::view::EditorView;
 use gpui::prelude::FluentBuilder;
 use gpui::{Background, Div, ParentElement, Styled, div, px};
 use meow_core::Mode;
+use meow_core::list_nav::move_selection_wrap;
 use meow_engine::ex_suggestions::suggest_ex_commands;
 
 /// Render the live ex-command suggestion dropdown beneath the command bar.
@@ -131,12 +132,6 @@ impl EditorView {
         if len == 0 {
             return;
         }
-        let cur = self.ex_suggest_idx;
-        let new = if delta > 0 {
-            (cur + 1) % len
-        } else {
-            (cur + len - 1) % len
-        };
-        self.ex_suggest_idx = new;
+        self.ex_suggest_idx = move_selection_wrap(self.ex_suggest_idx, len, delta);
     }
 }

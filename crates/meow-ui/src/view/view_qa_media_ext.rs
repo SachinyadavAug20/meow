@@ -56,9 +56,9 @@ impl EditorView {
     pub(crate) fn qa_inlay_hints_rulers(&mut self, cx: &mut Context<Self>) -> bool {
         self.qa_open_view_rs(cx);
         self.rulers = vec![100];
-        self.settings_inlay_hints = true;
+        self.nav_ui.settings_inlay_hints = true;
         let path = PathBuf::from("crates/meow-ui/src/view.rs");
-        self.inlay_hints.insert(
+        self.nav_ui.inlay_hints.insert(
             path.clone(),
             vec![
                 LspInlayHint {

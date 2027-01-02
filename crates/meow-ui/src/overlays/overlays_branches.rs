@@ -19,6 +19,7 @@ use gpui::{
     Context, Div, InteractiveElement, MouseButton, ParentElement, ScrollHandle, Stateful,
     StatefulInteractiveElement, Styled, div, px,
 };
+use meow_core::list_nav::move_selection_wrap;
 use meow_engine::git_branches::{GitBranchEntry, checkout_branch, list_local_branches};
 
 /// Persistent state for the branch switcher sheet, held on `EditorView`.
@@ -236,8 +237,14 @@ impl EditorView {
                     return true;
                 }
                 match key {
-                    "down" => self.branch_picker.selected = (self.branch_picker.selected + 1) % n,
-                    "up" => self.branch_picker.selected = (self.branch_picker.selected + n - 1) % n,
+                    "down" => {
+                        self.branch_picker.selected =
+                            move_selection_wrap(self.branch_picker.selected, n, 1);
+                    }
+                    "up" => {
+                        self.branch_picker.selected =
+                            move_selection_wrap(self.branch_picker.selected, n, -1);
+                    }
                     _ => {}
                 }
                 cx.notify();

@@ -40,16 +40,16 @@ pub(crate) fn render_sidebar_resizer(
                 MouseButton::Left,
                 cx.listener(move |this, _, window, mut_cx| {
                     let bounds = window.bounds();
-                    this.dragging_sidebar = true;
-                    this.sidebar_drag_origin_x =
+                    this.workbench.dragging_sidebar = true;
+                    this.workbench.sidebar_drag_origin_x =
                         bounds.origin.x.to_f64() as f32 + sidebar_width + 44.0;
-                    this.sidebar_drag_origin_w = sidebar_width;
+                    this.workbench.sidebar_drag_origin_w = sidebar_width;
                     mut_cx.stop_propagation();
                     mut_cx.notify();
                 }),
             )
             .on_mouse_move(cx.listener(move |this, _, window, mut_cx| {
-                if !this.dragging_sidebar {
+                if !this.workbench.dragging_sidebar {
                     return;
                 }
                 let bounds = window.bounds();
@@ -58,15 +58,16 @@ pub(crate) fn render_sidebar_resizer(
                 // Keep the sidebar from dragging wider than the window allows:
                 // reserve the 44px rail + a 260px minimum editor canvas.
                 let max_w = (viewport_w - 44.0 - 260.0).max(180.0);
-                let new_w = (this.sidebar_drag_origin_w + (mouse_x - this.sidebar_drag_origin_x))
+                let new_w = (this.workbench.sidebar_drag_origin_w
+                    + (mouse_x - this.workbench.sidebar_drag_origin_x))
                     .clamp(180.0, max_w.min(480.0));
-                this.sidebar_width = new_w;
+                this.workbench.sidebar_width = new_w;
                 mut_cx.notify();
             }))
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _, _, mut_cx| {
-                    this.dragging_sidebar = false;
+                    this.workbench.dragging_sidebar = false;
                     mut_cx.notify();
                 }),
             ),
