@@ -10,7 +10,6 @@ use crate::overlays::overlays_replace;
 use crate::overlays::overlays_which_key;
 use crate::theme::Theme;
 use crate::view::EditorView;
-use crate::view::view_search_match;
 use crate::view::view_zen;
 use crate::{find_widget, overlays};
 use gpui::{Context, IntoElement, ParentElement, Styled, Window, div};
@@ -26,41 +25,8 @@ impl EditorView {
         cx: &mut Context<Self>,
         theme: &Theme,
     ) -> impl IntoElement {
-        // Compute `[current/total]` match info for the floating find widget.
-        let find_match_info: Option<String> = match self.session.vim.mode {
-            meow_core::Mode::Search { .. } => {
-                let pattern = if !self.session.vim.search_buf.is_empty() {
-                    self.session.vim.search_buf.as_str()
-                } else {
-                    self.session
-                        .vim
-                        .last_search
-                        .as_ref()
-                        .map(|(p, _)| p.as_str())
-                        .unwrap_or("")
-                };
-                if !pattern.is_empty() {
-                    if let Some(buf) = self.get_buffer() {
-                        view_search_match::search_match_info(
-                            buf,
-                            buf.line_count(),
-                            pattern,
-                            buf.cursor_position(),
-                        )
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                }
-            }
-            _ => None,
-        };
-        let find_case_sensitive = self
-            .session
-            .vim
-            .search_force_ic
-            .unwrap_or(self.session.workspace.ignorecase);
+        let (find_match_info, find_case_sensitive) =
+            crate::view::view_render_find::render_find_match_info(self);
 
         let win_bounds = window.bounds();
         let win_h = win_bounds.size.height.to_f64() as f32;

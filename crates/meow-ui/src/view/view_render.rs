@@ -4,10 +4,7 @@ use crate::view::view_layout;
 use crate::view::view_scroll;
 use crate::view::view_status_meta;
 use crate::view::view_zen;
-use crate::{
-    activity_rail, canvas::canvas_painting, outline_panel, status_bar, tabs::tab_bar,
-    view::EditorView,
-};
+use crate::{activity_rail, outline_panel, status_bar, view::EditorView};
 use gpui::prelude::FluentBuilder;
 use gpui::{
     Background, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
@@ -78,32 +75,10 @@ impl Render for EditorView {
             self.runner.open,
             self.session.vim.mode != Mode::Normal,
         );
-        let breadcrumb_h = crate::breadcrumb::breadcrumbs_bar::breadcrumb_height(self);
-        let chrome_h: f32 = tab_bar::TAB_BAR_HEIGHT + breadcrumb_h + status_bar::STATUS_BAR_HEIGHT;
+        let chrome_h = self.compute_chrome_h();
         // Single source of truth for (cell_w, cell_h): measure from active font
         // size + line height; shared with canvas editors so painted rows match.
-        let font_size_bits = self.font_size.to_bits();
-        let line_height_bits = self.line_height.to_bits();
-        let key = (
-            font_size_bits,
-            self.theme.code_font.clone(),
-            line_height_bits,
-        );
-        let (cell_w_measured, cell_h_measured) = match &self.cell_metrics_cache {
-            Some((cached_key, (w, h))) if cached_key == &key => (*w, *h),
-            _ => {
-                let (w, h) = canvas_painting::measure_cell_metrics(
-                    window,
-                    &self.theme.code_font,
-                    self.font_size,
-                    self.line_height,
-                );
-                self.cell_metrics_cache = Some((key.clone(), (w, h)));
-                (w, h)
-            }
-        };
-        self.cell_w = cell_w_measured;
-        self.cell_h = cell_h_measured;
+        let (cell_w_measured, _cell_h_measured) = self.compute_cell_metrics(window);
 
         let canvas_h = win_h - chrome_h;
         self.screen_rows = view_scroll::compute_screen_rows(canvas_h, self.cell_h);

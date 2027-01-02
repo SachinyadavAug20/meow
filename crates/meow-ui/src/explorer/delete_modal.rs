@@ -8,6 +8,7 @@
 
 #[allow(dead_code)]
 use crate::{
+    components::buttons::{danger_btn, secondary_btn},
     focus_stack::UiLayer,
     modal_shell::{modal_card, modal_shell},
     theme::Theme,
@@ -132,12 +133,9 @@ pub(crate) fn render_delete_confirm_modal(
     let noun = if is_dir { "folder" } else { "file" };
     let focused_delete = confirm.focused == DeleteConfirmBtn::Delete;
 
-    let delete_btn = div()
+    let delete_btn = danger_btn(theme, "Delete")
         .h(px(24.0))
         .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
         .px(px(SPACE_MD * 2.0))
         .text_size(px(TEXT_CHROME))
         .font_weight(FontWeight::BOLD)
@@ -147,11 +145,7 @@ pub(crate) fn render_delete_confirm_modal(
         } else {
             Background::from(gpui::rgb(theme.error)).opacity(0.9)
         })
-        .border_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .rounded_none()
-        .cursor_pointer()
-        .child("Delete")
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
@@ -160,12 +154,9 @@ pub(crate) fn render_delete_confirm_modal(
             }),
         );
 
-    let cancel_btn = div()
+    let cancel_btn = secondary_btn(theme, "Cancel")
         .h(px(24.0))
         .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
         .px(px(SPACE_MD * 2.0))
         .text_size(px(TEXT_CHROME))
         .text_color(gpui::rgb(theme.fg_primary))
@@ -174,12 +165,7 @@ pub(crate) fn render_delete_confirm_modal(
         } else {
             Background::from(gpui::rgb(theme.bg_elevated))
         })
-        .border_1()
         .border_color(gpui::rgb(theme.border_strong))
-        .rounded_none()
-        .cursor_pointer()
-        .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
-        .child("Cancel")
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {

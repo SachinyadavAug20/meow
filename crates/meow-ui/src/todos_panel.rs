@@ -6,6 +6,7 @@
 
 use crate::view::view_nav_history::push_jump;
 use crate::{
+    components::chrome::empty_state,
     luna::composer_input::send_luna_message,
     luna::dock::toggle_luna,
     tokens::{SPACE_MD, TEXT_CHROME, TEXT_MICRO},
@@ -85,25 +86,16 @@ pub(crate) fn render_todos_panel(
         );
 
     let body = if loading {
-        div()
+        empty_state(theme, "Scanning workspace for TODOs…")
             .id("todos-loading")
-            .flex_1()
-            .min_h_0()
             .bg(Background::from(gpui::rgb(theme.background)))
-            .text_size(px(TEXT_CHROME))
-            .text_color(gpui::rgb(theme.fg_muted))
-            .p(px(SPACE_MD))
-            .child("Scanning workspace for TODOs…")
     } else if todos.is_empty() {
-        div()
-            .id("todos-empty")
-            .flex_1()
-            .min_h_0()
-            .bg(Background::from(gpui::rgb(theme.background)))
-            .text_size(px(TEXT_CHROME))
-            .text_color(gpui::rgb(theme.fg_muted))
-            .p(px(SPACE_MD))
-            .child("No TODO / FIXME / HACK / NOTE / BUG comments found in the workspace.")
+        empty_state(
+            theme,
+            "No TODO / FIXME / HACK / NOTE / BUG comments found in the workspace.",
+        )
+        .id("todos-empty")
+        .bg(Background::from(gpui::rgb(theme.background)))
     } else {
         div()
             .id("todos-list")

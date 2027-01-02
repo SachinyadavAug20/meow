@@ -19,7 +19,7 @@ impl EditorView {
         // Zero-external-server LSP & dialog QA fixtures (defined in
         // `view_qa_lsp.rs`). Handled here so they never reach the legacy match
         // arms below.
-        if self.apply_qa_lsp_action(&action, cx) {
+        if crate::view::view_qa_lsp_dispatch::apply_qa_lsp_action(self, &action, cx) {
             self.reconcile_focus_stack();
             cx.notify();
             return;

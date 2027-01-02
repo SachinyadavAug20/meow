@@ -8,7 +8,10 @@ use gpui::{
     Background, Context, Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px,
 };
 
-use crate::{theme::Theme, tokens::*, view::EditorView};
+use crate::{
+    components::chrome::BadgeTone, components::chrome::badge, theme::Theme, tokens::*,
+    view::EditorView,
+};
 use meow_core::list_nav::move_selection_wrap;
 
 /// Telemetry footer: clickable provider/model badge (quick model switcher),
@@ -27,22 +30,16 @@ pub(crate) fn render_luna_footer(
     let names: Vec<String> = view.luna.config.profiles.keys().cloned().collect();
     let redacted = view.luna.secrets_redacted;
 
-    let mut badge = div()
+    let badge_label = format!("{}/{}", profile.kind.label(), profile.model);
+    let mut model_badge = badge(theme, badge_label, BadgeTone::Neutral)
+        .py(px(0.0))
+        .text_size(px(TEXT_CHROME))
+        .text_color(gpui::rgb(theme.fg_primary))
+        .bg(Background::from(gpui::rgb(theme.bg_hover)))
         .flex()
         .items_center()
         .gap(px(SPACE_XS))
         .cursor_pointer()
-        .rounded_none()
-        .px(px(SPACE_XS))
-        .py(px(0.0))
-        .bg(Background::from(gpui::rgb(theme.bg_hover)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .text_size(px(TEXT_CHROME))
-        .text_color(gpui::rgb(theme.fg_primary))
-        .child(profile.kind.label())
-        .child("/")
-        .child(profile.model.clone())
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, mut_cx| {
@@ -63,7 +60,7 @@ pub(crate) fn render_luna_footer(
         );
 
     if redacted > 0 {
-        badge = badge.child(format!(" · {redacted} redacted"));
+        model_badge = model_badge.child(format!(" · {redacted} redacted"));
     }
 
     div()
@@ -78,39 +75,26 @@ pub(crate) fn render_luna_footer(
         .px(px(SPACE_SM))
         .text_size(px(TEXT_MICRO))
         .text_color(gpui::rgb(theme.fg_muted))
-        .child(badge)
+        .child(model_badge)
         .when(local_only, |this| {
             this.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(SPACE_XS))
-                    .px(px(SPACE_XS))
+                badge(theme, "LOCAL ONLY", BadgeTone::Neutral)
                     .py(px(0.0))
-                    .rounded_none()
-                    .bg(Background::from(gpui::rgb(theme.bg_hover)))
-                    .border_1()
-                    .border_color(gpui::rgb(theme.border_subtle))
                     .text_size(px(TEXT_MICRO))
-                    .text_color(gpui::rgb(theme.fg_secondary))
-                    .child("LOCAL ONLY"),
+                    .bg(Background::from(gpui::rgb(theme.bg_hover))),
             )
         })
         .when(redacted > 0, |this| {
             this.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(SPACE_XS))
-                    .px(px(SPACE_XS))
-                    .py(px(0.0))
-                    .rounded_none()
-                    .bg(Background::from(gpui::rgb(theme.warning)))
-                    .border_1()
-                    .border_color(gpui::rgb(theme.border_subtle))
-                    .text_size(px(TEXT_MICRO))
-                    .text_color(gpui::rgb(theme.fg_primary))
-                    .child(format!("{redacted} secrets redacted")),
+                badge(
+                    theme,
+                    format!("{redacted} secrets redacted"),
+                    BadgeTone::Neutral,
+                )
+                .py(px(0.0))
+                .text_size(px(TEXT_MICRO))
+                .text_color(gpui::rgb(theme.fg_primary))
+                .bg(Background::from(gpui::rgb(theme.warning))),
             )
         })
         .child(div().flex_1())

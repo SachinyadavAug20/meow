@@ -3,12 +3,14 @@
 //! Splits a unified diff into hunks and renders each hunk with its own
 //! Accept Hunk / Reject Hunk actions. Pure presentation over [`crate::view::EditorView`].
 
+use crate::components::buttons::{primary_btn, secondary_btn};
 use crate::luna::composer_context::reload_buffer_at;
 use crate::theme::Theme;
 use crate::tokens::*;
 use crate::view::EditorView;
 use gpui::{
-    Div, FontWeight, InteractiveElement, MouseButton, ParentElement, SharedString, Styled, div, px,
+    Background, Div, FontWeight, InteractiveElement, MouseButton, ParentElement, SharedString,
+    Styled, div, px,
 };
 use meow_engine::luna::{
     DiffLine, DiffResponse, Hunk, PendingDiff, apply_hunk, parse_unified_diff,
@@ -112,40 +114,24 @@ pub(crate) fn render_hunk_section(
             .border_t_1()
             .border_color(gpui::rgb(theme.border_subtle))
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
+                primary_btn(theme, "Accept Hunk")
                     .px(px(8.0))
                     .py(px(3.0))
                     .text_size(px(10.0))
-                    .text_color(gpui::rgb(theme.accent_fg()))
-                    .bg(gpui::Background::from(gpui::rgb(theme.accent)))
-                    .rounded_none()
-                    .cursor_pointer()
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, mut_cx| {
                             mut_cx.stop_propagation();
                             apply_single_hunk(this, mut_cx, &diff, hunk_idx);
                         }),
-                    )
-                    .child("Accept Hunk"),
+                    ),
             )
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
+                secondary_btn(theme, "Reject Hunk")
                     .px(px(8.0))
                     .py(px(3.0))
                     .text_size(px(10.0))
-                    .text_color(gpui::rgb(theme.fg_primary))
-                    .bg(gpui::Background::from(gpui::rgb(theme.bg_hover)))
-                    .border_1()
-                    .border_color(gpui::rgb(theme.border_subtle))
-                    .rounded_none()
-                    .cursor_pointer()
+                    .bg(Background::from(gpui::rgb(theme.bg_hover)))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, mut_cx| {
@@ -159,8 +145,7 @@ pub(crate) fn render_hunk_section(
                             }
                             mut_cx.notify();
                         }),
-                    )
-                    .child("Reject Hunk"),
+                    ),
             ),
     );
     out

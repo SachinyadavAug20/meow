@@ -5,6 +5,7 @@
 pub mod backdrop;
 pub use backdrop::*;
 
+pub mod goto_line_parser;
 pub mod keybindings_match;
 pub mod overlays_branches;
 pub mod overlays_confirm;

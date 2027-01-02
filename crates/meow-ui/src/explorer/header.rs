@@ -2,6 +2,7 @@
 //! collapse-all, reveal-active-file, and refresh.
 
 use crate::{
+    components::buttons::icon_btn,
     icons::{collapse_all_icon, plus_icon, refresh_icon},
     theme::Theme,
     tokens::{ICON_MD, SPACE_MD, TEXT_CHROME},
@@ -168,15 +169,8 @@ impl EditorView {
     {
         let hovered = state.hovered == btn;
         let hovered_id = btn;
-        let mut btn_el = div()
+        let mut btn_el = icon_btn(theme, 22.0)
             .id(btn.id())
-            .w(px(22.0))
-            .h(px(22.0))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_none()
-            .cursor_pointer()
             .flex_shrink_0()
             .text_color(if hovered {
                 gpui::rgb(theme.fg_primary)

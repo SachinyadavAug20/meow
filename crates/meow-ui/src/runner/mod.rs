@@ -5,6 +5,8 @@
 
 pub mod ansi;
 pub mod link_parser;
+#[cfg(test)]
+mod link_parser_tests;
 pub mod runner_tab;
 pub mod tab_strip;
 pub mod tasks_panel;

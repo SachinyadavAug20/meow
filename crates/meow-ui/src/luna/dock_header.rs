@@ -4,6 +4,7 @@
 use gpui::prelude::FluentBuilder;
 use gpui::{Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
+use crate::components::buttons::icon_btn;
 use crate::{
     icons::{cat_paw_icon, close_icon, plus_icon, settings_icon},
     luna::dock_header_pills::render_mode_pill,
@@ -119,17 +120,9 @@ pub(crate) fn render_luna_header(
                         .gap(px(SPACE_XS))
                         .flex_shrink_0()
                         .child(
-                            div()
-                                .w(px(32.0))
-                                .h(px(32.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .cursor_pointer()
-                                .rounded_none()
+                            icon_btn(theme, 32.0)
                                 .child(plus_icon(14.0))
                                 .text_color(gpui::rgb(theme.fg_secondary))
-                                .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(move |this, _, _, mut_cx| {
@@ -149,16 +142,8 @@ pub(crate) fn render_luna_header(
                                 ),
                         )
                         .child(
-                            div()
-                                .w(px(32.0))
-                                .h(px(32.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .cursor_pointer()
-                                .rounded_none()
+                            icon_btn(theme, 32.0)
                                 .child(settings_icon(14.0, theme.fg_secondary))
-                                .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(move |this, _, _, mut_cx| {
@@ -174,17 +159,9 @@ pub(crate) fn render_luna_header(
                         )
                         // History: open the session-history drawer.
                         .child(
-                            div()
-                                .w(px(32.0))
-                                .h(px(32.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .cursor_pointer()
-                                .rounded_none()
+                            icon_btn(theme, 32.0)
                                 .text_size(px(TEXT_UI))
                                 .text_color(gpui::rgb(theme.fg_secondary))
-                                .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
                                 .child("H")
                                 .on_mouse_down(
                                     MouseButton::Left,
@@ -199,17 +176,9 @@ pub(crate) fn render_luna_header(
                         )
                         // Export MD: copy the current transcript to the clipboard.
                         .child(
-                            div()
-                                .w(px(32.0))
-                                .h(px(32.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .cursor_pointer()
-                                .rounded_none()
+                            icon_btn(theme, 32.0)
                                 .text_size(px(TEXT_UI))
                                 .text_color(gpui::rgb(theme.fg_secondary))
-                                .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
                                 .child("E")
                                 .on_mouse_down(
                                     MouseButton::Left,
@@ -228,27 +197,15 @@ pub(crate) fn render_luna_header(
                                     }),
                                 ),
                         )
-                        .child(
-                            div()
-                                .w(px(32.0))
-                                .h(px(32.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .cursor_pointer()
-                                .rounded_none()
-                                .child(close_icon(14.0))
-                                .hover(|s| s.bg(gpui::Background::from(gpui::rgb(theme.bg_hover))))
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(|this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        this.luna_ui.luna_open = false;
-                                        this.focus_editor_pane();
-                                        cx.notify();
-                                    }),
-                                ),
-                        ),
+                        .child(icon_btn(theme, 32.0).child(close_icon(14.0)).on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.luna_ui.luna_open = false;
+                                this.focus_editor_pane();
+                                cx.notify();
+                            }),
+                        )),
                 ),
         )
 }

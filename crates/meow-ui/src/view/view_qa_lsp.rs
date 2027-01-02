@@ -17,24 +17,9 @@ use meow_engine::session_dialog::{ConfirmDialog, PendingAction, btn};
 use std::path::PathBuf;
 
 impl EditorView {
-    /// Apply an LSP/dialog QA action. Returns `true` when `action` was handled
-    /// (so `view_qa.rs` can skip its own handling).
-    pub(crate) fn apply_qa_lsp_action(&mut self, action: &str, cx: &mut Context<Self>) -> bool {
-        match action {
-            "lsp_diagnostics" => self.qa_lsp_diagnostics(cx),
-            "lsp_completion" => self.qa_lsp_completion(cx),
-            "lsp_hover" => self.qa_lsp_hover(cx),
-            "lsp_rename" => self.qa_lsp_rename(cx),
-            "unsaved_dialog" => self.qa_unsaved_dialog(cx),
-            "save_as_dialog" => self.qa_save_as_dialog(cx),
-            "light_command_palette" => self.qa_light_command_palette(cx),
-            _ => false,
-        }
-    }
-
     /// Seed 2 synthetic diagnostics (1 Error, 1 Warning); token spans located
     /// dynamically so underlines land on `activity_rail` and `PreviewState`.
-    fn qa_lsp_diagnostics(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn qa_lsp_diagnostics(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("crates/meow-ui/src/view.rs");
         self.open_file(path.clone(), cx);
         self.session
@@ -72,7 +57,7 @@ impl EditorView {
     /// Open the IntelliSense popup with 8 realistic items covering a spread of
     /// kinds (`fn`, `st`, `en`, `vr`, `kw`, `mod`, …), an active row highlight,
     /// right-aligned detail, and a 1-line doc footer for the selected item.
-    fn qa_lsp_completion(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn qa_lsp_completion(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("crates/meow-ui/src/view.rs");
         self.open_file(path.clone(), cx);
         let items = vec![
@@ -160,7 +145,7 @@ impl EditorView {
 
     /// Open the floating `K` Hover Card with one diagnostic line and a
     /// Markdown signature/doc snippet anchored near the cursor.
-    fn qa_lsp_hover(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn qa_lsp_hover(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("crates/meow-ui/src/view.rs");
         self.open_file(path.clone(), cx);
         self.session.lsp_state.show_hover(
@@ -179,7 +164,7 @@ impl EditorView {
     /// Show both the slim floating Signature Help bar (above) and the sharp
     /// `grn` Rename prompt (below) pre-filled with the identifier under the
     /// cursor, placed on a mid-screen line so both sit cleanly on screen.
-    fn qa_lsp_rename(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn qa_lsp_rename(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("crates/meow-ui/src/view.rs");
         self.open_file(path.clone(), cx);
         // Place the cursor on a mid-screen line (Line 12) so the Signature
@@ -216,7 +201,7 @@ impl EditorView {
 
     /// Mark the active buffer dirty and open the centered `ConfirmDialog::UnsavedSingle`
     /// (`Save` / `Don't Save` / `Cancel`).
-    fn qa_unsaved_dialog(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn qa_unsaved_dialog(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("README.md");
         self.open_file(path.clone(), cx);
         let id = self
@@ -247,7 +232,7 @@ impl EditorView {
 
     /// Open the centered `ConfirmDialog::SaveAs` input dialog pre-filled with a
     /// relative path.
-    fn qa_save_as_dialog(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn qa_save_as_dialog(&mut self, cx: &mut Context<Self>) -> bool {
         let path = PathBuf::from("README.md");
         self.open_file(path.clone(), cx);
         let id = self
@@ -270,31 +255,12 @@ impl EditorView {
     /// Switch to `GitHub Light` and open the bottom-anchored Command Palette
     /// sheet to verify light-theme scrim, accent stripe, row highlight, and
     /// bordered keycap contrast.
-    fn qa_light_command_palette(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn qa_light_command_palette(&mut self, cx: &mut Context<Self>) -> bool {
         self.session.workspace.home_screen = false;
         self.theme_engine.switch("github-light");
         self.theme = self.theme_engine.current_theme().clone();
         self.palette_open(cx);
         cx.notify();
         true
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn completion_items_have_expected_kind_labels() {
-        let kinds = [
-            EngineCompletionKind::Function,
-            EngineCompletionKind::Struct,
-            EngineCompletionKind::Enum,
-            EngineCompletionKind::Variable,
-            EngineCompletionKind::Keyword,
-            EngineCompletionKind::Module,
-        ];
-        let labels: Vec<&str> = kinds.iter().map(|k| k.badge_label()).collect();
-        assert_eq!(labels, ["fn", "st", "en", "vr", "kw", "md"]);
     }
 }

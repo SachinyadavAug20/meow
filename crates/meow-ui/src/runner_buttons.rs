@@ -10,6 +10,7 @@ use gpui::{Background, Div, FontWeight, InteractiveElement, MouseButton, ParentE
 
 use std::sync::atomic::Ordering;
 
+use crate::components::buttons::{danger_btn, icon_btn, primary_btn, secondary_btn};
 use crate::focus_stack::UiLayer;
 use crate::theme::Theme;
 use crate::tokens::{SPACE_MD, TEXT_CHROME};
@@ -113,12 +114,9 @@ pub(crate) fn send_to_luna_button(
         .runner
         .active_tab()
         .is_some_and(|t| !t.output_lines.is_empty());
-    let mut btn = div()
+    let mut btn = primary_btn(theme, "Send to Luna")
         .h(px(20.0))
         .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
         .px(px(SPACE_MD))
         .text_size(px(TEXT_CHROME))
         .font_weight(FontWeight::BOLD)
@@ -140,7 +138,6 @@ pub(crate) fn send_to_luna_button(
         })
         .rounded_none()
         .cursor_pointer()
-        .child("Send to Luna")
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _event, _window, mut_cx| {
@@ -179,22 +176,14 @@ pub(crate) fn send_to_luna_button(
 }
 
 pub(crate) fn stop_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
-    div()
+    danger_btn(theme, "Stop")
         .h(px(20.0))
         .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
         .px(px(SPACE_MD))
         .text_size(px(TEXT_CHROME))
         .text_color(gpui::rgb(theme.error))
         .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_strong))
-        .rounded_none()
-        .cursor_pointer()
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
-        .child("Stop")
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _event, _window, mut_cx| {
@@ -212,22 +201,13 @@ pub(crate) fn stop_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> 
 
 /// Clear button: clears the output pane.
 pub(crate) fn clear_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
-    div()
+    secondary_btn(theme, "Clear")
         .h(px(20.0))
         .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
         .px(px(SPACE_MD))
         .text_size(px(TEXT_CHROME))
-        .text_color(gpui::rgb(theme.fg_primary))
         .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-        .border_1()
         .border_color(gpui::rgb(theme.border_strong))
-        .rounded_none()
-        .cursor_pointer()
-        .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
-        .child("Clear")
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _event, _window, mut_cx| {
@@ -243,21 +223,12 @@ pub(crate) fn clear_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) ->
 
 /// Close (×) button.
 pub(crate) fn close_button(theme: &Theme, cx: &mut gpui::Context<EditorView>) -> Div {
-    div()
-        .h(px(20.0))
-        .w(px(20.0))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
+    icon_btn(theme, 20.0)
         .text_size(px(TEXT_CHROME))
         .text_color(gpui::rgb(theme.fg_primary))
         .bg(Background::from(gpui::rgb(theme.bg_elevated)))
         .border_1()
         .border_color(gpui::rgb(theme.border_strong))
-        .rounded_none()
-        .cursor_pointer()
-        .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
         .child("×")
         .on_mouse_down(
             MouseButton::Left,

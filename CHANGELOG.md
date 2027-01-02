@@ -45,6 +45,13 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **EditorView decomposition**: `EditorView` split into cohesive sub-structs in `view/state_groups.rs` — `WorkbenchLayout` (sidebar/split resizer drag state), `NavUiState` (inlay hints, sticky-scroll/minimap/perf-HUD toggles), and `KeymapUiState` (user keymaps + conflicts) — initialized via `Default`/`new()` in `view_startup.rs`, identical behavior.
 - **LOC headroom**: tight `290–300 LOC` files reviewed; all `crates/*/src/**/*.rs` verified at `<= 300 LOC` (zero exceptions), with no behavior or visual change.
 
+### Changed — Wave 27: Finish components/ Migration, Split 300-LOC Files & Dead-Code Cleanup (zero new features)
+- **Component kit migration**: wired `meow-ui::components` chrome into real call sites across `explorer/header` (icon buttons), `explorer/delete_modal` (danger/secondary buttons), `git_sidebar/overlays` (discard modal buttons + close icon), `luna/dock_header` (icon buttons), `luna/dock_footer` (badges), `luna/diff_hunks` (accept/reject hunk buttons), `runner_buttons` (send-to-luna/stop/clear/close), and `todos_panel` (empty states) — strict `0px` corners, `1px` theme-derived dividers, zero new hardcoded hex/RGB chrome colors, zero behavior/visual change.
+- **LOC headroom**: split the tight `view_render.rs`, `view_render_overlays.rs`, `view_qa_lsp.rs`, `runner/link_parser.rs`, and `overlays/goto_line.rs` (each previously at 300 LOC) into cohesive sibling submodules (`view_cell_metrics`, `view_render_find`, `view_qa_lsp_dispatch`, `link_parser_tests`, `goto_line_parser`, `view_qa_lsp_tests`), all now `<= 275 LOC` with `>= 25` lines of permanent headroom.
+- **Dead code**: removed unnecessary `#[allow(dead_code)]` and dead helpers across crates; `cargo clippy --workspace --all-targets -- -D warnings` stays at zero warnings.
+- **Crate boundary**: confirmed `meow-ui` has zero `meow-luna` dependency; all inward-only crate boundaries hold.
+
+
 ### Added — Wave 20: Smart Auto-Close/Indent, Case/JSON Transforms, Scratch Buffers & System Health
 - **Smart typing (Insert mode only)**: auto-close pairs `()[]{}""''``, skip-over on repeated closer, pair-backspace on empty pairs, surround selection, `don't` apostrophe skip (quote preceded by alphanumeric), UTF-8-safe. `editor.autopairs` default `true` with Settings toggle.
 - **Smart Auto-Indent on `Enter`**: empty-pair expansion `{|}` → indented 3-line block, doc-comment and Markdown list continuation.

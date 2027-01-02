@@ -5,6 +5,7 @@
 //! cap.
 
 use crate::{
+    components::buttons::{danger_btn, secondary_btn, icon_btn},
     git_diff_view::render_diff_view,
     modal_shell::{modal_card, modal_shell},
     theme::Theme,
@@ -68,18 +69,10 @@ pub(crate) fn render_git_diff_overlay(
                         .child(name),
                 )
                 .child({
-                    let mut close_btn = div()
-                        .h(px(20.0))
-                        .w(px(20.0))
+                    let mut close_btn = icon_btn(theme, 20.0)
                         .flex_shrink_0()
-                        .rounded_none()
                         .border_1()
                         .border_color(gpui::rgb(theme.border_subtle))
-                        .bg(gpui::transparent_black())
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .cursor_pointer()
                         .text_xs()
                         .text_color(gpui::rgb(theme.fg_primary))
                         .child("✕");
@@ -175,41 +168,27 @@ pub(crate) fn render_discard_confirm_modal(
         this.cancel_discard(mut_cx);
     });
 
-    let mut delete_btn = div()
+    let mut delete_btn = danger_btn(theme, "Discard")
         .h(px(24.0))
         .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
         .px(px(SPACE_MD * 2.0))
         .text_size(px(TEXT_CHROME))
         .font_weight(FontWeight::BOLD)
         .text_color(gpui::rgb(theme.accent_fg()))
         .bg(Background::from(gpui::rgb(theme.error)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_subtle))
-        .rounded_none()
-        .cursor_pointer()
-        .child("Discard");
+        .border_color(gpui::rgb(theme.border_subtle));
     delete_btn
         .interactivity()
         .on_mouse_down(MouseButton::Left, discard);
 
-    let mut cancel_btn = div()
+    let mut cancel_btn = secondary_btn(theme, "Cancel")
         .h(px(24.0))
         .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
         .px(px(SPACE_MD * 2.0))
         .text_size(px(TEXT_CHROME))
         .text_color(gpui::rgb(theme.fg_primary))
         .bg(Background::from(gpui::rgb(theme.bg_elevated)))
-        .border_1()
-        .border_color(gpui::rgb(theme.border_strong))
-        .rounded_none()
-        .cursor_pointer()
-        .child("Cancel");
+        .border_color(gpui::rgb(theme.border_strong));
     cancel_btn
         .interactivity()
         .on_mouse_down(MouseButton::Left, cancel);

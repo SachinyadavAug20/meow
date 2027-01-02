@@ -1,6 +1,10 @@
 //! Reusable button builders with uniform padding, hover states, and
 //! sharp `0px` corners. Built on `theme.*` tokens only — no hardcoded
 //! chrome colors.
+//!
+//! Each builder returns a `Div` so callers can chain additional modifiers
+//! (e.g. a different `.px()` / `.py()` / `.text_size()`) to match a specific
+//! panel's chrome without changing the shared hover/active surface logic.
 
 use crate::theme::Theme;
 use crate::tokens::{SPACE_LG, SPACE_XS, TEXT_UI};
@@ -69,15 +73,16 @@ pub fn danger_btn(theme: &Theme, label: impl Into<SharedString>) -> Div {
 }
 
 /// Icon-only button (e.g. a close or action icon), square and hoverable.
-pub fn icon_btn(theme: &Theme) -> Div {
+/// `size` is the width/height in px (default callers use `22.0`).
+pub fn icon_btn(theme: &Theme, size: f32) -> Div {
     div()
         .cursor_pointer()
         .flex()
         .items_center()
         .justify_center()
         .rounded_none()
-        .w(px(22.0))
-        .h(px(22.0))
+        .w(px(size))
+        .h(px(size))
         .bg(Background::from(gpui::transparent_black()))
         .hover(|s| s.bg(Background::from(gpui::rgb(theme.bg_hover))))
 }
