@@ -214,9 +214,9 @@ impl EditorView {
     }
 }
 
-/// 2px top focus bar: `theme.accent` when active, `theme.border_subtle` otherwise.
+/// 1px top focus hairline: `theme.accent` when active, `theme.border_subtle` otherwise.
 fn focus_bar(active: bool, theme: &Theme) -> gpui::Div {
-    div().h(px(2.0)).flex_shrink_0().bg(if active {
+    div().h(px(1.0)).flex_shrink_0().bg(if active {
         Background::from(gpui::rgb(theme.accent))
     } else {
         Background::from(gpui::rgb(theme.border_subtle))

@@ -53,3 +53,35 @@ pub fn find_visible_occurrences(
 fn is_id_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Multi-byte (emoji / CJK) text must not panic when sliced at byte
+    /// offsets — the scanner indexes into `line` at `find()` results, which are
+    /// always valid char boundaries, but the regression test locks that in.
+    #[test]
+    fn find_visible_occurrences_multibyte_does_not_panic() {
+        // "🙂" = 4 bytes, "αβγ" = 6 bytes, "日本語" = 9 bytes. Byte offsets from
+        // `find()` are valid char boundaries; char columns count Unicode chars.
+        let lines = ["🙂foo🙂 bar", "foo baz", "αβγ foo αβγ", "日本語 foo 日本語"];
+        let found = find_visible_occurrences(&lines, "foo", 10);
+        assert_eq!(found, vec![(0, 1, 4), (1, 0, 3), (2, 4, 7), (3, 4, 7)]);
+    }
+
+    #[test]
+    fn find_visible_occurrences_respects_word_boundaries_multibyte() {
+        // "foo" inside "foobar" (adjacent to multibyte) must not match.
+        let lines = ["foobar🙂", "🙂foobar", "foo🙂bar"];
+        assert_eq!(find_visible_occurrences(&lines, "foo", 10), vec![(2, 0, 3)]);
+    }
+
+    #[test]
+    fn find_visible_occurrences_empty_and_capped() {
+        let lines = ["foo foo foo foo"];
+        assert_eq!(find_visible_occurrences(&lines, "", 10).len(), 0);
+        assert_eq!(find_visible_occurrences(&lines, "foo", 0).len(), 0);
+        assert_eq!(find_visible_occurrences(&lines, "foo", 2).len(), 2);
+    }
+}

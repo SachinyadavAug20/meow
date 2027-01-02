@@ -156,9 +156,9 @@ pub(crate) fn render_luna_dock(
         .child(render_luna_footer(view, cx, theme))
 }
 
-/// 2px top focus bar for the Luna dock: accent when focused, border_subtle otherwise.
+/// 1px top focus hairline for the Luna dock: accent when focused, border_subtle otherwise.
 fn render_luna_focus_bar(focused: bool, theme: &Theme) -> Div {
-    div().h(px(2.0)).flex_shrink_0().bg(if focused {
+    div().h(px(1.0)).flex_shrink_0().bg(if focused {
         gpui::Background::from(gpui::rgb(theme.accent))
     } else {
         gpui::Background::from(gpui::rgb(theme.border_subtle))

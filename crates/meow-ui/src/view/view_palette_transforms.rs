@@ -189,7 +189,11 @@ fn transform_json(view: &mut EditorView, pretty: bool, cx: &mut Context<EditorVi
         meow_core::minify_json(&input)
     };
     let Ok(transformed) = result else {
-        view.push_toast(ToastKind::Error, result.unwrap_err(), cx);
+        view.push_toast(
+            ToastKind::Error,
+            "Invalid JSON — check the selection and try again",
+            cx,
+        );
         return;
     };
     if transformed == input {

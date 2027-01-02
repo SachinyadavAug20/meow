@@ -170,4 +170,82 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), themes.len(), "duplicate theme id detected");
     }
+
+    /// WCAG 2.1 relative luminance (sRGB) of an RGB color, in the 0..=1 range.
+    fn relative_luminance(rgb: u32) -> f32 {
+        let srgb = |c: f32| {
+            let c = c / 255.0;
+            if c <= 0.03928 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let r = srgb(((rgb >> 16) & 0xff) as f32);
+        let g = srgb(((rgb >> 8) & 0xff) as f32);
+        let b = srgb((rgb & 0xff) as f32);
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    /// WCAG 2.1 contrast ratio of `fg` over `bg` (always >= 1.0).
+    fn contrast_ratio(fg: u32, bg: u32) -> f32 {
+        let l1 = relative_luminance(fg);
+        let l2 = relative_luminance(bg);
+        let (light, dark) = if l1 > l2 { (l1, l2) } else { (l2, l1) };
+        (light + 0.05) / (dark + 0.05)
+    }
+
+    #[test]
+    fn corporate_themes_meet_wcag_aa_contrast() {
+        let themes = all_presets();
+        let aa = 4.5_f32;
+        let dark = themes
+            .iter()
+            .find(|t| t.id == "meow-corporate-dark")
+            .expect("meow-corporate-dark registered");
+        let light = themes
+            .iter()
+            .find(|t| t.id == "meow-corporate-light")
+            .expect("meow-corporate-light registered");
+        // Primary text on canvas background and on panel background.
+        assert!(
+            contrast_ratio(dark.fg_primary, dark.bg_app) >= aa,
+            "corporate-dark text vs bg_app"
+        );
+        assert!(
+            contrast_ratio(dark.fg_primary, dark.bg_panel) >= aa,
+            "corporate-dark text vs bg_panel"
+        );
+        assert!(
+            contrast_ratio(light.fg_primary, light.bg_app) >= aa,
+            "corporate-light text vs bg_app"
+        );
+        assert!(
+            contrast_ratio(light.fg_primary, light.bg_panel) >= aa,
+            "corporate-light text vs bg_panel"
+        );
+    }
+
+    #[test]
+    fn all_presets_have_non_degenerate_contrast() {
+        let themes = all_presets();
+        assert!(
+            themes.len() >= 13,
+            "expected all 13 built-in themes, got {}",
+            themes.len()
+        );
+        // Every built-in theme must have foreground distinguishable from
+        // background (contrast strictly above 1:1). The strict WCAG AA
+        // 4.5:1 bar is enforced for the corporate themes above.
+        for t in &themes {
+            let ratio = contrast_ratio(t.fg_primary, t.bg_app);
+            assert!(
+                ratio > 1.0,
+                "theme {} foreground ({:06x}) is degenerate against background ({:06x}, ratio {ratio:.2})",
+                t.id,
+                t.fg_primary,
+                t.bg_app
+            );
+        }
+    }
 }

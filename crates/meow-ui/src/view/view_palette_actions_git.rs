@@ -94,8 +94,10 @@ impl EditorView {
                         self.push_toast(crate::toast::ToastKind::Success, msg, cx);
                     }
                     Err(e) => {
-                        self.session.workspace.set_status(e.clone());
-                        self.push_toast(crate::toast::ToastKind::Error, e, cx);
+                        self.session
+                            .workspace
+                            .set_status(format!("Git stash failed: {e}"));
+                        self.push_toast(crate::toast::ToastKind::Error, "Git stash failed", cx);
                     }
                 }
                 cx.notify();
@@ -109,8 +111,10 @@ impl EditorView {
                         self.push_toast(crate::toast::ToastKind::Success, msg, cx);
                     }
                     Err(e) => {
-                        self.session.workspace.set_status(e.clone());
-                        self.push_toast(crate::toast::ToastKind::Error, e, cx);
+                        self.session
+                            .workspace
+                            .set_status(format!("Git stash pop failed: {e}"));
+                        self.push_toast(crate::toast::ToastKind::Error, "Git stash pop failed", cx);
                     }
                 }
                 cx.notify();

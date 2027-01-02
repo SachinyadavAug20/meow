@@ -18,6 +18,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Safety**: removed panic paths on malformed input — UTF-8-safe token extraction in LSP/local completion, bounds-checked LSP completion-item indexing, panic-free fuzzy matching, and safe char-boundary access in editor input handling.
 - **Perf**: indent auto-detection and line-ending detection are now gated by `LargeFileMode` so they skip full-buffer scans on large files, protecting the 120 FPS render path.
 
+### Changed — Wave 23: Deep Polish Round 2 (zero new features)
+- **Sharp-grid seam audit**: split-pane focus bar and Luna dock focus bar reduced from `2px` to crisp `1px` hairlines; all chrome confirmed `.rounded_none()` with single `theme.border_subtle` dividers.
+- **Toast/error/empty-state copy**: replaced raw `unwrap_err()` / leaked internal error strings in JSON transform and git stash toasts with calm, actionable corporate messages; verified all panel empty states use `theme.text_muted` with compact, uniform wording.
+- **Panic hardening**: added regression tests covering multi-byte (emoji/CJK) byte-slicing safety in word-occurrence scanning, confirming no panics on external/UTF-8 input.
+- **WCAG AA theme tests**: added relative-luminance/contrast-ratio verifier in `meow-core`; `meow-corporate-dark` and `meow-corporate-light` primary text >= 4.5:1 on canvas and panel backgrounds, and all 13 built-in themes have non-degenerate foreground/background contrast.
+
 ### Added — Wave 20: Smart Auto-Close/Indent, Case/JSON Transforms, Scratch Buffers & System Health
 - **Smart typing (Insert mode only)**: auto-close pairs `()[]{}""''``, skip-over on repeated closer, pair-backspace on empty pairs, surround selection, `don't` apostrophe skip (quote preceded by alphanumeric), UTF-8-safe. `editor.autopairs` default `true` with Settings toggle.
 - **Smart Auto-Indent on `Enter`**: empty-pair expansion `{|}` → indented 3-line block, doc-comment and Markdown list continuation.
