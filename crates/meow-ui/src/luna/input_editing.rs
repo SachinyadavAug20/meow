@@ -52,12 +52,17 @@ pub(crate) fn apply_field_key(
                     .as_deref()
                     .is_some_and(|c| c.eq_ignore_ascii_case("v"));
             if is_v {
-                return do_paste(buf, clipboard_text, multiline);
+                if paste_into(buf, clipboard_text, multiline) {
+                    return FieldKeyResult::Changed;
+                }
+                return FieldKeyResult::Ignored;
             }
         }
-        // Delete word backward: Ctrl+Backspace / Alt+Backspace
+        // Delete word backward: Ctrl+Backspace / Alt+Backspace.
+        // Recognizing the chord counts as handled even when the buffer is
+        // empty (nothing to delete), matching the historical behavior.
         if (ctrl || alt) && !platform && key == "backspace" {
-            delete_word_backward(buf);
+            let _ = delete_word_backward(buf);
             return FieldKeyResult::Changed;
         }
         // Clear line: Ctrl+U
@@ -123,53 +128,34 @@ pub(crate) fn apply_field_key(
     FieldKeyResult::Ignored
 }
 
-/// Paste `clipboard_text` into `buf`.
-fn do_paste(buf: &mut String, clipboard_text: Option<String>, multiline: bool) -> FieldKeyResult {
+/// Paste `clipboard_text` into `buf`, collapsing embedded `\r`/`\n` to single
+/// spaces for single-line fields. Returns `true` if `buf` changed.
+///
+/// Caps a single paste at 64 KiB, cut on a UTF-8 character boundary. Order
+/// matters: `\r\n` collapses before lone `\r`/`\n`.
+pub(crate) fn paste_into(
+    buf: &mut String,
+    clipboard_text: Option<String>,
+    multiline: bool,
+) -> bool {
     let Some(text) = clipboard_text.filter(|t| !t.is_empty()) else {
-        return FieldKeyResult::Ignored;
+        return false;
     };
 
-    // Cap a single paste at 64 KiB, cut on a UTF-8 char boundary.
     const CAP: usize = 64 * 1024;
     let text = cap_utf8_bytes(&text, CAP);
 
-    // Note: order matters — `\r\n` must be collapsed before lone `\r`/`\n`.
-    #[allow(clippy::collapsible_str_replace)]
     let insert = if multiline {
         text.to_string()
     } else {
-        // Single line: collapse \r\n / \n / \r to single spaces, then trim
-        // trailing whitespace (a trailing newline becomes a trailing space).
-        text.replace("\r\n", " ")
-            .replace('\r', " ")
-            .replace('\n', " ")
-            .trim_end()
-            .to_string()
+        collapse_newlines(text).trim_end().to_string()
     };
 
     if insert.is_empty() {
-        return FieldKeyResult::Ignored;
+        return false;
     }
     buf.push_str(&insert);
-    FieldKeyResult::Changed
-}
-
-/// Cut `text` to at most `max_bytes` bytes on a UTF-8 character boundary.
-pub(crate) fn cap_utf8_bytes(text: &str, max_bytes: usize) -> &str {
-    if text.len() <= max_bytes {
-        return text;
-    }
-    let mut cut = 0usize;
-    let mut acc = 0usize;
-    for (i, c) in text.char_indices() {
-        let b = c.len_utf8();
-        if acc + b > max_bytes {
-            break;
-        }
-        acc += b;
-        cut = i + b;
-    }
-    &text[..cut]
+    true
 }
 
 /// Replace `\r\n`, `\r`, and `\n` with single spaces so pasted multi-line text
@@ -196,13 +182,12 @@ pub(crate) fn collapse_newlines(text: &str) -> String {
 /// Delete the word behind the cursor (end of `buf`), stripping trailing
 /// whitespace first; if trailing whitespace was present, only that is
 /// removed, otherwise the trailing non-whitespace run is removed on UTF-8
-/// char boundaries.
-fn delete_word_backward(buf: &mut String) {
+/// char boundaries. Returns `true` if `buf` changed.
+pub(crate) fn delete_word_backward(buf: &mut String) -> bool {
     let trimmed = buf.trim_end();
-    let ws_stripped = buf.len() != trimmed.len();
-    if ws_stripped {
+    if trimmed.len() != buf.len() {
         *buf = trimmed.to_string();
-        return;
+        return true;
     }
     let mut cut = trimmed.len();
     for (i, _) in trimmed.char_indices().rev() {
@@ -215,7 +200,29 @@ fn delete_word_backward(buf: &mut String) {
         }
         cut = i;
     }
+    if cut == trimmed.len() {
+        return false;
+    }
     *buf = trimmed[..cut].to_string();
+    true
+}
+
+/// Cut `text` to at most `max_bytes` bytes on a UTF-8 character boundary.
+pub(crate) fn cap_utf8_bytes(text: &str, max_bytes: usize) -> &str {
+    if text.len() <= max_bytes {
+        return text;
+    }
+    let mut cut = 0usize;
+    let mut acc = 0usize;
+    for (i, c) in text.char_indices() {
+        let b = c.len_utf8();
+        if acc + b > max_bytes {
+            break;
+        }
+        acc += b;
+        cut = i + b;
+    }
+    &text[..cut]
 }
 
 /// Read the current system clipboard as a string, if any.

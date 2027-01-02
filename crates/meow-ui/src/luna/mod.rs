@@ -41,6 +41,7 @@ pub mod history_drawer;
 pub mod human_panel;
 pub mod input_editing;
 pub mod input_editing_cursor;
+pub mod input_editing_cursor_tests;
 pub mod input_editing_tests;
 pub mod luna_question_input;
 pub mod media_gallery;

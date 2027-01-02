@@ -5,6 +5,7 @@ use meow_engine::project_search::{ReplacePlan, SearchError, SearchPlan, search};
 use std::time::Duration;
 
 use crate::focus_stack::UiLayer;
+use crate::luna::input_editing::{delete_word_backward, paste_into, read_clipboard_string};
 use crate::view::EditorView;
 /// Open the Project Search panel (replace row expanded when `replace_open`).
 pub(crate) fn open_search(view: &mut EditorView, cx: &mut Context<EditorView>, replace_open: bool) {
@@ -56,6 +57,28 @@ pub(crate) fn handle_search_key(
             state.search_generation += 1;
             cx.notify();
             run_search(view, cx);
+            return true;
+        }
+        // Ctrl+Backspace / Alt+Backspace -> delete previous word (UTF-8 safe).
+        key if (ctrl || keystroke.modifiers.alt) && key == "backspace" => {
+            if delete_word_backward(&mut state.query) {
+                state.search_generation += 1;
+                cx.notify();
+                run_search(view, cx);
+            }
+            return true;
+        }
+        // Ctrl+V -> paste from clipboard, stripping embedded newlines.
+        key if (ctrl || keystroke.modifiers.platform)
+            && !keystroke.modifiers.alt
+            && key.eq_ignore_ascii_case("v") =>
+        {
+            let clipboard = read_clipboard_string(cx);
+            if paste_into(&mut state.query, clipboard, false) {
+                state.search_generation += 1;
+                cx.notify();
+                run_search(view, cx);
+            }
             return true;
         }
         _ if ctrl && matches!(key, "j" | "n") => {

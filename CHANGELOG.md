@@ -24,6 +24,13 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Panic hardening**: added regression tests covering multi-byte (emoji/CJK) byte-slicing safety in word-occurrence scanning, confirming no panics on external/UTF-8 input.
 - **WCAG AA theme tests**: added relative-luminance/contrast-ratio verifier in `meow-core`; `meow-corporate-dark` and `meow-corporate-light` primary text >= 4.5:1 on canvas and panel backgrounds, and all 13 built-in themes have non-degenerate foreground/background contrast.
 
+### Changed — Wave 24: Deep Polish Round 3 (zero new features)
+- **Uniform text-input ergonomics**: shared `input_editing` helpers (`paste_into`, `delete_word_backward`, `collapse_newlines`) now exposed and reused across Find & Replace, Project Search, Git Commit, Save As, and Command Palette — `Ctrl+V` paste strips embedded `\r`/`\n`, `Ctrl+Backspace` deletes the previous word (UTF-8 safe), and `Home`/`End`/`Left`/`Right` navigation is consistent in every input field.
+- **Input hardening**: `Ctrl+A`/`Home`/`End`/`Left`/`Right` cursor navigation in the shared field handler; no focus trap or panic on empty submit across modals.
+- **120 FPS render hot-path**: `canvas_painting::paint_row_owned` no longer clones the line text per frame when there's no horizontal scroll, removing a redundant per-frame `String` allocation from the tight viewport loop.
+- **Cross-feature integration test**: added `integration_undo_redo_autopairs` covering editing + auto-pairs + undo/redo round-trips with UTF-8 integrity and cursor-bounds checks.
+- **Docs & asset-link audit**: every relative Markdown/image/video link in `README.md`, `CONTRIBUTING.md`, and `docs/SHOWCASE.md` verified to resolve; confirmed no stale `v0.1.0` references and the 13-theme/default `meow-corporate-dark` claims match the live codebase.
+
 ### Added — Wave 20: Smart Auto-Close/Indent, Case/JSON Transforms, Scratch Buffers & System Health
 - **Smart typing (Insert mode only)**: auto-close pairs `()[]{}""''``, skip-over on repeated closer, pair-backspace on empty pairs, surround selection, `don't` apostrophe skip (quote preceded by alphanumeric), UTF-8-safe. `editor.autopairs` default `true` with Settings toggle.
 - **Smart Auto-Indent on `Enter`**: empty-pair expansion `{|}` → indented 3-line block, doc-comment and Markdown list continuation.

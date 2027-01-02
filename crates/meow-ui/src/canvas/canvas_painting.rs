@@ -162,9 +162,13 @@ pub fn paint_row_owned(
         runs.push(make_run(segment, font, theme.foreground, false, false));
     }
 
-    let row_text: String = line_text.chars().skip(scroll_left).collect();
+    // `scroll_left` is always 0 at the only call site (`paint_text_rows`),
+    // so `line_text` is already the exact segment to paint. Avoid a
+    // per-frame String allocation by painting it directly instead of
+    // cloning via `chars().skip(scroll_left).collect()`.
+    let row_text = line_text;
 
-    if let Some((text, runs)) = sanitize_for_shape(&row_text, &runs, theme.foreground, font) {
+    if let Some((text, runs)) = sanitize_for_shape(row_text, &runs, theme.foreground, font) {
         let shaped = window
             .text_system()
             .shape_line(text, gpui::px(FONT_SIZE), &runs, None);

@@ -18,6 +18,7 @@ pub mod git_diff_view;
 pub mod git_sidebar;
 #[cfg(feature = "gpui")]
 pub mod git_sidebar_actions;
+pub mod git_sidebar_commit;
 #[cfg(feature = "gpui")]
 pub mod git_sidebar_rows;
 pub mod git_sidebar_state;

@@ -2,6 +2,7 @@
 
 use gpui::{Context, KeyDownEvent};
 
+use crate::luna::input_editing::{delete_word_backward, paste_into, read_clipboard_string};
 use crate::view::EditorView;
 
 impl EditorView {
@@ -88,6 +89,52 @@ impl EditorView {
             }
             self.reset_composer_blink(cx);
             cx.notify();
+            return true;
+        }
+
+        // Ctrl+Backspace / Alt+Backspace -> delete previous word (UTF-8 safe).
+        if (keystroke.modifiers.control || keystroke.modifiers.alt) && key == "backspace" {
+            let target = if self.find_replace_focus {
+                &mut self.find_replace.replacement
+            } else {
+                &mut self.find_replace.query
+            };
+            let deleted = delete_word_backward(target);
+            if deleted
+                && !self.find_replace_focus
+                && let Some(buf) = self.session.workspace.active_buffer()
+            {
+                self.find_replace.find_all(buf);
+            }
+            if deleted {
+                self.reset_composer_blink(cx);
+                cx.notify();
+            }
+            return true;
+        }
+
+        // Ctrl+V -> paste from clipboard, stripping embedded newlines.
+        if (keystroke.modifiers.control || keystroke.modifiers.platform)
+            && !keystroke.modifiers.alt
+            && key.eq_ignore_ascii_case("v")
+        {
+            let clipboard = read_clipboard_string(cx);
+            let target = if self.find_replace_focus {
+                &mut self.find_replace.replacement
+            } else {
+                &mut self.find_replace.query
+            };
+            let changed = paste_into(target, clipboard, false);
+            if !self.find_replace_focus
+                && changed
+                && let Some(buf) = self.session.workspace.active_buffer()
+            {
+                self.find_replace.find_all(buf);
+            }
+            if changed {
+                self.reset_composer_blink(cx);
+                cx.notify();
+            }
             return true;
         }
 

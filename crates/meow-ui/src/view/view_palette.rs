@@ -109,6 +109,30 @@ pub(crate) fn handle_palette_key(
             _ => {}
         }
     }
+
+    let ks = &event.keystroke;
+    // Ctrl+Backspace / Alt+Backspace -> delete previous word (UTF-8 safe).
+    if (ks.modifiers.control || ks.modifiers.alt) && ks.key.as_str() == "backspace" {
+        if crate::luna::input_editing::delete_word_backward(&mut view.palette_filter) {
+            let filter = view.palette_filter.clone();
+            view.palette_set_filter(filter, cx);
+        }
+        return true;
+    }
+
+    // Ctrl+V -> paste from clipboard, stripping embedded newlines.
+    if (ks.modifiers.control || ks.modifiers.platform)
+        && !ks.modifiers.alt
+        && ks.key.as_str().eq_ignore_ascii_case("v")
+    {
+        let clipboard = crate::luna::input_editing::read_clipboard_string(cx);
+        if crate::luna::input_editing::paste_into(&mut view.palette_filter, clipboard, false) {
+            let filter = view.palette_filter.clone();
+            view.palette_set_filter(filter, cx);
+        }
+        return true;
+    }
+
     true
 }
 

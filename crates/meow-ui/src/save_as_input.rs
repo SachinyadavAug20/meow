@@ -5,6 +5,7 @@
 //! so the Vim engine never sees them. Kept separate from `view_input.rs` to
 //! stay under the 300 LOC cap.
 
+use crate::luna::input_editing::{delete_word_backward, paste_into, read_clipboard_string};
 use crate::view::EditorView;
 use gpui::Context;
 use meow_engine::session::SessionOutcome;
@@ -25,6 +26,29 @@ impl EditorView {
             "enter" | "escape" | "backspace" | "delete" | "left" | "right" | "home" | "end"
         ) {
             return self.handle_save_as_input(key, cx);
+        }
+        // Ctrl+Backspace / Alt+Backspace -> delete previous word (UTF-8 safe).
+        if (keystroke.modifiers.control || keystroke.modifiers.alt) && key == "backspace" {
+            return self.handle_save_as_input("ctrl_backspace", cx);
+        }
+        // Ctrl+V -> paste from clipboard, stripping embedded newlines.
+        if (keystroke.modifiers.control || keystroke.modifiers.platform)
+            && !keystroke.modifiers.alt
+            && key.eq_ignore_ascii_case("v")
+        {
+            let clipboard = read_clipboard_string(cx);
+            let changed =
+                if let Some(meow_engine::session_dialog::ConfirmDialog::SaveAs { input, .. }) =
+                    self.session.dialog_state.dialog.as_mut()
+                {
+                    paste_into(input, clipboard, false)
+                } else {
+                    false
+                };
+            if changed {
+                cx.notify();
+            }
+            return true;
         }
         if keystroke.modifiers.control || keystroke.modifiers.alt {
             return false;
@@ -80,6 +104,14 @@ impl EditorView {
             }
             "escape" => {
                 self.session.dialog_cancel();
+                cx.notify();
+                true
+            }
+            "ctrl_backspace" => {
+                if delete_word_backward(input) {
+                    // Re-clamp the cursor to the shortened buffer.
+                    *cursor = (*cursor).min(input.chars().count());
+                }
                 cx.notify();
                 true
             }
