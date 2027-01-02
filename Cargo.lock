@@ -3188,6 +3188,7 @@ dependencies = [
 name = "meow-code-luna"
 version = "0.2.0"
 dependencies = [
+ "meow-code-core",
  "serde",
  "serde_json",
  "toml 0.8.23",

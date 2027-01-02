@@ -6,6 +6,7 @@
 //! Never auto-creates `.meow/` or `.meowignore`; only reads what already
 //! exists.
 
+pub mod gate;
 pub mod policy;
 
 use std::path::Path;

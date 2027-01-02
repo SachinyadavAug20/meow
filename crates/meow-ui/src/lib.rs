@@ -5,6 +5,8 @@ pub mod breadcrumb;
 #[cfg(feature = "gpui")]
 pub mod canvas;
 #[cfg(feature = "gpui")]
+pub mod components;
+#[cfg(feature = "gpui")]
 pub mod dialog_keys;
 #[cfg(feature = "gpui")]
 pub mod explorer;

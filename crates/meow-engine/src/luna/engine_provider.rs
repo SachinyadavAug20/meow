@@ -7,29 +7,15 @@
 use crate::luna::engine::{LunaEngine, LunaMode};
 use meow_luna::event::WakeCallback;
 use meow_luna::provider::{AnthropicProvider, GeminiProvider, LlmProvider, OpenAiCompatProvider};
-use meow_luna::redact_secrets;
 use meow_luna::types::{ChatMessage, ContentPart, Role};
-use meow_luna::{Policy, effective_local_only};
+use meow_luna::{GateError, Policy, SecurityGate, effective_local_only};
+use std::path::Path;
 use std::time::Instant;
 
 /// Begin a turn: push the user message + an assistant placeholder, resolve the
 /// provider (honoring the test-only override), then route to Controlled (live
 /// loop) or DirectChat (single-turn). `start_stream` delegates here.
 pub fn start_turn(engine: &mut LunaEngine, mut user_msg: ChatMessage, wake: WakeCallback) {
-    // Enterprise policy guardrail: disable outbound AI entirely when the
-    // corporate policy file disables it. Checked before any redaction or
-    // provider resolution so a policy-off turn never reaches the network.
-    let policy = Policy::load();
-    if policy.disable_ai {
-        engine.error = Some(
-            "Outbound AI is disabled by corporate policy (policy.toml). \
-             Contact your IT administrator to re-enable."
-                .to_string(),
-        );
-        engine.streaming = false;
-        return;
-    }
-
     // Stop any in-flight stream first so a new turn cleanly cancels it.
     engine.stop_stream();
     engine.error = None;
@@ -41,17 +27,100 @@ pub fn start_turn(engine: &mut LunaEngine, mut user_msg: ChatMessage, wake: Wake
     engine.loop_cancel = None;
     engine.request_id = None;
 
-    // Redact secrets from the outbound user message before any provider call so
-    // credentials never leave the machine attached to an AI turn.
-    let mut secrets_redacted = 0usize;
-    for part in &mut user_msg.parts {
-        if let ContentPart::Text(text) = part {
-            let (sanitized, c) = redact_secrets(text);
-            *text = sanitized;
-            secrets_redacted += c;
+    let policy = Policy::load();
+
+    // Enterprise policy guardrail: disable outbound AI entirely when the
+    // corporate policy file disables it. Checked before any provider
+    // resolution so a policy-off turn never reaches the network.
+    if policy.disable_ai {
+        engine.error = Some(
+            "Outbound AI is disabled by corporate policy (policy.toml). \
+             Contact your IT administrator to re-enable."
+                .to_string(),
+        );
+        engine.streaming = false;
+        return;
+    }
+
+    let profile = match engine.config.profile().cloned() {
+        Some(p) => p,
+        None => {
+            engine.error = Some("no provider profile configured".to_string());
+            engine.streaming = false;
+            return;
+        }
+    };
+
+    engine.session.provider = profile.kind.label().to_string();
+    engine.session.model = profile.model.clone();
+
+    // Enterprise security gate: provider allowlist, Local-Only loopback
+    // validation, and secret redaction funneled through a single ordered
+    // pipeline so no AI turn can bypass DLP.
+    let provider_label = profile.kind.label().to_string();
+    let base_url = profile.base_url().to_string();
+    let local_only = effective_local_only(&policy, engine.config.is_local_only());
+    // The chat turn has no single file-path context, so ContextShield is not
+    // applied here (it guards file attachments in the branch-review path).
+    let root = Path::new("");
+
+    let outbound_text: String = user_msg
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            ContentPart::Text(text) => Some(text.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    match SecurityGate::prepare_outbound(
+        &policy,
+        local_only,
+        &provider_label,
+        &base_url,
+        root,
+        None,
+        &outbound_text,
+    ) {
+        Ok(verdict) => {
+            // Apply the sanitized text back to the message parts.
+            let mut remaining = verdict.sanitized_text.split('\n');
+            for part in &mut user_msg.parts {
+                if let ContentPart::Text(text) = part {
+                    *text = remaining.next().unwrap_or("").to_string();
+                }
+            }
+            engine.secrets_redacted = verdict.redacted_count;
+        }
+        Err(err) => {
+            engine.error = Some(match err {
+                GateError::ProviderBlocked { provider } => {
+                    let allowed = policy
+                        .allowed_providers
+                        .as_deref()
+                        .unwrap_or(&[])
+                        .join(", ");
+                    format!(
+                        "Provider '{provider}' is blocked by corporate policy (policy.toml). \
+                         Allowed providers: {allowed}"
+                    )
+                }
+                GateError::NotLocalOnly { url } => url,
+                GateError::AiDisabled => {
+                    "Outbound AI is disabled by corporate policy (policy.toml). \
+                     Contact your IT administrator to re-enable."
+                        .to_string()
+                }
+                GateError::ContextShielded { name } => {
+                    format!("Blocked by corporate context policy: '{name}'")
+                }
+            });
+            engine.streaming = false;
+            return;
         }
     }
-    engine.secrets_redacted = secrets_redacted;
+
     engine.turn_start = Some(Instant::now());
 
     let profile = match engine.config.profile().cloned() {

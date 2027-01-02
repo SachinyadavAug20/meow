@@ -1,4 +1,5 @@
 use crate::Buffer;
+use crate::fs_atomic::write_atomic;
 use crate::whitespace::trim_trailing_spaces_preserving_newlines;
 use std::path::PathBuf;
 
@@ -50,38 +51,6 @@ impl Buffer {
     /// Write content atomically: write to a temp file in the same directory,
     /// then rename over the target.
     fn write_atomic(path: &std::path::Path, content: &str) -> Result<(), std::io::Error> {
-        let dir = path.parent().unwrap_or(std::path::Path::new(""));
-        let temp_name = format!(
-            ".meow-tmp-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        );
-        let temp_path = dir.join(temp_name);
-
-        let write_res = (|| -> Result<(), std::io::Error> {
-            let mut file = std::fs::File::create(&temp_path)?;
-            use std::io::Write;
-            file.write_all(content.as_bytes())?;
-            file.sync_all()?;
-            Ok(())
-        })();
-        if let Err(e) = write_res {
-            let _ = std::fs::remove_file(&temp_path);
-            return Err(e);
-        }
-
-        // Preserve existing permissions if target exists
-        if let Ok(metadata) = std::fs::metadata(path) {
-            let _ = std::fs::set_permissions(&temp_path, metadata.permissions());
-        }
-
-        if let Err(e) = std::fs::rename(&temp_path, path) {
-            let _ = std::fs::remove_file(&temp_path);
-            return Err(e);
-        }
-        Ok(())
+        write_atomic(path, content.as_bytes())
     }
 }

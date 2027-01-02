@@ -4,6 +4,7 @@
 //! for API keys. Supports multiple named provider profiles. Never logs or
 //! serializes raw API keys into debug output.
 
+use meow_core::fs_atomic::write_atomic_private;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -189,28 +190,11 @@ impl LunaConfig {
     /// + rename) so a crash never leaves a half-written config.
     pub fn save(&self) -> std::io::Result<()> {
         if let Some(path) = config_path() {
-            let Some(parent) = path.parent() else {
-                return Ok(());
-            };
-            std::fs::create_dir_all(parent)?;
             let contents =
                 toml::to_string_pretty(self).map_err(|e| std::io::Error::other(e.to_string()))?;
-            // Unique temp file in the same directory, then atomic rename.
-            let pid = std::process::id();
-            let n = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos();
-            let temp = parent.join(format!(".luna.toml.{pid}.{n}.tmp"));
-            std::fs::write(&temp, &contents)?;
-            // Restrict to owner read/write only (0600 on Unix) so a
-            // persisted BYOK key is not readable by other users.
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                std::fs::set_permissions(&temp, std::fs::Permissions::from_mode(0o600))?;
-            }
-            std::fs::rename(&temp, &path)?;
+            // `write_atomic_private` creates parents, writes a temp sibling,
+            // fsyncs, renames, and sets `0600` on Unix.
+            write_atomic_private(&path, contents.as_bytes())?;
         }
         Ok(())
     }

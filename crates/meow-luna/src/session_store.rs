@@ -9,6 +9,7 @@
 //! Pure `std` + `serde`: zero `gpui`, `tokio`, `rmpv`, `nvim`.
 
 use crate::redaction::redact_secrets as redact_secrets_tool;
+use meow_core::fs_atomic::write_atomic_private;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
@@ -193,15 +194,7 @@ impl SessionStore {
         }
         let json = serde_json::to_string_pretty(&sanitized)
             .map_err(|e| std::io::Error::other(e.to_string()))?;
-        let temp = path.with_extension("json.tmp");
-        fs::write(&temp, json)?;
-        fs::rename(&temp, &path)?;
-        // Restrict to owner read/write only (0600).
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
-        }
+        write_atomic_private(&path, json.as_bytes())?;
         Ok(())
     }
 

@@ -3,6 +3,7 @@
 //! Pure Rust + `serde` + `serde_json`: zero GUI, zero async. Atomic writes via
 //! temp file + rename so a crash mid-write never leaves a half-written store.
 
+use meow_core::fs_atomic::write_atomic;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -80,16 +81,10 @@ pub fn record_recent_at(
     recents.truncate(MAX_RECENT);
 
     // Atomic write: temp file in the same directory, then rename.
-    if let Some(parent) = store_path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("failed to create recent-workspaces dir: {e}"))?;
-    }
-    let temp = store_path.with_extension("tmp");
     let json = serde_json::to_string_pretty(&recents)
         .map_err(|e| format!("failed to serialize recent workspaces: {e}"))?;
-    std::fs::write(&temp, json).map_err(|e| format!("failed to write recent temp file: {e}"))?;
-    std::fs::rename(&temp, store_path)
-        .map_err(|e| format!("failed to rename recent file into place: {e}"))?;
+    write_atomic(store_path, json.as_bytes())
+        .map_err(|e| format!("failed to write recent-workspaces file: {e}"))?;
     Ok(recents)
 }
 

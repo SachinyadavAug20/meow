@@ -31,6 +31,14 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Cross-feature integration test**: added `integration_undo_redo_autopairs` covering editing + auto-pairs + undo/redo round-trips with UTF-8 integrity and cursor-bounds checks.
 - **Docs & asset-link audit**: every relative Markdown/image/video link in `README.md`, `CONTRIBUTING.md`, and `docs/SHOWCASE.md` verified to resolve; confirmed no stale `v0.1.0` references and the 13-theme/default `meow-corporate-dark` claims match the live codebase.
 
+### Changed — Wave 25: Deep Architectural Refactor (zero new features)
+- **Shared atomic I/O (`meow-core::fs_atomic`)**: single rock-solid, unit-tested `write_atomic` / `write_atomic_private` (temp-sibling write + fsync + rename, parent-dir creation, Unix `0600` option) replaces the duplicated temp+rename logic in `Buffer::save`/`save_as`, `meow_engine::config::write_config`, workspace sessions, recent-workspaces, `luna.toml`, and Luna session store. Zero leftover `.tmp` files on success or failure.
+- **Unified AI SecurityGate (`meow-luna::security::SecurityGate`)**: every outbound AI request funnels through `prepare_outbound(...)` enforcing, in strict deterministic order, `Policy` (`disable_ai` → `allowed_providers`), Local-Only loopback URL validation, `ContextShield` file-path blocking, and `redact_secrets` scrubbing — with `redacted_count` surfaced for the footer badge and `ai_usage.jsonl`. Wired into `LunaEngine::start_turn` (Chat / `Ctrl+K`) with identical error messages; unit-tested end-to-end.
+- **Shared list navigation (`meow-core::list_nav::move_selection_wrap`)**: one correct wrap-around selection helper replaces hand-rolled modulo/if-else blocks across pickers; unit-tested (empty, single-item, forward/backward wrap, stale-index clamp).
+- **Shared corporate UI component kit (`meow-ui::components`)**: `buttons` (primary/secondary/danger/icon), `chrome` (panel header, badge, empty state, modal card), and `list_row` (compact selectable row) — all strict `0px` corners, `1px` `theme.border` hairlines, `theme.*` tokens only, zero hardcoded chrome colors.
+- **Crate boundary**: `meow-luna` now depends on `meow-core` (pure, inward-only) so `fs_atomic` is reusable by both `meow-engine` and `meow-luna`.
+- **Dead code**: removed `Buffer::write_atomic` duplicate and unnecessary `#[allow]`/`field_reassign` patterns; all clippy/lint warnings eliminated.
+
 ### Added — Wave 20: Smart Auto-Close/Indent, Case/JSON Transforms, Scratch Buffers & System Health
 - **Smart typing (Insert mode only)**: auto-close pairs `()[]{}""''``, skip-over on repeated closer, pair-backspace on empty pairs, surround selection, `don't` apostrophe skip (quote preceded by alphanumeric), UTF-8-safe. `editor.autopairs` default `true` with Settings toggle.
 - **Smart Auto-Indent on `Enter`**: empty-pair expansion `{|}` → indented 3-line block, doc-comment and Markdown list continuation.

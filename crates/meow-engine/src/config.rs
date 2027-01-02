@@ -10,6 +10,7 @@
 //! meow-ui applies the resolved config to the theme engine and editor.
 
 use meow_core::config::{AppConfig, KeymapConfig, TaskConfig, merge};
+use meow_core::fs_atomic::write_atomic;
 use std::path::{Path, PathBuf};
 
 /// Directory name for per-workspace configuration (like `.vscode/`).
@@ -86,20 +87,7 @@ pub fn resolve_config(root: &Path) -> AppConfig {
 /// the target, so a crash mid-write never leaves a partially-written config.
 /// Returns an error if the write or rename fails.
 pub fn write_config(path: &Path, contents: &str) -> std::io::Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let mut tmp = path.with_extension("tmp.meow");
-    tmp.set_file_name(format!(
-        ".{}.{}.tmp",
-        path.file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("config"),
-        std::process::id()
-    ));
-    std::fs::write(&tmp, contents)?;
-    std::fs::rename(&tmp, path)?;
-    Ok(())
+    write_atomic(path, contents.as_bytes())
 }
 
 /// Global tasks path: `$XDG_CONFIG_HOME/meow/tasks.toml`.

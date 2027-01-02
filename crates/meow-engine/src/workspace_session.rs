@@ -9,6 +9,7 @@
 //! Pure `std` + `serde` + `serde_json`: zero GUI, zero async. All functions
 //! are side-effecting file operations; callers own scheduling.
 
+use meow_core::fs_atomic::write_atomic;
 use serde::{Deserialize, Serialize};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -97,16 +98,10 @@ fn save_workspace_session_in(
     std::fs::create_dir_all(dir).map_err(|e| format!("failed to create sessions dir: {e}"))?;
 
     let target = session_path_in(dir, root);
-    let temp = dir.join(format!(
-        ".{}.session.tmp.{}",
-        workspace_hash(root),
-        std::process::id()
-    ));
     let json = serde_json::to_string_pretty(state)
         .map_err(|e| format!("failed to serialize session: {e}"))?;
-    std::fs::write(&temp, json).map_err(|e| format!("failed to write session temp file: {e}"))?;
-    std::fs::rename(&temp, &target)
-        .map_err(|e| format!("failed to rename session file into place: {e}"))?;
+    write_atomic(&target, json.as_bytes())
+        .map_err(|e| format!("failed to write session file: {e}"))?;
     Ok(())
 }
 
