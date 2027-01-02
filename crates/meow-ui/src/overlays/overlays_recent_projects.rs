@@ -211,15 +211,14 @@ impl EditorView {
                 if n == 0 {
                     return true;
                 }
-                let last = n.saturating_sub(1);
                 match key {
                     "down" => {
                         self.recent_projects_picker.selected =
-                            (self.recent_projects_picker.selected + 1).min(last)
+                            (self.recent_projects_picker.selected + 1) % n
                     }
                     "up" => {
                         self.recent_projects_picker.selected =
-                            self.recent_projects_picker.selected.saturating_sub(1)
+                            (self.recent_projects_picker.selected + n - 1) % n
                     }
                     _ => {}
                 }

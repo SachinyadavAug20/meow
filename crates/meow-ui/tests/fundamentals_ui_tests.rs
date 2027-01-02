@@ -176,8 +176,8 @@ fn all_secondary_inputs_render_2px_caret_and_no_fake_pipe_cursor() {
             include_str!("../src/overlays/overlays_goto_line.rs"),
         ),
         (
-            "view_lsp_overlays.rs",
-            include_str!("../src/view/view_lsp_overlays.rs"),
+            "view_lsp_overlays_row.rs",
+            include_str!("../src/view/view_lsp_overlays_row.rs"),
         ),
         (
             "sidebar_prompt.rs",

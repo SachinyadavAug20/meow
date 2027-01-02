@@ -235,14 +235,9 @@ impl EditorView {
                 if n == 0 {
                     return true;
                 }
-                let last = n.saturating_sub(1);
                 match key {
-                    "down" => {
-                        self.branch_picker.selected = (self.branch_picker.selected + 1).min(last)
-                    }
-                    "up" => {
-                        self.branch_picker.selected = self.branch_picker.selected.saturating_sub(1)
-                    }
+                    "down" => self.branch_picker.selected = (self.branch_picker.selected + 1) % n,
+                    "up" => self.branch_picker.selected = (self.branch_picker.selected + n - 1) % n,
                     _ => {}
                 }
                 cx.notify();

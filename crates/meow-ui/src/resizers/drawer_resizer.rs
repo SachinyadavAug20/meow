@@ -36,7 +36,7 @@ pub(crate) fn render_drawer_resizer(
         } else {
             Background::from(gpui::rgb(theme.border_subtle))
         })
-        .cursor_pointer()
+        .cursor_row_resize() // vertical drag handle: resize the drawer's height
         .flex_shrink_0();
     resizer.interactivity().on_mouse_down(
         MouseButton::Left,

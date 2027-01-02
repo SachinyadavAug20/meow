@@ -135,7 +135,7 @@ impl EditorView {
         let new = if delta > 0 {
             (cur + 1) % len
         } else {
-            cur.saturating_sub(1)
+            (cur + len - 1) % len
         };
         self.ex_suggest_idx = new;
     }

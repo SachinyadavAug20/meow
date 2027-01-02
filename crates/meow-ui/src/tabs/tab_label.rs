@@ -57,7 +57,8 @@ pub fn render_tab(
         // always separated by a uniform border, active or not.
         .border_r_1()
         .border_color(gpui::rgb(theme.border_subtle))
-        .text_size(px(TEXT_UI));
+        .text_size(px(TEXT_UI))
+        .cursor_pointer(); // tabs are clickable (switch / close / context menu)
 
     if active {
         tab = tab

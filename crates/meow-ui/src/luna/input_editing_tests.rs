@@ -229,4 +229,31 @@ mod tests {
         assert_eq!(buf, expected);
         assert_eq!(cursor, 95);
     }
+
+    #[test]
+    fn delete_word_backward_on_empty_buffer_does_not_panic() {
+        let mut buf = String::new();
+        let ev = key_down("backspace", true, false, false, None);
+        let res = apply_field_key(&mut buf, &ev, None, false);
+        assert_eq!(res, FieldKeyResult::Changed);
+        assert_eq!(buf, "");
+    }
+
+    #[test]
+    fn delete_word_backward_on_all_whitespace_trims_to_empty() {
+        let mut buf = "   \t   ".to_string();
+        let ev = key_down("backspace", true, false, false, None);
+        let res = apply_field_key(&mut buf, &ev, None, false);
+        assert_eq!(res, FieldKeyResult::Changed);
+        assert_eq!(buf, "");
+    }
+
+    #[test]
+    fn delete_word_backward_single_word_empties_buffer() {
+        let mut buf = "hello".to_string();
+        let ev = key_down("backspace", true, false, false, None);
+        let res = apply_field_key(&mut buf, &ev, None, false);
+        assert_eq!(res, FieldKeyResult::Changed);
+        assert_eq!(buf, "");
+    }
 }

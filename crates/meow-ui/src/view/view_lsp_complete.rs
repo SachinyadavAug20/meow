@@ -231,68 +231,9 @@ impl EditorView {
         crate::view::view_lsp_complete_cols::apply_workspace_edit(self, changes);
     }
 }
-
 /// Convert a UTF-16 LSP column to a Rust `char` column for the given line.
 pub(crate) use crate::view::view_lsp_complete_cols::utf16_to_char_col;
 /// Current identifier token under `start_col` (char column) of `line_text`.
-fn current_token(line_text: &str, start_col: usize) -> String {
-    let mut col = start_col.min(line_text.chars().count());
-    while col > 0 {
-        let ch = line_text.chars().nth(col - 1).unwrap();
-        if ch.is_alphanumeric() || ch == '_' {
-            col -= 1;
-        } else {
-            break;
-        }
-    }
-    let mut end = col;
-    while end < line_text.chars().count() {
-        let ch = line_text.chars().nth(end).unwrap();
-        if ch.is_alphanumeric() || ch == '_' {
-            end += 1;
-        } else {
-            break;
-        }
-    }
-    line_text.chars().skip(col).take(end - col).collect()
-}
+pub(crate) use crate::view::view_lsp_complete_token::current_token;
 /// Character column where the identifier under `char_col` starts.
-fn current_token_start(line_text: &str, char_col: usize) -> usize {
-    let mut col = char_col.min(line_text.chars().count());
-    while col > 0 {
-        let ch = line_text.chars().nth(col - 1).unwrap();
-        if ch.is_alphanumeric() || ch == '_' {
-            col -= 1;
-        } else {
-            break;
-        }
-    }
-    col
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn current_token_start_finds_word_start() {
-        // "using namespace st" — cursor at col 18 (end of "st"), token starts at 16.
-        assert_eq!(current_token_start("using namespace st", 18), 16);
-        // Cursor at col 16 (start of "st") → start is 16.
-        assert_eq!(current_token_start("using namespace st", 16), 16);
-        // Cursor at col 0 → start is 0.
-        assert_eq!(current_token_start("using namespace st", 0), 0);
-        // Non-identifier char before cursor → start is cursor col.
-        assert_eq!(current_token_start("using namespace ", 16), 16);
-        // Empty line → start is 0.
-        assert_eq!(current_token_start("", 0), 0);
-        // Underscore is part of identifier.
-        assert_eq!(current_token_start("foo_bar", 7), 0);
-    }
-
-    #[test]
-    fn current_token_start_clamps_to_line_length() {
-        // Cursor past end of line clamps to line length.
-        assert_eq!(current_token_start("hi", 100), 0);
-    }
-}
+pub(crate) use crate::view::view_lsp_complete_token::current_token_start;

@@ -38,7 +38,11 @@ pub(crate) fn render_lsp_row(
     _is_sel: bool,
 ) -> gpui::Div {
     let specs = registry::all_specs();
-    let spec = specs.get(row.index).expect("lsp row index in range");
+    let Some(spec) = specs.get(row.index) else {
+        // Index out of range (specs changed between renders): render an empty
+        // row rather than panicking.
+        return div();
+    };
     let enabled = view
         .settings_lsp
         .iter()

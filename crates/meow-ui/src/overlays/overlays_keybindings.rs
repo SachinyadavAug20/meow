@@ -54,9 +54,9 @@ pub(crate) fn handle_keybindings_key(
         let len = matches_for(view).len();
         if len > 0 {
             if key_str == "up" {
-                view.keybindings_selected = view.keybindings_selected.saturating_sub(1);
+                view.keybindings_selected = (view.keybindings_selected + len - 1) % len;
             } else {
-                view.keybindings_selected = (view.keybindings_selected + 1).min(len - 1);
+                view.keybindings_selected = (view.keybindings_selected + 1) % len;
             }
             view.keybindings_scroll_handle
                 .scroll_to_item(view.keybindings_selected);

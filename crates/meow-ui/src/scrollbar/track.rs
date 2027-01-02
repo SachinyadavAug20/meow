@@ -55,7 +55,8 @@ pub(crate) fn render_scrollbar_track(
         .border_color(gpui::rgb(theme.border_subtle))
         .rounded_none()
         .flex()
-        .flex_col();
+        .flex_col()
+        .cursor_pointer(); // track is clickable to scroll to that position
 
     // Thumb: reflects the current scroll position within the document.
     track = track.child(

@@ -201,14 +201,9 @@ impl EditorView {
                 if n == 0 {
                     return true;
                 }
-                let last = n.saturating_sub(1);
                 match key {
-                    "down" => {
-                        self.symbol_picker.selected = (self.symbol_picker.selected + 1).min(last)
-                    }
-                    "up" => {
-                        self.symbol_picker.selected = self.symbol_picker.selected.saturating_sub(1)
-                    }
+                    "down" => self.symbol_picker.selected = (self.symbol_picker.selected + 1) % n,
+                    "up" => self.symbol_picker.selected = (self.symbol_picker.selected + n - 1) % n,
                     _ => {}
                 }
                 cx.notify();
@@ -218,14 +213,9 @@ impl EditorView {
                 if n == 0 {
                     return true;
                 }
-                let last = n.saturating_sub(1);
                 match key {
-                    "n" => {
-                        self.symbol_picker.selected = (self.symbol_picker.selected + 1).min(last)
-                    }
-                    "p" => {
-                        self.symbol_picker.selected = self.symbol_picker.selected.saturating_sub(1)
-                    }
+                    "n" => self.symbol_picker.selected = (self.symbol_picker.selected + 1) % n,
+                    "p" => self.symbol_picker.selected = (self.symbol_picker.selected + n - 1) % n,
                     _ => {}
                 }
                 cx.notify();

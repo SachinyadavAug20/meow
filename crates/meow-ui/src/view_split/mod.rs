@@ -184,7 +184,7 @@ impl EditorView {
             } else {
                 Background::from(gpui::rgb(theme.border_subtle))
             })
-            .cursor_pointer()
+            .cursor_col_resize() // horizontal drag handle: adjust split column width
             .rounded_none()
             .on_mouse_down(
                 MouseButton::Left,

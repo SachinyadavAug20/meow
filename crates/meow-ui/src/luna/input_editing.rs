@@ -206,7 +206,10 @@ fn delete_word_backward(buf: &mut String) {
     }
     let mut cut = trimmed.len();
     for (i, _) in trimmed.char_indices().rev() {
-        if trimmed[i..].chars().next().unwrap().is_whitespace() {
+        let Some(c) = trimmed[i..].chars().next() else {
+            break;
+        };
+        if c.is_whitespace() {
             cut = i;
             break;
         }

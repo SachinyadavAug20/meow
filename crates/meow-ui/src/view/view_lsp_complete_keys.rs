@@ -106,16 +106,15 @@ pub(crate) fn handle_insert_autocomplete(view: &mut EditorView, cx: &mut Context
                     suffix == "::" || suffix == "->"
                 };
                 let mut start = pos.col.min(line.chars().count());
+                let chars: Vec<char> = line.chars().collect();
                 while start > 0 {
-                    let c = line.chars().nth(start - 1).unwrap();
-                    if c.is_alphanumeric() || c == '_' {
-                        start -= 1;
-                    } else {
-                        break;
+                    match chars.get(start - 1) {
+                        Some(c) if c.is_alphanumeric() || *c == '_' => start -= 1,
+                        _ => break,
                     }
                 }
                 let token_len = pos.col - start;
-                let token: String = line.chars().skip(start).take(token_len).collect();
+                let token: String = chars[start..].iter().take(token_len).collect();
                 (
                     trigger_char || trigger_seq || token_len >= 2,
                     comp_open,

@@ -73,7 +73,10 @@ pub fn pair_action(typed: char, before: &str, after: &str) -> PairAction {
             }
         }
         '(' | '[' | '{' => {
-            let closer = closer_for(typed).unwrap();
+            let closer = match closer_for(typed) {
+                Some(closer) => closer,
+                None => return PairAction::None,
+            };
             // Insert a pair when the next char is whitespace, EOL (none), or
             // a closing bracket — i.e. we're not splitting an existing token.
             let should_pair = matches!(

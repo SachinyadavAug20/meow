@@ -36,14 +36,14 @@ pub(crate) fn handle_mention_input(
         cx.notify();
         return true;
     }
-    // Up/Down navigate the filtered list.
+    // Up/Down navigate the filtered list (wraps around).
     if key_str == "up" || key_str == "down" {
         if !matches.is_empty() {
+            let len = matches.len();
             if key_str == "up" {
-                view.luna_ui.mention_selected = view.luna_ui.mention_selected.saturating_sub(1);
+                view.luna_ui.mention_selected = (view.luna_ui.mention_selected + len - 1) % len;
             } else {
-                view.luna_ui.mention_selected =
-                    (view.luna_ui.mention_selected + 1).min(matches.len() - 1);
+                view.luna_ui.mention_selected = (view.luna_ui.mention_selected + 1) % len;
             }
             cx.notify();
         }

@@ -5,14 +5,13 @@
 //! pixel-inspect anchoring, padding, and contrast with zero external server.
 //! Kept in its own module so `view_render_overlays.rs stays under the 300 LOC
 //! cap.
-use crate::fuzzy_highlight::{
-    ClampConfig, SpanKind, clamp_popup, fuzzy_match_indices, split_spans,
-};
+use crate::fuzzy_highlight::{ClampConfig, clamp_popup};
 use crate::overlays::overlays_hover::editor_left_offset;
 use crate::theme::Theme;
 use crate::view::EditorView;
+use crate::view::view_lsp_overlays_row::render_completion_row;
 use crate::view::view_lsp_signature::{cursor_anchor, render_rename_prompt, render_signature_help};
-use gpui::{Background, Div, FontWeight, ParentElement, Styled, div, px, transparent_black};
+use gpui::{Background, Div, ParentElement, Styled, div, px};
 
 /// Layout context shared by the LSP intelliSense overlay renderers so each
 /// helper stays under the clippy argument limit.
@@ -112,71 +111,13 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
         .flex_col();
     let prefix = &comp.prefix;
     for (i, &idx) in comp.filtered.iter().enumerate().take(8) {
-        let item = &comp.items[idx];
-        let is_sel = i == selected;
-        let ink = if is_sel {
-            gpui::rgb(theme.accent_fg())
-        } else {
-            gpui::rgb(theme.fg_secondary)
+        // `idx` indexes into `comp.items`, which is populated from LSP
+        // completion results. Guard against an out-of-range index so malformed
+        // server responses can't panic the UI.
+        let Some(item) = comp.items.get(idx) else {
+            continue;
         };
-        let mut row = div()
-            .h(px(26.0))
-            .flex()
-            .items_center()
-            .px(px(8.0))
-            .rounded_none()
-            .text_size(px(12.0))
-            .bg(if is_sel {
-                Background::from(gpui::rgb(theme.accent))
-            } else {
-                Background::from(transparent_black())
-            });
-        row = row.child(div().w(px(2.0)).flex_shrink_0().bg(if is_sel {
-            Background::from(gpui::rgb(theme.accent_fg()))
-        } else {
-            Background::from(transparent_black())
-        }));
-        // Kind badge.
-        row = row.child(
-            div()
-                .w(px(24.0))
-                .flex_shrink_0()
-                .whitespace_nowrap()
-                .text_size(px(10.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(if is_sel {
-                    gpui::rgb(theme.accent_fg())
-                } else {
-                    gpui::rgb(theme.accent)
-                })
-                .child(item.kind.badge_label().to_string()),
-        );
-        // Label with matched-prefix highlight, flex_1 so it ellipsizes.
-        row = row.child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .flex()
-                .flex_row()
-                .items_center()
-                .child(render_completion_label(&item.label, prefix, theme, ink)),
-        );
-        // Right-aligned type/detail.
-        if let Some(detail) = &item.detail {
-            row = row.child(
-                div()
-                    .flex_shrink_0()
-                    .text_size(px(10.0))
-                    .text_color(if is_sel {
-                        gpui::rgb(theme.accent_fg())
-                    } else {
-                        gpui::rgb(theme.fg_secondary)
-                    })
-                    .child(detail.clone()),
-            );
-        }
-        card = card.child(row);
+        card = card.child(render_completion_row(item, i == selected, prefix, theme));
     }
     // 1-line doc footer for the selected item.
     let doc = comp
@@ -197,36 +138,6 @@ fn render_completion_popup(view: &EditorView, theme: &Theme, ctx: &LayoutCtx) ->
         );
     }
     Some(card)
-}
-
-/// Render a completion label with the matched prefix highlighted.
-///
-/// The matched characters (case-insensitive subsequence of `prefix`) are
-/// painted in `theme.accent` with a bold weight; unmatched characters use the
-/// default `ink`. UTF-8-safe via `crate::fuzzy_highlight`.
-fn render_completion_label(label: &str, prefix: &str, theme: &Theme, ink: gpui::Rgba) -> Div {
-    let mut row = div().flex().flex_row().items_center();
-    if prefix.is_empty() {
-        row = row.child(div().text_color(ink).child(label.to_string()));
-        return row;
-    }
-    if let Some(indices) = fuzzy_match_indices(prefix, label) {
-        for span in split_spans(label, &indices) {
-            let text = &label[span.start..span.end];
-            let mut tdiv = div().text_color(if span.kind == SpanKind::Matched {
-                gpui::rgb(theme.accent)
-            } else {
-                ink
-            });
-            if span.kind == SpanKind::Matched {
-                tdiv = tdiv.font_weight(FontWeight::BOLD);
-            }
-            row = row.child(tdiv.child(text.to_string()));
-        }
-    } else {
-        row = row.child(div().text_color(ink).child(label.to_string()));
-    }
-    row
 }
 
 #[cfg(test)]

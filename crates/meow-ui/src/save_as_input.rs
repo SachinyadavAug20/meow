@@ -128,7 +128,9 @@ impl EditorView {
                 true
             }
             ch if ch.chars().count() == 1 && !ch.chars().any(char::is_control) => {
-                let ch = ch.chars().next().unwrap();
+                let Some(ch) = ch.chars().next() else {
+                    return false;
+                };
                 let byte_pos = input
                     .char_indices()
                     .nth(*cursor)

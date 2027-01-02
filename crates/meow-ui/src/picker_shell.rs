@@ -5,9 +5,7 @@
 //! Status Bar so the editor / Home Screen stays crisp and readable behind a
 //! light scrim. Zero rows or footers are ever clipped off-screen.
 
-use gpui::{
-    Background, Div, InteractiveElement, MouseButton, ParentElement, Rgba, Styled, div, px,
-};
+use gpui::{Background, Div, InteractiveElement, MouseButton, ParentElement, Styled, div, px};
 
 use crate::theme::Theme;
 use crate::tokens::{
@@ -63,17 +61,13 @@ where
         .left(px(RAIL_W)) // clear the activity rail on the left
         .right(px(0.0)) // run flush to the right window edge
         .bottom(px(STATUS_BAR_H)) // sit strictly above the Status Bar (never overlaps it)
-        .bg(Background::from(Rgba {
-            r: 0.0,
-            g: 0.0,
-            b: 0.0,
-            a: scrim,
-        }))
+        .bg(Background::from(scrim_rgba(theme, scrim)))
         .flex()
         .flex_row()
         .items_start()
         .justify_center() // centered horizontally in upper-center (VS Code / Zed style)
         .pt(px(88.0))
+        .cursor_pointer() // backdrop is clickable: clicking it closes the picker
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
@@ -148,4 +142,17 @@ fn is_dark_theme(theme: &Theme) -> bool {
     let g = ((bg >> 8) & 0xff) as f32 / 255.0;
     let b = (bg & 0xff) as f32 / 255.0;
     0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5
+}
+
+/// Build a dimmed scrim color from the theme's panel surface so the picker
+/// backdrop reads as a translucent overlay in both dark and light themes,
+/// using a theme token (zero hardcoded hex/RGB chrome colors).
+fn scrim_rgba(theme: &Theme, alpha: f32) -> gpui::Rgba {
+    let c = theme.bg_panel;
+    gpui::Rgba {
+        r: ((c >> 16) & 0xff) as f32 / 255.0,
+        g: ((c >> 8) & 0xff) as f32 / 255.0,
+        b: (c & 0xff) as f32 / 255.0,
+        a: alpha,
+    }
 }

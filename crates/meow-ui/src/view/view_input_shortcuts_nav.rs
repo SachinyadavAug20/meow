@@ -43,7 +43,10 @@ impl EditorView {
                 .next()
                 .is_some_and(|c| c.is_ascii_digit() && c != '0')
         {
-            let idx = key_char.chars().next().unwrap().to_digit(10).unwrap() as usize - 1;
+            let Some(digit) = key_char.chars().next().and_then(|c| c.to_digit(10)) else {
+                return true;
+            };
+            let idx = digit as usize - 1;
             if idx < self.session.workspace.buffers.len() {
                 self.session.workspace.active_buffer = idx;
                 self.session.workspace.home_screen = false;

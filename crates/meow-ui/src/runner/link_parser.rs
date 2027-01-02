@@ -105,11 +105,12 @@ pub(crate) fn parse_output_link_parts(
     let mut path_start = abs_colon;
     while path_start > 0 {
         let prev = path_start - 1;
-        let c = line[prev..].chars().next().unwrap();
-        if c.is_whitespace() || c == ':' {
-            break;
+        let c = line[prev..].chars().next();
+        match c {
+            Some(c) if c.is_whitespace() || c == ':' => break,
+            Some(_) => path_start = prev,
+            None => break,
         }
-        path_start = prev;
     }
     let prefix = line[..path_start].to_string();
     // The link text is `path:line[:col]` starting at `path_start`.

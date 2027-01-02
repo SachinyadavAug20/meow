@@ -12,6 +12,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Home Screen quick actions**: Settings and Keyboard Shortcuts chips alongside Open Folder / New File, plus a Version & Docs footer using `env!("CARGO_PKG_VERSION")`.
 - **Atomic config writes**: `meow_engine::config::write_config` writes to a temp sibling and renames, so a crash never leaves a partially-written config.
 
+### Changed — Wave 22: Pure Polish, Craft & Hardening (zero new features)
+- **Visual**: crisp `1px` dividers and `0px` corners enforced across chrome; replaced the picker scrim's hardcoded black with a theme-derived token; added `cursor_pointer()` to buffer tabs, scrollbar track, and picker backdrop; resize sashes now show proper row/column-resize cursors (drawer, split-pane, sidebar).
+- **Keyboard / focus**: wrap-around `Up`/`Down` (and `Ctrl+P`/`Ctrl+N`) navigation for Branch Switcher, Recent Projects, Recent Workspaces, Go-to-Symbol, Snippets, Keybindings, Ex Suggest, and `@file` mention picker, each scrolling the selected row into view.
+- **Safety**: removed panic paths on malformed input — UTF-8-safe token extraction in LSP/local completion, bounds-checked LSP completion-item indexing, panic-free fuzzy matching, and safe char-boundary access in editor input handling.
+- **Perf**: indent auto-detection and line-ending detection are now gated by `LargeFileMode` so they skip full-buffer scans on large files, protecting the 120 FPS render path.
+
 ### Added — Wave 20: Smart Auto-Close/Indent, Case/JSON Transforms, Scratch Buffers & System Health
 - **Smart typing (Insert mode only)**: auto-close pairs `()[]{}""''``, skip-over on repeated closer, pair-backspace on empty pairs, surround selection, `don't` apostrophe skip (quote preceded by alphanumeric), UTF-8-safe. `editor.autopairs` default `true` with Settings toggle.
 - **Smart Auto-Indent on `Enter`**: empty-pair expansion `{|}` → indented 3-line block, doc-comment and Markdown list continuation.

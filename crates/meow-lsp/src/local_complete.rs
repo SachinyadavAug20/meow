@@ -119,11 +119,12 @@ fn fuzzy_contains(haystack: &str, needle: &str) -> bool {
     if needle.is_empty() {
         return true;
     }
-    let mut ni = 0;
+    let mut needle_chars = needle.chars();
+    let mut current = needle_chars.next();
     for ch in haystack.chars() {
-        if ch == needle.chars().nth(ni).unwrap() {
-            ni += 1;
-            if ni == needle.len() {
+        if Some(ch) == current {
+            current = needle_chars.next();
+            if current.is_none() {
                 return true;
             }
         }
